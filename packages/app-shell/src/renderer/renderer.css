@@ -140,27 +140,8 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   min-width: 0;
   height: 100%;
 }
-/* 标题栏 logo：完整显示、更大（仍落在 40px 标题栏内）；**无白底**（透明 SVG） */
-.biaoTiLanlogo {
-  width: 40px !important;
-  height: 40px !important;
-  border-radius: 0 !important;
-  display: grid !important;
-  place-items: center !important;
-  overflow: visible !important;
-  background: transparent !important;
-  flex-shrink: 0 !important;
-}
-.biaoTiLanlogoTuPian {
-  width: 40px !important;
-  height: 28px !important;
-  object-fit: contain !important;
-  object-position: center !important;
-  display: block !important;
-  background: transparent !important;
-  mix-blend-mode: normal !important;
-}
-.biaoTiLanPinPai { font-weight: 600; font-size: var(--fs-base); white-space: nowrap; margin-left: 10px; }
+.biaoTiLanMing { flex: 0 1 auto; min-width: 0; max-width: min(42vw, 360px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; font-size: var(--fs-base); color: var(--ink); }
+.biaoTiLanPinPai { font-weight: 500; font-size: var(--fs-base); white-space: nowrap; margin-left: 0; }
 .biaoTiLanDongZuoJi {
   display: flex;
   align-items: center;
@@ -885,24 +866,6 @@ body.liaoTianChuangKou .liaoTianBuJu {
 }
 .zhuTiSwatches button.qiYong { border-color: var(--ink) !important; }
 
-/* 标题栏 logo：完整显示、更大（仍落在 40px 标题栏内） */
-.biaoTiLanlogo {
-  width: 40px !important;
-  height: 40px !important;
-  border-radius: 10px !important;
-  display: grid !important;
-  place-items: center !important;
-  overflow: visible !important;
-  background: transparent !important;
-}
-.biaoTiLanlogoTuPian {
-  width: 40px !important;
-  height: 40px !important;
-  object-fit: contain !important;
-  object-position: center !important;
-  display: block !important;
-  background: transparent !important;
-}
 
 /* 隐私政策全文（关于页）：限高 + 滚动 */
 .yinSiShiTu {
@@ -1420,9 +1383,11 @@ body.liaoTianChuangKou #appTi:not(.yinCangLieBiao) {
 .pkHang:last-child { border-bottom: none; }
 .pkHang .anNiuXiao { margin-top: 4px; }
 
-/* ── 第二列底部水印：与「设置」第二列完全同一套（logo-color.svg + 品牌名） ── */
-#lieBiaoLan { position: relative; }
-#lieBiaoLan::after {
+/* ── 普通列表、设置第二列与消息菜单共用同一套品牌水印 ── */
+#lieBiaoLan, .peiZhiDaoHang { position: relative; }
+#lieBiaoLan::after,
+.peiZhiDaoHang::after,
+.bz-chouti::after {
   content: '';
   position: absolute;
   left: 0; right: 0; bottom: 52px;
@@ -1431,7 +1396,8 @@ body.liaoTianChuangKou #appTi:not(.yinCangLieBiao) {
   background: url('./icons/logo-color.svg') no-repeat center bottom / min(168px, calc(100% - 24px)) auto;
   opacity: 0.26;
 }
-#lieBiaoLan::before {
+#lieBiaoLan::before,
+.peiZhiDaoHang::before {
   content: var(--brand-watermark, 'WARMY');
   position: absolute;
   left: 0; right: 0; bottom: 30px;
@@ -1443,6 +1409,8 @@ body.liaoTianChuangKou #appTi:not(.yinCangLieBiao) {
   opacity: 0.55;
   pointer-events: none;
 }
+.bz-chouti:not(.xiangQing) .bz-caiDan { padding-bottom: 220px; }
+.bz-chouti.xiangQing::after { display: none; }
 .lieBiaoWatermark { display: none !important; }
 
 /* ── 下箭头：圆形、居中、细 chevron（对齐 MiMo Desktop 观感） ── */
@@ -3145,14 +3113,6 @@ html { font-weight: var(--fw-ui, 400); }
 /* R103：标题栏高度统一走 --titlebar-h（4K@100% 时 46px；4K@200% 逻辑宽度仍是 1920，不重复放大）。
    按钮内容高度减 1px：border-box 的标题栏含 1px 下边框，避免 1px 溢出。 */
 #biaoTiLan { height: var(--titlebar-h, 40px) !important; }
-#biaoTiLan .biaoTiLanlogo {
-  width: calc(var(--titlebar-h, 40px) - 1px) !important;
-  height: calc(var(--titlebar-h, 40px) - 1px) !important;
-}
-#biaoTiLan .biaoTiLanlogoTuPian {
-  width: calc(var(--titlebar-h, 40px) - 1px) !important;
-  height: calc(var(--titlebar-h, 40px) - 12px) !important;
-}
 #biaoTiLan .biaoTiLanDongZuoJi button { height: calc(var(--titlebar-h, 40px) - 1px) !important; }
 @media (min-width: 3200px) {
   #biaoTiLan .biaoTiLanDongZuoJi button { width: 62px; }

@@ -1118,6 +1118,15 @@
       s.className = 'tabMing';
       s.textContent = (k.zang ? '● ' : '') + wangYeBiaoTi(k);
       b.appendChild(s);
+      const guan = document.createElement('button');
+      guan.type = 'button';
+      guan.className = 'tabGuan';
+      guan.title = '关闭标签页';
+      guan.setAttribute('aria-label', '关闭标签页');
+      guan.innerHTML = '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3.2 3.2l9.6 9.6M12.8 3.2l-9.6 9.6" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>';
+      guan.addEventListener('click', (e) => { e.stopPropagation(); void guanWangYeKa(i); });
+      guan.addEventListener('dblclick', (e) => e.stopPropagation());
+      b.appendChild(guan);
       b.addEventListener('click', () => { void qieHuanWangYeKa(i); });
       b.addEventListener('dblclick', (e) => { e.stopPropagation(); void guanWangYeKa(i); });
       /* R264 项3：标签拖拽重排＋标签右击菜单（空白右击无菜单） */
@@ -1629,7 +1638,7 @@
    *  第 98 轮：走独立通道 nmWangYeXinBiaoQian（原通道名被 R128 的「新开窗口」占用），并把开关存进浏览器配置。 */
   function wangYeXinKaiKai(on, wuTiShi) {
     zt.wangYe.xinKai = !!on;
-    const b = el('anNiuWangYeXinBiaoQian');
+    const b = el('anNiuWangYeXinKai');
     if (b) {
       b.setAttribute('aria-pressed', on ? 'true' : 'false');
       b.classList.toggle('kai', !!on);

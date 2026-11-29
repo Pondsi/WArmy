@@ -1,6 +1,6 @@
 {
   "name": "@warmy/app-shell",
-  "version": "0.4.68",
+  "version": "0.4.69",
   "private": true,
   "description": "Electron main/renderer shell (no native modules)",
   "main": "./dist/electron-main.js",
@@ -54,4 +54,3 @@
   "author": "Pondsi",
   "license": "SEE LICENSE IN LICENSE"
 }
-

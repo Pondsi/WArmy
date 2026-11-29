@@ -147,6 +147,7 @@ contextBridge.exposeInMainWorld('warmy', {
   providerKeySet: (payload) => ipcRenderer.invoke('warmy:gongYingShangMiYaoSheZhi', payload),
   providerKeyHas: (payload) => ipcRenderer.invoke('warmy:gongYingShangMiYaoHas', payload),
   providerKeyClear: (payload) => ipcRenderer.invoke('warmy:gongYingShangMiYaoQingChu', payload),
+  testBingFaZhuangTai: () => ipcRenderer.invoke('warmy:testBingFaZhuangTai'),
   chatSend: (xiaoXi) => ipcRenderer.invoke('warmy:liaoTianFaSong', xiaoXi),
   chatNetSend: (p) => ipcRenderer.invoke('warmy:chatNetSend', p),
   chatTouDiZhuangTai: (p) => ipcRenderer.invoke('warmy:chatTouDiZhuangTai', p),

@@ -160,26 +160,6 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   height: 100%;
   overflow: hidden; /* 品牌名过长时省略，不许把右上角窗控顶出去 */
 }
-/* R1：logo 完整显示 —— 透明 SVG，无白底；容器 40×40 与标题栏同高 */
-.biaoTiLanlogo {
-  width: 40px;
-  height: 40px;
-  border-radius: 0;
-  display: grid;
-  place-items: center;
-  flex-shrink: 0;
-  overflow: visible;
-  background: transparent !important;
-  box-shadow: none !important;
-}
-.biaoTiLanlogoTuPian {
-  width: 40px;
-  height: 28px;
-  object-fit: contain;
-  object-position: center;
-  display: block;
-  background: transparent !important;
-}
 .biaoTiLanPinPai {
   font-weight: 500;
   font-size: var(--fs-base);
@@ -2015,20 +1995,7 @@ table.chaJianJi th, table.chaJianJi td { text-align: start; padding: 8px; border
 .mgrChain li > span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mgrChain .anNiuXiao { padding: 1px 6px; }
 
-/* ── 设置第二列：品牌水印（上移，底部留空） ── */
-.peiZhiDaoHang::after {
-  content: ''; position: absolute; left: 0; right: 0; bottom: 66px;
-  height: 160px; pointer-events: none;
-  background: url("./icons/logo-color.svg") no-repeat center bottom / 168px auto;
-  opacity: 0.26;
-}
-.peiZhiDaoHang::before {
-  content: var(--brand-watermark, 'WArmy');
-  position: absolute; left: 0; right: 0; bottom: 46px;
-  text-align: center; font-size: var(--fs-sm); font-weight: 600;
-  letter-spacing: 0.16em; color: var(--ink); opacity: 0.55;
-  pointer-events: none;
-}
+/* 设置第二列水印由 renderer.css 的统一品牌水印规则维护。 */
 
 /* ── 关于页：大 logo 展示 ── */
 .aboutPinPai {
@@ -2056,10 +2023,6 @@ table.chaJianJi th, table.chaJianJi td { text-align: start; padding: 8px; border
 /* ── 控制台与聊天框外框对齐（同为左右 12px 内缩，去掉中间分割线） ── */
 .kongZhiTaiMianBan { margin: 0 12px; }
 .duiLieTiao { margin: 0 12px 8px; }
-
-/* ── 标题栏 logo 加大（R1：26×26 的图看不清，改成 36px 图 / 40px 底） ── */
-.biaoTiLanlogo { width: 40px; height: 40px; border-radius: 10px; overflow: visible; }
-.biaoTiLanlogoTuPian { width: 40px; height: 40px; object-fit: contain; }
 
 /* ── 我的页品牌条：图片 logo + 与文字垂直居中 ── */
 .pinPaiStrip { display: flex; align-items: center; gap: 14px; padding: 6px 0 18px; }
@@ -5085,7 +5048,7 @@ html { font-weight: var(--fw-ui, 400); }
 .dutyDengDai { display: inline-flex; gap: 2px; margin-inline-end: 6px; vertical-align: middle; flex: none; }
 .dutyDengDai img { width: 18px; height: 18px; animation: dutyMarch 1.4s linear infinite; }
 .dutyDengDai img.dutyNiuMaLogo { width: 22px; height: 22px; animation: dutyJump var(--dutyJumpDur, .9s) ease-in-out var(--dutyJumpDelay, 0s) infinite alternate; }
-@keyframes dutyJump { from { transform: translateY(-5px); } to { transform: translateY(5px); }
+@keyframes dutyJump { from { transform: translateY(-5px); } to { transform: translateY(5px); } }
 .dutyDengDai img:nth-child(2) { animation-delay: .18s; }
 .dutyDengDai img:nth-child(3) { animation-delay: .36s; }
 .dutyDengDai img:nth-child(4) { animation-delay: .54s; }

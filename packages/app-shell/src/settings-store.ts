@@ -584,6 +584,38 @@ export interface YingYongPeizhi {
   }>;
   /** 定时导出（第 107 轮）：时间、循环、间隔、跳过无变化、加密、多个位置、凭证、数据范围。 */
   dingShiDaoChu?: DingShiDaoChu;
+  /** 迪文启用与更新目录（diwen-integration / 设置→功能）。 */
+  diwenEnabled?: boolean;
+  diwenUpdateDir?: string;
+  /** 空闲更新检查快照；items 只含各模块返回的更新状态，不含凭据。 */
+  idleUpdateCheck?: { checkedAt: number; items: Array<Record<string, unknown>> };
+  /** 拟态固定、字幕、语音模式与自动朗读。 */
+  mimicFixed?: boolean;
+  mimicSubtitle?: boolean;
+  mimicVoiceMode?: 'off' | 'wake' | 'always' | 'smart';
+  mimicAutoRead?: boolean;
+  /** 拟态外观模型由外观模型 schema 动态决定。 */
+  mimicAppearance?: Record<string, unknown>;
+  /** 动作触发词 → 动作 id。 */
+  mimicActionTriggers?: Record<string, string>;
+  /** 会话独立安全档位。 */
+  sessionSecurity?: Record<string, 'full' | 'normal' | 'strict'>;
+  /** 联系人/外部会话列表镜像；具体记录由 chats 写入方校验。 */
+  chats?: Array<Record<string, unknown>>;
+  /** 配对设备远程查询默认关闭；只有显式 on:true 才应答。 */
+  kbRemoteQuery?: { on: boolean };
+  /** 会话 → 对其他用户开放的知识层。 */
+  kbOpenToOthers?: Record<string, Partial<Record<'session' | 'internal' | 'private', boolean>>>;
+  /** 顶部设备权限开关。 */
+  topPerms?: Partial<Record<'mic' | 'camera' | 'speaker' | 'network', boolean>>;
+  /** nm 浏览器跨重启配置。 */
+  nmWangYePeiZhi?: { xinKai?: boolean; qiDongMoShi?: string; qiDongYe?: string; privacy?: boolean };
+  /** 搜索供应商首轮可用性检查是否已完成。 */
+  searchAutoTestDone?: boolean;
+  /** 会话开发模式与软规则状态；完整形状由 kai-fa-mo-shi 模块拥有。 */
+  sessionDevelopment?: Record<string, { enabled?: boolean; ruanGuiZe?: Array<{ status?: string }> }>;
+  /** 插件/工具能力格硬上限。 */
+  capabilityLattice?: 'readonly' | 'workspace-write';
 }
 
 export interface DingShiDaoChuWeiZhi {
@@ -732,6 +764,28 @@ export const APPEARANCE_KEYS = [
   'themeMode', 'accent', 'ink', 'wenZi', 'listWidth', 'panelWidth', 'autoScrollChat',
 ] as const;
 
+/** 按需复制：只有调用方实际访问的分支才克隆，避免大设置在热路径全量 structuredClone。 */
+function yanChiFuZhi<T>(zhi: T): T {
+  if (zhi === null || typeof zhi !== 'object') return zhi;
+  const source = zhi as Record<PropertyKey, unknown>;
+  const target = (Array.isArray(zhi) ? [] : {}) as Record<PropertyKey, unknown>;
+  const mutated = new Set<PropertyKey>();
+  return new Proxy(target, {
+    get(_t, p) {
+      if (Array.isArray(zhi) && p === 'length' && !mutated.has(p)) return source.length;
+      if (Reflect.has(target, p)) return Reflect.get(target, p);
+      const v = yanChiFuZhi(Reflect.get(source, p, source));
+      Reflect.set(target, p, v);
+      return v;
+    },
+    set(_t, p, v) { mutated.add(p); return Reflect.set(target, p, v); },
+    deleteProperty(_t, p) { mutated.add(p); return Reflect.deleteProperty(target, p); },
+    has(_t, p) { return Reflect.has(source, p) || Reflect.has(target, p); },
+    ownKeys() { return [...new Set([...Reflect.ownKeys(source), ...Reflect.ownKeys(target)])]; },
+    getOwnPropertyDescriptor(_t, p) { return Reflect.getOwnPropertyDescriptor(target, p) || Reflect.getOwnPropertyDescriptor(source, p); },
+  }) as T;
+}
+
 export class PeizhiCang {
   constructor(private file: string) {}
 
@@ -740,15 +794,25 @@ export class PeizhiCang {
     return path.join(path.dirname(this.file), 'appearance.json');
   }
 
-  private duJson(p: string): Record<string, unknown> {
-    try { return JSON.parse(fs.readFileSync(p, 'utf8')) as Record<string, unknown>; } catch { return {}; }
+  private huanCun: { zhi: YingYongPeizhi; zhuQianMing: string; waiQianMing: string } | null = null;
+
+  private qianMing(p: string): string {
+    try { const st = fs.statSync(p); return `${st.mtimeMs}:${st.ctimeMs}:${st.size}`; } catch { return 'missing'; }
   }
 
-  load(): YingYongPeizhi {
-    const ji = { ...defaults(), ...this.duJson(this.file) } as unknown as Record<string, unknown>;
-    const wai = this.duJson(this.waiGuanFile);
+  private duJson(p: string): { ok: boolean; zhi: Record<string, unknown> } {
+    try { return { ok: true, zhi: JSON.parse(fs.readFileSync(p, 'utf8')) as Record<string, unknown> }; }
+    catch (e) { return { ok: (e as { code?: string })?.code === 'ENOENT', zhi: {} }; }
+  }
+
+  /** 内部原始快照：仅供 load 惰性包装与 save 合并，绝不直接暴露给其它调用方。 */
+  private duQuan(): YingYongPeizhi {
+    const zhuQianMing = this.qianMing(this.file), waiQianMing = this.qianMing(this.waiGuanFile);
+    if (this.huanCun && this.huanCun.zhuQianMing === zhuQianMing && this.huanCun.waiQianMing === waiQianMing) return this.huanCun.zhi;
+    const zhu = this.duJson(this.file), waiDu = this.duJson(this.waiGuanFile);
+    const ji = { ...defaults(), ...zhu.zhi } as unknown as Record<string, unknown>;
     for (const k of APPEARANCE_KEYS) {
-      if (wai[k] !== undefined) ji[k] = wai[k];
+      if (waiDu.zhi[k] !== undefined) ji[k] = waiDu.zhi[k];
     }
     /**
      * **一次性迁移**：`contextToolMaxRounds` 的旧默认是 3 —— 那是我们自己的默认值，
@@ -756,11 +820,16 @@ export class PeizhiCang {
      * 看到 3 就当成"旧默认"，升到新的默认 12。用户显式设的其它值一律不动。
      */
     if (Number(ji.contextToolMaxRounds) === 3) ji.contextToolMaxRounds = 12;
-    return ji as unknown as YingYongPeizhi;
+    const zhi = ji as unknown as YingYongPeizhi;
+    // 锁定、损坏或不可读时不得缓存默认值；下次必须重新尝试，避免封存态污染。
+    this.huanCun = zhu.ok && waiDu.ok ? { zhi: structuredClone(zhi), zhuQianMing, waiQianMing } : null;
+    return this.huanCun ? this.huanCun.zhi : zhi;
   }
 
+  load(): YingYongPeizhi { return yanChiFuZhi(this.duQuan()); }
+
   save(s: Partial<YingYongPeizhi>): YingYongPeizhi {
-    const next = { ...this.load(), ...s };
+    const next = { ...this.duQuan(), ...s };
     const dir = path.dirname(this.file);
     fs.mkdirSync(dir, { recursive: true });
     // 按「功能 / 画面」拆成两个文件写；外观键只出现在 appearance.json（settings.json 里不再留副本）
@@ -772,7 +841,9 @@ export class PeizhiCang {
     }
     fs.writeFileSync(this.file, JSON.stringify(gong, null, 2));
     fs.writeFileSync(this.waiGuanFile, JSON.stringify(wai, null, 2));
-    return next;
+    const zhi = JSON.parse(JSON.stringify(next)) as YingYongPeizhi;
+    this.huanCun = { zhi, zhuQianMing: this.qianMing(this.file), waiQianMing: this.qianMing(this.waiGuanFile) };
+    return zhi;
   }
 
   /** 恢复出厂默认：两个配置文件都只写回默认值（密钥在 safeStorage，不动） */
@@ -788,7 +859,9 @@ export class PeizhiCang {
     }
     fs.writeFileSync(this.file, JSON.stringify(gong, null, 2));
     fs.writeFileSync(this.waiGuanFile, JSON.stringify(wai, null, 2));
-    return next as unknown as YingYongPeizhi;
+    const zhi = next as unknown as YingYongPeizhi;
+    this.huanCun = { zhi: structuredClone(zhi), zhuQianMing: this.qianMing(this.file), waiQianMing: this.qianMing(this.waiGuanFile) };
+    return zhi;
   }
 }
 

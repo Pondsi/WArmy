@@ -15,7 +15,7 @@
 export const HUI_YI_YI_TU = /(之前|上次|上回|先前|前面|刚才| earlier|第\s*\d+\s*[轮次条]|你记得|还记得|记得吗|我们说过|我告诉过你|我说过|你说过|你提到|我提到|回忆|回想|remember|recall|earlier|previously|last time)/i;
 
 /** 用户明确禁止工具时不强制（与动手任务同口径）。 */
-export const JIN_ZHI_GONG_JU = /(不要|别|禁止|无需|不用).{0,8}(调用|使用|动用)?工具|只(回复|输出|回答)|不要做别的|do not use tools|no tools/i;
+export const JIN_ZHI_GONG_JU = /(不要|别|禁止|无需|不用).{0,8}(调用|使用|动用)?工具|只(回复|输出|回答)|不要做别的|(?:do not|don't)\s+(?:use|call|invoke)\s+(?:any\s+)?tools?|no tools?/i;
 
 export function shiBieHuiYiYiTu(text: string): boolean {
   const t = String(text || '');

@@ -1,7 +1,7 @@
 /** 统一稳定巡查：只有脏源且15分钟无活动才执行。单任务、版本凭据、取消不推进水位。 */
 export const ZONG_JIE_JING_MO_MS = 15 * 60000;
 export interface ZongJieShuiWei { seq: number; offset: number }
-export interface ZongJieYuan { version: number; changedAt: number; doneVersion: number; watermark?: ZongJieShuiWei; retryAt?: number }
+export interface ZongJieYuan { version: number; changedAt: number; doneVersion: number; watermark?: ZongJieShuiWei; retryAt?: number; revision?: string }
 export interface ZongJieXunChaYiLai {
   now: () => number;
   du: () => Record<string, ZongJieYuan> | undefined;
@@ -19,18 +19,25 @@ export function chuangJianZongJieXunCha(yiLai: ZongJieXunChaYiLai) {
     for (const [id, s] of Object.entries(yiLai.du() || {})) {
       if (!s || !Number.isFinite(s.version) || !Number.isFinite(s.changedAt) || !Number.isFinite(s.doneVersion) || s.version < 0 || s.doneVersion < 0) continue;
       state[id] = { version: s.version, changedAt: s.changedAt, doneVersion: Math.min(s.doneVersion, s.version), retryAt: Number(s.retryAt) || 0,
+        ...(typeof s.revision === 'string' ? { revision: s.revision } : {}),
         ...(s.watermark && Number.isFinite(s.watermark.seq) && Number.isFinite(s.watermark.offset) && s.watermark.seq >= 0 && s.watermark.offset >= 0 ? { watermark: s.watermark } : {}) };
     }
   } catch { /* 损坏账本不冒充已总结，来源启动核实后重建 */ }
   let active: { id: string; c: AbortController } | undefined;
+  const expectedRevisions = new Map<string, string>();
   const activeHas = (id: string) => !!active && (active.id === id || active.id.split('|').includes(id));
   let stopped = false;
   let dirty = false;
   const queue = new Set(Object.keys(state));
   function bianHua(id: string): void {
     if (!id || stopped) return;
-    const old = state[id] || { version: 0, changedAt: 0, doneVersion: 0, watermark: yiLai.initialWatermark?.(id) };
-    state[id] = { ...old, ...(id.startsWith('knowledge:') ? { watermark: { seq: 0, offset: 0 } } : {}), version: old.version + 1, changedAt: yiLai.now(), retryAt: 0 };
+    const old: ZongJieYuan = state[id] || { version: 0, changedAt: 0, doneVersion: 0, watermark: yiLai.initialWatermark?.(id) };
+    const revision = yiLai.targetRevision?.(id);
+    /* fs.watch 可能把同一次写入的多个通知延迟送到；真实修订未变时不能再推进版本，
+       否则手动总结会在模型调用期间被自己的迟到通知判为 stale。 */
+    if (revision !== undefined && (old.revision === revision || (active && expectedRevisions.get(id) === revision))) return;
+    state[id] = { ...old, ...(id.startsWith('knowledge:') ? { watermark: { seq: 0, offset: 0 } } : {}), version: old.version + 1, changedAt: yiLai.now(), retryAt: 0,
+      ...(revision !== undefined ? { revision } : {}) };
     queue.add(id); dirty = true;
     if (activeHas(id)) active!.c.abort(new Error('summary-source-changed'));
   }
@@ -46,7 +53,9 @@ export function chuangJianZongJieXunCha(yiLai: ZongJieXunChaYiLai) {
       : id.startsWith('duty:') || id.startsWith('decision:') ? 'duty' : 'improve';
     const ready: Array<{ id: string; s: ZongJieYuan; version: number }> = [];
     let family = '';
-    for (const id of queue) {
+    /* 必须遍历快照：Set 活迭代中 delete+add 会把当前项移到末尾并再次访问；
+       禁用/静默/退避项始终无法 ready 时，主进程会在这里无限循环并反复解密设置。 */
+    for (const id of [...queue]) {
       if (ready.length >= 4) break;
       queue.delete(id); queue.add(id);
       const s = state[id];
@@ -66,15 +75,19 @@ export function chuangJianZongJieXunCha(yiLai: ZongJieXunChaYiLai) {
         const valid = () => !stopped && !c.signal.aborted && yiLai.enabled(id) && state[id]?.version === version
           && yiLai.now() - state[id]!.changedAt >= ZONG_JIE_JING_MO_MS && yiLai.targetRevision?.(id) === revision;
         try {
-          const r = await yiLai.run(id, { signal: c.signal, version, watermark: s.watermark, valid, fail: () => c.abort(new Error('summary-models-unavailable')), afterCommit: () => { revision = yiLai.targetRevision?.(id); } });
+          const r = await yiLai.run(id, { signal: c.signal, version, watermark: s.watermark, valid, fail: () => c.abort(new Error('summary-models-unavailable')), afterCommit: () => { revision = yiLai.targetRevision?.(id); if (revision !== undefined) expectedRevisions.set(id, revision); } });
           if (r.ok && valid()) {
             if (r.watermark) s.watermark = r.watermark;
+            const committedRevision = yiLai.targetRevision?.(id);
+            if (committedRevision !== undefined) s.revision = committedRevision;
+            expectedRevisions.delete(id);
             if (!r.more) { s.doneVersion = version; queue.delete(id); }
           } else s.retryAt = yiLai.now() + 60000;
         } catch { s.retryAt = yiLai.now() + 60000; yiLai.audit?.('summary-retry'); }
       }));
     } finally {
       active = undefined;
+      for (const { id } of ready) expectedRevisions.delete(id);
       // 提交后立即落水位：崩溃重启不重复总结同一段；写失败留待下次巡查重写。
       try { yiLai.cun(state); dirty = false; } catch { dirty = true; }
     }
@@ -88,24 +101,28 @@ export function chuangJianZongJieXunCha(yiLai: ZongJieXunChaYiLai) {
     let watermark = quanLiang ? undefined : source.watermark;
     try {
       for (;;) {
-        const result = await yiLai.run(id, { signal: c.signal, version, watermark, models, valid, fail: () => c.abort(new Error('summary-models-unavailable')), afterCommit: () => { revision = yiLai.targetRevision?.(id); } });
+        const result = await yiLai.run(id, { signal: c.signal, version, watermark, models, valid, fail: () => c.abort(new Error('summary-models-unavailable')), afterCommit: () => { revision = yiLai.targetRevision?.(id); if (revision !== undefined) expectedRevisions.set(id, revision); } });
         if (!result.ok || !valid()) return { ok: false, skipped: 'summary-stale-or-unavailable' };
         if (result.more && (!result.watermark || (watermark && result.watermark.seq === watermark.seq && result.watermark.offset === watermark.offset))) return { ok: false, skipped: 'invalid-summary-watermark' };
         watermark = result.watermark; source.watermark = watermark;
+        const committedRevision = yiLai.targetRevision?.(id);
+        if (committedRevision !== undefined) source.revision = committedRevision;
+        expectedRevisions.delete(id);
         dirty = true; yiLai.cun(state);
         if (!result.more) { source.doneVersion = version; queue.delete(id); return { ok: true }; }
         revision = yiLai.targetRevision?.(id);
       }
     } catch {
       return { ok: false, skipped: c.signal.aborted ? 'summary-cancelled' : 'summary-failed' };
-    } finally { active = undefined; if (dirty) { yiLai.cun(state); dirty = false; } }
+    } finally { active = undefined; expectedRevisions.delete(id); if (dirty) { yiLai.cun(state); dirty = false; } }
   }
   function qingLing(id?: string): void {
     const ids = id ? [id] : Object.keys(state).filter((key) => key.startsWith('session:'));
     for (const key of ids) {
       if (activeHas(key)) active!.c.abort(new Error('summary-cursor-reset'));
       const old = state[key];
-      state[key] = { version: (old?.version || 0) + 1, changedAt: yiLai.now(), doneVersion: 0, watermark: { seq: 0, offset: 0 }, retryAt: 0 };
+      state[key] = { version: (old?.version || 0) + 1, changedAt: yiLai.now(), doneVersion: 0, watermark: { seq: 0, offset: 0 }, retryAt: 0,
+        ...(yiLai.targetRevision?.(key) !== undefined ? { revision: yiLai.targetRevision?.(key) } : {}) };
       queue.add(key);
     }
     dirty = true;

@@ -1594,16 +1594,10 @@
       void buBoChenJiYinXiao();
     }, 700);
   }
-  async function chuanBoYinXiao(kind, laiYuan) {
-    /** R138：顶部扬声器权限开关 —— 禁止时提示音一律不放 */
-    try { if (window.__quanXianYunXu && !window.__quanXianYunXu('speaker')) return false; } catch { /* noop */ }
+  async function boYinXiaoJiShi(kind, laiYuan) {
     const k = kind === 'request' ? 'request' : kind === 'error' ? 'error' : 'complete';
     const jiao = { kind: k, laiYuan: String(laiYuan || '') };
     try {
-      if (state.sound && state.sound[k] === false) {
-        jiYinXiao(Object.assign(jiao, { ok: true, lu: 'off', note: '该类别被用户关掉' }));
-        return true;   // 该类别被关掉：不算失败
-      }
       let u = yinXiaoHuanCun[k];
       if (!u) {
         const r = await window.warmy.yinXiaoQu?.({ kind: k });
@@ -1709,6 +1703,34 @@
       paiYinXiaoChongShi();
       return false;
     }
+  }
+  /** R322：所有提示音统一限频排队；同音 2s 内忽略，异音至少间隔 1.7s。 */
+  const yinXiangDiaoDu = window.WarmyYinXiangDiaoDu.create();
+  window.__yinXiangDiaoDu = yinXiangDiaoDu;
+  function chuanBoYinXiao(kind, laiYuan) {
+    /** R138：顶部扬声器权限开关 —— 禁止时提示音一律不放 */
+    try { if (window.__quanXianYunXu && !window.__quanXianYunXu('speaker')) return Promise.resolve(false); } catch { /* noop */ }
+    const k = kind === 'request' ? 'request' : kind === 'error' ? 'error' : 'complete';
+    const jiao = { kind: k, laiYuan: String(laiYuan || '') };
+    if (state.sound && state.sound[k] === false) {
+      jiYinXiao(Object.assign(jiao, { ok: true, lu: 'off', note: '该类别被用户关掉' }));
+      return Promise.resolve(true);
+    }
+    return new Promise((resolve) => {
+      const r = yinXiangDiaoDu.enqueue(k, async () => {
+        let ok = false;
+        try { ok = await boYinXiaoJiShi(k, laiYuan); } catch { /* 实际播放器已记账 */ }
+        resolve(ok);
+        return ok;
+      });
+      if (r.deduped) {
+        jiYinXiao(Object.assign(jiao, { ok: true, lu: 'deduped' }));
+        resolve(true);
+      } else if (!r.queued) {
+        jiYinXiao(Object.assign(jiao, { ok: false, lu: 'queue-full' }));
+        resolve(false);
+      }
+    });
   }
   window.__chuanBoYinXiao = chuanBoYinXiao;
   /**
@@ -1870,8 +1892,7 @@
     const ming = { request: tOr('audioTest.sndRequest', '提示音'), complete: tOr('audioTest.sndComplete', '完成音'), error: tOr('audioTest.sndError', '失败音') };
     for (const k of xu) {
       if (sndXiaoXi) sndXiaoXi.textContent = tOr('audioTest.playing', '正在播放：{n}…').replace('{n}', ming[k]);
-      try { void chuanBoYinXiao(k, 'test-button'); } catch { /* noop */ }
-      await new Promise((r) => setTimeout(r, 1200));
+      try { await chuanBoYinXiao(k, 'test-button'); } catch { /* noop */ }
     }
     if (sndXiaoXi) sndXiaoXi.textContent = tOr('audioTest.sndDone', '三个提示音都放完了；若没听到，请检查系统音量/输出设备');
     if (sndBtn) sndBtn.disabled = false;
@@ -3326,7 +3347,8 @@ async function langDuWenBen(text, btnEl) {
     });
     $('logoMing').textContent = displayName();
     $('logoFu').textContent = t('brand.fu');
-    // Owner rule: top-left biaoTiLan line = logo + tagline ONLY (no chanPin ming qiYong that line).
+    // Owner rule: top-left biaoTiLan line = localized product name + tagline ONLY.
+    if ($('biaoTiLanMing')) $('biaoTiLanMing').textContent = displayName();
     if ($('biaoTiLanPinPai')) $('biaoTiLanPinPai').textContent = t('brand.tagline') || t('about.tagline');
     if (typeof updateListWatermark === 'function') updateListWatermark();
         applyAvatar();
@@ -3657,14 +3679,15 @@ async function langDuWenBen(text, btnEl) {
 
   function singleChatItems() {
     const chats = state.chats.filter((c) => c.kind === 'single').filter((c) => !shiNiTaiBenTi(c));
+    const instById = new Map((state.instances || []).map((x) => [String(x && x.id || ''), x]));
     if (chats.length) {
       return zhiDingYouXian(chats.map((c) => {
-        const inst = (state.instances || []).find((x) => x && x.id === c.id);
+        const inst = instById.get(String(c.id || ''));
         const ming = (inst && mingOf(inst)) || mingOf(c) || c.id;
         return { ...c, ming, name: ming };
       }));
     }
-    return state.instances.filter((i) => !shiNiTaiBenTi(i)).map((i) => ({ id: i.id, ming: xianShiMing(i), name: xianShiMing(i), kind: 'single', lastTs: 0 }));
+    return state.instances.filter((i) => !shiNiTaiBenTi(i)).map((i) => ({ id: i.id, ming: xianShiMing(i), name: xianShiMing(i), kind: 'single', lastPreview: i.lastPreview || t('list.noReply'), lastTs: i.lastTs || 0 }));
   }
 
   /** 某个列表页的候选会话列表（用于自动打开第一个） */
@@ -4141,6 +4164,12 @@ async function langDuWenBen(text, btnEl) {
       .filter((sid) => String(duijie[sid].from || '') !== '' && String(duijie[sid].from || '') !== benJiSheBeiId);
     const zheMap = fenZuZheOf(nav); /* R229：本视图自己的折叠表 */
     const zheKai = (zid) => zheMap[zid] !== true;
+    const itemsByGroup = new Map();
+    for (const it of items) {
+      const key = gui(it.id);
+      const bucket = itemsByGroup.get(key) || [];
+      bucket.push(it); itemsByGroup.set(key, bucket);
+    }
     const zuoTuoZhongJi = { kai: false };
     zu.forEach((z, zi) => {
       if (!z) return;
@@ -4264,7 +4293,7 @@ async function langDuWenBen(text, btnEl) {
         }
       } else {
         /* 默认/自定义分组：本机会话 */
-        const ziJi = items.filter((c) => gui(c.id) === z.id);
+        const ziJi = itemsByGroup.get(z.id) || [];
         if (!ziJi.length && !(z.id === 'moren' && !items.length)) {
           nei.innerHTML = '<div class="lieBiaoFenZuKong jingYin">—</div>';
         } else {
@@ -4312,6 +4341,28 @@ async function langDuWenBen(text, btnEl) {
     renderListInner();
     try { gengXinDiYiLieYuanDian(); } catch { /* 圆点失败不影响列表 */ }
     try { refreshPanelVisibility(); } catch { /* 分区失败不影响列表 */ }
+  }
+
+  /** 消息洪峰：单行徽标即时更新，整列重排每 250ms 最多一次，避免每条回复都重建全部 DOM。 */
+  let lieBiaoHongFengTimer = null;
+  function gengXinLieBiaoHongFeng(sid0) {
+    const sid = String(sid0 || '');
+    if (sid) {
+      try {
+        const row = document.querySelector('#lieBiaoTi .lieBiaoTiaoMu[data-sid="' + CSS.escape(sid) + '"]');
+        if (row) {
+          attachChatMarks(row, sid);
+          // 未读只会让当前导航圆点保持/变为点亮：O(1) 立即亮，完整收敛仍由 250ms 整列刷新负责。
+          const btn = document.querySelector('#ceLan .ceLanTiaoMu[data-nav="' + state.nav + '"]');
+          if (btn && Number(state.unread[sid] || 0) > 0) btn.classList.add('youXinHao');
+        }
+      } catch { /* 单行更新失败时由整列重排兜底 */ }
+    }
+    if (lieBiaoHongFengTimer) return;
+    lieBiaoHongFengTimer = setTimeout(() => {
+      lieBiaoHongFengTimer = null;
+      try { renderList(); } catch { /* 列表失败不影响消息本身 */ }
+    }, 250);
   }
 
   /**
@@ -4386,6 +4437,7 @@ async function langDuWenBen(text, btnEl) {
 
     if (state.nav === 'singleAi') {
       /* R218：拟态本体（mimic-pet）不在「我的牛马」列表显示 —— 拟态设置页就是它的本体 */
+      const instById = new Map((state.instances || []).map((x) => [String(x && x.id || ''), x]));
       const feiZhuoChong = (c) => String(c.id || '') !== 'mimic-pet';
       const items = sortList(state.chats
         .filter((c) => c.kind === 'single')
@@ -4393,7 +4445,7 @@ async function langDuWenBen(text, btnEl) {
         .filter((c) => !q || c.name.toLowerCase().includes(q)));
       const source = items.length
         ? items
-        : state.instances.map((i) => ({ id: i.id, ming: xianShiMing(i), name: xianShiMing(i), kind: 'single', lastPreview: t('list.noReply') })).filter(feiZhuoChong);
+        : state.instances.map((i) => ({ id: i.id, ming: xianShiMing(i), name: xianShiMing(i), kind: 'single', lastPreview: i.lastPreview || t('list.noReply'), lastTs: i.lastTs || 0 })).filter(feiZhuoChong);
       if (!source.length) {
         // 一个实例都没有 → 直接给「创建牛马」按钮
         heZi.innerHTML = `<div class="lieBiaoKong">${escapeHtml(t('list.empty'))}</div>`; // R183 项1：去掉「指给我看」按钮
@@ -4401,7 +4453,7 @@ async function langDuWenBen(text, btnEl) {
       }
       /* R218：按分组渲染（对接设备 + 默认分组） */
       xuanRanFenZu('singleAi', source, (c) => {
-        const inst = state.instances.find((x) => x.id === c.id);
+        const inst = instById.get(String(c.id || ''));
         const ming = (inst && mingOf(inst)) || mingOf(c) || c.id;
         const hangYuanSu = hang(
           ming,
@@ -4817,14 +4869,39 @@ async function langDuWenBen(text, btnEl) {
         }
         return false;
       };
-      const localOnly = local.filter((m) => !yongDiao.has(m) && !mainSigs.has(sig(m))
-        && !fromMainHe.some((x) => xiangJin(x, m)));
+      /** 近似判重只跨同角色的 2 秒窗口：时间桶避免每条消息扫描全部历史。 */
+      const nearIndex = (rows) => {
+        const buckets = new Map();
+        const key = (role, bucket) => role + '\u0000' + bucket;
+        const add = (m) => {
+          const k = key(m.role, Math.floor(Number(m.ts || 0) / 2000));
+          const arr = buckets.get(k);
+          if (arr) arr.push(m); else buckets.set(k, [m]);
+        };
+        rows.forEach(add);
+        return {
+          add,
+          find: (m) => {
+            const b = Math.floor(Number(m.ts || 0) / 2000);
+            for (const d of [-1, 0, 1]) {
+              const arr = buckets.get(key(m.role, b + d));
+              if (!arr) continue;
+              const hit = arr.find((x) => xiangJin(x, m));
+              if (hit) return hit;
+            }
+            return null;
+          },
+        };
+      };
+      const mainNear = nearIndex(fromMainHe);
+      const localNear = nearIndex(local);
+      const localOnly = local.filter((m) => !yongDiao.has(m) && !mainSigs.has(sig(m)) && !mainNear.find(m));
       /** 同一条消息：主进程没给的字段（图标行/降级括号）**从本地补回**，不许被同步抹掉 */
       const localBySig = new Map(local.map((m) => [sig(m), m]));
       window.__msgs = window.__msgs || {};
       const heBing = [
         ...fromMainHe.map((m) => {
-          const l = localBySig.get(sig(m)) || local.find((x) => xiangJin(x, m));
+          const l = localBySig.get(sig(m)) || localNear.find(m);
           if (!l) return m;
           return {
             ...m,
@@ -4843,9 +4920,10 @@ async function langDuWenBen(text, btnEl) {
       ];
       /** 最后再收一次重复：保留信息更全的那条，不让同一句回复出现两遍 */
       const quChong = [];
+      const quChongNear = nearIndex([]);
       for (const m of heBing) {
-        const ji = quChong.find((x) => xiangJin(x, m));
-        if (!ji) { quChong.push(m); continue; }
+        const ji = quChongNear.find(m);
+        if (!ji) { quChong.push(m); quChongNear.add(m); continue; }
         if (!(ji.zhongJian && ji.zhongJian.length) && m.zhongJian && m.zhongJian.length) ji.zhongJian = m.zhongJian;
         if (!(ji.reasoningDuan && ji.reasoningDuan.length) && m.reasoningDuan && m.reasoningDuan.length) ji.reasoningDuan = m.reasoningDuan;
         if (!ji.reasoning && m.reasoning) ji.reasoning = m.reasoning;
@@ -8943,14 +9021,14 @@ async function langDuWenBen(text, btnEl) {
        */
       if (!(opts && (opts.system || opts.stopped)) && text && youShiZhiWenBen(text)) {
         try {
+          const preview = String(text).slice(0, 30);
           const c = state.chats.find((x) => x.id === chatId);
-          if (c) {
-            c.lastPreview = String(text).slice(0, 30);
-            const g0 = state.groups && state.groups.find((x) => x.id === chatId);
-            if (g0) g0.lastPreview = c.lastPreview;
-            const i0 = state.instances && state.instances.find((x) => x.id === chatId);
-            if (i0) i0.lastPreview = c.lastPreview;
-          }
+          if (c) c.lastPreview = preview;
+          // 单聊允许只有实例/项目而尚无聊天镜像；预览不能在下一次整列重绘时被清掉。
+          const g0 = state.groups && state.groups.find((x) => x.id === chatId);
+          if (g0) g0.lastPreview = preview;
+          const i0 = state.instances && state.instances.find((x) => x.id === chatId);
+          if (i0) i0.lastPreview = preview;
         } catch { /* noop */ }
       }
       // 正式回复/停止现场落地 = 这一轮收尾：之前暂缓的中断按钮现在才亮（不许半路弹）
@@ -8973,7 +9051,7 @@ async function langDuWenBen(text, btnEl) {
         // 单会话上限 999（防长跑把数字撑得没法看；到顶就停）
         const xianZai = Number(state.unread[chatId] || 0);
         state.unread[chatId] = Math.min(999, xianZai + 1);
-        try { renderList(); } catch { /* noop */ }
+        try { gengXinLieBiaoHongFeng(chatId); } catch { /* noop */ }
       }
     } else {
       /* R300：流式气泡可能先以纯文本落地；正式结果到达时把稳定 ID/互动层补回同一条消息。 */
@@ -9909,7 +9987,7 @@ async function langDuWenBen(text, btnEl) {
     var piZhunWeiDu = items.some(function (m) { return m.kind === 'governance-approval' && !m.read; });
     var xianShiJiLu = items.filter(function (m) { return !(youPiZhun && m.kind === 'governance-approval'); });
     var jhBlock = youPiZhun ? '<div data-bz-jinhua-card="1" class="bz-xiaoXi' + (piZhunWeiDu ? ' weiDu' : '') + '" style="border:1px solid var(--accent)"><div class="bz-xiaoXiTou"><span class="bz-leiBie">' + escapeHtml(tOr('help.kindSystem', '系统')) + '</span><span class="bz-xiaoXiBiao">' + escapeHtml(tOr('chat.jinHuaShenPiTitle', '自我改进申请（需你批准）')) + '</span></div>'
-      + pending.map(function (p) { var t = p.tiAn || {}; return '<div class="bz-jiLu" style="margin:6px 0"><div><b>' + escapeHtml(t.xiangMuId || '') + '</b> · ' + escapeHtml(t.leiXing || '') + '</div><div class="jingYin">' + escapeHtml(t.neiRong || '') + '</div><div class="jingYin">' + escapeHtml(tOr('chat.jinHuaRuanMen', '触及软门禁') + ': ' + (p.ruan || []).join(' / ')) + '</div><div style="display:flex;gap:6px;margin-top:4px"><button class="anNiuZhuYao" data-bz-jinhua-id="' + escapeHtml(p.id) + '" data-bz-jinhua-yes="1">' + escapeHtml(tOr('chat.jinHuaAgree', '同意')) + '</button><button class="anNiuXiao" data-bz-jinhua-id="' + escapeHtml(p.id) + '" data-bz-jinhua-yes="0">' + escapeHtml(tOr('chat.jinHuaDecline', '拒绝')) + '</button></div></div>'; }).join('') + '</div>' : '';
+      + pending.map(function (p) { const tiAn = p.tiAn || {}; return '<div class="bz-jiLu" style="margin:6px 0"><div><b>' + escapeHtml(tiAn.xiangMuId || '') + '</b> · ' + escapeHtml(tiAn.leiXing || '') + '</div><div class="jingYin">' + escapeHtml(tiAn.neiRong || '') + '</div><div class="jingYin">' + escapeHtml(tOr('chat.jinHuaRuanMen', '触及软门禁') + ': ' + (p.ruan || []).join(' / ')) + '</div><div style="display:flex;gap:6px;margin-top:4px"><button class="anNiuZhuYao" data-bz-jinhua-id="' + escapeHtml(p.id) + '" data-bz-jinhua-yes="1">' + escapeHtml(tOr('chat.jinHuaAgree', '同意')) + '</button><button class="anNiuXiao" data-bz-jinhua-id="' + escapeHtml(p.id) + '" data-bz-jinhua-yes="0">' + escapeHtml(tOr('chat.jinHuaDecline', '拒绝')) + '</button></div></div>'; }).join('') + '</div>' : '';
     const r307Items = (await window.warmy.resumeCardList?.({ system: true }).catch(() => null))?.items || [];
     x.innerHTML = head + spBlock + jhBlock + (!xianShiJiLu.length && !youPiZhun && !r307Items.length ? '<div class="bz-kong">' + escapeHtml(tOr('help.sysEmpty', '（暂无系统消息）')) + '</div>' : '') + xianShiJiLu.map(function (m) {
       /* R286：未知模型标签询问⇒勾选种类＋确定＋授权联网 */
@@ -14244,20 +14322,16 @@ async function deliver(chatId, text, u, fuJian) {
             })();
           }
           const c = state.chats.find((x) => x.id === chatId);
+          const preview = (huiFu || text).slice(0, 30);
           if (c) {
-            c.lastPreview = (huiFu || text).slice(0, 30);
-            /**
-             * **取消勾选「提醒」的会话：新回复不上移到顶部**（产品要求）。
-             * 角标照给（在 `tuisongXiaoxi` 里计），只是不动它在列表里的位置。
-             * 三个来源（chats / groups / instances）一起改，避免排在哪一列都不动。
-             */
-            const tiXingKai = c.notify !== false;
-            if (tiXingKai) c.lastTs = Date.now();
-            const g0 = state.groups && state.groups.find((x) => x.id === chatId);
-            if (g0) { g0.lastPreview = c.lastPreview; if (g0.notify !== false) g0.lastTs = Date.now(); }
-            const i0 = state.instances && state.instances.find((x) => x.id === chatId);
-            if (i0) { i0.lastPreview = c.lastPreview; if (i0.notify !== false) i0.lastTs = Date.now(); }
+            c.lastPreview = preview;
+            if (c.notify !== false) c.lastTs = Date.now();
           }
+          /** chats / groups / instances 任一来源先存在都同步；没有聊天镜像也保留最新预览。 */
+          const g0 = state.groups && state.groups.find((x) => x.id === chatId);
+          if (g0) { g0.lastPreview = preview; if (g0.notify !== false) g0.lastTs = Date.now(); }
+          const i0 = state.instances && state.instances.find((x) => x.id === chatId);
+          if (i0) { i0.lastPreview = preview; if (i0.notify !== false) i0.lastTs = Date.now(); }
         } else {
           /**
            * 失败：如实告诉用户**出了什么问题**（带上下文，不甩裸解析器报错）。
@@ -22365,7 +22439,7 @@ async function renderDashboard(host) {
         const ka = $('beiJingTuKa');
         if (!ka) return;
         const lie = $('bjtTuLie'), tou = $('bjtTouMing'), mo = $('bjtMoShi'), chi = $('bjtChiCun');
-        let cfg = { src: '', opacity: 100, mode: 'cover', tileSize: 160 };
+        let cfg = { src: '', opacity: 50, mode: 'cover', tileSize: 160 };
         const huaLie = (d) => {
           if (!lie) return;
           const xiang = (id, thumb, ming, xuan) => '<button type="button" class="bjtTu' + (xuan ? ' xuan' : '') + '" data-bjt="' + escapeHtml(id) + '" title="' + escapeHtml(ming) + '">' + (thumb ? '<img src="' + thumb + '" alt=""/>' : '<span class="bjtWu">' + escapeHtml(tOr('settings.bgNone', '无')) + '</span>') + '</button>';
@@ -23787,39 +23861,6 @@ async function renderDashboard(host) {
       }
       try { bindProvXiaLa(); } catch { /* noop */ }
       syncTianJiaProvBtn();
-      const __unusedOldAdd = async () => {
-        if (state.providers.length >= PROVIDER_MAX) {
-          uiAlert(fmtKey('settings.providerMax', { n: String(PROVIDER_MAX) }));
-          return;
-        }
-        const sel = $('provPreset');
-        const presetsNow = (typeof GONGYING_YUSHE_JIAN === 'function' ? GONGYING_YUSHE_JIAN() : GONGYING_YUSHE);
-        const picked = sel ? presetsNow.find((p) => p.id === sel.value) : null;
-        // 占位项（"选择要添加的供应商"）不是选择：先让用户选一家，别默默给他加个不明的
-        if (!picked) { uiAlert(t('settings.providerPickFirst')); return; }
-        const preset = picked;
-        const isOther = preset.id === '__other__';
-        const baseLabel = isOther ? '' : preset.biaoQian;
-        /**
-         * 名称唯一：预设名重复时自动加序号后缀（用户可以再改）。
-         * 产品要求：例如已经有一个 DeepSeek，再添加一个就叫 DeepSeek_2。
-         */
-        state.providers.push({
-          id: (isOther ? 'custom-' : preset.id + '-') + Date.now(),
-          biaoQian: uniqueProviderLabel(baseLabel),
-          protocol: preset.protocol,
-          baseURL: isOther ? '' : preset.baseURL,
-          defaultModel: '',
-          apiKey: '',
-          hasKey: false,
-          models: [],
-          staleModels: {},
-        });
-        await saveProviders();
-        // 添加成功后把下拉复位到占位项（产品要求：下次进来默认还是"选择要添加的供应商"）
-        if (sel) sel.value = '';
-        renderPage();
-      };
     }
   }
   /* ══════════════════════════════════════════════════════════════════════
@@ -29887,7 +29928,7 @@ async function renderDashboard(host) {
         // 局部变量命名避开 t（t 是 i18n 函数；门禁断言也据此抓误遮蔽）
         const tg = e && e.target;
         if (!tg || !(tg instanceof Element)) return;
-        if (tg.closest('#biaoTiLanZhongJian, #biaoTiLanDongZuoJi, #biaoTiLanlogo, .anNiuwinMin, .anNiuwinMax, .anNiuwinGuanBi')) return;
+        if (tg.closest('#biaoTiLanZhongJian, #biaoTiLanDongZuoJi, #biaoTiLanMing, .anNiuwinMin, .anNiuwinMax, .anNiuwinGuanBi')) return;
         try { window.warmy.winMaximize?.(); } catch { /* noop */ }
       });
     }
@@ -31395,10 +31436,10 @@ async function renderDashboard(host) {
     document.addEventListener('keydown', (e) => {
       if (!(e.ctrlKey || e.metaKey)) return;
       if (!(e.key === ' ' || e.code === 'Space' || e.keyCode === 32)) return;
-      const t = e.target;
-      if (!t || (t.id !== 'shuRu' && t.id !== 'shuRuB')) return;
+      const target = e.target;
+      if (!target || (target.id !== 'shuRu' && target.id !== 'shuRuB')) return;
       e.preventDefault(); e.stopPropagation();
-      try { window.warmyMdFormat?.toggle(t); } catch { /* noop */ }
+      try { window.warmyMdFormat?.toggle(target); } catch { /* noop */ }
     }, true);
   } catch { /* noop */ }
   /* R316：焦点限定全球热键（主进程抢注 Ctrl+Space）⇒按当前聊天输入框弹 Markdown 候选。 */

@@ -14,6 +14,9 @@
  */
 import { BrowserWindow, powerSaveBlocker, screen } from 'electron';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 export interface SanJianTaoCanShu {
   /** 对方设备显示名 */

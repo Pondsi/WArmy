@@ -4,7 +4,7 @@ import { guJiTokenXiaoZhun } from '../token-jiliang.js';
 import { duiHuaDanYuan } from '../context-renderer.js';
 
 export type ShuiMianXian = number | 'unlimited';
-export interface XiangGuanCeLue { threshold: ShuiMianXian; contextK: number | null; summaryTokens: number | null; policy: string }
+export interface XiangGuanCeLue { threshold: ShuiMianXian; contextK: number | null; summaryTokens: number | null; confidence: number; policy: string }
 export interface XiangGuanPeiZhi extends XiangGuanCeLue {
   version: number;
   summary?: { text: string; seq: number; fromSeq?: number };
@@ -22,17 +22,20 @@ export const MO_REN_POLICY = '点名你、问你负责的事或延续你的任�
 export function heFaXian(v: unknown): v is ShuiMianXian { return v === 'unlimited' || (typeof v === 'number' && Number.isSafeInteger(v) && v >= 0); }
 export function yaoPiZhun(v: ShuiMianXian): boolean { return v === 0 || v === 'unlimited' || v > 25; }
 export function gaiShuiMian(v: ShuiMianXian, n: number): boolean { return typeof v === 'number' && n >= v; }
-export function duPanDuan(text: string): boolean | undefined {
+export function duPanDuan(text: string, confidence = 0.7): boolean | undefined {
+  const min = Number(confidence);
+  if (!Number.isFinite(min) || min < 0.5 || min > 0.95) return undefined;
   try {
     const r = JSON.parse(text.trim().replace(/^```(?:json)?\s*\n([\s\S]+?)\n```$/i, '$1'));
-    if (r && !Array.isArray(r) && Object.keys(r).length === 2 && typeof r.relevant === 'boolean' && typeof r.confidence === 'number' && r.confidence >= 0.7 && r.confidence <= 1) return r.relevant;
+    if (r && !Array.isArray(r) && Object.keys(r).length === 2 && typeof r.relevant === 'boolean' && typeof r.confidence === 'number' && r.confidence >= min && r.confidence <= 1) return r.relevant;
   } catch { /* 不明结果不算无关 */ }
   return undefined;
 }
 export function duCeLue(v: unknown): XiangGuanCeLue | null {
   const o = v as Partial<XiangGuanCeLue> | null;
-  if (!o || !heFaXian(o.threshold) || (o.contextK !== null && !(Number.isSafeInteger(o.contextK) && Number(o.contextK) >= 1)) || (o.summaryTokens !== null && !(Number.isSafeInteger(o.summaryTokens) && Number(o.summaryTokens) >= 0)) || typeof o.policy !== 'string' || !o.policy.trim() || o.policy.length > 2000) return null;
-  return { threshold: o.threshold, contextK: o.contextK!, summaryTokens: o.summaryTokens!, policy: o.policy.trim() };
+  const confidence = o?.confidence == null ? 0.7 : Number(o.confidence);
+  if (!o || !heFaXian(o.threshold) || (o.contextK !== null && !(Number.isSafeInteger(o.contextK) && Number(o.contextK) >= 1)) || (o.summaryTokens !== null && !(Number.isSafeInteger(o.summaryTokens) && Number(o.summaryTokens) >= 0)) || !Number.isFinite(confidence) || confidence < 0.5 || confidence > 0.95 || typeof o.policy !== 'string' || !o.policy.trim() || o.policy.length > 2000) return null;
+  return { threshold: o.threshold, contextK: o.contextK!, summaryTokens: o.summaryTokens!, confidence, policy: o.policy.trim() };
 }
 export type DutyScore = { classMiss: number; falseReply: number; sleepMiss: number; tokens: number; checks: number };
 export function dutyNotWorse(base: DutyScore, next: DutyScore): boolean {
@@ -81,7 +84,7 @@ export function zhuangPanDuan(
   const summaryUsed = messages.length > window.rows.length + 2 ? xiaoXiToken(messages[1]!) : 0;
   return tokens <= budget ? { messages, tokens, kept: window.kept, capacity: tail(room - summaryUsed, null).kept } : null;
 }
-const xin = (): XiangGuanPeiZhi => ({ threshold: 10, contextK: null, summaryTokens: null, policy: MO_REN_POLICY, version: 1, metrics: { pan: 0, wuGuan: 0, shuiMian: 0, tokens: 0 } });
+const xin = (): XiangGuanPeiZhi => ({ threshold: 10, contextK: null, summaryTokens: null, confidence: 0.7, policy: MO_REN_POLICY, version: 1, metrics: { pan: 0, wuGuan: 0, shuiMian: 0, tokens: 0 } });
 export function chuangJianXiangGuanCang(gen: string, riZhi?: (op: string, d?: Record<string, unknown>) => void) {
   const lu = (gid: string) => path.join(gen, 'duty-relevance', gid.replace(/[^A-Za-z0-9._-]/g, '_').slice(0, 100) + '.json');
   function duRaw(gid: string): XiangGuanPeiZhi {

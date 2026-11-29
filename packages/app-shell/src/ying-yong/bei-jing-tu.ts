@@ -10,7 +10,7 @@ export type BeiJingTuMoShi = 'cover' | 'tile' | 'stretch' | 'contain';
 export interface BeiJingTuPeiZhi { src: string; opacity: number; mode: BeiJingTuMoShi; tileSize: number }
 export interface BeiJingTuJiLu { name: string; ming: string; ts: number }
 
-export const BJT_MO_REN: BeiJingTuPeiZhi = { src: '', opacity: 100, mode: 'cover', tileSize: 160 };
+export const BJT_MO_REN: BeiJingTuPeiZhi = { src: '', opacity: 50, mode: 'cover', tileSize: 160 };
 const MO_SHI: BeiJingTuMoShi[] = ['cover', 'tile', 'stretch', 'contain'];
 const ZUI_DA_BEN_DI = 5;
 const ZUI_DA_ZI_JIE = 12 * 1024 * 1024;
@@ -37,7 +37,7 @@ export function chuangJianBeiJingTu(yiLai: BeiJingTuYiLai) {
     const p = s?.beiJingTu || {};
     return {
       src: String(p.src || ''),
-      opacity: clampN(p.opacity ?? 100, 0, 100, 100),
+      opacity: clampN(p.opacity ?? 50, 0, 100, 50),
       mode: MO_SHI.includes(p.mode as BeiJingTuMoShi) ? (p.mode as BeiJingTuMoShi) : 'cover',
       tileSize: clampN(p.tileSize ?? 160, 40, 480, 160),
     };
@@ -67,25 +67,14 @@ export function chuangJianBeiJingTu(yiLai: BeiJingTuYiLai) {
     } catch { return ''; }
   }
 
-  function cssFor(url: string, cfg: BeiJingTuPeiZhi, kind: 'main' | 'nm' | 'other'): string {
+  function cssFor(url: string, cfg: BeiJingTuPeiZhi, _kind: 'main' | 'nm' | 'other'): string {
     const size = cfg.mode === 'cover' ? 'background-size:cover;background-repeat:no-repeat;'
       : cfg.mode === 'contain' ? 'background-size:contain;background-repeat:no-repeat;'
       : cfg.mode === 'stretch' ? 'background-size:100% 100%;background-repeat:no-repeat;'
       : `background-size:${cfg.tileSize}px auto;background-repeat:repeat;`;
-    let css = `body::before{content:'';position:fixed;inset:0;z-index:-1;pointer-events:none;background-image:url("${url}");background-position:center center;opacity:${(cfg.opacity / 100).toFixed(2)};${size}}`;
-    if (kind === 'main') {
-      /* 三栏半透明让背景透出来；卡片/气泡保持原底色保证可读性 */
-      css += '#ceLan{background:color-mix(in srgb,var(--rail-bg) 88%,transparent)!important}'
-        + '#lieBiaoLan{background:color-mix(in srgb,var(--list-bg) 88%,transparent)!important}'
-        + '#liaoTianLan{background:color-mix(in srgb,var(--bg) 84%,transparent)!important}'
-        + '#biaoTiLan{background:color-mix(in srgb,var(--bg) 90%,transparent)!important}'
-        + '#pageBuJu{background:transparent!important}';
-    } else if (kind === 'nm') {
-      css += 'body{background:transparent!important}#biaoTiLan{background:color-mix(in srgb,var(--bg) 90%,transparent)!important}';
-    } else {
-      css += 'body{background:transparent!important}';
-    }
-    return css;
+    /* 覆盖整个窗口而非从面板背后透边：统一悬浮于所有界面与品牌水印之上，
+       不接管鼠标；透明度只作用于图片层，设置/聊天/消息菜单等均保持一致。 */
+    return `body::before{content:'';position:fixed;inset:0;z-index:2147483647;pointer-events:none;background-image:url("${url}");background-position:center center;opacity:${(cfg.opacity / 100).toFixed(2)};${size}}`;
   }
 
   const chaCao = new Map<BrowserWindow, string>();

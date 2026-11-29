@@ -197,3 +197,39 @@ export function jueCeMoXing(shuRu: MoXingJueCeShuRu = {}): MoXingJueCeJieGuo {
   }
   return { model: fallback, why: 'fallback', chainIndex: -1 };
 }
+
+/** 调用链路由字段：`reHuanDiaoYongLian` 判「链是否更换」只看这四个 */
+const DIAO_YONG_LIAN_ZI_DUAN = ['chain', 'chainDisabled', 'defaultModel', 'smartMode'] as const;
+
+/**
+ * 渲染层整份回写实例定义时，**缺场的调用链字段沿用主进程现值**（R322 真机事故）。
+ *
+ * 事故：测试钩子经 IPC 给牛马设了调用链，渲染层内存里的实例定义没有这些字段；
+ * 它下一次例行保存把「链为空」整份写回 ⇒ ① 主进程里设好的链被清空；
+ * ② `reHuanDiaoYongLian` 判成「链已更换」，把在途请求整个掐断
+ * （审计 `chat.chain-hotswap-abort from=stub-model to=""`）。
+ *
+ * 规则：字段**缺席**才沿用；显式传了（哪怕是 `[]` / `''`）一律以传来的为准 ——
+ * 用户在界面清空调用链仍照常生效。按 id 对齐；现值里没有的（新实例）原样保留。
+ * 不抛错：非对象条目原样透传。
+ */
+export function baoLiuDiaoYongLianZiDuan(incoming: unknown[], current: unknown[]): unknown[] {
+  const now = new Map<string, Record<string, unknown>>();
+  for (const c of current || []) {
+    if (!c || typeof c !== 'object') continue;
+    const id = String((c as { id?: unknown }).id ?? '');
+    if (id) now.set(id, c as Record<string, unknown>);
+  }
+  return (incoming || []).map((x) => {
+    if (!x || typeof x !== 'object') return x;
+    const o = x as Record<string, unknown>;
+    const old = now.get(String(o.id ?? ''));
+    if (!old) return x;
+    const out: Record<string, unknown> = { ...o };
+    let gai = false;
+    for (const k of DIAO_YONG_LIAN_ZI_DUAN) {
+      if (!(k in o) && k in old) { out[k] = old[k]; gai = true; }
+    }
+    return gai ? out : x;
+  });
+}

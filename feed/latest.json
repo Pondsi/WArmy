@@ -1,13 +1,13 @@
 {
-  "version": "0.4.68",
-  "notes": "WArmy 0.4.68 — summaries now batch/dedupe/order related tasks with bounded prior-conclusion carry-over and per-item fallback; project/group/contact right-click adds Docking; reply-boost & evolution scroll fixed (unread-top vs bottom, down-arrow restored); Stop button greys when idle and stops all session work; evolution duplicate intermediate replies fixed with full hover model/time/votes; duty waiting uses one bouncing WArmy logo; project horse-head message-missing fixed; duty replies use own avatar/name/model and duty answers text itself (subagents only for tool work, with user identity preserved); all three-dot menu options are per-session; README checked.",
-  "url": "https://github.com/Pondsi/WArmy/releases/download/v0.4.68/WArmy-Setup-0.4.68.exe",
-  "downloadUrl": "https://github.com/Pondsi/WArmy/releases/download/v0.4.68/WArmy-Setup-0.4.68.exe",
-  "blockmapUrl": "https://github.com/Pondsi/WArmy/releases/download/v0.4.68/WArmy-Setup-0.4.68.exe.warmyblocks",
-  "sha256": "d9c93aee6e14ce3ea972549a864b87bab424e05a963c9a9b7dc0eb94edbe1331",
-  "size": 353997322,
+  "version": "0.4.69",
+  "notes": "WArmy 0.4.69 — reliability and responsiveness follow-up after 0.4.68: summary scan no longer spins on a live Set when tasks are not ready; settings reads use invalidation-aware caching; large lists and message bursts use Map lookups, bucketing, single-row updates and throttled full reorders; provider endpoints share bounded FIFO concurrency (Ollama 1, other endpoints 8); notification sounds use one queue with 2s same-sound dedupe, 1.7s different-sound spacing and a bounded backlog; duty relevance listening resets after relevant replies and falls back without fake responses; rendered instance definitions preserve omitted chain fields so routine saves cannot clear a chain or abort in-flight work, while real chain changes still switch by generation. README and Chinese manual corrected for current reply-boost, horse-head, Diwen 6.16.4 and multi-device boundaries.\r\n\r\n## Honest boundaries\r\n\r\n- Performance improvements reduce avoidable work and bound concurrency; they do not guarantee unlimited scale or eliminate model/network latency.\r\n- Sound scheduling bounds actual start times and queue memory; it does not block the audio device or guarantee playback success.\r\n- Duty relevance remains heuristic. Low-confidence or unavailable classifiers fall back silently rather than inventing a relevant reply.\r\n- Account-level multi-device record sync is not yet claimed. Project networking and remote-operation permissions remain optional and separately configured.\r\n\r\n## Install\r\n\r\nDownload WArmy-Setup-0.4.69.exe from this release and run it. Existing WArmyData carries over. The installer is unsigned; Windows SmartScreen may ask for confirmation. The installer SHA-256 is listed in the Checksum section below.",
+  "url": "https://github.com/Pondsi/WArmy/releases/download/v0.4.69/WArmy-Setup-0.4.69.exe",
+  "downloadUrl": "https://github.com/Pondsi/WArmy/releases/download/v0.4.69/WArmy-Setup-0.4.69.exe",
+  "blockmapUrl": "https://github.com/Pondsi/WArmy/releases/download/v0.4.69/WArmy-Setup-0.4.69.exe.warmyblocks",
+  "sha256": "3b3a51c21a3b94d90386b5d78e1afa05d7f96074302845a2c031d6e9fef59e64",
+  "size": 354006329,
   "mandatory": false,
-  "publishedAt": "2026-11-28T12:36:53.719Z",
+  "publishedAt": "2026-11-29T15:12:50.918Z",
   "repo": "https://github.com/Pondsi/WArmy",
-  "releasePage": "https://github.com/Pondsi/WArmy/releases/tag/v0.4.68"
+  "releasePage": "https://github.com/Pondsi/WArmy/releases/tag/v0.4.69"
 }
