@@ -74,8 +74,13 @@ export interface ZhixingqiRenwu extends GongzuozheRenwuShuru {
   signal?: AbortSignal;
 }
 
-/** 契约结果 + "结论是否被截过"（回复里据此决定要不要写存档说明） */
-export type zhixingqiJieguo = GongzuozheJieguo & { chaoChang: boolean };
+/** 契约结果 + "结论是否被截过"（回复里据此决定要不要写存档说明）
+ *  R326⑮：随带思考链/中间过程（群聊/项目与我的牛马同口径渲染）。 */
+export type zhixingqiJieguo = GongzuozheJieguo & {
+  chaoChang: boolean;
+  reasoningDuan?: Array<{ ts: number; text: string; moXing?: string }>;
+  zhongJian?: Array<{ ts: number; text: string; moXing?: string }>;
+};
 
 export interface ZhixingqiGongyingshangPeizhi {
   presetId: string;
@@ -227,6 +232,8 @@ export async function yunxingDuanCunhuoZhixingqi(
     }
     if (renwu.heiBan && (ming === 'heiban_write' || ming === 'heiban_read')) return String(await renwu.heiBan.zhiXing(call));
     const jieGuo = String(await renwu.runTool!(call, ctx));
+    /* R326⑮：工具使用过程随结果带回，群/项目渲染与单聊同口径。 */
+    zhongJianDuan.push({ ts: Date.now(), text: '[' + ming + '] ' + jieGuo.replace(/\s+/g, ' ').slice(0, 160), moXing: cfg.model });
     if (ming === 'write_file' || ming === 'edit_file') {
       try {
         const can = JSON.parse(call.function.arguments || '{}') as { path?: unknown; file?: unknown };
@@ -238,6 +245,10 @@ export async function yunxingDuanCunhuoZhixingqi(
     return jieGuo;
   };
   const tongJiKong = { durationMs: 0, promptTokens: 0, completionTokens: 0 };
+  /* R326⑮：思考链/中间过程收集器（定义在 yunXing 之前会 TDZ，故 yunXing 里引用的是这个声明提升后的 const——
+     实际 yunXing 只在下面循环里被调用，那时已初始化）。 */
+  const reasoningDuan: Array<{ ts: number; text: string; moXing?: string }> = [];
+  const zhongJianDuan: Array<{ ts: number; text: string; moXing?: string }> = [];
   try {
     const provider = congYuSheChuangJian(cfg.presetId, {
       apiKey: cfg.apiKey,
@@ -254,16 +265,21 @@ export async function yunxingDuanCunhuoZhixingqi(
       ...(renwu.thinkExtra ? { extra: renwu.thinkExtra } : {}),
     };
     const lim = renwu.toolLimits || { zuiDaLunShu: 8, zuiDaJieGuoZiShu: 4000, totalChars: 12000 };
-    const xiangYing = youGongJu
-      ? (await liaoTianDaiGongJu(provider, Qiu, yunXing, {
+    const xunHuanGuo = youGongJu
+      ? await liaoTianDaiGongJu(provider, Qiu, yunXing, {
           zuiDaLunShu: lim.zuiDaLunShu,
           zuiDaJieGuoZiShu: lim.zuiDaJieGuoZiShu,
           maxToolResultChars: lim.totalChars,
           // 一次性蒸馏任务：额度预警只会占掉它本来就不多的输出预算（第 39 轮：预警只给主对话循环）
           wuYuSuanTiShi: true,
           ...(renwu.signal ? { signal: renwu.signal } : {}),
-        })).xiangYingTi
-      : await provider.chat(Qiu, renwu.signal);
+        })
+      : null;
+    const xiangYing = xunHuanGuo ? xunHuanGuo.xiangYingTi : await provider.chat(Qiu, renwu.signal);
+    /* R326⑮：中间回复＋全轮合并思考随结果带回（与单聊落盘同口径）。 */
+    if (xunHuanGuo) for (const z of xunHuanGuo.zhongJianHuiFu || []) if (String(z.text || '').trim()) zhongJianDuan.push({ ts: Number(z.ts) || Date.now(), text: String(z.text), moXing: cfg.model });
+    const siKaoWen = String((xiangYing.choices?.[0]?.message as { reasoning?: unknown } | undefined)?.reasoning || '');
+    if (siKaoWen.trim()) reasoningDuan.push({ ts: Date.now(), text: siKaoWen, moXing: cfg.model });
     const zl = zhengLiu({
       taskId: renwu.taskId,
       jiaoFu,
@@ -309,7 +325,7 @@ export async function yunxingDuanCunhuoZhixingqi(
       try { id = String(await renwu.cunQuanWen(zl.quanWen) || ''); } catch { id = ''; }
       jg = zhengLiuZhiZhen(jg, id);
     }
-    return { ...jg, chaoChang: zl.chaoChang };
+    return { ...jg, chaoChang: zl.chaoChang, reasoningDuan, zhongJian: zhongJianDuan };
   } catch (e) {
     /** 错误按契约分类表归类；认不出的一律当执行者崩溃（WORKER_CRASH），不当"未知"糊过去 */
     const gl = fenLeiCuoWu(e);

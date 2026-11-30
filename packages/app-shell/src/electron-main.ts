@@ -135,7 +135,7 @@ import { projectMemoryForContext, readProjectMemory, writeProjectMemory } from '
 import { AiWenTiZhongXin, AI_QUESTION_CUSTOM } from './ai-questions.js';
 import { daiHuiDuYanZheng, anGuiFanHuaQuChong, guiFanLuJingMiyao } from './read-back.js';
 import { chongShengTiaoGuo, qianYiGongZuoQu, jieXiChongShengWenJian, type ChongShengBiao } from './ying-yong/hui-hua-chong-sheng.js';
-import { chuangJianGongJuShouQuan, shouQuanDaoQi, type ShouQuanTiao } from './ying-yong/gong-ju-shou-quan.js';
+import { chuangJianGongJuShouQuan, shouQuanDaoQi, shiChangQiGrant, type ShouQuanTiao } from './ying-yong/gong-ju-shou-quan.js';
 import { chuangJianAnQuanDangWei } from './ying-yong/an-quan-dang-wei.js';
 import { chuangJianJsonlDouDi } from './ji-chu/jsonl-dou-di.js';
 import { asrWuYuYin, asrPcm16JingYin } from './ji-chu/asr-jing-yin.js';
@@ -17171,6 +17171,11 @@ async function zhenZhengFaSongBen(
             } as LiaoTianXiaoXi);
           }
         } catch { /* 印象读不到不影响对话 */ }
+        /* R326⑫：文件创建/回退点事实注入——模型总结时据此判断保留/回滚。 */
+        try {
+          const huiTuiShiShi = huiTuiShiYongShiShi(sessionId);
+          if (huiTuiShiShi) shenFenTou.push({ role: 'system', content: huiTuiShiShi } as LiaoTianXiaoXi);
+        } catch { /* 事实读不到不影响对话 */ }
         /**
          * 第 37 轮 项 2：**「印象」**（`yinxiang.md`）—— 位置**最低**（在认知之后），
          * 因为它是牛马自己在后台归纳出来的（可能归纳错）：
@@ -22175,6 +22180,31 @@ chuliIpc('warmy:checkpointLieBiao', (_e, payload?: { sessionId?: string }) => JS
   layering: { fileRollbackIndependent: true, snapshotCoversProjectFiles: false, envRollbackNeedsRuntime: true },
 })));
 
+/** R326⑫：回退点使用台账——用户是否用回退点回滚了文件创建，是模型总结时判断「保留/回滚」的唯一事实源。 */
+const huiTuiShiYongLu = () => path.join(app.getPath('userData'), 'checkpoint-usage.json');
+let huiTuiShiYong: Record<string, Array<{ cpId: string; ts: number; label: string }>> = (() => {
+  try { return JSON.parse(fs.readFileSync(huiTuiShiYongLu(), 'utf8')) as Record<string, Array<{ cpId: string; ts: number; label: string }>>; } catch { return {}; }
+})();
+function jiLuHuiTuiShiYong(sid: string, cp: { id?: string; summary?: string }): void {
+  const k = String(sid || ''); if (!k) return;
+  const lie = huiTuiShiYong[k] || [];
+  lie.push({ cpId: String(cp.id || ''), ts: Date.now(), label: String(cp.summary || '').slice(0, 60) });
+  huiTuiShiYong[k] = lie.slice(-50);
+  try { fs.writeFileSync(huiTuiShiYongLu(), JSON.stringify(huiTuiShiYong), 'utf8'); } catch { /* 记账失败不挡回滚 */ }
+}
+/** 注入模型上下文：本会话创建过哪些文件、用户回滚了哪些（未回滚＝保留）。总结时据此判断，不再问用户。 */
+function huiTuiShiYongShiShi(sid: string): string {
+  const k = String(sid || '');
+  const chuang = Object.values(wenJianBianGengZhang[k]?.files || {}).filter((f) => f.op === 'create').map((f) => f.path);
+  const shiYong = huiTuiShiYong[k] || [];
+  if (!chuang.length && !shiYong.length) return '';
+  const huiGunWen = shiYong.length ? shiYong.slice(-6).map((x) => `「${x.label || x.cpId}」`).join('、') : '（无）';
+  return '【文件创建与回退点事实】本会话在创建文件前均自动留有回退点。'
+    + (chuang.length ? '本会话任务创建过的文件：' + chuang.slice(-12).join('、') + '。' : '')
+    + '用户已使用回退点回滚：' + huiGunWen + '。'
+    + '口径：被回滚的创建视为**用户不保留**；未被回滚的创建视为**保留**。'
+    + '你在总结/收尾时据此判断，不要再就「保留还是回滚」询问用户，也不要在消息里提供一键回滚/保留选项。';
+}
 chuliIpc('warmy:checkpointHuiGun', (_e, id: string, opts?: { stopFirst?: boolean; sessionId?: string }) => {
   try {
     if (!checkpoints) return { ok: false, error: 'checkpoints-unavailable' };
@@ -22198,6 +22228,7 @@ chuliIpc('warmy:checkpointHuiGun', (_e, id: string, opts?: { stopFirst?: boolean
     }
     // workspace 快照还原；**不传 jsonlPath** —— 聊天记录是上下文，不随回档删除。
     const ok = checkpoints.rollback(id, { ...(ws ? { workspace: ws } : {}) });
+    if (ok && sid) jiLuHuiTuiShiYong(sid, cp);
     const skipped = checkpoints.lastSkipped || [];
     const journal = sid ? huiDangHuiFu(sid, cp.dir) : { restored: 0, removed: 0, failed: 0 };
     /* R263：进化回退点⇒恢复实验到选支前（split），聊天并排块回到原顺序＋可选支 */
@@ -26708,9 +26739,8 @@ async function projectFilesFor(sessionId: string): Promise<{
         }
       };
       bianli(projectDir, 0);
-      for (const f of yiKanDao.sort((a, b) => b.ts - a.ts).slice(0, 60)) {
-        changed.push({ path: f.path, ts: f.ts, kind: 'changed', scope: 'project', source: 'dir-scan' });
-      }
+      /* R326⑬：目录 mtime 扫描**不再进「最近改动」**——它会把程序运行时文件、总结文件、
+         其它会话的改动都混进来。最近改动只认本会话任务台账/回退点明细/用户附件（见下）。 */
     } catch {
       /* 扫不到就不扫（不编） */
     }
@@ -26721,6 +26751,19 @@ async function projectFilesFor(sessionId: string): Promise<{
     const p = process.platform === 'win32' ? f.path.toLowerCase() : f.path;
     changed.push({ path: p, ts: f.ts, kind: f.op === 'delete' ? 'deleted' : f.op === 'create' ? 'created' : 'changed', scope: 'other', source: 'change-round-ledger', turnId: f.turnId });
   }
+  /* R326⑬：用户附件（截图等）落在本会话工作区/项目目录内的，算本会话产物，进「最近改动」。 */
+  try {
+    let gongZuoQu0 = '';
+    try { gongZuoQu0 = workspaceDirOf(app.getPath('userData'), id); } catch { gongZuoQu0 = ''; }
+    for (const e3 of (huiHuaDuTai.get(id) || [])) {
+      const lu = String(e3.path || '');
+      if (!lu) continue;
+      const zaiGongZuoQu = !!gongZuoQu0 && path.resolve(lu).startsWith(path.resolve(gongZuoQu0) + path.sep);
+      const zaiXiangMu = !!projectDir && path.resolve(lu).startsWith(path.resolve(projectDir) + path.sep);
+      if (!zaiGongZuoQu && !zaiXiangMu) continue;
+      changed.push({ path: lu, ts: Number(e3.ts) || Date.now(), kind: 'created', scope: zaiXiangMu ? 'project' : 'other', source: 'session-attachment' });
+    }
+  } catch { /* noop */ }
   // 去重（同一路径取最新的一条，并保留它自己的来源标注）
   const byPath = new Map<string, { path: string; ts: number; kind: string; scope: string; source?: string; turnId?: string }>();
   for (const c of changed) {
@@ -26728,7 +26771,19 @@ async function projectFilesFor(sessionId: string): Promise<{
     const prev = byPath.get(k);
     if (!prev || prev.ts <= c.ts) byPath.set(k, c);
   }
-  const all = [...byPath.values()].sort((a, b) => b.ts - a.ts);
+  const all = [...byPath.values()].sort((a, b) => b.ts - a.ts)
+    /* R326⑬：程序运行时数据（记忆/审计/回退点/同步/设置等 userData 内部文件）不算会话产物；
+       本会话工作区与记录的项目目录除外。 */
+    .filter((c) => {
+      const ud = app.getPath('userData');
+      const lu = path.resolve(String(c.path || ''));
+      if (!lu.startsWith(path.resolve(ud) + path.sep)) return true;
+      let ws = '';
+      try { ws = workspaceDirOf(ud, id); } catch { ws = ''; }
+      if (ws && lu.startsWith(path.resolve(ws) + path.sep)) return true;
+      if (projectDir && lu.startsWith(path.resolve(projectDir) + path.sep)) return true;
+      return false;
+    });
   for (const c of all) {
     if (projectDir && buZhouJian(path.resolve(c.path)).startsWith(buZhouJian(path.resolve(projectDir)) + path.sep)) c.scope = 'project';
   }
@@ -28197,7 +28252,9 @@ chuliIpc('warmy:copyFileToClipboard', async (_e, p0?: { path?: string }) => {
 });
 chuliIpc('warmy:shouQuanLieBiao', (_e, sid: string) => ({
   ok: true,
-  items: shouQuanQu(sid).map((x) => ({ ...x, luQuan: shouQuanLuQuan(x) })),
+  /* R326⑭：第四列授权卡只展示**本会话长期授权**；本次授权（once-）与附件只读（du）
+     执行完即失效，撤销无意义，不入卡。 */
+  items: shouQuanQu(sid).filter((x) => shiChangQiGrant(x)).map((x) => ({ ...x, luQuan: shouQuanLuQuan(x) })),
 }));
 /**
  * 技能市场（轻量）：只读第三方 curated 目录 JSON，筛出**技能型**条目。
@@ -28447,6 +28504,83 @@ chuliIpc('warmy:yinSeLieBiao', async () => {
     }
     return { ok: true, local: { available: localOn, speakers: 5 }, cloud: { model: mo, voices, source } };
   } catch (e) { return { ok: false, error: xiJingCuoWu(e) }; }
+});
+/** R326②③：本地音色文件夹（自动识别）＋克隆音色（零样本引擎适配）。 */
+const benDiYinSeMuLu = () => path.join(app.getPath('userData'), 'voices');
+const YIN_PIN_HOU_ZHUI = new Set(['.wav', '.mp3', '.flac', '.m4a', '.ogg', '.webm']);
+function benDiYinSeWenJianLie(): Array<{ name: string; path: string; bytes: number }> {
+  try {
+    const mu = benDiYinSeMuLu(); fs.mkdirSync(mu, { recursive: true });
+    return fs.readdirSync(mu).filter((n) => YIN_PIN_HOU_ZHUI.has(path.extname(n).toLowerCase())).map((n) => {
+      const p = path.join(mu, n); let bytes = 0; try { bytes = fs.statSync(p).size; } catch { /* 读不到大小不挡列表 */ }
+      return { name: n, path: p, bytes };
+    });
+  } catch { return []; }
+}
+let yinSeWatch: fs.FSWatcher | null = null;
+function yinSeWatchQi(): void {
+  if (yinSeWatch) return;
+  try {
+    fs.mkdirSync(benDiYinSeMuLu(), { recursive: true });
+    yinSeWatch = fs.watch(benDiYinSeMuLu(), () => { try { broadcastToWindows('warmy:benDiYinSeBianHua', {}); } catch { /* noop */ } });
+  } catch { yinSeWatch = null; }
+}
+function keLongYinQingUrl(): string {
+  const c = (settingsStore?.load() as { voiceCloneEngine?: { url?: string } } | undefined)?.voiceCloneEngine;
+  return String(c?.url || '').trim();
+}
+/** 零样本克隆引擎适配：POST {referenceAudioBase64,referenceFormat,text} → {audioBase64}。
+ *  未配置引擎时如实报 clone-engine-missing，不假成功。 */
+async function keLongHeCheng(refAbs: string, wen: string): Promise<{ ok: boolean; wav?: Buffer; error?: string }> {
+  const url = keLongYinQingUrl();
+  if (!url) return { ok: false, error: 'clone-engine-missing（未配置克隆引擎：请在设置填写本地零样本克隆服务地址，如 GPT-SoVITS / CosyVoice）' };
+  try {
+    const ref = fs.readFileSync(refAbs);
+    const r = await fetch(url, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ referenceAudioBase64: ref.toString('base64'), referenceFormat: (path.extname(refAbs).slice(1) || 'wav'), text: wen }),
+      signal: AbortSignal.timeout(120_000),
+    });
+    if (!r.ok) return { ok: false, error: 'clone-engine-http-' + r.status };
+    const j = (await r.json()) as { audioBase64?: string };
+    if (!j.audioBase64) return { ok: false, error: 'clone-engine-empty-audio' };
+    return { ok: true, wav: Buffer.from(j.audioBase64, 'base64') };
+  } catch (e) { return { ok: false, error: xiJingCuoWu(e) }; }
+}
+chuliIpc('warmy:benDiYinSeLieBiao', () => { yinSeWatchQi(); return { ok: true, dir: benDiYinSeMuLu(), files: benDiYinSeWenJianLie() }; });
+chuliIpc('warmy:benDiYinSeDaKai', async () => {
+  yinSeWatchQi();
+  try { await shell.openPath(benDiYinSeMuLu()); return { ok: true }; } catch (e) { return { ok: false, error: xiJingCuoWu(e) }; }
+});
+chuliIpc('warmy:xuanZeYinPin', async () => {
+  const r = await dialog.showOpenDialog({ properties: ['openFile'], filters: [{ name: '音频', extensions: ['wav', 'mp3', 'flac', 'm4a', 'ogg', 'webm'] }] });
+  if (r.canceled || !r.filePaths[0]) return { ok: false };
+  return { ok: true, path: r.filePaths[0] };
+});
+chuliIpc('warmy:keLongLuZhiBaoCun', (_e, p0?: { dataUrl?: string }) => {
+  try {
+    const m = /^data:([^;]+);base64,(.+)$/.exec(String(p0?.dataUrl || ''));
+    if (!m || !m[2]) return { ok: false, error: 'bad-data' };
+    const mu = path.join(app.getPath('userData'), 'temp'); fs.mkdirSync(mu, { recursive: true });
+    const lu = path.join(mu, 'clone-rec-' + Date.now() + '.webm');
+    fs.writeFileSync(lu, Buffer.from(m[2], 'base64'));
+    return { ok: true, path: lu };
+  } catch (e) { return { ok: false, error: xiJingCuoWu(e) }; }
+});
+chuliIpc('warmy:yinSeKeLong', async (_e, p0?: { sourcePath?: string; name?: string }) => {
+  const name = String(p0?.name || '').trim(); const src = String(p0?.sourcePath || '');
+  if (!name || !src) return { ok: false, error: 'bad-payload' };
+  if (/[\\/:*?"<>|]/.test(name)) return { ok: false, error: 'clone-name-bad' };
+  const mu = benDiYinSeMuLu(); fs.mkdirSync(mu, { recursive: true });
+  if (fs.readdirSync(mu).some((n) => path.parse(n).name === name)) return { ok: false, error: 'clone-name-dup（不可与本地音色文件夹中的文件同名）' };
+  if (!fs.existsSync(src)) return { ok: false, error: 'clone-source-missing' };
+  const he = await keLongHeCheng(src, '你好，这是一段音色克隆样本。');
+  if (!he.ok || !he.wav?.length) return { ok: false, error: he.error || 'clone-failed' };
+  const out = path.join(mu, name + '.wav');
+  try { fs.writeFileSync(out, he.wav); } catch (e) { return { ok: false, error: xiJingCuoWu(e) }; }
+  try { broadcastToWindows('warmy:benDiYinSeBianHua', {}); } catch { /* noop */ }
+  try { audit?.log('voice.clone', { name, bytes: he.wav.length }); } catch { /* noop */ }
+  return { ok: true, path: out };
 });
 /** R260：Whisper ASR 引擎（只做语音转文字；TTS 仍 sherpa-onnx）。状态/安装/删除/识别。 */
 chuliIpc('warmy:whisperZhuangTai', () => {
@@ -32477,7 +32611,30 @@ function syncDomainExport(domain: SyncDomain, sessions: Record<string, { sid: st
   if (domain === 'chat') return syncChatExport(userDataDir, sessions);
   if (domain === 'settings') return syncSettingsExport(userDataDir);
   if (domain === 'duijie') return syncDuijieExport(userDataDir);
-  // 其余域（道/术/印象/kb1-3/models）数据源映射下一阶段接入；勾选保留
+  /* R326①：道/术/印象/模型/知识库 1·2 同步接通（勾选即真同步）。
+     知识库 3（私密层）**永不导出**——隐私底线，界面勾选禁用并说明。 */
+  if (domain === 'dao' || domain === 'shu' || domain === 'yinxiang') {
+    const lu = domain === 'dao' ? daoLu() : domain === 'shu' ? shuLu() : path.join(userDataDir, 'yinxiang.md');
+    try {
+      if (!fs.existsSync(lu)) return null;
+      return [{ id: domain, ts: fs.statSync(lu).mtimeMs, data: fs.readFileSync(lu, 'utf8') }];
+    } catch { return null; }
+  }
+  if (domain === 'models') {
+    try {
+      const s = settingsStore?.load() as { providers?: Array<Record<string, unknown>>; modelCaps?: unknown } | undefined;
+      const prov = (Array.isArray(s?.providers) ? s!.providers! : []).map((p) => ({ ...p, apiKey: '', hasKey: false }));
+      const st = fs.statSync(path.join(userDataDir, 'settings.json'));
+      return [{ id: 'models', ts: st.mtimeMs, data: JSON.stringify({ providers: prov, modelCaps: s?.modelCaps || {} }) }];
+    } catch { return null; }
+  }
+  if (domain === 'kb1' || domain === 'kb2') {
+    const kb = knowledge?.allow(domain === 'kb1' ? 'session' : 'internal');
+    if (!kb) return null;
+    const snap = kb.snapshot();
+    if (!snap.entities.length && !snap.events.length) return null;
+    return [{ id: domain, ts: Date.now(), data: JSON.stringify(snap) }];
+  }
   return null;
 }
 /** 接收方应用入口（applyPushPayload 调不到宿主写回，这里由 onInbound 显式调用） */
@@ -32493,6 +32650,50 @@ function syncDomainApply(domain: SyncDomain, entries: Array<{ id: string; data?:
     return n;
   }
   if (domain === 'duijie') return syncDuijieApply(userDataDir, entries);
+  /* R326①：道/术/印象/模型/知识库 1·2 接收应用（LWW；私密层不收）。 */
+  if (domain === 'dao' || domain === 'shu' || domain === 'yinxiang') {
+    let n = 0;
+    const lu = domain === 'dao' ? daoLu() : domain === 'shu' ? shuLu() : path.join(userDataDir, 'yinxiang.md');
+    for (const e of entries) {
+      try {
+        const cur = fs.existsSync(lu) ? fs.statSync(lu).mtimeMs : 0;
+        if (Number(e.ts) <= cur) continue;
+        if (fs.existsSync(lu)) fs.copyFileSync(lu, lu + '.sync-bak');
+        fs.mkdirSync(path.dirname(lu), { recursive: true });
+        fs.writeFileSync(lu, String(e.data ?? ''), 'utf8');
+        n++;
+      } catch { /* 单条失败不挡其它 */ }
+    }
+    return n;
+  }
+  if (domain === 'models') {
+    let n = 0;
+    for (const e of entries) {
+      try {
+        const j = JSON.parse(String(e.data || '{}')) as { providers?: Array<Record<string, unknown>>; modelCaps?: unknown };
+        const cur = (settingsStore?.load() as { providers?: Array<Record<string, unknown>> } | undefined)?.providers || [];
+        const incoming = Array.isArray(j.providers) ? j.providers : [];
+        const merged: Array<Record<string, unknown>> = incoming.map((p) => {
+          const jiu = cur.find((x) => String(x.id) === String(p.id));
+          /* 密钥是设备本地秘密：同步不带密钥，也不覆盖接收端已有密钥。 */
+          return { ...p, apiKey: jiu?.apiKey || '', hasKey: !!jiu?.hasKey };
+        });
+        for (const p of cur) if (!merged.some((x) => String(x.id) === String(p.id))) merged.push(p);
+        settingsStore?.save({ providers: merged, ...(j.modelCaps ? { modelCaps: j.modelCaps } : {}) } as never);
+        n++;
+      } catch { /* 坏条目跳过 */ }
+    }
+    return n;
+  }
+  if (domain === 'kb1' || domain === 'kb2') {
+    let n = 0;
+    const kb = knowledge?.allow(domain === 'kb1' ? 'session' : 'internal');
+    if (!kb) return 0;
+    for (const e of entries) {
+      try { n += kb.mergeFrom(JSON.parse(String(e.data || '{}'))); } catch { /* 坏条目跳过 */ }
+    }
+    return n;
+  }
   return 0;
 }
 
@@ -34503,7 +34704,14 @@ async function qunXieTiao(_e: unknown, xiaoXi: DutyInput, resume?: XuPaoDian): P
                  值班者自己回复（非分身），仅 @ 派活任务才走执行者。 */
               const rid = xinLiaoTianJiLuId('a');
               try {
-                zhuiJiaLiaoTianRiZhi(gidT, { seq: xiaYiLiaoTianXuLie(), id: rid, role: 'assistant', content: result.reply, recordId: rid, ts: Date.now(), instId: String((result as { dutyId?: string }).dutyId || ''), moXing: String((result as { model?: string }).model || '') } as never);
+                /* R326⑮：群/项目回复随带思考链与工具过程（与我的牛马同口径渲染）。 */
+                const resDuan = (result as { reasoningDuan?: Array<{ ts: number; text: string; moXing?: string }> }).reasoningDuan;
+                const resZhong = (result as { zhongJian?: Array<{ ts: number; text: string; moXing?: string }> }).zhongJian;
+                const dutySiKao = String((result as { reasoning?: string }).reasoning || '');
+                zhuiJiaLiaoTianRiZhi(gidT, { seq: xiaYiLiaoTianXuLie(), id: rid, role: 'assistant', content: result.reply, recordId: rid, ts: Date.now(), instId: String((result as { dutyId?: string }).dutyId || ''), moXing: String((result as { model?: string }).model || ''),
+                  reasoningDuan: (resDuan && resDuan.length) ? resDuan : (dutySiKao.trim() ? [{ ts: Date.now(), text: dutySiKao }] : []),
+                  zhongJian: resZhong || [],
+                } as never);
               } catch { /* noop */ }
               (result as { messageId?: string }).messageId = rid;
               try { rciGaiJin.jiLu({ kind: 'duty', ok: true, detail: gidT }); zongJieXunCha?.bianHua('rci'); } catch { /* noop */ }
@@ -37058,15 +37266,10 @@ function r307FieldRead(sid: string, scope: 'plan' | 'draft'): { text: string; ha
   return { text, hash: r307Hash(text), exists: true };
 }
 function r307FieldBefore(sid: string, scope: 'plan' | 'draft', next: string): XuPaoDian | undefined {
-  try {
-    if (!r307Soft(sid).undo) return undefined;
-    const before = r307FieldRead(sid, scope);
-    if (before.text === next || Buffer.byteLength(before.text, 'utf8') > 32768 || Buffer.byteLength(next, 'utf8') > 32768 || tuoMinQi.redact(before.text) !== before.text || tuoMinQi.redact(next) !== next) return undefined;
-    const q = r307Card({ sid, kind: 'undo', task: crypto.randomUUID(), title: scope === 'plan' ? '计划已更新' : '会话印象草稿已保存',
-      detail: scope === 'plan' ? '可以保留这次计划变更，或仅撤销这次变更。' : '仅撤销这次会话印象草稿保存；后续修改将报告冲突。', initial: {},
-      ref: { scope, scopeHash: r307Scope(sid), pre: before.text, before: before.hash, post: r307Hash(next) } });
-    return r307CangQu().bian(q.id, q.owner, 'pending', 'applying');
-  } catch { return undefined; }
+  /* R326⑫：主人定稿——消息里不得出现「一键回滚/保留」内联选项。
+     回滚统一走「创建前回退点」：用户需要时自己在回退点列表恢复；
+     模型总结时根据回退点是否被使用判断保留/回滚（见 huiTuiShiYongShiShi 注入）。 */
+  return undefined;
 }
 function r307FieldAfter(q: XuPaoDian): void {
   try {
@@ -37198,11 +37401,9 @@ function r307FileReplay(sid: string, tool: string, args: Record<string, unknown>
   } catch { return found ? { ok: false, content: `[${tool}] 已有回执，但路径无法可靠核实，没有再次写入。`, meta: { tool, ok: false, bytes: 0 } } : undefined; }
 }
 function r307WenJianYuYing(sid: string, raw: string, tool: string, args: Record<string, unknown>): XuPaoDian | undefined {
-  try {
-    const f = r307ManagedFile(sid, raw), generation = r307CangQu().renWu(r307Owner(), sid)?.id || '';
-    const r = r307Card({ sid, task: crypto.randomUUID(), kind: 'undo', title: '已写入工作区文件', detail: raw.slice(0, 240), initial: {}, ref: { path: raw, base: f.base, generation, scopeHash: r307Scope(sid), actionHash: r307Hash(suanGongJuZhiWen(tool, args)), pre: f.bytes?.toString('base64') || '', before: f.hash } });
-    return r307CangQu().bian(r.id, r.owner, 'pending', 'applying');
-  } catch { return undefined; }
+  /* R326⑫：不再发「已写入工作区文件／一键回滚／保留」卡。创建前已有 round_start 回退点
+     （ziDongHuiTuiDian）＋工具写盘前原文件备份（huiDangBeiFen），回滚走回退点列表。 */
+  return undefined;
 }
 function r307WenJianWan(q: XuPaoDian, ok: boolean): void {
   try {
@@ -39075,10 +39276,11 @@ chuliIpc('warmy:testR307Action', async (_e, p?: { sid?: string; fixture?: string
       const current = r307ManagedFile(sid, marker);
       if (fixture.startsWith('grant-')) {
         const title = '合成长期权限消费测试', detail = '操作：run_shell\n路径：' + current.abs, id = 'r307-fixture-' + fixture;
+        /* R326⑭：长期授权会话内永久、不再按 24h 到期；grant-expiry 改用「坏 ts 记录按过期处理」路径验真。 */
         shouQuanCun(sid, [...shouQuanQu(sid), { id, text: shouQuanJian(title, detail), ts: Date.now(), expiresAt: Date.now() + 250 }]);
         const answer = await qingQiuGongJuShouQuan(sid, title, detail, [{ id: 'yes', biaoQian: '同意' }, { id: 'no', biaoQian: '拒绝' }]);
         if (answer !== '同意') throw new Error('fixture-grant-match-failed');
-        if (fixture === 'grant-expiry') await new Promise((resolve) => setTimeout(resolve, 300));
+        if (fixture === 'grant-expiry') shouQuanCun(sid, shouQuanQu(sid).map((g) => (g.id === id ? { ...g, ts: 0 } : g)));
         else shouQuanCun(sid, shouQuanQu(sid).filter((g) => g.id !== id));
         await yunXingMingLing('node -p "1"', { cwd: current.base, timeoutMs: 5000 });
       }
@@ -39250,6 +39452,18 @@ chuliIpc('warmy:ttsLangDu', async (_e, p0?: { text?: string }) => {
     /** 音色/语速：界面配置优先（默认 alloy 是 OpenAI 的口径；不认的网关会在报错里给清单，见 ttsChatShi） */
     const voice = String((sm as { ttsVoice?: string }).ttsVoice || 'alloy');
     const speed = Number((sm as { ttsSpeed?: number }).ttsSpeed || 1);
+    /* R326②：本地音色文件（file:<name>）走克隆引擎零样本合成；未配置引擎如实报错。 */
+    if (voice.startsWith('file:')) {
+      const refLu = path.join(benDiYinSeMuLu(), voice.slice(5));
+      if (!fs.existsSync(refLu)) return { ok: false, error: 'local-voice-missing（本地音色文件不存在）', voice };
+      const he = await keLongHeCheng(refLu, s);
+      if (he.ok && he.wav?.length) {
+        const dataUrl = `data:audio/wav;base64,${he.wav.toString('base64')}`;
+        if (!yanZheng(dataUrl)) return { ok: false, error: 'tts-audio-too-large（合成音频过大，请缩短朗读文本）', voice };
+        return { ok: true, dataUrl, via: 'local-voice-clone', voice };
+      }
+      return { ok: false, error: he.error || 'local-voice-clone-failed', voice };
+    }
     // 启用即仅本地；音色按本地 VITS 的数字 sid 处理，失败不改选择、不走云端。
     if (localEnabled) {
       const sidM = /(\d+)/.exec(voice);

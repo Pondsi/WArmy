@@ -12138,6 +12138,23 @@ window.__keYiLiaoTian = keYiLiaoTian;
     s = s.split(':')[0] || s;         // 去 :q4_K_M-128K 标签
     return s.trim();
   }
+  /** R326④⑥：模型＋供应商统一显示「模型 · 供应商」；查不到供应商时只显示模型名（不编）。 */
+  function moXingGongBiaoQian(mo) {
+    const m = String(mo || '');
+    if (!m) return '';
+    const p = (state.providers || []).find((x) => (x.models || []).some((mm) => String(typeof mm === 'string' ? mm : (mm.id || mm.name || '')) === m));
+    const g = p ? String(p.biaoQian || p.id) : '';
+    return g ? m + ' · ' + g : m;
+  }
+  window.__moXingGongBiaoQian = moXingGongBiaoQian;
+  /* R326⑤：任何调用链模型名/供应商模型芯片右键⇒模型额度/设置窗（委托绑定，不受重渲染时序影响）。 */
+  document.addEventListener('contextmenu', (e) => {
+    const lm = e.target && e.target.closest && e.target.closest('.lianHang .lianMing[data-m], .provKa .moXingChip[data-m]');
+    if (!lm) return;
+    e.preventDefault(); e.stopPropagation();
+    const m = String(lm.getAttribute('data-m') || '');
+    if (m) window.__kaiMoXingYuEDu?.(m);
+  });
   /** 给一个模型名，按同一优先级取上下文窗口；聊天滑杆与牛马管理局滑杆共用。 */
   function ctxWindowForModel(model) {
     try {
@@ -17413,7 +17430,7 @@ async function renderDashboard(host) {
             .map(
               (m, i) =>
                 '<div class="shiLiHang lianHang" style="margin:4px 0' + (dis.includes(m) ? ';color:var(--muted)' : '') + '">' +
-                '<span class="lianMing" title="' + escapeHtml(m) + '"' + (dis.includes(m) ? ' style="text-decoration:line-through"' : '') + '>' + escapeHtml(m) + '</span>' +
+                '<span class="lianMing" data-has-ctx="1" data-m="' + escapeHtml(m) + '" title="' + escapeHtml(moXingGongBiaoQian(m)) + '"' + (dis.includes(m) ? ' style="text-decoration:line-through"' : '') + '>' + escapeHtml(moXingGongBiaoQian(m)) + '</span>' +
                 (m === moRen ? '<span class="moRenBiaoQian">' + escapeHtml(tOr('model.default', '默认模型')) + '</span>' : '') +
                 '<span class="lianNengLi">' + nengLiBiaoQianOf(m) + '</span>' +
                 '<button class="anNiuXiao" data-top="' + i + '"' + (i === 0 ? ' disabled' : '') + ' title="' + escapeHtml(tOr('model.moveTop', '置顶')) + '">⤒</button>' +
@@ -18337,10 +18354,9 @@ async function renderDashboard(host) {
           <button data-sec="notify">${escapeHtml(t('settings.section.notify'))}</button>
           <button data-sec="model">${escapeHtml(t('settings.section.model'))}</button>
           <button data-sec="func">${escapeHtml(t('settings.section.func'))}</button>
-          <button data-sec="skill">${escapeHtml(t('settings.tabSkills'))}</button>
-          <button data-sec="tool">${escapeHtml(tOr('settings.tabTools', '工具'))}</button>
-          <button data-sec="plugin">${escapeHtml(t('settings.tabPlugins'))}</button>
-          <button data-sec="gate">${escapeHtml(tOr('settings.tabGates', '门禁'))}</button>
+          <button data-sec="net">${escapeHtml(tOr('settings.sectionNet', '网络'))}</button>
+          <button data-sec="cap">${escapeHtml(tOr('settings.sectionCap', '能力'))}</button>
+          <button data-sec="safe">${escapeHtml(tOr('settings.sectionSafe', '安全'))}</button>
           <button data-sec="hotkey">${escapeHtml(t('settings.section.hotkey'))}</button>
           <button data-sec="mimic">${escapeHtml(tOr('settings.mimic', '拟态'))}</button>
           <button data-sec="sponsor">${escapeHtml(tOr('sponsor.biaoTi', '赞助'))}</button>
@@ -18589,23 +18605,31 @@ async function renderDashboard(host) {
           <!-- R254：音色（语音 timbre）定制——本地 VITS 音色 / 云端预设音色 / 自定义；写入 specialModels.ttsVoice，拟态/朗读共用 -->
           <div class="shiLiHang" style="align-items:center;gap:10px;margin-top:8px;flex-wrap:wrap">
             <span class="jingYin" style="min-width:160px;display:inline-flex;align-items:center;gap:4px">${escapeHtml(tOr('audio.timbre', '音色'))}<button type="button" class="ddWen" title="${escapeHtml(tOr('audio.timbreHint', '定制语音的音色。本地音色仅在安装 sherpa-onnx 后出现（离线、不烧 token）；云端音色从统一链配置的说话模型拉取（供应商支持列表时实时拉，否则协议预设）。未配置时不显示假选项。点「试听」用当前音色合成一句。'))}"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.6 2.2c-.8.4-1.1.9-1.1 1.8"/><circle cx="12" cy="17" r="0.8" fill="currentColor" stroke="none"/></svg></button></span>
-            <select id="yinSeXuanZe" style="min-width:200px">
-              <optgroup label="${escapeHtml(tOr('audio.timbreLocal', '本地音色（sherpa-onnx 已安装）'))}">
-                <option value="0">${escapeHtml(tOr('audio.timbreN', '音色'))} 1</option>
-                <option value="1">${escapeHtml(tOr('audio.timbreN', '音色'))} 2</option>
-                <option value="2">${escapeHtml(tOr('audio.timbreN', '音色'))} 3</option>
-                <option value="3">${escapeHtml(tOr('audio.timbreN', '音色'))} 4</option>
-                <option value="4">${escapeHtml(tOr('audio.timbreN', '音色'))} 5</option>
-              </optgroup>
-              <optgroup label="${escapeHtml(tOr('audio.timbreCloud', '云端常用音色'))}">
-                <option value="alloy">alloy</option><option value="echo">echo</option><option value="fable">fable</option><option value="onyx">onyx</option><option value="nova">nova</option><option value="shimmer">shimmer</option>
-              </optgroup>
-              <option value="__custom__">${escapeHtml(tOr('audio.timbreCustom', '自定义…'))}</option>
-            </select>
-            <input type="text" id="yinSeZiDingYi" style="min-width:160px;display:none" placeholder="${escapeHtml(tOr('audio.timbreCustomPh', '音色名/编号'))}"/>
+            <select id="yinSeXuanZe" style="min-width:200px"></select>
+            <!-- R326②：选「本地音色」时右侧出现本地音色下拉＋文件夹图标 -->
+            <select id="benDiYinSeXuanZe" style="min-width:180px;display:none"></select>
+            <button class="anNiuXiao" id="anNiuBenDiYinSeWenJianJia" type="button" style="display:none" title="${escapeHtml(tOr('audio.localFolderTip', '把音色文件放入这个文件夹就会自动识别到左侧下拉框。支持 wav / mp3 / flac / m4a / ogg / webm。点击打开文件夹。'))}" aria-label="${escapeHtml(tOr('audio.localFolderOpen', '打开本地音色文件夹'))}">
+              <svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg>
+            </button>
             <button class="anNiuXiao" id="anNiuYinSeShiTing" type="button">${escapeHtml(tOr('audio.timbrePreview', '试听'))}</button>
             <span class="jingYin" id="yinSeShiTingXiaoXi"></span>
           </div>
+          <!-- R326③：克隆音色（选文件/录制 → 名称必填 → 克隆 → 成功才清空） -->
+          <div class="shiLiHang" style="align-items:center;gap:10px;margin-top:10px;flex-wrap:wrap">
+            <span class="jingYin" style="min-width:160px;display:inline-flex;align-items:center;gap:4px">${escapeHtml(tOr('audio.cloneTitle', '克隆音色'))}</span>
+            <button class="anNiuXiao" id="anNiuKeLongXuanWenJian" type="button" title="${escapeHtml(tOr('audio.clonePickTip', '选择一个音频文件作为克隆样本（wav/mp3/flac/m4a/ogg/webm）'))}">
+              <svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 19h16"/></svg>
+              ${escapeHtml(tOr('audio.clonePick', '选择音频文件'))}
+            </button>
+            <button class="anNiuXiao" id="anNiuKeLongLuZhi" type="button">${escapeHtml(tOr('audio.cloneRecord', '录制'))}</button>
+            <span class="jingYin" id="keLongYiXuanWenJian" style="font-size:11px"></span>
+          </div>
+          <div class="shiLiHang" style="align-items:center;gap:10px;margin-top:6px;flex-wrap:wrap">
+            <input id="keLongMingCheng" style="min-width:180px" placeholder="${escapeHtml(tOr('audio.cloneNamePh', '音色名称（必填，不可与本地音色同名）'))}"/>
+            <button class="anNiuZhuYao" id="anNiuKeLongKaiShi" type="button">${escapeHtml(tOr('audio.cloneStart', '克隆声音'))}</button>
+            <span class="jingYin" id="keLongXiaoXi" style="font-size:11px"></span>
+          </div>
+          <div class="jinDu" id="keLongJinDuGui" hidden><div class="jinDuTiao" id="keLongJinDuTiao" role="progressbar" aria-label="${escapeHtml(tOr('audio.cloneProgress', '克隆进度'))}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" style="width:0%"></div></div>
           <!-- 第 31 轮 项 1：旧的「本地语音识别」说明区已删除，功能并入下方「本地语音与文字互转」 -->
         </div>
         <div class="sheZhiSection sheZhiKa" id="benDiYuYinKa" data-sec="func">
@@ -18667,7 +18691,7 @@ async function renderDashboard(host) {
           <div class="jingYin" style="margin-top:4px">${escapeHtml(tOr('dshMem.exclusive', '启用状态下，安装的其他记忆系统都强制不生效，必须只能使用 warmy-memory-system。'))}</div>
         </div>
         <!-- 搜索（原「网络搜索」，用户要求改名并移到「本地语音与文字互转」下方）：默认全部关闭。启用至少一个供应商后模型才能联网。 -->
-        <div class="sheZhiSection sheZhiKa" id="souSuoPeiZhiKa" data-sec="func">
+        <div class="sheZhiSection sheZhiKa" id="souSuoPeiZhiKa" data-sec="net">
           <!-- R263：去掉开头「搜索」二字标题（分区子标题保留） -->
           <!-- R262 项8：搜索分网络搜索/本地搜索；全盘后台索引归本地搜索 -->
           <h3 style="margin:10px 0 4px">${escapeHtml(tOr('souSuo.netTitle', '网络搜索'))}</h3>
@@ -18716,13 +18740,13 @@ async function renderDashboard(host) {
           <div id="nengLiWaiLieBiao"></div>
         </div>
         <!-- 第 34 轮 项 4：信任文件夹独立成块，排在 音频设备 → 本地语音与文字互转 之后 -->
-        <div class="sheZhiSection sheZhiKa" id="xinRenWenJianJiaKa" data-sec="func">
+        <div class="sheZhiSection sheZhiKa" id="xinRenWenJianJiaKa" data-sec="safe">
           <h2 title="${escapeHtml(tOr('settings.trustedFoldersHint', '牛马可以读取这些文件夹及其子目录；写入和执行仍按安全档位审批。'))}">${escapeHtml(tOr('settings.trustedFoldersTitle', '信任文件夹'))}</h2>
           <div id="xinRenWenJianJiaJi"></div>
           <button class="anNiuXiao" id="xinRenWenJianJiaTianJia" style="margin-top:6px">${escapeHtml(tOr('settings.addTrustedFolder', '添加文件夹'))}</button>
         </div>
         <!-- R218：远程设备（合并旧「SSH 远程设备」+「远程控制设备」；三种连接方式） -->
-        <div class="sheZhiSection sheZhiKa" id="yuanChengSheBeiKa" data-sec="func">
+        <div class="sheZhiSection sheZhiKa" id="yuanChengSheBeiKa" data-sec="net">
           <h2 title="${escapeHtml(tOr('rc.hintNew', '三种方式连接远程设备：① 自己的设备（同账号已配对，在线可直连、免对方确认，支持复制粘贴文字/文件）；② 装有 WArmy 的设备（在联系人列表右键发起请求，等对方允许）；③ 其他设备（SSH 直连，登记后可从历史列表发起）。'))}">${escapeHtml(tOr('rc.titleNew', '远程设备'))}</h2>
 
           <h3 style="font-size:13px;margin:10px 0 4px" title="${escapeHtml(tOr('rc.myHintNew', '连接时无需对方确认（对方就是自己的设备），直接控制；支持复制粘贴文字（把本机剪贴板内容粘到对方设备）。'))}">${escapeHtml(tOr('rc.myDevicesNew', '自己的设备'))}</h3>
@@ -18774,14 +18798,14 @@ async function renderDashboard(host) {
           </div>
         </div>
         <!-- R218：安全 —— 我的设备（同一账号的设备；在线可远程退出登录） -->
-        <div class="sheZhiSection sheZhiKa" id="anQuanSheBeiKa" data-sec="func">
+        <div class="sheZhiSection sheZhiKa" id="anQuanSheBeiKa" data-sec="safe">
           <h2 title="${escapeHtml(tOr('sec.devicesHint', '所有登录了当前账号的我的设备（无论是否在线都列出，在线状态有区分）。点击在线设备后的「退出」可让该设备上的 WArmy 直接退出登录，之后需要用助记词才能重新登录。'))}">${escapeHtml(tOr('settings.securityDevices', '安全'))}</h2>
           <div id="secSheBeiLieBiao"></div>
           <div class="jingYin" id="secSheBeiXiaoXi"></div>
         </div>
         <!-- 第 36 轮【项 2】：社交接入**整体搬到「牛马管理局 → 每只牛马的设置」**里（在「社交信息」上面）。
              设置→功能 这里不再重复一份 —— 两处入口会让用户以为有"全局社交"和"牛马社交"两套。 -->
-        <div class="sheZhiSection sheZhiKa" id="jiYiXiTongKa">
+        <div class="sheZhiSection sheZhiKa" id="jiYiXiTongKa" data-sec="func">
           <h2 title="${escapeHtml(t('memory.desc'))}&#10;${escapeHtml(t('memory.rebuildWhy'))}">${escapeHtml(t('memory.statusTitle'))}</h2>
           <div class="jingYin" id="aboutJiYi">—</div>
           <div style="margin-top:8px">
@@ -18791,7 +18815,7 @@ async function renderDashboard(host) {
         </div>
         <!-- R218：dsh 已随安装包内置（resources/warmy-dsh），设置页不再需要「DeepSeek Shell（dsh）运行时（必装）」卡；
              安装/升级入口在「关于」页（DeepSeek Shell 检查与升级按钮）。 -->
-        <div class="sheZhiSection sheZhiKa">
+        <div class="sheZhiSection sheZhiKa" id="anQuanDangWeiKa" data-sec="safe">
           <h2>${escapeHtml(t('settings.security'))}</h2>
           <div class="secHang">
             <select id="xuanZeSec" title="${escapeHtml(t('settings.securityHint'))}">
@@ -18806,7 +18830,7 @@ async function renderDashboard(host) {
              ADR §3.2：主操作 =「查看本机已有容器」→ 列出本机**已有**的容器（含三态与不可用原因）；
              下方 =「常用容器安装说明」折叠区（折叠只显示名字，展开显示 收费/商用/系统/体积 + 官网四条链接）。
              列表数据来自主进程真探测（warmy:rongQiTanCe），不是写死的。 -->
-        <div class="sheZhiSection sheZhiKa" id="rongQiKa">
+        <div class="sheZhiSection sheZhiKa" id="rongQiKa" data-sec="func">
           <h2>${escapeHtml(t('container.biaoTi'))}</h2>
           <p class="ctgDim">${escapeHtml(t('container.tiShi'))}</p>
           <div class="shiLiHang" style="align-items:center;gap:8px;flex-wrap:wrap">
@@ -18903,8 +18927,8 @@ async function renderDashboard(host) {
             </div>
           </details>
         </div>
-        <div class="sheZhiSection" data-sec="plugin"><h2 style="color:var(--accent)">${escapeHtml(t('settings.tabPlugins'))}</h2></div>
-        <div class="sheZhiSection sheZhiKa">
+        <div class="sheZhiSection" data-sec="cap"><h2 style="color:var(--accent)">${escapeHtml(t('settings.tabPlugins'))}</h2></div>
+        <div class="sheZhiSection sheZhiKa" id="chaJianKa">
           <h2 title="${escapeHtml(tOr('settings.cordisHint', '一切皆插件：pnpm 安装或目录扫描发现 → 加载 → Config 设置。插件工具经宿主授权网关执行。'))}" style="margin:0">${escapeHtml(t('settings.chaJianJi'))}</h2>
           <div class="shiLiHang" style="margin-top:8px"><button class="anNiuXiao" id="anNiuChaJianShiChang" type="button" title="${escapeHtml(tOr('settings.pluginMarketHint', '插件市场与管理：已装插件启用/设置/更新/卸载与确定性扩展点，发现页浏览索引源并安装。'))}">${escapeHtml(tOr('settings.pluginMarketManage', '插件市场与管理'))}</button></div>
           <!-- R218：cordis 插件（运行时）移到插件列表上面（用户要求） -->
@@ -18939,8 +18963,8 @@ async function renderDashboard(host) {
           </div>
         </div>
         <!-- 门禁：dao 合规检查等开发工具（心跳没有界面：引擎照跑，状态看审计与日志） -->
-        <div class="sheZhiSection" data-sec="gate"><h2 style="color:var(--accent)">${escapeHtml(tOr('settings.tabGates', '门禁'))}</h2></div>
-        <div class="sheZhiSection sheZhiKa" data-sec="gate">
+        <div class="sheZhiSection" data-sec="safe"><h2 style="color:var(--accent)">${escapeHtml(tOr('settings.tabGates', '门禁'))}</h2></div>
+        <div class="sheZhiSection sheZhiKa" data-sec="safe">
           <h2 title="${escapeHtml(tOr('gate.hint', '自动检查代码与文档是否符合 dao.md 的关键条款（硬编码密钥、静默吞异常、证据分级等）。在命令行运行，不显示在插件/工具列表中。'))}&#10;${escapeHtml(tOr('gate.scanHint', '从这些目录自动发现门禁脚本。默认目录不可删，最多 10 个。'))}">${escapeHtml(tOr('gate.title', '合规门禁'))}</h2>
           <div id="gateLieBiao"></div>
           <!-- 门禁自动发现目录（产品要求：默认 1 个不可删，最多 10 个，加完自动扫描入库） -->
@@ -18959,7 +18983,7 @@ async function renderDashboard(host) {
              底层 IPC 通道 warmy:lan-* / warmy:mesh-* 保留为产品契约，仅去掉 UI 与死渲染代码。 -->
         <!-- R8：组网设置：混合公网地址列表（IP + 域名）+ 刷新本机/公网地址 + 逐条检测 + 开关（检测通过才能打开） -->
         <!-- R63：同一张卡承接「组网 / 联网 / 服务器」语义；「主机模式 = 别人连你时可用的地址」默认折叠。 -->
-        <div class="sheZhiSection sheZhiKa" id="wangLuoKa" data-sec="func">
+        <div class="sheZhiSection sheZhiKa" id="wangLuoKa" data-sec="net">
           <h2>${escapeHtml(tOr('net.cardTitle', '网络与主机'))} <button type="button" class="anNiuXiao wangLuoHelpAnNiu" id="anNiuWangLuoHelp" aria-label="${escapeHtml(t('net.helpTitle'))}" title="${escapeHtml(t('net.helpTitle'))}&#10;${escapeHtml(tOr('net.cardHint', '组网地址、主机模式、主机服务商与 DHT组网都在这里。主机模式按凭证接受其他设备连接（先检测地址、再生成凭证）；服务商只需名称 + 凭证；DHT组网默认加入，启动自动宣告公网地址。'))}&#10;${escapeHtml(t('net.tiShi'))}">?</button></h2>
           <div id="wangLuoHelpHe" class="jingYin wangLuoHelpHe yinCang">${escapeHtml(t('net.helpBody'))}</div>
           <div hidden>
@@ -19215,7 +19239,7 @@ async function renderDashboard(host) {
           <span class="jingYin" id="smXiaoXi"></span>
         </div>
         
-        <div class="sheZhiSection sheZhiKa" data-sec="func">
+        <div class="sheZhiSection sheZhiKa" id="heiMingDanKa" data-sec="safe">
           <h2>${escapeHtml(t('join.blacklistTitle'))}</h2>
           <div id="heiMingDanHe" class="jingYin">${escapeHtml(t('join.blacklistEmpty'))}</div>
         </div>
@@ -19229,7 +19253,7 @@ async function renderDashboard(host) {
             </details>
           </div>
 
-        <div class="sheZhiSection" data-sec="skill"><h2 style="color:var(--accent)">${escapeHtml(t('settings.tabSkills'))}</h2></div>
+        <div class="sheZhiSection" data-sec="cap"><h2 style="color:var(--accent)">${escapeHtml(t('settings.tabSkills'))}</h2></div>
         <div class="sheZhiSection sheZhiKa" id="jinengJiKa">
           <h2 title="${escapeHtml(t('settings.skillsHint'))}&#10;${escapeHtml(tOr('settings.skillsHotReload', '技能支持热拔插：导入或「扫描本机」后立即入库，下一轮对话即可被 find_skill / 按步骤调用，无需重启应用或会话。'))}&#10;${escapeHtml(t('settings.skillsScanHint'))}">${escapeHtml(tOr('settings.skillsTitle', 'AI 技能'))}</h2>
           <div id="jinengLieBiao" class="jingYin">${escapeHtml(t('settings.skillsEmpty'))}</div>
@@ -19314,7 +19338,7 @@ async function renderDashboard(host) {
         </div>
         <!-- 「新手引导」卡已删除（产品要求）；重开入口在「关于」页底部的按钮上 -->
         <!-- 「工具」：AI 要用的工具都在这里（与技能同款：可停用/启用、手动安装/导入、自动发现目录） -->
-        <div class="sheZhiSection" data-sec="tool"><h2 style="color:var(--accent)">${escapeHtml(tOr('settings.tabTools', '工具'))}</h2></div>
+        <div class="sheZhiSection" data-sec="cap"><h2 style="color:var(--accent)">${escapeHtml(tOr('settings.tabTools', '工具'))}</h2></div>
         <div class="sheZhiSection sheZhiKa" id="gongJuKa">
           <h2 title="${escapeHtml(tOr('gongJu.hint', '模型能调用的工具都在这里。停用后模型就看不到它；已装的工具可手动安装/导入，也可添加自动发现的目录。'))}&#10;${escapeHtml(tOr('gongJu.scanHint', '目录下含 TOOL.json 的子目录（或目录本身）会被自动发现为工具包；最多 10 个。无效路径会如实标注。'))}">${escapeHtml(tOr('gongJu.title', 'AI 工具'))}</h2>
           <div id="gongJuLieBiao" class="jingYin">${escapeHtml(tOr('gongJu.empty', '暂无工具'))}</div>
@@ -19885,7 +19909,7 @@ async function renderDashboard(host) {
             const groups = {}; let cur = 'ui';
             Array.from(neirongYuansu.children).forEach((el) => {
               const ds = el.getAttribute && el.getAttribute('data-sec');
-              if (ds) cur = ds === 'jineng' ? 'skill' : ds;
+              if (ds) cur = secKey(ds);
               (groups[cur] = groups[cur] || []).push(el);
             });
             for (const k of Object.keys(groups)) {
@@ -19900,22 +19924,21 @@ async function renderDashboard(host) {
             }
           });
         })();
-        const secIds = ['ui', 'notify', 'model', 'func', 'skill', 'tool', 'plugin', 'gate', 'hotkey', 'about', 'mimic', 'sponsor'];
-        // skill 与 jineng 是同一分区的两种历史键名 —— 必须别名到同一数组
-        const skillBucket = [];
-        const groups = { ui: [], notify: [], model: [], func: [], tool: [], plugin: [], gate: [], hotkey: [], about: [], mimic: [], sponsor: [] };
-        groups['skill'] = skillBucket;
-        groups['jineng'] = skillBucket;
+        const secIds = ['ui', 'notify', 'model', 'func', 'net', 'cap', 'safe', 'hotkey', 'about', 'mimic', 'sponsor'];
+        /* R326⑦⑧⑨：历史键名别名——技能/工具/插件→能力；门禁→安全（跳转入口旧代码仍可能传旧键）。 */
+        const SEC_ALIAS = { jineng: 'cap', skill: 'cap', tool: 'cap', plugin: 'cap', gate: 'safe' };
+        const secKey = (s) => SEC_ALIAS[s] || s;
+        const groups = { ui: [], notify: [], model: [], func: [], net: [], cap: [], safe: [], hotkey: [], about: [], mimic: [], sponsor: [] };
         window.__settingsGroups = groups;
         let curSec = 'ui';
         Array.from(neirongYuansu.children).forEach((yuanSu) => {
           const ds = yuanSu.getAttribute && yuanSu.getAttribute('data-sec');
-          if (ds) curSec = ds === 'jineng' ? 'skill' : ds;
+          if (ds) curSec = secKey(ds);
           if (groups[curSec]) groups[curSec].push(yuanSu);
         });
         const navBtns = Array.from(document.querySelectorAll('#peiZhiDaoHang button'));
         const showSec = (s) => {
-          const key = s === 'jineng' ? 'skill' : s;
+          const key = secKey(s);
           settingsSection = key;   // 记住当前分区：renderPage() 后要回到这里
           const ss = $('peiZhiSouSuo'); if (ss) ss.value = '';  // R261：切分区清搜索，避免搜索态与分区态打架
           secIds.forEach((k) => (groups[k] || []).forEach((yuanSu) => {
@@ -19934,8 +19957,35 @@ async function renderDashboard(host) {
            * 哪怕 `userData/skills/find-skill/SKILL.md` 早在首启就播种好了。
            * 这与下面 `bindHotkeySection()` 是同一类缺陷：进分区不主动渲染 ⇒ 用户看到的是空的。
            */
-          if (key === 'skill') {
+          if (key === 'cap') {
             try { void renderSkillScanDirs(); void renderSkillList(); } catch { /* noop */ }
+            /* R326⑧：能力分区三个块（技能/工具/插件）默认折叠，点标题展开。 */
+            try {
+              ['jinengJiKa', 'gongJuKa', 'chaJianKa'].forEach((id) => {
+                const ka = document.getElementById(id);
+                if (!ka || ka.dataset.capFold) return;
+                ka.dataset.capFold = '1';
+                const h2 = ka.querySelector('h2');
+                const ti = document.createElement('div');
+                ti.className = 'capZheDieTi';
+                while (ka.children.length > 1) ti.appendChild(ka.children[1]);
+                ti.style.display = 'none';
+                ka.appendChild(ti);
+                if (h2) {
+                  h2.style.cursor = 'pointer';
+                  const jian = document.createElement('span');
+                  jian.className = 'capJianTou';
+                  jian.textContent = '▸';
+                  jian.style.cssText = 'margin-right:6px;color:var(--accent)';
+                  h2.prepend(jian);
+                  h2.addEventListener('click', () => {
+                    const open = ti.style.display !== 'none';
+                    ti.style.display = open ? 'none' : '';
+                    jian.textContent = open ? '▸' : '▾';
+                  });
+                }
+              });
+            } catch { /* noop */ }
           }
           /** 心跳分区：**进分区就要主动拉一次状态**（与 skill/hotkey 同一课：不主动渲染就是空面板） */
           // 第 36 轮【项 2】：社交接入已搬到「牛马管理局 → 单只牛马设置」，这里不再渲染
@@ -21050,7 +21100,7 @@ async function renderDashboard(host) {
             const moRen = zhi ? '' : lianMoRenMoXing(inst);
             chainBox.innerHTML = LieBiao.map((m, i) =>
               '<div class="shiLiHang lianHang" style="margin:4px 0' + (dis.includes(m) ? ';color:var(--muted)' : '') + '">' +
-              '<span class="lianMing" title="' + escapeHtml(m) + '"' + (dis.includes(m) ? ' style="text-decoration:line-through"' : '') + '>' + escapeHtml(m) + '</span>' +
+              '<span class="lianMing" data-has-ctx="1" data-m="' + escapeHtml(m) + '" title="' + escapeHtml(moXingGongBiaoQian(m)) + '"' + (dis.includes(m) ? ' style="text-decoration:line-through"' : '') + '>' + escapeHtml(moXingGongBiaoQian(m)) + '</span>' +
               (m === moRen ? '<span class="moRenBiaoQian">' + escapeHtml(tOr('model.default', '默认模型')) + '</span>' : '') +
               '<span class="lianNengLi">' + nengLiBiaoQianHtml(nengLiOf(m)) + '</span>' +
               '<button class="anNiuXiao" data-mimic-top="' + i + '"' + (i === 0 ? ' disabled' : '') + ' title="' + escapeHtml(tOr('model.moveTop', '置顶')) + '">⤒</button>' +
@@ -21932,7 +21982,7 @@ async function renderDashboard(host) {
            * 对齐统一交给 CSS（app.css 里那三行 lianHang 规则）。
            */
           '<div class="shiLiHang lianHang" style="margin:4px 0' + (dis.includes(m) ? ';color:var(--muted)' : '') + '">' +
-          '<span class="lianMing"' + (dis.includes(m) ? ' style="text-decoration:line-through"' : '') + '>' + escapeHtml(m) + kindB + ctxB +
+          '<span class="lianMing" data-has-ctx="1" data-m="' + escapeHtml(m) + '"' + (dis.includes(m) ? ' style="text-decoration:line-through"' : '') + '>' + escapeHtml(moXingGongBiaoQian(m)) + kindB + ctxB +
           (m === moRen ? ' <span class="moRenBiaoQian">' + escapeHtml(tOr('model.default', '默认模型')) + '</span>' : '') + '</span>' +
           zhuan +
           // 置顶：已是最上面 ⇒ 灰
@@ -22618,45 +22668,64 @@ async function renderDashboard(host) {
           };
         }
       })();
-      // R254/R263：音色定制——写入 specialModels.ttsVoice；选项来自真实清单（本地装好才显／云端拉模型），不造假选项。
+      // R254/R263/R326②：音色定制——写入 specialModels.ttsVoice；云端音色显示「音色名（模型 · 供应商）」；
+      // 最后一项「本地音色」→ 右侧本地音色下拉（内置 speaker＋文件夹自动识别）＋文件夹图标。
       (function bindYinSe() {
-        const sel = $('yinSeXuanZe'); const custom = $('yinSeZiDingYi'); const btn = $('anNiuYinSeShiTing'); const xx = $('yinSeShiTingXiaoXi');
+        const sel = $('yinSeXuanZe'); const benDi = $('benDiYinSeXuanZe'); const wenJianJia = $('anNiuBenDiYinSeWenJianJia'); const btn = $('anNiuYinSeShiTing'); const xx = $('yinSeShiTingXiaoXi');
         if (!sel) return;
-        let YUN_DUAN = [];
+        let YUN_DUAN = []; let YUN_MO = ''; let YUN_GONG = ''; let BEN_DI_SPEAKERS = 0; let BEN_DI_WENJIAN = [];
         const duDangQian = async () => { try { const s = await window.warmy.settingsGet(); return String((((s && s.settings) || {}).specialModels || {}).ttsVoice || ''); } catch { return ''; } };
         const cun = async (v) => { try { const s = await window.warmy.settingsGet(); const sm = { ...((((s && s.settings) || {}).specialModels) || {}), ttsVoice: v }; await window.warmy.settingsSave({ specialModels: sm }); } catch { /* noop */ } };
+        /* R326④：模型 · 供应商 统一格式 */
+        const gongYingShangOf = (mo) => { const p = (state.providers || []).find((x) => (x.models || []).some((m) => String(typeof m === 'string' ? m : (m.id || m.name || '')) === mo)); return p ? String(p.biaoQian || p.id) : ''; };
+        const moGongBiaoQian = (mo) => { const g = gongYingShangOf(mo); return g ? mo + ' · ' + g : mo; };
+        window.__moGongBiaoQian = moGongBiaoQian;
+        const huaBenDi = async () => {
+          const r = await window.warmy.benDiYinSeLieBiao?.().catch(() => null);
+          BEN_DI_WENJIAN = (r && Array.isArray(r.files)) ? r.files : [];
+          let html = '';
+          if (BEN_DI_SPEAKERS > 0) html += Array.from({ length: BEN_DI_SPEAKERS }, (_, i) => '<option value="' + i + '">' + escapeHtml(tOr('audio.timbreN', '音色')) + ' ' + (i + 1) + '</option>').join('');
+          html += BEN_DI_WENJIAN.map((f) => '<option value="file:' + escapeHtml(f.name) + '">' + escapeHtml(f.name) + '</option>').join('');
+          if (!html) html = '<option value="" disabled>' + escapeHtml(tOr('audio.localEmpty', '暂无本地音色：安装本地语音或把音色文件放入文件夹')) + '</option>';
+          if (benDi) benDi.innerHTML = html;
+        };
         const huaXuanXiang = async () => {
           const r = await window.warmy.yinSeLieBiao?.().catch(() => null);
           const local = (r && r.local) || { available: false, speakers: 0 };
           const cloud = (r && r.cloud) || { model: '', voices: [] };
+          BEN_DI_SPEAKERS = local.available ? (Number(local.speakers) || 5) : 0;
           YUN_DUAN = Array.isArray(cloud.voices) ? cloud.voices : [];
+          YUN_MO = String(cloud.model || ''); YUN_GONG = gongYingShangOf(YUN_MO);
           let html = '';
-          if (local.available) {
-            html += '<optgroup label="' + escapeHtml(tOr('audio.timbreLocal', '本地音色（sherpa-onnx 已安装）')) + '">'
-              + Array.from({ length: Number(local.speakers) || 5 }, (_, i) => '<option value="' + i + '">' + escapeHtml(tOr('audio.timbreN', '音色')) + ' ' + (i + 1) + '</option>').join('')
-              + '</optgroup>';
-          }
           if (YUN_DUAN.length) {
-            html += '<optgroup label="' + escapeHtml(tOr('audio.timbreCloud', '云端音色')) + (cloud.model ? '（' + escapeHtml(cloud.model) + '）' : '') + '">'
-              + YUN_DUAN.map((v) => '<option value="' + escapeHtml(v) + '">' + escapeHtml(v) + '</option>').join('') + '</optgroup>';
+            const hou = YUN_MO ? '（' + escapeHtml(YUN_MO + (YUN_GONG ? ' · ' + YUN_GONG : '')) + '）' : '';
+            html += '<optgroup label="' + escapeHtml(tOr('audio.timbreCloud', '云端音色')) + hou + '">'
+              + YUN_DUAN.map((v) => '<option value="' + escapeHtml(v) + '">' + escapeHtml(v + (YUN_MO ? '（' + YUN_MO + (YUN_GONG ? ' · ' + YUN_GONG : '') + '）' : '')) + '</option>').join('') + '</optgroup>';
           }
-          if (!local.available && !YUN_DUAN.length) html += '<option value="" disabled>' + escapeHtml(tOr('audio.timbreNone', '暂无可用音色：安装本地语音，或在统一链配置说话模型')) + '</option>';
-          html += '<option value="__custom__">' + escapeHtml(tOr('audio.timbreCustom', '自定义…')) + '</option>';
+          html += '<option value="__local__">' + escapeHtml(tOr('audio.timbreLocalOption', '本地音色')) + '</option>';
           sel.innerHTML = html;
+          await huaBenDi();
           const v = await duDangQian();
-          const youXiao = [...sel.options].some((o) => o.value === v && !o.disabled);
-          if (v && !youXiao) { sel.value = '__custom__'; if (custom) { custom.style.display = ''; custom.value = v; } }
-          else { sel.value = v || (local.available ? '0' : (YUN_DUAN[0] || '__custom__')); if (custom) custom.style.display = sel.value === '__custom__' ? '' : 'none'; }
+          const shiBenDi = /^file:/.test(v) || /^\d+$/.test(v);
+          if (shiBenDi) { sel.value = '__local__'; if (benDi) { benDi.value = v; if (benDi.value !== v) benDi.selectedIndex = 0; } }
+          else { sel.value = (v && YUN_DUAN.includes(v)) ? v : (YUN_DUAN[0] || '__local__'); }
+          const xian = sel.value === '__local__';
+          if (benDi) benDi.style.display = xian ? '' : 'none';
+          if (wenJianJia) wenJianJia.style.display = xian ? '' : 'none';
         };
+        window.__shuaXinBenDiYinSe = () => { void huaBenDi(); };
         void huaXuanXiang();
-        /* 打开下拉前刷新清单（装好本地/配好模型后不用重进设置） */
         sel.addEventListener('pointerdown', () => { void huaXuanXiang(); });
         sel.onchange = () => {
-          if (sel.value === '__custom__') { if (custom) { custom.style.display = ''; custom.focus(); } return; }
-          if (custom) custom.style.display = 'none';
+          const xian = sel.value === '__local__';
+          if (benDi) benDi.style.display = xian ? '' : 'none';
+          if (wenJianJia) wenJianJia.style.display = xian ? '' : 'none';
+          if (xian) { void huaBenDi().then(() => { if (benDi && benDi.value) void cun(benDi.value); }); return; }
           void cun(sel.value);
         };
-        if (custom) custom.onchange = () => { const v = custom.value.trim(); if (v) void cun(v); };
+        if (benDi) { benDi.onchange = () => { if (benDi.value) void cun(benDi.value); }; benDi.addEventListener('pointerdown', () => { void huaBenDi(); }); }
+        if (wenJianJia) wenJianJia.onclick = () => { void window.warmy.benDiYinSeDaKai?.().then(() => huaBenDi()); };
+        try { window.warmy.onBenDiYinSeBianHua?.(() => { void huaBenDi(); }); } catch { /* noop */ }
         if (btn) btn.onclick = async () => {
           if (xx) xx.textContent = tOr('audio.timbrePreviewing', '合成中…');
           btn.disabled = true;
@@ -22670,10 +22739,102 @@ async function renderDashboard(host) {
               a.onended = () => sheBeiFang('speaker');
               a.onerror = () => sheBeiFang('speaker');
               void a.play();
-              if (xx) xx.textContent = tOr('audio.timbreUsed', '已用音色：') + String(r.voice || sel.value);
+              if (xx) xx.textContent = tOr('audio.timbreUsed', '已用音色：') + String(r.voice || (sel.value === '__local__' ? (benDi ? benDi.value : '') : sel.value));
             } else if (xx) xx.textContent = String((r && r.error) || t('common.error'));
           } catch (e) { if (xx) xx.textContent = String((e && e.message) || e); }
           finally { btn.disabled = false; }
+        };
+      })();
+      /* R326③：克隆音色——选文件/录制（独立录制窗）→ 名称必填且不重名 → 进度动画 → 成功才清空。 */
+      (function bindKeLong() {
+        const xuan = $('anNiuKeLongXuanWenJian'); const lu = $('anNiuKeLongLuZhi'); const yiXuan = $('keLongYiXuanWenJian');
+        const ming = $('keLongMingCheng'); const kai = $('anNiuKeLongKaiShi'); const xx = $('keLongXiaoXi');
+        const gui = $('keLongJinDuGui'); const tiao = $('keLongJinDuTiao');
+        if (!xuan || !kai) return;
+        let yuanLu = '';
+        const setYuan = (p) => { yuanLu = String(p || ''); if (yiXuan) yiXuan.textContent = yuanLu ? (tOr('audio.cloneSelected', '已选：') + yuanLu.split(/[\\/]/).pop()) : ''; };
+        xuan.onclick = async () => {
+          const r = await window.warmy.xuanZeYinPin?.().catch(() => null);
+          if (r && r.ok && r.path) setYuan(r.path);
+        };
+        /* 录制独立窗：开始录制＋朗读文字；完成后可 确定/重新录制/取消。 */
+        lu.onclick = () => {
+          const zhe = document.createElement('div'); zhe.className = 'shouDongMoXingZhe';
+          const tan = document.createElement('div'); tan.className = 'shouDongMoXingTan';
+          tan.innerHTML = '<div class="mqBiao">' + escapeHtml(tOr('audio.recordTitle', '录制克隆样本')) + '</div>'
+            + '<p class="jingYin" style="margin:8px 0">' + escapeHtml(tOr('audio.recordRead', '请朗读下面这段文字（8–15 秒为宜）：「今天天气不错，我出去走了一圈，顺便买了些水果。生活里的这些小事情，慢慢说给你听。」')) + '</p>'
+            + '<div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0">'
+            + '<button class="anNiuZhuYao" id="luZhiKaiShi">' + escapeHtml(tOr('audio.recordStart', '开始录制')) + '</button>'
+            + '<button class="anNiuXiao" id="luZhiQueDing" disabled>' + escapeHtml(tOr('common.ok', '确定')) + '</button>'
+            + '<button class="anNiuXiao" id="luZhiChongLu" disabled>' + escapeHtml(tOr('audio.recordRetry', '重新录制')) + '</button>'
+            + '<button class="anNiuXiao" id="luZhiQuXiao">' + escapeHtml(tOr('common.cancel', '取消')) + '</button></div>'
+            + '<div class="jingYin" id="luZhiXiaoXi" style="font-size:11px"></div>';
+          document.body.appendChild(zhe); document.body.appendChild(tan);
+          const close = () => { try { zhe.remove(); tan.remove(); } catch { /* noop */ } };
+          const lx = tan.querySelector('#luZhiXiaoXi');
+          let rec = null; let chunks = []; let luYin = null;
+          const ting = () => { try { rec && rec.state !== 'inactive' && rec.stop(); } catch { /* noop */ } };
+          tan.querySelector('#luZhiQuXiao').onclick = () => { ting(); close(); };
+          zhe.onclick = () => { ting(); close(); };
+          const kaiLu = async () => {
+            try {
+              const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+              chunks = [];
+              rec = new MediaRecorder(stream);
+              rec.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
+              rec.onstop = () => {
+                stream.getTracks().forEach((t) => t.stop());
+                luYin = new Blob(chunks, { type: rec.mimeType || 'audio/webm' });
+                tan.querySelector('#luZhiQueDing').disabled = false;
+                tan.querySelector('#luZhiChongLu').disabled = false;
+                tan.querySelector('#luZhiKaiShi').disabled = false;
+                if (lx) lx.textContent = tOr('audio.recordDone', '录制完成：可确定、重新录制或取消。');
+              };
+              rec.start();
+              tan.querySelector('#luZhiKaiShi').disabled = true;
+              tan.querySelector('#luZhiQueDing').disabled = true;
+              tan.querySelector('#luZhiChongLu').disabled = true;
+              if (lx) lx.textContent = tOr('audio.recordRecording', '录制中…请朗读上方文字。');
+              setTimeout(() => ting(), 30000);
+            } catch (e) { if (lx) lx.textContent = tOr('audio.recordDenied', '无法访问麦克风：') + String((e && e.message) || e); }
+          };
+          tan.querySelector('#luZhiKaiShi').onclick = () => { void kaiLu(); };
+          tan.querySelector('#luZhiChongLu').onclick = () => { luYin = null; void kaiLu(); };
+          tan.querySelector('#luZhiQueDing').onclick = async () => {
+            if (!luYin) return;
+            const fr = new FileReader();
+            fr.onload = async () => {
+              const r = await window.warmy.keLongLuZhiBaoCun?.({ dataUrl: String(fr.result || '') }).catch(() => null);
+              if (r && r.ok && r.path) { setYuan(r.path); close(); }
+              else if (lx) lx.textContent = String((r && r.error) || t('common.error'));
+            };
+            fr.readAsDataURL(luYin);
+          };
+        };
+        kai.onclick = async () => {
+          const name = String((ming && ming.value) || '').trim();
+          if (!yuanLu) { if (xx) xx.textContent = tOr('audio.cloneNeedFile', '请先选择音频文件或录制一段声音。'); return; }
+          if (!name) { if (xx) xx.textContent = tOr('audio.cloneNeedName', '音色名称必填。'); return; }
+          if (/[\\/:*?"<>|]/.test(name)) { if (xx) xx.textContent = tOr('audio.cloneNameBad', '名称不能包含 \\ / : * ? " < > |'); return; }
+          kai.disabled = true;
+          if (gui) gui.hidden = false;
+          let jdu = 0;
+          const zou = setInterval(() => { jdu = Math.min(90, jdu + 7); if (tiao) { tiao.style.width = jdu + '%'; tiao.setAttribute('aria-valuenow', String(jdu)); } }, 300);
+          if (xx) xx.textContent = tOr('audio.cloneRunning', '克隆中…');
+          try {
+            const r = await window.warmy.yinSeKeLong?.({ sourcePath: yuanLu, name }).catch(() => null);
+            clearInterval(zou);
+            if (r && r.ok) {
+              if (tiao) { tiao.style.width = '100%'; tiao.setAttribute('aria-valuenow', '100'); }
+              if (xx) xx.textContent = tOr('audio.cloneSuccess', '克隆成功：已把克隆的声音放入本地音色文件夹。');
+              /* 成功才清空；失败保留选择与名称 */
+              setYuan(''); if (ming) ming.value = '';
+              try { window.__shuaXinBenDiYinSe?.(); } catch { /* noop */ }
+            } else {
+              if (xx) xx.textContent = String((r && r.error) || t('common.error'));
+            }
+          } catch (e) { clearInterval(zou); if (xx) xx.textContent = String((e && e.message) || e); }
+          finally { kai.disabled = false; setTimeout(() => { if (gui) gui.hidden = true; if (tiao) tiao.style.width = '0%'; }, 1200); }
         };
       })();
       // 第 63 轮项 27 / 第 100 轮：nm 查看器打开项目内文件（插件可安装/卸载/重装）
@@ -27455,7 +27616,7 @@ async function renderDashboard(host) {
   /** 打开设置并定位到组网卡片（横幅 / 加成员提示的「去设置打开」都走这里） */
   function gotoNetSettings() {
     setNav('settings');
-    const DaoHangAnNiu = document.querySelector('#peiZhiDaoHang button[data-sec="func"]');
+    const DaoHangAnNiu = document.querySelector('#peiZhiDaoHang button[data-sec="net"]');
     if (DaoHangAnNiu) DaoHangAnNiu.click();
     const ka = $('wangLuoKa');
     if (ka && ka.scrollIntoView) ka.scrollIntoView({ kuai: 'center' });
@@ -37637,7 +37798,7 @@ try {
     const arcRender = () => {
       const all = $('guiDangAll'); if (all) all.checked = arcCfg.all !== false;
       const chainBox = $('guiDangChain');
-      if (chainBox) chainBox.innerHTML = (arcCfg.chain || []).map((m, i) => '<div class="shiLiHang lianHang arcChainHang" draggable="true" data-arc-i="' + i + '" style="margin:3px 0;cursor:grab"><span class="lianMing" title="' + escapeHtml(m) + '">' + escapeHtml(m) + '</span><button class="anNiuXiao" data-arc-del="' + i + '">' + escapeHtml(tOr('model.delete', '删除')) + '</button></div>').join('') || '<div class="jingYin">' + escapeHtml(t('settings.modelsEmpty')) + '</div>';
+      if (chainBox) chainBox.innerHTML = (arcCfg.chain || []).map((m, i) => '<div class="shiLiHang lianHang arcChainHang" draggable="true" data-arc-i="' + i + '" style="margin:3px 0;cursor:grab"><span class="lianMing" data-has-ctx="1" data-m="' + escapeHtml(m) + '" title="' + escapeHtml(moXingGongBiaoQian(m)) + '">' + escapeHtml(moXingGongBiaoQian(m)) + '</span><button class="anNiuXiao" data-arc-del="' + i + '">' + escapeHtml(tOr('model.delete', '删除')) + '</button></div>').join('') || '<div class="jingYin">' + escapeHtml(t('settings.modelsEmpty')) + '</div>';
       let arcDrag = null;
       chainBox?.querySelectorAll('.arcChainHang').forEach((row) => {
         row.ondragstart = (e) => { arcDrag = Number(row.dataset.arcI); row.classList.add('dragging'); try { e.dataTransfer.setData('text/plain', String(arcDrag)); } catch { /* noop */ } };

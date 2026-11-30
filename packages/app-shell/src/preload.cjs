@@ -96,6 +96,13 @@ contextBridge.exposeInMainWorld('warmy', {
   themeInfo: () => ipcRenderer.invoke('warmy:zhuTiXinXi'),
   listModels: (cfg) => ipcRenderer.invoke('warmy:lieBiaoMoXingJi', cfg),
   pickSound: () => ipcRenderer.invoke('warmy:xuanZeSound'),
+  /* R326②③：本地音色文件夹＋克隆音色 */
+  benDiYinSeLieBiao: () => ipcRenderer.invoke('warmy:benDiYinSeLieBiao'),
+  benDiYinSeDaKai: () => ipcRenderer.invoke('warmy:benDiYinSeDaKai'),
+  xuanZeYinPin: () => ipcRenderer.invoke('warmy:xuanZeYinPin'),
+  keLongLuZhiBaoCun: (p) => ipcRenderer.invoke('warmy:keLongLuZhiBaoCun', p),
+  yinSeKeLong: (p) => ipcRenderer.invoke('warmy:yinSeKeLong', p),
+  onBenDiYinSeBianHua: (cb) => ipcRenderer.on('warmy:benDiYinSeBianHua', () => { try { cb(); } catch { /* noop */ } }),
   checkUpdate: () => ipcRenderer.invoke('warmy:jianChaGengXin'),
   pickFile: () => ipcRenderer.invoke('warmy:xuanZeWenJian'),
   /** R230 项3：二维码双击复制图片 / 剪贴板有图诊断 */

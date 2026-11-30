@@ -63,6 +63,17 @@ With **Reply boost** enabled, a ready checklist or form replaces the plain text 
 - Group and project settings split into an identity/invite block on top and members below, with the bottom action row removed and an X in the top-right corner. Right-click menus keep disable/enable visible, drop docking for groups, add regenerate to groups, keep eight fixed contact entries, and stop painting disable in red.
 - The pending queue no longer shows an extra empty frame, and editing a merged message shows the whole message. Updates show time only, "no confirmation" is now "no local confirmation when controlled", host credentials use a wrapping text box that selects and copies on click, and the two built-in relays need no verification and stay enabled.
 
+## New in 0.4.71
+
+- Settings gain three sections: **Network** (web search, remote devices, network & host), **Capabilities** (skills, tools and plugins merged, collapsed by default) and **Security** (gates, trusted folders, security mode and blacklist). The old separate entries are gone.
+- The audio card is now **Audio & Video**. Voices list as “name (model · provider)”; choosing **Local voices** opens a second dropdown fed by a folder you can open from a folder icon — drop wav/mp3/flac/m4a/ogg/webm files in and they are recognized automatically.
+- **Clone a voice** from a chosen audio file or a short recording (read the prompted passage, then confirm / re-record / cancel). A name is required and must not duplicate an existing local voice; on success the clone is saved into the local-voice folder and the form clears. Cloning uses a local zero-shot engine you configure; without one it says so instead of pretending.
+- Model names everywhere show **model · provider**, including the unified chain. Right-clicking a pulled or added model opens its quota/settings window.
+- Long-term authorizations last for the whole session until you revoke them; one-time grants no longer clutter the authorization card. File writes no longer show inline “roll back / keep” buttons — a restore point is taken before creation and you roll back from the restore-point list; the summary reads whether you used it.
+- The fourth column’s “recent changes” lists only this session’s task files (including your screenshots), not program or other-session files.
+- Group and project replies now show the thinking chain and tool usage just like a private workhorse chat, and the pending-message logo keeps its natural proportions.
+- Paired devices sync the global Dao / Shu / Impression prompts, model metadata (never keys) and the shareable knowledge tiers; the private knowledge tier never leaves your machine.
+
 ## What you get
 
 - **A team you can configure.** Separate roles, instructions and model chains for researchers, builders and reviewers. A duty agent can coordinate project work; project rooms show a dismissible reminder at the top of the chat (it stays put while you scroll) explaining when the duty agent responds and when you must @ it.

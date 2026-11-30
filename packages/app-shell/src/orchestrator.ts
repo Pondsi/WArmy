@@ -167,6 +167,9 @@ export interface XietiaoJieguo {
   providerId?: string;
   /** R318：值班自答的思考链（与我的牛马同口径渲染） */
   reasoning?: string;
+  /** R326⑮：执行者/分身的思考链与工具过程（群/项目渲染与单聊同口径） */
+  reasoningDuan?: Array<{ ts: number; text: string; moXing?: string }>;
+  zhongJian?: Array<{ ts: number; text: string; moXing?: string }>;
   executorIds?: string[];
   boardEvent?: string;
   queueLength: number;
@@ -473,7 +476,7 @@ async function paiFaZhiXingZheLun(
     let usedCfg = cands[0]!;
     let attempts = 1;
     const thinkExtraOf = (c: typeof usedCfg): Record<string, unknown> | undefined => {
-      if (fp.thinkLevel === 'auto') return undefined;
+      /* R326⑮：auto 也按模型能力请求思考（与单聊同口径），群/项目才能显示思考链。 */
       try { return deps.executorThink?.(zxId, fp.thinkLevel, String(c.model || '')); } catch { return undefined; }
     };
     let jg: zhixingqiJieguo;
@@ -624,10 +627,19 @@ async function zhiXingDutyFenShen(
 }
 
 /** 回复里带出去的黑板/蒸馏概况（门禁与界面读它，不读正文措辞） */
-function gaiKuangOf(r: { heiBan: RenWuHeiBan; jieGuo: Array<{ ming: string; jg: zhixingqiJieguo }> }): Pick<XietiaoJieguo, 'renWuHeiBan' | 'zhengLiu'> {
+function gaiKuangOf(r: { heiBan: RenWuHeiBan; jieGuo: Array<{ ming: string; jg: zhixingqiJieguo }> }): Pick<XietiaoJieguo, 'renWuHeiBan' | 'zhengLiu' | 'reasoningDuan' | 'zhongJian'> {
   const tiao = r.heiBan.lie();
+  /* R326⑮：汇总各执行者的思考链/工具过程，带名字前缀以便区分谁干的。 */
+  const reasoningDuan: Array<{ ts: number; text: string; moXing?: string }> = [];
+  const zhongJian: Array<{ ts: number; text: string; moXing?: string }> = [];
+  for (const x of r.jieGuo) {
+    for (const d of x.jg.reasoningDuan || []) if (String(d.text || '').trim()) reasoningDuan.push({ ...d, text: '【' + x.ming + '】' + d.text });
+    for (const d of x.jg.zhongJian || []) if (String(d.text || '').trim()) zhongJian.push({ ...d, text: '【' + x.ming + '】' + d.text });
+  }
   return {
     renWuHeiBan: { renWuId: r.heiBan.renWuId, tiaoShu: tiao.length, yiLuoPan: tiao.filter((x) => x.yiLuoPan).length, chongTu: heiBanChongTu(tiao).length },
+    ...(reasoningDuan.length ? { reasoningDuan } : {}),
+    ...(zhongJian.length ? { zhongJian } : {}),
     zhengLiu: r.jieGuo.map((x) => ({
       ming: x.ming,
       laiYuan: x.jg.laiYuan,

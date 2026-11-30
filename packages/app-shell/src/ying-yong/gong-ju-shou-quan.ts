@@ -19,20 +19,25 @@ export type ShouQuanTiao = {
   luJingQuan?: boolean;
 };
 
-const CHANG_QI_QUAN_MS = 24 * 60 * 60_000;
-/** 附件和单次记录不属于可续用的长期授权。 */
+/** R326⑭：长期授权＝**本会话内永远有效**（除非用户撤销），不再是 24 小时。
+ *  授权仓本就按会话 id 隔离（authGrants[sid]），会话删除即随之清理，语义天然吻合。
+ *  旧落盘条目里带的 expiresAt（ts+24h）一律忽略——主人新口径取代旧时效。 */
+const CHANG_QI_QUAN_MS = 24 * 60 * 60_000; // 仅历史一次性条目兼容用；长期授权不再计时
+export function shiChangQiGrant(x: ShouQuanTiao): boolean { return changQiGrant(x); }
 function changQiGrant(x: ShouQuanTiao): boolean {
   return !x.du && !String(x.id).startsWith('once-');
 }
 function shouQuanDaoQiAt(x: ShouQuanTiao): number {
   if (typeof x.ts !== 'number' || !Number.isFinite(x.ts) || x.ts <= 0) return NaN;
   if (x.expiresAt != null && (typeof x.expiresAt !== 'number' || !Number.isFinite(x.expiresAt))) return NaN;
-  return Math.min(x.expiresAt ?? Infinity, x.ts + CHANG_QI_QUAN_MS);
+  return changQiGrant(x) ? Infinity : Math.min(x.expiresAt ?? Infinity, x.ts + CHANG_QI_QUAN_MS);
 }
 export function shouQuanDaoQi(x: ShouQuanTiao, now: number): boolean {
   if (!changQiGrant(x)) return false;
-  const daoQi = shouQuanDaoQiAt(x);
-  return !Number.isFinite(daoQi) || x.ts > now || now >= daoQi;
+  /* R326⑭：长期授权＝会话内永久；Infinity 表示「无到期」，不是「已到期」。
+     仅 ts 非法的坏记录按过期处理（与旧语义一致）。 */
+  if (typeof x.ts !== 'number' || !Number.isFinite(x.ts) || x.ts <= 0) return true;
+  return false;
 }
 
 export interface GongJuShouQuanYiLai {

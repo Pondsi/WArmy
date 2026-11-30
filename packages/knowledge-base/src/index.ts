@@ -239,6 +239,29 @@ export class KnowledgeBase {
     if (this.useSaveTimer) { clearTimeout(this.useSaveTimer); this.useSaveTimer = null; }
     return this.save();
   }
+  /** R326①：同步导出快照（宿主只对 session/internal 调用；私密层永不导出）。 */
+  snapshot(): { entities: Shiti[]; events: ZhishiShijian[]; muBeiIds: string[] } {
+    return { entities: [...this.entities.values()], events: [...this.events.values()], muBeiIds: [...this.muBei.keys()] };
+  }
+  /** R326①：同步应用——墓碑里的条目不复活；实体/事件按 updatedAt/ts 新者胜。返回应用条数。 */
+  mergeFrom(snap: { entities?: Shiti[]; events?: ZhishiShijian[]; muBeiIds?: string[] }): number {
+    let n = 0;
+    const bei = new Set([...this.muBei.keys(), ...((snap && snap.muBeiIds) || [])]);
+    for (const e of (snap && snap.entities) || []) {
+      if (!e || !e.id) continue;
+      const cur = this.entities.get(e.id);
+      if (cur && Number(cur.updatedAt || 0) >= Number(e.updatedAt || 0)) continue;
+      this.entities.set(e.id, e); n++;
+    }
+    for (const e of (snap && snap.events) || []) {
+      if (!e || !e.id || bei.has(e.id)) continue;
+      const cur = this.events.get(e.id);
+      if (cur && Number(cur.ts || 0) >= Number(e.ts || 0)) continue;
+      this.events.set(e.id, e); n++;
+    }
+    if (n) this.scheduleUseSave();
+    return n;
+  }
 
   isDirty(): boolean { return this.dirty; }
   saveError(): string { return this.lastSaveError; }
