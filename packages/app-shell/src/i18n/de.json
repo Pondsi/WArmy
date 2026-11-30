@@ -4156,5 +4156,10 @@
   "audio.recordDone": "Aufnahme fertig: bestätigen, neu aufnehmen oder abbrechen.",
   "audio.recordRecording": "Aufnahme… bitte den Text oben vorlesen.",
   "audio.recordDenied": "Kein Mikrofonzugriff:",
-  "aiq.allowStanding24h": "Für diese Sitzung erlauben (bis Widerruf)"
+  "aiq.allowStanding24h": "Für diese Sitzung erlauben (bis Widerruf)",
+  "audio.cloneInstall": "Klon-Engine installieren",
+  "audio.cloneReinstall": "Klon-Engine neu installieren",
+  "audio.cloneEngineReady": "Klon-Engine bereit",
+  "audio.cloneEngineMissing": "Klon-Engine nicht installiert:",
+  "audio.cloneInstalling": "Klon-Engine wird installiert…"
 }

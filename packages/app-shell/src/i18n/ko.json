@@ -4156,5 +4156,10 @@
   "audio.recordDone": "녹음 완료: 확인/다시 녹음/취소 가능.",
   "audio.recordRecording": "녹음 중… 위 문장을 읽으세요.",
   "audio.recordDenied": "마이크에 접근할 수 없음:",
-  "aiq.allowStanding24h": "이 세션에서 장기 허용(취소 전까지 유효)"
+  "aiq.allowStanding24h": "이 세션에서 장기 허용(취소 전까지 유효)",
+  "audio.cloneInstall": "클론 엔진 설치",
+  "audio.cloneReinstall": "클론 엔진 다시 설치",
+  "audio.cloneEngineReady": "클론 엔진 준비됨",
+  "audio.cloneEngineMissing": "클론 엔진 미설치:",
+  "audio.cloneInstalling": "클론 엔진 설치 중…"
 }

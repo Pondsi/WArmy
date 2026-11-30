@@ -4156,5 +4156,10 @@
   "audio.recordDone": "Registrazione completata: conferma, riregistra o annulla.",
   "audio.recordRecording": "Registrazione… leggi il testo sopra.",
   "audio.recordDenied": "Accesso al microfono negato:",
-  "aiq.allowStanding24h": "Consenti per questa sessione (fino a revoca)"
+  "aiq.allowStanding24h": "Consenti per questa sessione (fino a revoca)",
+  "audio.cloneInstall": "Installa motore di clonazione",
+  "audio.cloneReinstall": "Reinstalla motore di clonazione",
+  "audio.cloneEngineReady": "Motore di clonazione pronto",
+  "audio.cloneEngineMissing": "Motore di clonazione non installato:",
+  "audio.cloneInstalling": "Installazione motore di clonazione…"
 }

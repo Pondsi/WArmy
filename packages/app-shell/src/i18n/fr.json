@@ -4156,5 +4156,10 @@
   "audio.recordDone": "Enregistrement terminé : confirmer, réenregistrer ou annuler.",
   "audio.recordRecording": "Enregistrement… lisez le texte ci-dessus.",
   "audio.recordDenied": "Accès au microphone impossible :",
-  "aiq.allowStanding24h": "Autoriser pour cette session (jusqu’à révocation)"
+  "aiq.allowStanding24h": "Autoriser pour cette session (jusqu’à révocation)",
+  "audio.cloneInstall": "Installer le moteur de clonage",
+  "audio.cloneReinstall": "Réinstaller le moteur de clonage",
+  "audio.cloneEngineReady": "Moteur de clonage prêt",
+  "audio.cloneEngineMissing": "Moteur de clonage non installé :",
+  "audio.cloneInstalling": "Installation du moteur de clonage…"
 }

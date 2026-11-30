@@ -63,6 +63,13 @@ With **Reply boost** enabled, a ready checklist or form replaces the plain text 
 - Group and project settings split into an identity/invite block on top and members below, with the bottom action row removed and an X in the top-right corner. Right-click menus keep disable/enable visible, drop docking for groups, add regenerate to groups, keep eight fixed contact entries, and stop painting disable in red.
 - The pending queue no longer shows an extra empty frame, and editing a merged message shows the whole message. Updates show time only, "no confirmation" is now "no local confirmation when controlled", host credentials use a wrapping text box that selects and copies on click, and the two built-in relays need no verification and stay enabled.
 
+## New in 0.4.72
+
+- Device sync is now docking-driven: contacts and group chats always sync; your workhorses and projects sync only when you enable docking for them. The separate per-session "sync" toggle is gone.
+- Model-provider sync carries the API key over the encrypted channel and stores it in the OS secure store on the receiving device — usable there, never shown in settings. The private knowledge tier now syncs too, as do per-session persona, short-memory, impression draft, security mode, trusted folders and blacklist.
+- The capability-whitelist settings card is removed; proposals now surface as a system message for you to verify.
+- Voice cloning gains a built-in WASM zero-shot engine that is not bundled: an install button downloads the model pack on demand; until installed the other clone controls stay disabled, and once installed the button reads "Reinstall".
+
 ## New in 0.4.71
 
 - Settings gain three sections: **Network** (web search, remote devices, network & host), **Capabilities** (skills, tools and plugins merged, collapsed by default) and **Security** (gates, trusted folders, security mode and blacklist). The old separate entries are gone.
@@ -139,7 +146,7 @@ The conventional local service port is **59599**. Network reachability and remot
 
 Install WArmy, then connect the model endpoint you want to use.
 
-1. Download `WArmy-Setup-0.4.70.exe` from the [latest release](https://github.com/Pondsi/WArmy/releases).
+1. Download `WArmy-Setup-0.4.72.exe` from the [latest release](https://github.com/Pondsi/WArmy/releases).
 2. Run the installer, choose a folder, launch **WArmy / 无限牛马**.
 3. First run: choose a language, create your self-custodied identity, save the 24-word mnemonic, set a PIN; add a model provider and create your first workhorse.
 

@@ -18629,6 +18629,11 @@ async function renderDashboard(host) {
             <button class="anNiuZhuYao" id="anNiuKeLongKaiShi" type="button">${escapeHtml(tOr('audio.cloneStart', '克隆声音'))}</button>
             <span class="jingYin" id="keLongXiaoXi" style="font-size:11px"></span>
           </div>
+          <!-- R327⑧：内置 WASM 零样本引擎不随包；未装时此按钮可点安装，装好后显示重新安装 -->
+          <div class="shiLiHang" style="align-items:center;gap:10px;margin-top:6px;flex-wrap:wrap">
+            <button class="anNiuXiao" id="anNiuKeLongAnZhuang" type="button">${escapeHtml(tOr('audio.cloneInstall', '安装克隆引擎'))}</button>
+            <span class="jingYin" id="keLongYinQingZhuangTai" style="font-size:11px"></span>
+          </div>
           <div class="jinDu" id="keLongJinDuGui" hidden><div class="jinDuTiao" id="keLongJinDuTiao" role="progressbar" aria-label="${escapeHtml(tOr('audio.cloneProgress', '克隆进度'))}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" style="width:0%"></div></div>
           <!-- 第 31 轮 项 1：旧的「本地语音识别」说明区已删除，功能并入下方「本地语音与文字互转」 -->
         </div>
@@ -18733,12 +18738,7 @@ async function renderDashboard(host) {
           </div>
           <p class="jingYin" id="nmKaiWenJianZhuangTai" style="font-size:11px;margin:4px 0 0"></p>
         </div>
-        <!-- P0-6 白名单 D：自动加入的能力类别可审计、可一键撤销 -->
-        <div class="sheZhiSection sheZhiKa" id="nengLiWaiKa" data-sec="func">
-          <h2 title="${escapeHtml(tOr('settings.nengLiWaiHint', '模型可以提案新的能力类别；宿主校验后自动生效。下面是自动加入的条目，发现问题可一键撤销。'))}">${escapeHtml(tOr('settings.nengLiWaiTitle', '能力白名单（自动提案）'))}</h2>
-          <p class="jingYin" id="nengLiWaiJiShu" style="font-size:11px;margin:4px 0"></p>
-          <div id="nengLiWaiLieBiao"></div>
-        </div>
+        <!-- R327⑦：能力白名单（自动提案）设置卡已删；提案改以系统消息呈现供用户校验。 -->
         <!-- 第 34 轮 项 4：信任文件夹独立成块，排在 音频设备 → 本地语音与文字互转 之后 -->
         <div class="sheZhiSection sheZhiKa" id="xinRenWenJianJiaKa" data-sec="safe">
           <h2 title="${escapeHtml(tOr('settings.trustedFoldersHint', '牛马可以读取这些文件夹及其子目录；写入和执行仍按安全档位审批。'))}">${escapeHtml(tOr('settings.trustedFoldersTitle', '信任文件夹'))}</h2>
@@ -22751,6 +22751,29 @@ async function renderDashboard(host) {
         const ming = $('keLongMingCheng'); const kai = $('anNiuKeLongKaiShi'); const xx = $('keLongXiaoXi');
         const gui = $('keLongJinDuGui'); const tiao = $('keLongJinDuTiao');
         if (!xuan || !kai) return;
+        /* R327⑧：引擎安装按钮＋状态机。未装⇒其他克隆功能禁用、安装按钮可点；已装⇒显示重新安装。 */
+        const anZhuang = $('anNiuKeLongAnZhuang'); const yinQingZt = $('keLongYinQingZhuangTai');
+        const shuaYinQing = async () => {
+          const r = await window.warmy.keLongYinQingZhuangTai?.().catch(() => null);
+          const installed = !!(r && r.installed);
+          if (anZhuang) { anZhuang.textContent = installed ? tOr('audio.cloneReinstall', '重新安装克隆引擎') : tOr('audio.cloneInstall', '安装克隆引擎'); anZhuang.disabled = false; }
+          if (yinQingZt) yinQingZt.textContent = installed ? tOr('audio.cloneEngineReady', '克隆引擎已就绪') : (tOr('audio.cloneEngineMissing', '未安装克隆引擎：') + ((r && r.missing) || []).join('、'));
+          [xuan, lu, ming, kai].forEach((el) => { if (el) el.disabled = !installed; });
+          return installed;
+        };
+        if (anZhuang) anZhuang.onclick = async () => {
+          anZhuang.disabled = true;
+          if (yinQingZt) yinQingZt.textContent = tOr('audio.cloneInstalling', '克隆引擎安装中…');
+          if (gui) gui.hidden = false;
+          const off = window.warmy.onKeLongYinQingJinDu?.((d) => { if (tiao) { tiao.style.width = String((d && d.p) || 0) + '%'; } });
+          const r = await window.warmy.keLongYinQingAnZhuang?.({}).catch(() => null);
+          try { off && off(); } catch { /* noop */ }
+          if (gui) gui.hidden = true;
+          if (r && r.ok) { if (yinQingZt) yinQingZt.textContent = tOr('audio.cloneEngineReady', '克隆引擎已就绪'); }
+          else if (yinQingZt) yinQingZt.textContent = String((r && r.error) || t('common.error'));
+          await shuaYinQing();
+        };
+        void shuaYinQing();
         let yuanLu = '';
         const setYuan = (p) => { yuanLu = String(p || ''); if (yiXuan) yiXuan.textContent = yuanLu ? (tOr('audio.cloneSelected', '已选：') + yuanLu.split(/[\\/]/).pop()) : ''; };
         xuan.onclick = async () => {

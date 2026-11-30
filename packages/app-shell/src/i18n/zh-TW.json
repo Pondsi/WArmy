@@ -4156,5 +4156,10 @@
   "audio.recordDone": "錄製完成：可確定、重新錄製或取消。",
   "audio.recordRecording": "錄製中…請朗讀上方文字。",
   "audio.recordDenied": "無法存取麥克風：",
-  "aiq.allowStanding24h": "本會話長期允許（撤銷前有效）"
+  "aiq.allowStanding24h": "本會話長期允許（撤銷前有效）",
+  "audio.cloneInstall": "安裝克隆引擎",
+  "audio.cloneReinstall": "重新安裝克隆引擎",
+  "audio.cloneEngineReady": "克隆引擎已就緒",
+  "audio.cloneEngineMissing": "未安裝克隆引擎：",
+  "audio.cloneInstalling": "克隆引擎安裝中…"
 }

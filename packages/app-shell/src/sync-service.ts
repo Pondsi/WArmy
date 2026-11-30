@@ -18,9 +18,9 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
-export type SyncDomain = 'chat' | 'dao' | 'shu' | 'yinxiang' | 'kb1' | 'kb2' | 'kb3' | 'models' | 'settings' | 'duijie';
+export type SyncDomain = 'chat' | 'dao' | 'shu' | 'yinxiang' | 'kb1' | 'kb2' | 'kb3' | 'models' | 'settings' | 'duijie' | 'session';
 
-export const SYNC_DOMAINS: ReadonlyArray<SyncDomain> = ['chat', 'dao', 'shu', 'yinxiang', 'kb1', 'kb2', 'kb3', 'models', 'settings', 'duijie'];
+export const SYNC_DOMAINS: ReadonlyArray<SyncDomain> = ['chat', 'dao', 'shu', 'yinxiang', 'kb1', 'kb2', 'kb3', 'models', 'settings', 'duijie', 'session'];
 
 export interface SyncEntry {
   domain: SyncDomain;
@@ -85,7 +85,7 @@ export class SyncService {
   private readonly dir: string;
   private readonly options: SyncServiceOptions;
   private devices: SyncDevice[] = [];
-  private domains: Record<SyncDomain, boolean> = { chat: true, dao: true, shu: true, yinxiang: true, kb1: true, kb2: true, kb3: true, models: true, settings: true, duijie: true };
+  private domains: Record<SyncDomain, boolean> = { chat: true, dao: true, shu: true, yinxiang: true, kb1: true, kb2: true, kb3: true, models: true, settings: true, duijie: true, session: true };
   private sessions: Record<string, { sid: string; name: string; sync: boolean }> = {};
   private pairs: Array<{ token: string; deviceId: string; ming: string; fingerprint: string; expiresAt: number }> = [];
   /** 被本机强制解锁过的设备 id：其旧 token 一律作废，重新上线不自动复活配对 */

@@ -4156,5 +4156,10 @@
   "audio.recordDone": "録音完了：確定・再録音・キャンセルが可能。",
   "audio.recordRecording": "録音中…上の文章を読んでください。",
   "audio.recordDenied": "マイクにアクセスできません：",
-  "aiq.allowStanding24h": "本セッションで長期許可（取消まで有効）"
+  "aiq.allowStanding24h": "本セッションで長期許可（取消まで有効）",
+  "audio.cloneInstall": "クローンエンジンをインストール",
+  "audio.cloneReinstall": "クローンエンジンを再インストール",
+  "audio.cloneEngineReady": "クローンエンジン準備完了",
+  "audio.cloneEngineMissing": "クローンエンジン未インストール：",
+  "audio.cloneInstalling": "クローンエンジンインストール中…"
 }

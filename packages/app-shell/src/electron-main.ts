@@ -87,6 +87,7 @@ import type { BanDaiHuiKu } from './ban-ji-dai-hui.js';
 import { zaoXinFeng, yanZheng, shouXin, xinZhuangTai, jiaoHuanRenZhiYinXiang } from './niuma-tonghu.js';
 import { EtaZhangBen, EtaLinShi, shuoShiChang, renWuQianMing, jiaEtaMiao, xingWeiGui, XING_WEI_MOREN, CHAO_SHI_LIAN_XU_XIAN, PAN_MO_XING_SHANG_XIAN, jieXiKaPanDuan, shiLiaoTianMoXing, type EtaYuCe, type XingWei } from './eta-forecast.js';
 import { JianChaDianCang } from './checkpoint.js';
+import { keLongYinQingZhuangTai, anZhuangKeLongYinQing, keLongHeChengWasm } from './voice-clone-wasm.js';
 import { yaoQiuDengDaiMiaoShu, yuanWenDengDaiCiShu } from './shi-chang.js';
 import { MODEL_GUIGE, chaMoXingGuiGe, danWeiBeiShu, zhanShiDanWei, panZeZhanShi } from './mo-xing-gui-ge.js';
 /** token 单一计量口径（保守上界 + 供应商回读校准）：预算、看板、窗口闸都必须走这里，不许再各写一份系数 */
@@ -7535,6 +7536,8 @@ async function yunXingLiaoTianXunHuan(
                 okH = true;
                 huiBaoH = '[capability_propose] 已加入能力类别白名单：「' + hua + '」（当前共 ' + nengLiBiao().length + ' 类）。'
                   + '注意：它只是"可以说这一类"，还要内部库里至少 2 条独立证据支撑才会出现在对外概要里。';
+                /* R327⑦：提案改以系统消息呈现供用户校验（设置卡已删）。 */
+                try { jiXiTongXiaoXi('system', '能力白名单提案（请校验）', '模型提案新增能力类别「' + hua + '」，宿主校验通过并已加入（共 ' + nengLiBiao().length + ' 类）。如不需要或不同意，请告知移除；它仅扩大可对外说的类别，不放宽证据硬闸。'); } catch { /* noop */ }
                 try { audit?.log('kb.capability-added', { sessionId, hua, ci, zong: nengLiBiao().length }); } catch { /* noop */ }
               }
             } catch (eC) { okH = false; huiBaoH = '[capability_propose] 失败：' + xiJingCuoWu(eC); }
@@ -9286,6 +9289,8 @@ function huiFuHuoYueGongYingShang(): void {
   } catch { /* 读不回就保持默认；界面里能重新配 */ }
 }
 
+/** R327②：供应商密钥同步缓存（同步导出用；传输走加密通道，接收端存 safeStorage）。 */
+const gongYingShangMiYaoHuanCun = new Map<string, string>();
 /**
  * 取某个供应商的密钥：
  *  · 界面上刚输入的明文优先；
@@ -9293,9 +9298,11 @@ function huiFuHuoYueGongYingShang(): void {
  */
 async function jiexiGongyingshangMiyao(presetId: string, shuru?: string): Promise<string> {
   const yiLeiXing = String(shuru || '');
-  if (yiLeiXing) return yiLeiXing;
+  if (yiLeiXing) { gongYingShangMiYaoHuanCun.set(presetId, yiLeiXing); return yiLeiXing; }
   try {
-    return (await secureKeys?.load(presetId)) || '';
+    const k = (await secureKeys?.load(presetId)) || '';
+    if (k) gongYingShangMiYaoHuanCun.set(presetId, k);
+    return k;
   } catch {
     return '';
   }
@@ -16011,6 +16018,7 @@ chuliIpc('warmy:gongYingShangMiYaoSheZhi', async (_e, payload: { providerId?: st
   try {
     if (!secureKeys) return { ok: false, error: 'secure-store-unavailable' };
     await secureKeys.save(id, key);
+    gongYingShangMiYaoHuanCun.set(id, key);
     void shuaXinTuoMinQi();
     return { ok: true };
   } catch (e) {
@@ -28574,13 +28582,31 @@ chuliIpc('warmy:yinSeKeLong', async (_e, p0?: { sourcePath?: string; name?: stri
   const mu = benDiYinSeMuLu(); fs.mkdirSync(mu, { recursive: true });
   if (fs.readdirSync(mu).some((n) => path.parse(n).name === name)) return { ok: false, error: 'clone-name-dup（不可与本地音色文件夹中的文件同名）' };
   if (!fs.existsSync(src)) return { ok: false, error: 'clone-source-missing' };
-  const he = await keLongHeCheng(src, '你好，这是一段音色克隆样本。');
+  /* R327⑧：内置 WASM 引擎已装⇒优先零样本克隆；否则外部引擎；都无⇒如实报错。 */
+  let he: { ok: boolean; wav?: Buffer; error?: string };
+  const zt = keLongYinQingZhuangTai(app.getPath('userData'));
+  if (zt.installed) {
+    const base = await benDiHeCheng('你好，这是一段音色克隆样本。', 0, 1);
+    if (!base.ok || !base.wav?.length) return { ok: false, error: 'clone-base-tts-failed（本地语音未就绪）' };
+    he = await keLongHeChengWasm(app.getPath('userData'), base.wav, fs.readFileSync(src));
+  } else {
+    he = await keLongHeCheng(src, '你好，这是一段音色克隆样本。');
+  }
   if (!he.ok || !he.wav?.length) return { ok: false, error: he.error || 'clone-failed' };
   const out = path.join(mu, name + '.wav');
   try { fs.writeFileSync(out, he.wav); } catch (e) { return { ok: false, error: xiJingCuoWu(e) }; }
   try { broadcastToWindows('warmy:benDiYinSeBianHua', {}); } catch { /* noop */ }
   try { audit?.log('voice.clone', { name, bytes: he.wav.length }); } catch { /* noop */ }
   return { ok: true, path: out };
+});
+chuliIpc('warmy:keLongYinQingZhuangTai', () => {
+  try { return { ok: true, ...keLongYinQingZhuangTai(app.getPath('userData')) }; } catch (e) { return { ok: false, error: xiJingCuoWu(e) }; }
+});
+chuliIpc('warmy:keLongYinQingAnZhuang', async (_e, p0?: { url?: string }) => {
+  const url = String(p0?.url || (settingsStore?.load() as { voiceClonePackUrl?: string } | undefined)?.voiceClonePackUrl || '');
+  const r = await anZhuangKeLongYinQing(app.getPath('userData'), url, (p) => { try { broadcastToWindows('warmy:keLongYinQingJinDu', { p }); } catch { /* noop */ } });
+  try { audit?.log('voice.clone-engine-install', { ok: r.ok, error: String(r.error || '').slice(0, 120) }); } catch { /* noop */ }
+  return r;
 });
 /** R260：Whisper ASR 引擎（只做语音转文字；TTS 仍 sherpa-onnx）。状态/安装/删除/识别。 */
 chuliIpc('warmy:whisperZhuangTai', () => {
@@ -32374,6 +32400,8 @@ function duiduanYinyong(): WangzhuangDuiduanYinyong[] {  return (peerReg?.LieBia
 const SYNC_SETTINGS_KEYS = [
   'yuYan', 'privacyConsent', 'kaiQiZiDongGengXin', 'kuaJieMian', 'yingYongZhuTi',
   'diffStyle', 'uiFontSize', 'codeFontSize', 'zhuiZongSheBei', 'dongHua',
+  /* R327④：信任白名单随设置同步（黑名单单独条目）。 */
+  'trustedFolders',
 ];
 function syncSettingsPath(userDataDir: string): string {
   return path.join(userDataDir, 'settings.json');
@@ -32385,7 +32413,10 @@ function syncSettingsExport(userDataDir: string): Array<{ id: string; ts: number
     for (const k of SYNC_SETTINGS_KEYS) if (k in raw) sub[k] = raw[k];
     if (!Object.keys(sub).length) return null;
     const st = fs.statSync(syncSettingsPath(userDataDir));
-    return [{ id: 'settings', ts: st.mtimeMs, data: JSON.stringify(sub) }];
+    const out: Array<{ id: string; ts: number; data?: string }> = [{ id: 'settings', ts: st.mtimeMs, data: JSON.stringify(sub) }];
+    /* R327④：黑名单随同步（join-blocklist.json）。 */
+    try { out.push({ id: 'blacklist', ts: st.mtimeMs, data: JSON.stringify({ items: blacklist }) }); } catch { /* noop */ }
+    return out;
   } catch { return null; }
 }
 function syncSettingsApply(userDataDir: string, data: unknown): boolean {
@@ -32407,17 +32438,18 @@ function syncSettingsApply(userDataDir: string, data: unknown): boolean {
   } catch { return false; }
 }
 
-function syncChatExport(userDataDir: string, sessions: Record<string, { sid: string; name: string; sync: boolean }>): Array<{ id: string; ts: number; data?: string }> | null {
+function syncChatExport(userDataDir: string, sessions?: Record<string, { sid: string; name: string; sync: boolean }>): Array<{ id: string; ts: number; data?: string }> | null {
   try {
     const metaPath = path.join(userDataDir, 'chat-meta.json');
     const meta = JSON.parse(fs.readFileSync(metaPath, 'utf8')) as { sessions?: Record<string, { msgs?: Array<Record<string, unknown>> }> };
+    /* R327①：同步改对接驱动——联系人/群聊始终同步；我的牛马/项目勾选对接才同步。不再用「同步」勾选。 */
+    const ji = tongBuHuiHuaJi(userDataDir);
     const out: Array<{ id: string; ts: number; data?: string }> = [];
-    for (const sid of Object.keys(sessions)) {
+    for (const sid of ji) {
       const s = meta.sessions?.[sid];
       if (!s) continue;
       let lastTs = 0;
       for (const m of Array.isArray(s.msgs) ? s.msgs : []) lastTs = Math.max(lastTs, Number(m?.ts) || 0);
-      /* R263：随带群壳（统一编号＝sid）＋工作区文本文件，接收端据此建群/同步工作区 */
       const g = groupStore?.getGroup(sid);
       const shell = g ? { name: g.ming, type: g.type, creatorFingerprint: g.creatorFingerprint || '', stoppedAt: g.stoppedAt ?? null } : null;
       const ws = g ? r263GongZuoQuDaoChu(sid) : [];
@@ -32425,6 +32457,36 @@ function syncChatExport(userDataDir: string, sessions: Record<string, { sid: str
     }
     return out.length ? out : null;
   } catch { return null; }
+}
+/** R327①：对接会话集。联系人(extdm/externalChat)/群聊(extgroup/externalGroup/外部群)始终；
+ *  我的牛马(singleAi)/项目(internalGroup)仅 duijieSessions 勾选对接者。 */
+function tongBuHuiHuaJi(userDataDir: string): Set<string> {
+  const out = new Set<string>();
+  try {
+    const raw = JSON.parse(fs.readFileSync(path.join(userDataDir, 'settings.json'), 'utf8')) as {
+      chats?: Array<{ id?: string; kind?: string }>; instances?: Array<{ id?: string }>;
+      duijieSessions?: Record<string, Record<string, { duijie?: boolean }>>;
+    };
+    const dj = raw.duijieSessions || {};
+    const gou = (nav: string, sid: string): boolean => {
+      const it = (dj[nav] || {})[sid];
+      if (nav === 'externalChat' || nav === 'externalGroup') return it ? it.duijie !== false : true;
+      return !!it && it.duijie !== false;
+    };
+    for (const c of raw.chats || []) {
+      const id = String(c.id || ''); if (!id) continue;
+      const k = String(c.kind || '');
+      if (k === 'extdm' || k === 'externalChat' || k === 'extgroup' || k === 'externalGroup') out.add(id);
+      else if (k === 'singleAi') { if (gou('singleAi', id)) out.add(id); }
+    }
+    for (const it of raw.instances || []) { const id = String(it.id || ''); if (id && gou('singleAi', id)) out.add(id); }
+    for (const g of groupStore?.listGroups() || []) {
+      const id = String(g.groupId || ''); if (!id) continue;
+      if (g.type === 'external') out.add(id);
+      else if (gou('internalGroup', id)) out.add(id);
+    }
+  } catch { /* 读不到就空集 */ }
+  return out;
 }
 function syncChatApply(userDataDir: string, entries: Array<{ id: string; data?: string; ts: number }>): number {
   let applied = 0;
@@ -32623,19 +32685,70 @@ function syncDomainExport(domain: SyncDomain, sessions: Record<string, { sid: st
   if (domain === 'models') {
     try {
       const s = settingsStore?.load() as { providers?: Array<Record<string, unknown>>; modelCaps?: unknown } | undefined;
-      const prov = (Array.isArray(s?.providers) ? s!.providers! : []).map((p) => ({ ...p, apiKey: '', hasKey: false }));
+      /* R327②：密钥随同步包走加密通道（key 字段），接收端存 safeStorage；settings 仍不存明文。 */
+      const prov = (Array.isArray(s?.providers) ? s!.providers! : []).map((p) => {
+        const id = String(p.id || '');
+        const key = gongYingShangMiYaoHuanCun.get(id) || '';
+        return { ...p, apiKey: '', hasKey: !!key || !!p.hasKey, key };
+      });
       const st = fs.statSync(path.join(userDataDir, 'settings.json'));
       return [{ id: 'models', ts: st.mtimeMs, data: JSON.stringify({ providers: prov, modelCaps: s?.modelCaps || {} }) }];
     } catch { return null; }
   }
-  if (domain === 'kb1' || domain === 'kb2') {
-    const kb = knowledge?.allow(domain === 'kb1' ? 'session' : 'internal');
+  if (domain === 'kb1' || domain === 'kb2' || domain === 'kb3') {
+    const kb = knowledge?.allow(domain === 'kb1' ? 'session' : domain === 'kb2' ? 'internal' : 'private');
     if (!kb) return null;
     const snap = kb.snapshot();
     if (!snap.entities.length && !snap.events.length) return null;
     return [{ id: domain, ts: Date.now(), data: JSON.stringify(snap) }];
   }
+  if (domain === 'session') return syncSessionExport(userDataDir);
   return null;
+}
+/** R327④：会话级认知/短记忆/印象草稿/安全档位 随对接会话同步。 */
+function syncSessionExport(userDataDir: string): Array<{ id: string; ts: number; data?: string }> | null {
+  try {
+    const s = settingsStore?.load() as { instances?: Array<{ id?: string; persona?: string }>; sessionSecurity?: Record<string, string> } | undefined;
+    const out: Array<{ id: string; ts: number; data?: string }> = [];
+    for (const sid of tongBuHuiHuaJi(userDataDir)) {
+      const persona = String((s?.instances || []).find((x) => String(x.id) === sid)?.persona || '');
+      const duan = (lu: string): string => { try { return fs.existsSync(lu) ? fs.readFileSync(lu, 'utf8') : ''; } catch { return ''; } };
+      const bundle = {
+        persona,
+        shortMemory: duan(guiFanLu(sid)),
+        impressionDraft: duan(yinXiangHuiHuaLu(sid)),
+        security: String((s?.sessionSecurity || {})[sid] || ''),
+      };
+      if (!persona && !bundle.shortMemory && !bundle.impressionDraft && !bundle.security) continue;
+      out.push({ id: sid, ts: Date.now(), data: JSON.stringify(bundle) });
+    }
+    return out.length ? out : null;
+  } catch { return null; }
+}
+function syncSessionApply(userDataDir: string, entries: Array<{ id: string; data?: string; ts: number }>): number {
+  let n = 0;
+  try {
+    const cur = settingsStore?.load() as { instances?: Array<{ id?: string; persona?: string }>; sessionSecurity?: Record<string, string> } | undefined;
+    const instances = [...(cur?.instances || [])];
+    const ss = { ...(cur?.sessionSecurity || {}) };
+    let gai = false;
+    for (const e of entries) {
+      const sid = String(e.id || ''); if (!sid) continue;
+      const b = (() => { try { return JSON.parse(String(e.data || '{}')); } catch { return null; } })();
+      if (!b) continue;
+      const xie = (lu: string, wen: string): void => { try { if (typeof wen !== 'string') return; fs.mkdirSync(path.dirname(lu), { recursive: true }); fs.writeFileSync(lu, wen, 'utf8'); } catch { /* noop */ } };
+      if (typeof b.shortMemory === 'string') xie(guiFanLu(sid), b.shortMemory);
+      if (typeof b.impressionDraft === 'string') xie(yinXiangHuiHuaLu(sid), b.impressionDraft);
+      if (typeof b.persona === 'string' && b.persona) {
+        const i = instances.findIndex((x) => String(x.id) === sid);
+        if (i >= 0) { instances[i] = { ...instances[i], persona: b.persona }; gai = true; }
+      }
+      if (typeof b.security === 'string' && b.security) { ss[sid] = b.security; gai = true; }
+      n++;
+    }
+    if (gai) settingsStore?.save({ instances, sessionSecurity: ss } as never);
+  } catch { /* noop */ }
+  return n;
 }
 /** 接收方应用入口（applyPushPayload 调不到宿主写回，这里由 onInbound 显式调用） */
 function syncDomainApply(domain: SyncDomain, entries: Array<{ id: string; data?: string; ts: number }>): number {
@@ -32644,8 +32757,18 @@ function syncDomainApply(domain: SyncDomain, entries: Array<{ id: string; data?:
   if (domain === 'settings') {
     let n = 0;
     for (const e of entries) {
-      if (e.id !== 'settings') continue;
-      try { if (syncSettingsApply(userDataDir, e.data ? JSON.parse(String(e.data)) : null)) n += 1; } catch { /* 跳过坏条目 */ }
+      if (e.id === 'settings') { try { if (syncSettingsApply(userDataDir, e.data ? JSON.parse(String(e.data)) : null)) n += 1; } catch { /* 跳过坏条目 */ } }
+      else if (e.id === 'blacklist') {
+        try {
+          const j = JSON.parse(String(e.data || '{}')) as { items?: unknown[] };
+          if (Array.isArray(j.items)) {
+            fs.mkdirSync(path.dirname(heiMingDanLu), { recursive: true });
+            fs.writeFileSync(heiMingDanLu, JSON.stringify({ items: j.items.slice(-500) }, null, 2), 'utf8');
+            duJoinQingQiu();
+            n += 1;
+          }
+        } catch { /* noop */ }
+      }
     }
     return n;
   }
@@ -32675,8 +32798,11 @@ function syncDomainApply(domain: SyncDomain, entries: Array<{ id: string; data?:
         const incoming = Array.isArray(j.providers) ? j.providers : [];
         const merged: Array<Record<string, unknown>> = incoming.map((p) => {
           const jiu = cur.find((x) => String(x.id) === String(p.id));
-          /* 密钥是设备本地秘密：同步不带密钥，也不覆盖接收端已有密钥。 */
-          return { ...p, apiKey: jiu?.apiKey || '', hasKey: !!jiu?.hasKey };
+          const id = String(p.id || '');
+          const key = String(p.key || '');
+          /* R327②：同步带来的密钥存 safeStorage（可用但界面不可见）；不覆盖接收端已有密钥除非对方带新钥。 */
+          if (key) { gongYingShangMiYaoHuanCun.set(id, key); void secureKeys?.save(id, key).catch(() => {}); }
+          return { ...p, key: undefined, apiKey: jiu?.apiKey || '', hasKey: !!key || !!jiu?.hasKey };
         });
         for (const p of cur) if (!merged.some((x) => String(x.id) === String(p.id))) merged.push(p);
         settingsStore?.save({ providers: merged, ...(j.modelCaps ? { modelCaps: j.modelCaps } : {}) } as never);
@@ -32685,15 +32811,16 @@ function syncDomainApply(domain: SyncDomain, entries: Array<{ id: string; data?:
     }
     return n;
   }
-  if (domain === 'kb1' || domain === 'kb2') {
+  if (domain === 'kb1' || domain === 'kb2' || domain === 'kb3') {
     let n = 0;
-    const kb = knowledge?.allow(domain === 'kb1' ? 'session' : 'internal');
+    const kb = knowledge?.allow(domain === 'kb1' ? 'session' : domain === 'kb2' ? 'internal' : 'private');
     if (!kb) return 0;
     for (const e of entries) {
       try { n += kb.mergeFrom(JSON.parse(String(e.data || '{}'))); } catch { /* 坏条目跳过 */ }
     }
     return n;
   }
+  if (domain === 'session') return syncSessionApply(userDataDir, entries);
   return 0;
 }
 

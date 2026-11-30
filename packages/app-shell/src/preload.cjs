@@ -102,6 +102,10 @@ contextBridge.exposeInMainWorld('warmy', {
   xuanZeYinPin: () => ipcRenderer.invoke('warmy:xuanZeYinPin'),
   keLongLuZhiBaoCun: (p) => ipcRenderer.invoke('warmy:keLongLuZhiBaoCun', p),
   yinSeKeLong: (p) => ipcRenderer.invoke('warmy:yinSeKeLong', p),
+  /* R327⑧：内置 WASM 克隆引擎状态/安装 */
+  keLongYinQingZhuangTai: () => ipcRenderer.invoke('warmy:keLongYinQingZhuangTai'),
+  keLongYinQingAnZhuang: (p) => ipcRenderer.invoke('warmy:keLongYinQingAnZhuang', p),
+  onKeLongYinQingJinDu: (cb) => ipcRenderer.on('warmy:keLongYinQingJinDu', (_e, d) => { try { cb(d); } catch { /* noop */ } }),
   onBenDiYinSeBianHua: (cb) => ipcRenderer.on('warmy:benDiYinSeBianHua', () => { try { cb(); } catch { /* noop */ } }),
   checkUpdate: () => ipcRenderer.invoke('warmy:jianChaGengXin'),
   pickFile: () => ipcRenderer.invoke('warmy:xuanZeWenJian'),

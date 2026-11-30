@@ -4156,5 +4156,10 @@
   "audio.recordDone": "Запись завершена: подтвердить, перезаписать или отменить.",
   "audio.recordRecording": "Запись… прочитайте текст выше.",
   "audio.recordDenied": "Нет доступа к микрофону:",
-  "aiq.allowStanding24h": "Разрешить для этой сессии (до отзыва)"
+  "aiq.allowStanding24h": "Разрешить для этой сессии (до отзыва)",
+  "audio.cloneInstall": "Установить движок клонирования",
+  "audio.cloneReinstall": "Переустановить движок клонирования",
+  "audio.cloneEngineReady": "Движок клонирования готов",
+  "audio.cloneEngineMissing": "Движок клонирования не установлен:",
+  "audio.cloneInstalling": "Установка движка клонирования…"
 }

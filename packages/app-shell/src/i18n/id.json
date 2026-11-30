@@ -4156,5 +4156,10 @@
   "audio.recordDone": "Recording finished: confirm, re-record, or cancel.",
   "audio.recordRecording": "Recording… please read the passage above.",
   "audio.recordDenied": "Cannot access microphone:",
-  "aiq.allowStanding24h": "Izinkan untuk sesi ini (hingga dicabut)"
+  "aiq.allowStanding24h": "Izinkan untuk sesi ini (hingga dicabut)",
+  "audio.cloneInstall": "Install clone engine",
+  "audio.cloneReinstall": "Reinstall clone engine",
+  "audio.cloneEngineReady": "Clone engine ready",
+  "audio.cloneEngineMissing": "Clone engine not installed:",
+  "audio.cloneInstalling": "Installing clone engine…"
 }
