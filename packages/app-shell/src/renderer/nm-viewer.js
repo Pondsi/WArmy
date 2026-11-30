@@ -21,6 +21,8 @@
   const chuangKouId = Number(canShu.get('id') || '0');
   /** 聊天框临时编辑模式：内容实时回传聊天框，不落盘、不提示保存 */
   const chatEditor = canShu.get('chatEditor') === '1';
+  /** R324⑥：打开编辑器时聊天输入框里的光标位置（纯文字下标；-1/缺省=文末） */
+  const chuShiGuangBiao = Number(canShu.get('caret') ?? '-1') || -1;
   /** R313①：只读渲染模式（马头打开聊天回复）——单列效果、禁编辑、无源码栏。 */
   const zhiDuCan = canShu.get('zhiDu') === '1';
   const zhiDuRenderCan = String(canShu.get('render') || '').toLowerCase();
@@ -439,7 +441,17 @@
     xianShi('text');
     const ta = el('wenBen');
     ta.readOnly = !zt.keBianJi;
-    ta.value = typeof r.wenBen === 'string' ? r.wenBen : '';
+    const yuanWen = typeof r.wenBen === 'string' ? r.wenBen : '';
+    if (zt.chatEditor) {
+      /* R324⑥⑦：聊天编辑器里内容按 Markdown 解析成“所见即所得”显示；
+       * 光标沿用聊天输入框的位置（无焦点时主窗传 -1 ⇒ 落在文末）。 */
+      let pos = yuanWen.length;
+      try { pos = window.warmyMdFormat?.setValue(ta, yuanWen, chuShiGuangBiao) ?? yuanWen.length; } catch { ta.value = yuanWen; }
+      try { window.warmyMdFormat?.attach(ta); } catch { /* noop */ }
+      try { ta.focus(); ta.setSelectionRange(pos, pos); } catch { /* noop */ }
+    } else {
+      ta.value = yuanWen;
+    }
     ta.scrollTop = 0;
     ta.scrollLeft = 0;
     el('gaoLiang').scrollTop = 0;
@@ -3599,7 +3611,9 @@ hui();
     if (zt.chatEditor) {
       if (yiXiuGai.sync) clearTimeout(yiXiuGai.sync);
       yiXiuGai.sync = setTimeout(() => {
-        try { void window.warmy.chatEditorSync?.({ content: el('wenBen').value }); } catch { /* noop */ }
+        /* R324⑦：回传 Markdown 序列化结果（界面上看到的是格式，正文里没有 ** 符号） */
+        const md = String(window.warmyMdFormat?.serialize(el('wenBen')) ?? el('wenBen').value);
+        try { void window.warmy.chatEditorSync?.({ content: md }); } catch { /* noop */ }
       }, 120);
       /**
        * 第 101 轮：聊天编辑器也要有**撤销/后退/前进**。旧代码在这里直接 return，
@@ -3630,7 +3644,7 @@ hui();
   async function baoCun() {
     if (zt.chatEditor) {
       try {
-        const r = await window.warmy.chatEditorSync?.({ content: el('wenBen').value });
+        const r = await window.warmy.chatEditorSync?.({ content: String(window.warmyMdFormat?.serialize(el('wenBen')) ?? el('wenBen').value) });
         if (r && r.ok) { zhuangTaiWen('已同步到聊天框（不保存成文件）'); return true; }
         tiShiWen('同步到聊天框失败：' + ((r && r.error) || '未知原因'));
         return false;

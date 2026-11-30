@@ -216,8 +216,7 @@
                   <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="2" fill="currentColor"/><circle cx="12" cy="12" r="2" fill="currentColor"/><circle cx="19" cy="12" r="2" fill="currentColor"/></svg>
                 </button>
                 <div class="jinJiCaiDan gengDuoCaiDanMianBan yinCang" id="gengDuoCaiDan" role="menu">
-                  <!-- 「仅@ai才发言」：只在项目/群聊出现；群聊默认勾选 -->
-                  <button type="button" id="caiDanTuBiaoDingXiang" class="gengDuoCaiDanAnNiu"><span id="caiDanTuBiaoDingXiangMark" class="mark">✓</span><span data-i18n="group.directedOnly"></span></button>
+                  <!-- R324⑨⑩：删除「仅@ai才发言」（项目/群聊都不再需要这个功能） -->
                   <!-- 自动滚动聊天记录：默认不勾选 -->
                   <button type="button" id="caiDanTuBiaoAutoscroll" class="gengDuoCaiDanAnNiu"><span id="caiDanTuBiaoAutoscrollMark" class="mark">✓</span><span data-i18n="chat.autoScroll"></span></button>
                   <button type="button" id="caiDanTuBiaoLangDu" class="gengDuoCaiDanAnNiu"><span id="caiDanTuBiaoLangDuMark" class="mark">✓</span><span data-i18n="chat.autoRead"></span></button>
@@ -504,7 +503,7 @@
                存 userData/yaoqiu/<sessionId>.md，优先级在「术」之后、「短记忆」之前。
                模型只能读、不能改（产品硬门禁 E）。原「规范」卡已移除，改为不可见的“短记忆”。 -->
           <div class="mianBanKuai" id="mianBanYaoQiuKuai" style="display:none">
-            <h3 data-i18n="panel.yaoqiu.biaoTi"></h3><span class="panInjectBadge" title="每轮附带当前会话">附带</span>
+            <h3 data-i18n="panel.yaoqiu.biaoTi"></h3>
             <p class="jingYin" style="font-size:11px" data-i18n="panel.yaoqiu.tiShi"></p>
             <textarea id="shuRuKuangYaoQiu" rows="5" style="width:100%;box-sizing:border-box"></textarea>
             <div style="margin-top:6px;display:flex;align-items:center;gap:8px;flex-wrap:wrap">

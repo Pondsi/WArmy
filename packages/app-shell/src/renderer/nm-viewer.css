@@ -1675,7 +1675,23 @@ body.tuoWangYeFenGe.tuoWangYeFenGeShu { cursor: row-resize; }
 #mdGeShiCaiDan .mdGsx { display: flex; justify-content: space-between; gap: 8px; padding: 7px 10px; border-radius: 6px; cursor: pointer; font-size: 13px; color: var(--ink, #333); }
 #mdGeShiCaiDan .mdGsx .mdGsxHint { color: var(--muted, #888); font-size: 11px; font-family: var(--font-mono, monospace); }
 #mdGeShiCaiDan .mdGsx.xuan { background: color-mix(in srgb, var(--accent, #a87654) 18%, transparent); }
-#mdGeShiCaiDan .mdGsxQu .mdGsxLabel { color: var(--danger, #e06060); }
+#mdGeShiCaiDan .mdGsxQu .mdGsxLabel { color: var(--accent, #a87654); }
+/* R324⑦：Markdown 所见即所得覆盖层（与主界面同款，只画不改字宽的效果） */
+.mdGsYing { position: fixed; pointer-events: none; z-index: 30; overflow: hidden; }
+.mdGsYingNei { box-sizing: border-box; width: 100%; min-height: 100%; white-space: pre-wrap; overflow-wrap: break-word; color: var(--ink); }
+.mdGsTouMing, #wenBen.mdGsTouMing { color: transparent !important; }
+.mdGsTouMing::selection, #wenBen.mdGsTouMing::selection { background: color-mix(in srgb, var(--accent, #a87654) 30%, transparent); color: transparent; }
+.mdGsYingNei .mdGsMBold { -webkit-text-stroke: 0.55px currentColor; }
+.mdGsYingNei .mdGsMItalic { font-style: italic; }
+.mdGsYingNei .mdGsMStrike { text-decoration: line-through; }
+.mdGsYingNei .mdGsMHighlight { background: color-mix(in srgb, #ffd54a 42%, transparent); border-radius: 3px; }
+.mdGsYingNei .mdGsMCode { background: color-mix(in srgb, var(--accent, #a87654) 14%, transparent); color: var(--accent, #a87654); border-radius: 3px; -webkit-text-stroke: 0; }
+.mdGsYingNei .mdGsMSub, .mdGsYingNei .mdGsMSup, .mdGsYingNei .mdGsMMath { color: var(--accent, #a87654); }
+.mdGsYingNei .mdGsMSpoiler { filter: blur(4px); }
+.mdGsYingNei .mdGsHangH1, .mdGsYingNei .mdGsHangH2, .mdGsYingNei .mdGsHangH3,
+.mdGsYingNei .mdGsHangH4, .mdGsYingNei .mdGsHangH5, .mdGsYingNei .mdGsHangH6 { color: var(--accent, #a87654); -webkit-text-stroke: 0.6px currentColor; }
+.mdGsYingNei .mdGsHangUl, .mdGsYingNei .mdGsHangOl, .mdGsYingNei .mdGsHangTask { background-image: linear-gradient(to right, color-mix(in srgb, var(--accent, #a87654) 55%, transparent) 0 2px, transparent 2px); }
+.mdGsYingNei .mdGsHangQuote { background: color-mix(in srgb, var(--accent, #a87654) 9%, transparent); border-radius: 4px; }
 #yuLanNei .mdBiao, #yuLanNei table { border-collapse: collapse; margin: 6px 0; width: 100%; font-size: 12.5px; }
 #yuLanNei .mdBiao th, #yuLanNei .mdBiao td { border: 1px solid var(--line, #ccc); padding: 4px 8px; }
 #yuLanNei .mdBiao th { background: var(--hover, #eee); }

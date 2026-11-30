@@ -11934,7 +11934,7 @@ nmSheZhiXuNiWenJian((p) => {
 });
 function dakaiLiaoTianBianJiQi(
   opener: Electron.WebContents,
-  payload: { content?: string; sessionId?: string; hotkeys?: string[]; rect?: { left?: number; top?: number; width?: number; height?: number }; files?: { path?: string; name?: string; bytes?: number }[] },
+  payload: { content?: string; caret?: number; sessionId?: string; hotkeys?: string[]; rect?: { left?: number; top?: number; width?: number; height?: number }; files?: { path?: string; name?: string; bytes?: number }[] },
 ): { ok: boolean; id?: number; reason?: string } {
   try {
     if (!nmChaJianQiYong()) {
@@ -12043,6 +12043,8 @@ function dakaiLiaoTianBianJiQi(
         accent: zhuTi.accent,
         ink: zhuTi.ink || '',
         chatEditor: '1',
+        /* R324⑥：打开编辑器时的光标位置（与聊天输入框一致；-1/缺省=文末） */
+        caret: String(Number.isFinite(Number(payload?.caret)) ? Math.max(-1, Math.trunc(Number(payload?.caret))) : -1),
         /* R147 项3：把「文本编辑器」快捷键带进编辑器窗口，在里面再按一次就关掉回聊天框 */
         hk: (Array.isArray(payload?.hotkeys) ? payload!.hotkeys! : []).map(String).filter(Boolean).join('|'),
       },
@@ -12117,7 +12119,7 @@ chuliIpc('warmy:testBingFaZhuangTai', () => {
  * `chuliIpc` 读 const `IPC_ALIASES` 触发 TDZ，主进程直接 "App threw an error during load"）。
  */
 /* 旧的“复用主界面当文本编辑器”入口已删除（第 99 轮改为 nm 查看器聊天编辑模式） */
-chuliIpc('warmy:chatEditorKai', (e, p0?: { content?: string; sessionId?: string; rect?: { left?: number; top?: number; width?: number; height?: number }; files?: { path?: string; name?: string; bytes?: number }[] }) =>
+chuliIpc('warmy:chatEditorKai', (e, p0?: { content?: string; caret?: number; sessionId?: string; rect?: { left?: number; top?: number; width?: number; height?: number }; files?: { path?: string; name?: string; bytes?: number }[] }) =>
   dakaiLiaoTianBianJiQi(e.sender, p0 || {}));
 /** R147 项3：关掉本聊天窗的文本编辑器（快捷键在编辑器里再按一次 / 主窗切换都走这里） */
 chuliIpc('warmy:chatEditorGuan', (e) => {
@@ -13878,11 +13880,14 @@ chuliIpc('warmy:mimicCaiDanXian', async (e) => {
   let menuYouFocus = false;
   menu.on('focus', () => { menuYouFocus = true; });
   menu.on('blur', () => { if (mimicMenuWin === menu && menuYouFocus) guanMimicCaiDan(); });
-  setTimeout(() => { if (mimicMenuWin === menu && !menuYouFocus) guanMimicCaiDan(); }, 3000);
   try {
     await menu.loadFile(path.join(__dirname, 'renderer', 'mimic-menu.html'));
     if (menu.isDestroyed()) return { ok: false };
     menu.show(); menu.focus();
+    /* R325 修复：3s 兜底关的计时从「真正显示」起算。旧写法在创建时就开始计时，
+       满负载下 loadFile 可能超过 3s，窗口还没显示就被自我销毁 —— 表现为右键菜单
+       偶发打不开（全量并发门禁实证）。语义不变：显示后 3s 仍没拿到过焦点才关。 */
+    setTimeout(() => { if (mimicMenuWin === menu && !menuYouFocus) guanMimicCaiDan(); }, 3000);
     return { ok: true };
   } catch (err) {
     if (mimicMenuWin === menu) guanMimicCaiDan();
@@ -13940,7 +13945,7 @@ chuliIpc('warmy:mimicCaiDanDong', (_e, p0?: { item?: string; value?: string }) =
     }
     if (item === 'chuangKou') {
       try { audit?.log('mimic.menu-action', { item: 'chuangKou' }); } catch { /* noop */ }
-      daKaiLiaoTianChuangKouShi({ id: MIMIC_SID, biaoTi: tMain('mimic.petDefaultName', '拟态'), kind: 'single' });
+      daKaiLiaoTianChuangKouShi({ id: MIMIC_SID, biaoTi: tMain('mimic.petDefaultName', 'じゅげむ'), kind: 'single' });
       return { ok: true };
     }
     if (item === 'yuYin') {
@@ -24152,7 +24157,29 @@ chuliIpc('warmy:chongShengHuiFu', async (_e, p0?: { sessionId?: string; messageI
     const jiuZheng = '【重新生成文字回复】本任务的操作已经执行完毕、结果固定（操作台账：' + caoZuo + '）。' +
       '**不要再调用任何工具、不要重做操作**；基于同样的用户问题与已产生的结果，换一种表述重新写最终回复。' +
       '如有必要可在回复中说明进行了什么操作、产生了什么结果。直接输出新的最终回复正文。';
-    const resp = await p.chat({ model, maxTokens: 4096, xiaoXiJi: [...hist, { role: 'assistant', content: String(rec.content || '') } as LiaoTianXiaoXi, { role: 'system', content: jiuZheng } as LiaoTianXiaoXi] }, undefined);
+    /**
+     * R324③：重生成报错（empty-regen）的真根因。
+     *
+     * 旧实现把纠正说明当**最后一条 system** 发出去，Ollama 的消息整形会把 system 合并到最前
+     * ⇒ 实际序列以 `assistant`（旧回复本体）结尾。对自回归模型这就是一次“续写已完成的助手发言”，
+     * 现场实测（qwen3:8b，本机 Ollama）返回 `content:""` —— 前端于是显示 empty-regen。
+     * 同一问题的通用修法（各家 API 与“重新生成”用法一致）：
+     *   ① system 说明永远放**最前**（Anthropic 抽取 system、Ollama 合并 system 都是这个语义）；
+     *   ② 消息列表**必须以 user 结尾**，由它承载“换一种表述重写”的指令；
+     *   ③ 没有主表历史（进化臂/跨表记录）时不能以 assistant 开头（Anthropic 要求首条 user），
+     *      把用户原话与上一版回复一起放进这条 user。
+     */
+    const yaoQiu = '请按系统要求，基于同一用户问题与已经产生的结果，换一种表述重新写最终回复；只输出新的回复正文。';
+    let xiaoXiJi: LiaoTianXiaoXi[];
+    if (hist.length) {
+      xiaoXiJi = [{ role: 'system', content: jiuZheng } as LiaoTianXiaoXi, ...hist,
+        { role: 'assistant', content: String(rec.content || '') } as LiaoTianXiaoXi,
+        { role: 'user', content: yaoQiu } as LiaoTianXiaoXi];
+    } else {
+      xiaoXiJi = [{ role: 'system', content: jiuZheng } as LiaoTianXiaoXi,
+        { role: 'user', content: (userText ? '用户原话：' + userText + '\n\n' : '') + '上一版回复：\n' + String(rec.content || '') + '\n\n' + yaoQiu } as LiaoTianXiaoXi];
+    }
+    const resp = await p.chat({ model, maxTokens: 4096, xiaoXiJi }, undefined);
     const xin = neiRongWenBen(resp.choices?.[0]?.message?.content);
     if (!xin.trim()) return { ok: false, error: 'empty-regen' };
     setHuiFuNeiRong(sid, mid, xin);

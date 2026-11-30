@@ -414,9 +414,9 @@
     return li;
   }
 
-  /** 2D 图层动作：给 img 加 CSS 类（由 mimic.css 定义 keyframes） */
+  /** 2D 图层动作：给动作层加 CSS 类（由 mimic.css 定义 keyframes） */
   function dongZuo2D(id) {
-    const yi = document.getElementById('tupian');
+    const yi = document.getElementById('dongZuo') || document.getElementById('tupian');
     if (!yi) return;
     yi.classList.remove('dz2d');
     void yi.offsetWidth;
@@ -640,6 +640,7 @@
     ++gltfLoadDai;
     qingLiGltf();
     xingTai = String((a && a.xingTai) || '2d');
+    try { yingYong2DJiao(); } catch { /* noop */ }
     const pet = document.getElementById('pet');
     const img = tupianEl || document.getElementById('tupian');
     const san = document.getElementById('tiSanD');
@@ -701,6 +702,7 @@
       tingZhiSheet();
       if (a && a.imgSrc) img.src = a.imgSrc;
       else img.src = 'data:image/svg+xml;utf8,' + encodeURIComponent(hua2DSvg(a || {}));
+      try { yingYong2DJiao(); } catch { /* noop */ }
     }
   }
 
@@ -755,14 +757,73 @@
     return '身体';
   }
   window.__mimicIs3D = () => xingTai === '3d' && !!(boneRoot || gltfRoot);
+  /* ══ R324⑫：2D 多角度查看（叠层伪 3D） ══
+     2D 只有一张平面图，参照 CSS 3D 卡片翻转（perspective + rotateY）与视差叠层的常规做法：
+     · 旋转层做俯仰（上下拖动）与明暗；
+     · 正面图按 |cosθ| 横向压缩（转身时逐帧变薄，侧身仍留 6% 不凭空消失），过 90° 后镜像接棒；
+     · 背面层（同一张图镜像、错位）只在侧身阶段淡入，补“纸的厚度”，避免平面图瞬间翻转；
+     · 中间一条竖向纸边只在侧身瞬间出现，给一点实体感。
+     预置成品 SVG / 外部图片 / 程序化形象都适用；精灵图逐帧换图，不叠背面层以免两层帧率错位。 */
+  let jiao2D = { y: 0, x: 0 };
+  function yingYong2DJiao() {
+    const xz = document.getElementById('xuanZhuan');
+    const qian = document.getElementById('tupian');
+    const hou = document.getElementById('cengHou');
+    const bian = document.getElementById('cengBian');
+    if (!xz || !qian) return;
+    if (xingTai === '3d') {
+      xz.style.transform = ''; xz.style.filter = '';
+      qian.style.transform = '';
+      if (hou) { hou.style.opacity = '0'; hou.style.transform = ''; }
+      if (bian) bian.style.opacity = '0';
+      return;
+    }
+    const t = jiao2D.y;
+    const c = Math.cos(t), s = Math.sin(t);
+    const ke = Math.abs(c);
+    const fan = c < 0 ? -1 : 1;              // 背向观察者 ⇒ 镜像
+    const bao = 0.06 + 0.94 * ke;            // 侧身最薄留 6%
+    xz.style.transform = 'perspective(760px) rotateX(' + (jiao2D.x * 34).toFixed(2) + 'deg)';
+    xz.style.filter = fan < 0 ? 'brightness(.82) saturate(.9)' : '';
+    qian.style.transform = 'translateX(' + (s * 3.2).toFixed(2) + '%) scaleX(' + (fan * bao).toFixed(4) + ')';
+    if (hou) {
+      /* 背面层：镜像 + 反向错位 ⇒ 侧身时两道轮廓 = 一点体积感 */
+      if (hou.getAttribute('src') !== qian.getAttribute('src')) hou.src = qian.getAttribute('src') || '';
+      hou.style.transform = 'translateX(' + (-s * 6).toFixed(2) + '%) scaleX(' + (-fan * bao * 0.97).toFixed(4) + ')';
+      hou.style.opacity = sheetZt ? '0' : String(Math.pow(1 - ke, 1.6) * 0.9);
+    }
+    if (bian) bian.style.opacity = String(Math.pow(1 - ke, 2.4));
+  }
+  function xuanZhuan2DBy(dx, dy) {
+    const d = Number(dx || 0), e = Number(dy || 0);
+    if (!d && !e) return;
+    let y = jiao2D.y + d * 0.011;
+    if (y > Math.PI) y -= Math.PI * 2;
+    if (y < -Math.PI) y += Math.PI * 2;
+    jiao2D.y = y;
+    jiao2D.x = Math.max(-0.34, Math.min(0.34, jiao2D.x + e * 0.005));
+    yingYong2DJiao();
+  }
+  function xuanZhuan2DJieShu() {
+    /* 正面吸附：差不到 7° 就归零，免得永远差一点对不正 */
+    if (Math.abs(jiao2D.y) < 0.12 && Math.abs(jiao2D.x) < 0.08) jiao2D = { y: 0, x: 0 };
+    yingYong2DJiao();
+  }
+  window.__mimicKeXuanZhuan = () => xingTai === '2d' || (xingTai === '3d' && !!(boneRoot || gltfRoot));
+  window.__mimic2DJiaoDu = () => ({ y: jiao2D.y, x: jiao2D.x, degY: jiao2D.y * 180 / Math.PI });
+  window.__mimic2DHuiZheng = () => { jiao2D = { y: 0, x: 0 }; yingYong2DJiao(); };
   window.__mimicXuanZhuanBy = (dx, dy) => {
+    if (xingTai === '2d') { try { xuanZhuan2DBy(dx, dy); } catch { /* noop */ } return; }
     const mu = gltfRoot || boneRoot;
     if (!mu) return;
     mu.rotation.y += Number(dx || 0) * 0.01;
     mu.rotation.x = Math.max(-0.5, Math.min(0.5, mu.rotation.x + Number(dy || 0) * 0.008));
   };
   /* 旋转结束重录基准 —— 否则转圈等动作的关键帧会把模型拍回旧朝向 */
-  window.__mimicXuanZhuanJieShu = () => { try { jiLuJiZhun(); } catch { /* noop */ } };
+  window.__mimicXuanZhuanJieShu = () => {
+    if (xingTai === '2d') { try { xuanZhuan2DJieShu(); } catch { /* noop */ } return; }
+    try { jiLuJiZhun(); } catch { /* noop */ }
+  };
   window.__mimicRaycast = (clientX, clientY) => {
     try {
       if (xingTai !== '3d' || !renderer || !scene || !camera || !sanD || !window.THREE) return '';

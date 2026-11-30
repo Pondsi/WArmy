@@ -87,6 +87,9 @@ export function chuangJianBeiJingTu(yiLai: BeiJingTuYiLai) {
       if (old) { chaCao.delete(win); try { void win.webContents.removeInsertedCSS(old).catch(() => {}); } catch { /* noop */ } }
       if (!url) return;
       const u = win.webContents.getURL();
+      /* R324⑭：拟态相关窗口（本体/独立菜单/桌面动画）不铺背景图——拟态必须保持透明；
+         其余窗口（主界面/独立会话窗/nm 查看器与编辑器/其它独立窗）照常铺。 */
+      if (/(^|\/)(mimic\.html|mimic-menu\.html|desktop-anim\.html)([?#]|$)/.test(u)) return;
       const kind = /nm-viewer\.html/.test(u) ? 'nm' : /index\.html/.test(u) ? 'main' : 'other';
       void win.webContents.insertCSS(cssFor(url, cfg, kind)).then((k) => { if (!win.isDestroyed()) chaCao.set(win, k); }).catch(() => {});
     } catch { /* 背景失败不影响窗口 */ }

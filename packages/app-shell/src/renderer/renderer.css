@@ -430,8 +430,9 @@ body.pingTaiDarwin .biaoTiLanMacExtra {
 .siKaoKuai summary { cursor: pointer; user-select: none; }
 /* 第 48 轮：「执行过程」里的中间回复（模型发起工具调用时写给用户的话）—— 正文观感，不是思考的灰字 */
 .siKaoKuai .zhongJianHuiFu {
-  margin: 8px 0 6px; padding: 2px 0 2px 10px;
-  border: 0; border-left: 3px solid var(--accent); border-radius: 0;
+  /* R324④：去掉左侧主题色竖线（用户明确不要），也不留左侧缩进 */
+  margin: 8px 0 6px; padding: 2px 0;
+  border: 0; border-radius: 0;
   background: transparent; color: var(--ink); font-size: var(--fs-md); line-height: 1.5;
 }
 .siKaoKuai pre {
@@ -1386,8 +1387,7 @@ body.liaoTianChuangKou #appTi:not(.yinCangLieBiao) {
 /* ── 普通列表、设置第二列与消息菜单共用同一套品牌水印 ── */
 #lieBiaoLan, .peiZhiDaoHang { position: relative; }
 #lieBiaoLan::after,
-.peiZhiDaoHang::after,
-.bz-chouti::after {
+.peiZhiDaoHang::after {
   content: '';
   position: absolute;
   left: 0; right: 0; bottom: 52px;
@@ -1395,6 +1395,18 @@ body.liaoTianChuangKou #appTi:not(.yinCangLieBiao) {
   pointer-events: none;
   background: url('./icons/logo-color.svg') no-repeat center bottom / min(168px, calc(100% - 24px)) auto;
   opacity: 0.26;
+}
+/* R324⑧：帮助抽屉（左下角消息菜单）只占文字所需高度；品牌 logo 缩到菜单大小、
+   压在文字下层与文字重叠（不再用 220px 空白把菜单撑大）。 */
+.bz-chouti::after {
+  content: '';
+  position: absolute;
+  left: 10px; right: 10px; bottom: 8px;
+  height: 96px;
+  pointer-events: none;
+  background: url('./icons/logo-color.svg') no-repeat center bottom / contain;
+  opacity: 0.18;
+  z-index: 0;
 }
 #lieBiaoLan::before,
 .peiZhiDaoHang::before {
@@ -1409,7 +1421,7 @@ body.liaoTianChuangKou #appTi:not(.yinCangLieBiao) {
   opacity: 0.55;
   pointer-events: none;
 }
-.bz-chouti:not(.xiangQing) .bz-caiDan { padding-bottom: 220px; }
+.bz-chouti:not(.xiangQing) .bz-caiDan { position: relative; z-index: 1; }
 .bz-chouti.xiangQing::after { display: none; }
 .lieBiaoWatermark { display: none !important; }
 
@@ -2797,6 +2809,29 @@ html { font-weight: var(--fw-ui, 400); }
 .wangLuoHostMsg[data-kind="warn"] { color: var(--accent); }
 .wangLuoHostMsg[data-kind="ok"] { color: var(--accent); }
 .wangLuoHostPortHint { margin-top: 6px; }
+/* R325⑭：主机凭证独立文本框——长串自动换行，不出横向滚动条；点击全选 */
+.zhuJiPingZheng { max-width: 100%; overflow: hidden; }
+.zhuJiPingZhengWen {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 76px;
+  max-height: 180px;
+  resize: vertical;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-all;
+  overflow-wrap: anywhere;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
 
 /* 主机服务商：固定 7 行可见（46px × 7 + 2px 边框），第 8 条起滚动。 */
 .wangLuoProviderList {

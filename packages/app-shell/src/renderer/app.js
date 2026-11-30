@@ -4905,6 +4905,10 @@ async function langDuWenBen(text, btnEl) {
           if (!l) return m;
           return {
             ...m,
+            /** R324②：同一条用户消息的本地回显 ts 与主进程落账 ts 只差几毫秒。
+             *  合并时**保留本地 ts**，`renderChat` 的「用户又发了一条」判据才不会被改写后的 ts 骗到
+             *  （未勾选滚动记录时会把「钉本次回复顶部」误翻成「贴底」）。 */
+            ts: (m.role === 'wo' && Number(l.ts) > 0 && Math.abs(Number(l.ts) - Number(m.ts || 0)) <= 5000) ? Number(l.ts) : m.ts,
             artifacts: (m.artifacts && m.artifacts.length) ? m.artifacts : (l.artifacts || []),
             moXingJiangJi: m.moXingJiangJi || l.moXingJiangJi || null,
             promptTokens: m.promptTokens || l.promptTokens || 0,
@@ -5103,6 +5107,18 @@ async function langDuWenBen(text, btnEl) {
   }
   /** 最近一次程序滚动想去的 scrollTop；用来识别“这个 scroll 是不是我们设的” */
   let chatZiGunTop = null;
+  /**
+   * R324③ 滚动取证环：只记「意图写入 / 程序滚动 / 流式首帧 / renderChat 决策 / 轮末守护」事实，
+   * 不改任何行为。仅供门禁探针读 `window.__gunDbg()` 定位视口漂移；环形 400 条，常开开销可忽略。
+   */
+  const gunDbgHuan = [];
+  function gunDbg(tag, extra) {
+    try {
+      gunDbgHuan.push({ t: Math.round(performance.now()), tag, ...(extra || {}) });
+      if (gunDbgHuan.length > 400) gunDbgHuan.splice(0, gunDbgHuan.length - 400);
+    } catch { /* noop */ }
+  }
+  window.__gunDbg = () => gunDbgHuan.slice();
   /** 整块重建期间 innerHTML='' 触发的 scroll 是程序副作用，不能判成用户 */
   let chatRebuilding = false;
   /**
@@ -5125,7 +5141,7 @@ async function langDuWenBen(text, btnEl) {
     let st = chatGun.get(sid);
     if (!st) {
       /** following=null 表示“还没量过”，首次打开按跟随底部处理；pause=R130 生成中手动滚动的暂停档 */
-      st = { following: null, anchorTurn: '', anchorTop: 0, anchorEl: null, followBottomTurn: '', forceBottom: false, pause: '', userControl: false };
+      st = { following: null, anchorTurn: '', anchorTop: 0, anchorEl: null, followBottomTurn: '', forceBottom: false, pause: '', userControl: false, jinCiMuBiao: null };
       chatGun.set(sid, st);
     }
     return st;
@@ -5196,6 +5212,8 @@ async function langDuWenBen(text, btnEl) {
     st.followBottomTurn = '';
     st.forceBottom = false;
     st.pause = '';
+    /** R324②：用户接管 ⇒ 滚动意图归用户（hold），补滚/重放一律不动视口 */
+    st.jinCiMuBiao = { type: 'hold' };
     chatZiGunTop = null;
   }
   /** 程序滚动：同时记下目标位置，供 scroll 事件判断“这个 scrollTop 是不是我们设的” */
@@ -5203,6 +5221,10 @@ async function langDuWenBen(text, btnEl) {
     if (!heZi) return;
     const max = Math.max(0, heZi.scrollHeight - heZi.clientHeight);
     const target = Math.max(0, Math.min(Number(top) || 0, max));
+    try {
+      const zhan = String(new Error().stack || '').split('\n').slice(2, 4).map((x) => x.trim().slice(0, 90)).join(' <- ');
+      gunDbg('set', { top: Math.round(Number(top) || 0), target: Math.round(target), max: Math.round(max), zhan });
+    } catch { /* noop */ }
     chatZiGunTop = target;
     if (smooth) {
       try { heZi.scrollTo({ top: target, behavior: 'smooth' }); }
@@ -5246,11 +5268,38 @@ async function langDuWenBen(text, btnEl) {
       return !!(state.streamBuf && state.streamBuf[sid] && !_liuShiShouWei.has(sid));
     } catch { return false; }
   }
+  /**
+   * R324⑤：**本轮回复起点**（最后一条用户消息之后第一条已落地的牛马消息）。
+   * 工具调用/多段流会让一轮里落地多条 them（中间回复、最终回复、续派），
+   * 未勾选模式必须始终钉**这一轮的第一条**，否则每落地一条就往下跳/触底。
+   */
+  function chatBenLunTou(heZi, sid0) {
+    if (!heZi) return null;
+    const quan = msgsOf(String(sid0 || '')) || [];
+    let zuiWo = -1;
+    for (let i = quan.length - 1; i >= 0; i -= 1) {
+      const m = quan[i];
+      if (m && !m.system && String(m.role) === 'wo') { zuiWo = i; break; }
+    }
+    if (zuiWo < 0) return null;
+    for (let i = zuiWo + 1; i < quan.length; i += 1) {
+      const m = quan[i];
+      if (!m || m.system || String(m.role) === 'wo') continue;
+      const ts = Number(m.ts) || 0;
+      if (!ts) continue;
+      const el = heZi.querySelector('.xiaoXi.them[data-ts="' + CSS.escape(String(ts)) + '"]');
+      if (el) return { ts, el };
+    }
+    return null;
+  }
   /** 本次回复第一条内容（未勾选模式限制1的锚点）：流式气泡优先，否则用给定消息的第一个内容块 */
   function huiFuShouGeEl(heZi, xiaoXiEl) {
     if (!heZi) return null;
-    const liu = heZi.querySelector('[data-streaming="1"]');
-    const root = liu || xiaoXiEl;
+    /** R324③：流式块优先，但**必须仍在 DOM 里** —— 归组/整块重画会销毁旧节点，
+     *  拿着失效节点算偏移等于“钉了个空气”（chatAnchorTop 回退当前 scrollTop，补钉静默不生效）。 */
+    const liu0 = heZi.querySelector('[data-streaming="1"]');
+    const liu = liu0 && liu0.isConnected ? liu0 : null;
+    const root = liu || (xiaoXiEl && xiaoXiEl.isConnected ? xiaoXiEl : null);
     if (!root) return null;
     return root.querySelector('.siKaoKuai, .zhongJianKa, .bubble') || root;
   }
@@ -5641,6 +5690,8 @@ async function langDuWenBen(text, btnEl) {
         const h = $('xiaoXiJi');
         return {
           sid, auto: autoScrollChat, pin: topAlignSuppress.has(sid), turn: chatTurnKey(sid),
+          /* R324②：最近一次渲染采用的滚动目标（bottom/anchor/hold），供滚动一致性探针断言 */
+          muBiao: st.jinCiMuBiao || null,
           st: { ...st }, rendered: chatRendered.get(sid) || null,
           scrollTop: h ? h.scrollTop : -1, max: h ? h.scrollHeight - h.clientHeight : -1,
         };
@@ -5739,31 +5790,64 @@ async function langDuWenBen(text, btnEl) {
       if (!window.warmyA2uiInline || typeof window.warmyA2uiInline.render !== 'function') throw new Error('a2ui-inline-missing');
       const rd = window.warmyA2uiInline.render(host, r.jsonl, { onAction: (p) => window.warmy.a2uiAction?.(p) });
       entry.dispose = rd && rd.dispose;
-      /* R318：异步挂载后气泡高度变化⇒按滚动权威再稳定（修「勾选增强后第二条起滚动错乱」） */
-      a2uiGuaZaiHouGunDong(sid);
-      setTimeout(() => a2uiGuaZaiHouGunDong(sid), 120);
-      setTimeout(() => a2uiGuaZaiHouGunDong(sid), 360);
+      /* R324②：异步挂载后高度变化 ⇒ 重放本次渲染的滚动目标（与 renderChat 尾部补滚同一套）。 */
+      chatGunDongBuZui(sid);
     }).catch(() => {
       /* 内联渲染不了 ⇒ 如实回退文本回复，不留空气泡 */
       a2uiNeiLianCun.delete(k);
       if (pao.isConnected) pao.outerHTML = '<div class="bubble md">' + mdHtml(boLiFuJianWenZi(m.text)) + '</div>';
-      a2uiGuaZaiHouGunDong(sid);
+      chatGunDongBuZui(sid);
     });
   }
-  /** R318：内联互动面异步挂载/回退后高度变化，按权威补一次滚动：
-   *  接管/暂停⇒原样；跟随底部/勾选滚动记录⇒贴底；未勾选钉顶⇒重钉锚点。 */
-  function a2uiGuaZaiHouGunDong(sid0) {
+  /** R324②：按会话记录的**最近一次 renderChat 滚动目标**补滚（rAF+140ms，与 renderChat 尾部同节奏）。
+   *  规则唯一：接管/暂停⇒不动；bottom⇒贴底；anchor⇒按本轮 ts 重解析回复首块钉顶；hold⇒不动。
+   *  绝不再自造「勾选增强就贴底 / 未勾选就按旧锚点」的旁路 —— 那是滚动两套方法的根因。 */
+  function chatGunDongBuZui(sid0) {
+    const sid = String(sid0 || '');
+    if (!sid) return;
+    const ying = () => {
+      try { chatGunDongChongFang(sid); } catch { /* noop */ }
+    };
+    requestAnimationFrame(ying);
+    setTimeout(ying, 140);
+  }
+  /** 重放一次（可被补滚节拍反复调用；纯函数式，不写业务状态） */
+  function chatGunDongChongFang(sid0) {
     try {
       const sid = String(sid0 || '');
       const he = $('xiaoXiJi');
       if (!sid || !he || String(he.dataset.chatSid || '') !== sid) return;
       if (String((state.selectedChat && state.selectedChat.id) || '') !== sid) return;
       const st = chatGunOf(sid);
-      if (st.userControl || st.pause) return;
-      const maxG = Math.max(0, he.scrollHeight - he.clientHeight);
-      if (autoScrollChat || st.following !== false) { sheZhiChatGunDong(he, maxG, false); return; }
-      if (st.anchorEl && st.anchorEl.isConnected) sheZhiChatGunDong(he, chatAnchorTop(he, st), false);
+      /* 接管/暂停：视口归用户；同时把程序目标同步到当前位置，避免下一次重画的兜底误判把它当成“无意图漂移”。 */
+      if (st.userControl || st.pause) { chatZiGunTop = he.scrollTop; return; }
+      const mb = st.jinCiMuBiao;
+      if (!mb || mb.type === 'hold') { chatZiGunTop = he.scrollTop; return; }
+      if (mb.type === 'bottom') { sheZhiChatGunDong(he, he.scrollHeight, false); return; }
+      if (mb.type !== 'anchor') { chatZiGunTop = he.scrollTop; return; }
+      const el = chatChongXinMaoDian(he, mb.ts)
+        || ((st.anchorEl && st.anchorEl.isConnected) ? st.anchorEl : null);
+      if (!el) { chatZiGunTop = he.scrollTop; return; }
+      st.anchorEl = el;
+      sheZhiChatGunDong(he, chatAnchorTop(he, st), false);
     } catch { /* noop */ }
+  }
+  /** 按本轮 ts 在当前 DOM 里重解析「回复首内容块」（与 renderChat 内 chongXinMaoDian 同策略） */
+  function chatChongXinMaoDian(he, ts0) {
+    if (!he) return null;
+    const ts = Number(ts0) || 0;
+    let el = ts ? he.querySelector('.xiaoXi.them[data-ts="' + CSS.escape(String(ts)) + '"]') : null;
+    if (!el) { const all = he.querySelectorAll('.xiaoXi.them'); el = all[all.length - 1] || null; }
+    /**
+     * R324⑤：`ts > 0` = 已落地的某一条回复 ⇒ 必须钉**这条回复自己**的首内容块。
+     * 不能走 `huiFuShouGeEl` 的「流式块优先」—— 续派流的新气泡在后面，
+     * 会把视口一路拽到最底（真机取证：maoTop 0 → -511）。
+     * `ts = 0` 才表示「本轮=当前流式气泡」，继续优先流式块。
+     */
+    const xin = ts > 0
+      ? ((el && el.querySelector('.siKaoKuai, .zhongJianKa, .bubble')) || el)
+      : (huiFuShouGeEl(he, el) || el);
+    return (xin && xin.isConnected) ? xin : null;
   }
   /** R310①「打开」/双击的 nm 勾选判定（插件启用＋设置勾选）。 */
   function a2uiNmGouXuan() { try { return nmChaJianKai() && state.nmKaiWenJian === true; } catch { return false; } }
@@ -5805,8 +5889,48 @@ async function langDuWenBen(text, btnEl) {
     }
     /* R301：进化并排块是独立重绘路径，状态到达时同步刷新双臂马头。 */
     try { window.__ziJinHuaChongHua?.(); } catch { /* noop */ }
-    /* 状态事件到达时重新拉一次权威消息，兼容流式气泡尚无稳定 ID 的竞态。 */
-    if (s.sessionId) void loadSessionMessages(s.sessionId, { keepScroll: true });
+    /**
+     * R324②：状态事件只影响**这一条消息**的呈现（马头色/内联泡），不再整块 `keepScroll` 重画。
+     * 旧实现每次 generating/ready/failed 都 `loadSessionMessages(...,{keepScroll:true})`：
+     * 既绕过了普通回复的滚动权威，又会让内联泡先塌成空 host 再异步长回来 ⇒ 滚动两套方法。
+     * 现在只在**必须换 DOM 形态**时走一次普通渲染（与未勾选增强时的消息到达完全同一条路）：
+     *   · ready 且该消息还不在内联态 ⇒ 重画换内联泡；
+     *   · 非 ready 且当前是内联泡 ⇒ 重画回退文本泡；
+     *   · ready 且已是内联泡（重新生成）⇒ 就地重挂，不重建整块聊天。
+     */
+    try {
+      const zt2 = String(s.status || '');
+      const pao2 = document.querySelector('.a2uiNeiLianPao[data-a2ui-id="' + CSS.escape(String(s.messageId)) + '"]');
+      if (zt2 === 'ready' && pao2) {
+        const wrap2 = pao2.parentElement || pao2;
+        a2uiNeiLianGuaZai(wrap2, s.sessionId, { id: s.messageId, text: '' });
+      } else if ((zt2 === 'ready' && !pao2) || (zt2 !== 'ready' && pao2)) {
+        if (s.sessionId) {
+          /**
+           * R324②：状态事件只是换 DOM 形态，不是新内容 ⇒ **滚动方法必须与普通回复一致**。
+           * 先记下上次渲染采用的滚动目标（钉顶/贴底/保持），重画完按同一目标重新定位；
+           * 否则这一步「无新内容重画」会把视口留在漂移后的位置（勾选增强后越聊越不对的根因之一）。
+           */
+          const sidA = String(s.sessionId);
+          const stA = chatGunOf(sidA);
+          const mbA = stA.jinCiMuBiao
+            ? { type: String(stA.jinCiMuBiao.type || ''), ts: Number(stA.jinCiMuBiao.ts || 0) }
+            : null;
+          void loadSessionMessages(sidA).then(() => {
+            try {
+              if (!mbA || mbA.type === 'hold') return;
+              if (String((state.selectedChat && state.selectedChat.id) || '') !== sidA) return;
+              const stB = chatGunOf(sidA);
+              if (stB.userControl || stB.pause) return;
+              /* 重画本身已产生新目标（真的来了新内容）⇒ 以它为准 */
+              if (stB.jinCiMuBiao && stB.jinCiMuBiao.type !== 'hold') return;
+              stB.jinCiMuBiao = mbA;
+              chatGunDongBuZui(sidA);
+            } catch { /* noop */ }
+          });
+        }
+      }
+    } catch { /* noop */ }
   }); } catch { /* noop */ }
   /* R315：交互面「派活」按钮⇒把交互内容作为新消息发给该会话牛马（主进程广播）。 */
   try { window.warmy.onA2uiPaiHuo?.((d) => {
@@ -5819,13 +5943,17 @@ async function langDuWenBen(text, btnEl) {
     state.dutyPending[String(d && d.groupId || '')] = (d && d.pending) || [];
     window.__dutyPending = state.dutyPending;
   }); } catch { /* noop */ }
-  /* R310④：值班提示悬浮聊天框顶部（不随消息滚动）；项目创建/加入时显示，叉关闭后持久不再显。 */
+  /* R310④：值班提示悬浮聊天框顶部（不随消息滚动）；项目创建/加入时显示，叉关闭后持久不再显。
+     R325④：群聊也在同一位置显示「@智能体名就可以与其对话。」提示。 */
   function dutyBannerClosedMap() { try { return JSON.parse(localStorage.getItem('warmyDutyBannerClosed') || '{}'); } catch { return {}; } }
   function shuaDutyBanner() {
     const host = document.getElementById('dutyRuleBannerHost');
     if (!host) return;
     const cur = state.selectedChat;
-    const gid = cur && cur.kind === 'internal' ? String(cur.id) : '';
+    const kind = cur ? String(cur.kind || '') : '';
+    const isQun = kind === 'external' || kind === 'externalGroup' || kind === 'extgroup';
+    const isXiangMu = kind === 'internal';
+    const gid = cur && (isQun || isXiangMu) ? String(cur.id) : '';
     let ban = document.getElementById('dutyRuleBanner');
     if (!gid) { if (ban) ban.remove(); return; }
     const closed = dutyBannerClosedMap();
@@ -5838,15 +5966,25 @@ async function langDuWenBen(text, btnEl) {
     if (closed[gid]) { if (ban) ban.remove(); return; }
     if (!ban) {
       ban = document.createElement('div'); ban.id = 'dutyRuleBanner'; ban.className = 'dutyRuleBanner';
-      ban.innerHTML = '<div class="dutyBannerWen">' + escapeHtml(tOr('group.dutyBannerR310', '值班者会判断对话内容是否和自己有关而决定是否需要回应，你也可以@值班者进行对话，如果需要值班者进行操作（而非仅仅对话）必须@值班者。')) + '</div>'
+      ban.innerHTML = '<div class="dutyBannerWen"></div>'
         + '<button type="button" class="dutyBannerGuan" aria-label="' + escapeHtml(tOr('common.close', '关闭')) + '" title="' + escapeHtml(tOr('common.close', '关闭')) + '"><svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/></svg></button>';
       host.appendChild(ban);
       ban.querySelector('.dutyBannerGuan').onclick = () => {
-        const m = dutyBannerClosedMap(); m[gid] = true;
+        const c = state.selectedChat;
+        const k = c ? String(c.kind || '') : '';
+        const g = c && (k === 'external' || k === 'externalGroup' || k === 'extgroup' || k === 'internal') ? String(c.id) : '';
+        if (!g) return;
+        const m = dutyBannerClosedMap(); m[g] = true;
         try { localStorage.setItem('warmyDutyBannerClosed', JSON.stringify(m)); } catch { /* noop */ }
         ban.remove();
       };
     }
+    ban.dataset.mode = isQun ? 'qun' : 'xiangmu';
+    const wen = isQun
+      ? tOr('group.atBannerR325', '@智能体名就可以与其对话。')
+      : tOr('group.dutyBannerR310', '值班者会判断对话内容是否和自己有关而决定是否需要回应，你也可以@值班者进行对话，如果需要值班者进行操作（而非仅仅对话）必须@值班者。');
+    const wenEl = ban.querySelector('.dutyBannerWen');
+    if (wenEl && wenEl.textContent !== wen) wenEl.textContent = wen;
   }
   window.__shuaDutyBanner = shuaDutyBanner;
   /* R312 探针钩子：重绘聊天（仅测试用）。 */
@@ -6006,6 +6144,8 @@ async function langDuWenBen(text, btnEl) {
       st.anchorEl = null;
       st.followBottomTurn = '';
       st.forceBottom = false;
+      /** R324②：下箭头 = 恢复跟随，滚动意图回到贴底 */
+      st.jinCiMuBiao = { type: 'bottom' };
     }
     sheZhiChatGunDong(heZi, heZi.scrollHeight, smooth === true ? false : smooth);
     updateScrollAffordances(heZi);
@@ -6367,8 +6507,9 @@ async function langDuWenBen(text, btnEl) {
     let kuai = heZi.querySelector('[data-streaming="1"]');
     const zaiDiBu = isAtBottom(heZi);
     const sidLiu = String(state.selectedChat?.id || '');
-    /** 第一次量到位置：以“当前是否在底部”作为跟随事实；之后只由用户滚动改变 */
-    if (chatGunOf(sidLiu).following == null) sheZhiGenDi(sidLiu, zaiDiBu);
+    /** 第一次量到位置：勾选贴底模式以“当前是否在底部”作为跟随事实；
+     *  未勾选（钉顶模式）第一帧就等于退出跟随，绝不因“刚好在底部”把 following 置真（R324②）。 */
+    if (chatGunOf(sidLiu).following == null) sheZhiGenDi(sidLiu, autoScrollChat ? zaiDiBu : false);
     /** 未勾选「滚动记录」= 不贴底（限制1：本次回复第一条内容顶部对齐）；勾选=一直滚到最底 */
     const genDiLiu = autoScrollChat;
     /** 任何模式下都记原 scrollTop：暂停（生成中用户滚走）时要用它保住用户位置 */
@@ -6387,14 +6528,60 @@ async function langDuWenBen(text, btnEl) {
        */
       const stL = chatGunOf(sidLiu);
       /* R154 项13 修正: 暂停期不因新流式帧解除暂停/恢复跟随；只有用户滚回底部或点「回到底部」才恢复 */
-      if (!chatRebuilding && !stL.pause && !stL.userControl) {
+      if (!stL.pause && !stL.userControl) {
         if (autoScrollChat) {
-          sheZhiGenDi(sidLiu, true);
+          if (!chatRebuilding) {
+            sheZhiGenDi(sidLiu, true);
+            /* R324②：滚动意图与真实施加的目标同步（贴底） */
+            stL.jinCiMuBiao = { type: 'bottom' };
+          }
         } else {
-          /* R239 权威规格：未勾选 ⇒ 钉本次回复首内容顶部（从头读），退出跟随（不再「在底部就贴底」） */
-          stL.anchorEl = kuai.querySelector('.siKaoKuai, .zhongJianKa, .bubble') || kuai;
-          sheZhiGenDi(sidLiu, false);
-          sheZhiChatGunDong(heZi, chatAnchorTop(heZi, stL), false);
+          /**
+           * R324⑤（真机取证·三次迭代收敛）：**新流块首帧一律先钉「本轮回复起点」**。
+           * 勾选「回复增强」后一轮里会出现多段流：
+           *   · 续派/核对流复用同一个 `[data-streaming="1"]` 节点，旧锚点仍 isConnected，
+           *     逐帧钉的就是底部增长的内容；
+           *   · 工具调用会让第一段流先收尾，续派时**新建**流块，而新流块在页面最底部，
+           *     若钉它就直接滚到底（取证：A组#2 scrollTop=2155=max、maoTop=-417、意图 ts=0）。
+           * 本轮已有落地回复（中间/最终/续派，用 chatBenLunTou 定位）就钉那一条；
+           * 从来没有落地回复才是真正的首帧，才钉新流块容器（.bubbleWrap 顶部恒定）。
+           * 无论是否勾选滚动记录/是否启动进化，这都与关闭增强时的位置完全一致。
+           */
+          const tou = chatBenLunTou(heZi, sidLiu);
+          if (tou && Number(tou.ts) > 0) {
+            const elX = chatChongXinMaoDian(heZi, tou.ts) || tou.el;
+            if (elX && elX.isConnected) {
+              stL.anchorEl = elX;
+              if (!chatRebuilding) {
+                stL.jinCiMuBiao = { type: 'anchor', ts: tou.ts };
+                sheZhiGenDi(sidLiu, false);
+                sheZhiChatGunDong(heZi, chatAnchorTop(heZi, stL), false);
+              }
+            }
+            const mbX = stL.jinCiMuBiao;
+            gunDbg('stream-tou', { top: Math.round(heZi.scrollTop), max: Math.round(Math.max(0, heZi.scrollHeight - heZi.clientHeight)), mb: String((mbX && mbX.type) || ''), tou: Number(tou.ts) || 0 });
+          } else {
+            /* R239 权威规格：未勾选 ⇒ 钉本次回复首内容顶部（从头读），退出跟随（不再「在底部就贴底」） */
+            /**
+             * R324⑤（真机取证定位·第二根因）：锚点必须是**流式行的内容容器**，不能取内部内容块。
+             * 流式块里的思考段是 `.guoChengLie`（内含 `.siKaoDuanKuai`），旧选择器
+             * （`.siKaoKuai/.zhongJianKa/.bubble`）会跳过过程列、直接取到**正文气泡**；
+             * qwen3 等模型 thinking 很长，过程列在正文上方持续增高 ⇒ 正文气泡的绝对偏移每帧变大
+             * ⇒ 钉顶变成「追着正文往下滚」，最终触底（取证：target 1160→1350=max，maoTop -522）。
+             * 容器 `.bubbleWrap` 顶部恒等于回复起点，内部怎么长都不动，与关闭增强时完全一致
+             *（业界同类做法即「锚定不变的容器/轮次节点」，见 CSS scroll anchoring 与聊天列表锚定方案）。
+             */
+            stL.anchorEl = kuai.querySelector('.bubbleWrap') || kuai;
+            /** R324③：整块重画期间也记锚点（重画路径已自行保持视口）——
+             *  否则重建后立刻补画的流式块这一整轮都没有 anchorEl，逐帧钉顶全部落空。 */
+            if (!chatRebuilding) {
+              sheZhiGenDi(sidLiu, false);
+              /* R324②：意图改成本轮回复钉顶（ts=0 ⇒ 重放时优先当前流式气泡），避免旧「贴底」意图把视口拉回底部 */
+              stL.jinCiMuBiao = { type: 'anchor', ts: 0 };
+              gunDbg('stream-first', { top: Math.round(heZi.scrollTop), max: Math.round(Math.max(0, heZi.scrollHeight - heZi.clientHeight)) });
+              sheZhiChatGunDong(heZi, chatAnchorTop(heZi, stL), false);
+            }
+          }
         }
       }
     }
@@ -7030,7 +7217,7 @@ async function langDuWenBen(text, btnEl) {
      * 以前这里每次渲染都 `queBaoKaPian` + `remove('yinCang')`：用户把它拖到别处、
      * 甚至点了「×」移除，下一次渲染又被强行加回来并按默认位置排 —— 这就是"授权卡又到顶部了"。
      */
-    const zaiChengYuan = panCardsFor(state.selectedChat && state.selectedChat.kind === 'single' ? 'single' : 'internal')
+    const zaiChengYuan = panCardsFor(panCardsKey(state.selectedChat && state.selectedChat.kind))
       .includes('mianBanShouQuanKuai');
     if (!zaiChengYuan) { kuai.classList.add('yinCang'); }
     /**
@@ -7879,17 +8066,26 @@ async function langDuWenBen(text, btnEl) {
     const domSid = String(heZi.dataset.chatSid || '');
     const sameChatDom = !domSid || domSid === String(chatId || '');
     const prevScrollTop = sameChatDom ? heZi.scrollTop : null;
+    /**
+     * R324②：keepScroll 只应表示「这次重画不要动视口」。可一旦**真的来了新内容**
+     * （正式回复落地后的 `renderChat({keepScroll:true})`、增强状态换 DOM 形态后的重画），
+     * 再按「保留旧位置」走就绕过了权威滚动规则 —— 未勾选时不再钉本轮回复顶部，
+     * 归组/内联面板改高度后视口就漂了（实测 -604px）。
+     * 同一会话里「有新内容」⇒ 收回 keepScroll，走与普通新回复完全相同的滚动判定；
+     * 只有切会话（位置由 chatScrollPos 恢复）与纯重画才真正保留视口。
+     */
+    const keepScrollYing = !!o.keepScroll && !(youXinNeiRong && sameChatDom);
     /** 重画前记下“是否跟随底部”和“第一个可见消息锚点”；重画只按这两样还原 */
     const stBefore = chatGunOf(sidNow);
     void stBefore;
     /**
-     * 兜底识别用户滚动：如果当前位置和"最近一次程序滚动想去的目标"不同（>2px），
-     * 说明中间发生过一次我们没记到的用户滚动/浏览器锚定；按当前位置更新跟随事实。
+     * R324②：**不再用「当前位置 ≠ 最近一次程序滚动目标」推断用户接管**。
+     * 旧兜底把布局漂移（字体/图片/内联互动面异步挂载、增强状态重画）当成用户滚动，
+     * 于是勾选「回复增强」后多出的那条异步挂载链一改高度就把会话锁成 userControl ⇒
+     * 滚动记录行为与未勾选时不一致（用户报障真因）。
+     * 用户接管的判据只有**真实输入**：滚轮/触摸/键盘翻页/滚动条拖动（意图窗 + programmatic 判定）
+     * 与聊天记录点击（R239 规格）——这条路与「回复增强 / 滚动记录 / 进化」开关完全无关。
      */
-    if (sameChatDom && prevScrollTop != null && chatZiGunTop != null
-      && Math.abs(prevScrollTop - chatZiGunTop) > 2) {
-      markUserScrolled();
-    }
     /** 重画前不再记“第一个可见消息锚点”；不跟随时直接还原原 scrollTop（窗口滑动时不差一条消息） */
     markZiGun(); // 清空/重建 DOM 引起的 scroll 事件不是用户滚的
     /**
@@ -8559,8 +8755,15 @@ async function langDuWenBen(text, btnEl) {
               }
             }
             if (isAtBottom(heZi) && id2) {
-              /* R239：程序滚到底（首次打开/下箭头）保持跟随；用户接管中不因滚到底恢复（直到发新消息） */
-              if (programmatic && !chatGunOf(String(id2)).userControl) sheZhiGenDi(String(id2), true);
+              /**
+               * R239：程序滚到底（首次打开/下箭头）保持跟随；用户接管中不因滚到底恢复（直到发新消息）。
+               * R324②：**只有勾选「滚动记录」时**「程序到底」才等于「跟随底部」。
+               * 未勾选时钉顶目标比视口矮会被 max 夹到底部 —— 那是同一算法的必然结果，
+               * 旧实现把它当成「用户/程序回到底部」⇒ following 被翻回 true，
+               * 之后 guiNaXingDong/keepScroll 每帧贴底 ⇒ 未勾选也变成贴底（用户报障的真因）。
+               * 首次打开/下箭头/发新消息都会自己 sheZhiGenDi(true)，不依赖这条兜底。
+               */
+              if (programmatic && autoScrollChat && !chatGunOf(String(id2)).userControl) sheZhiGenDi(String(id2), true);
             }
             if (id2) chatScrollPos.set(String(id2), heZi.scrollTop);
             updateScrollAffordances(heZi);
@@ -8582,9 +8785,21 @@ async function langDuWenBen(text, btnEl) {
     let yongHuXinFa = false;
     try {
       let zuiYongTs = 0;
-      for (const m of xiaoXi) { if (m && m.role === 'wo' && !m.system && Number(m.ts) > zuiYongTs) zuiYongTs = Number(m.ts); }
-      if (youXinNeiRong && !o.keepScroll && zuiYongTs > Number(st.lastUserTs || 0)) {
+      let zuiYongWen = '';
+      for (const m of xiaoXi) {
+        if (m && m.role === 'wo' && !m.system && Number(m.ts) >= zuiYongTs) { zuiYongTs = Number(m.ts); zuiYongWen = String(m.text || ''); }
+      }
+      /**
+       * R324②：**同一条**用户消息的 ts 可能被日志合并改写几毫秒（本地回显 ts → 主进程落账 ts）。
+       * 只比 ts 会把它误判成「用户又发了一条」⇒ 未勾选「滚动记录」也被翻成贴底。
+       * 内容相同且时间接近 ⇒ 认定同一条：不触发新消息滚动，只把 ts 追平，防漂移累积。
+       */
+      const tongYiTiao = zuiYongTs > 0 && Number(st.lastUserTs || 0) > 0
+        && Math.abs(zuiYongTs - Number(st.lastUserTs)) <= 3000
+        && String(st.lastUserWen || '') === zuiYongWen;
+      if (youXinNeiRong && !keepScrollYing && zuiYongTs > Number(st.lastUserTs || 0) && !tongYiTiao) {
         st.lastUserTs = zuiYongTs;
+        st.lastUserWen = zuiYongWen;
         yongHuXinFa = true;
         st.userControl = false;
         sheZhiGenDi(sid, true);
@@ -8592,6 +8807,7 @@ async function langDuWenBen(text, btnEl) {
         /* R222 项3：新一轮开始 ⇒ 清上一轮的手动展开/折叠记录（本轮进行中默认展开） */
         guoChengKai.delete(sid); guoChengBi.delete(sid);
       }
+      if (zuiYongTs > Number(st.lastUserTs || 0)) { st.lastUserTs = zuiYongTs; st.lastUserWen = zuiYongWen; }
     } catch { /* noop */ }
     /**
      * R130 滚动规则（用户口径，取代 R129 的"新内容对齐新内容顶部"）：
@@ -8610,7 +8826,8 @@ async function langDuWenBen(text, btnEl) {
     /** 记录本次渲染采用的滚动目标，供「归组/布局稳定后」的补滚复用同一目标 */
     let gunMuBiao = null;
     const gunDaoZuiXin = () => { gunMuBiao = { type: 'bottom' }; sheZhiChatGunDong(heZi, maxScrollNow(), false); };
-    const gunDaoMaoDing = (el) => { if (!el) return; st.anchorEl = el; gunMuBiao = { type: 'anchor', el, ts: zuiTs }; sheZhiChatGunDong(heZi, chatAnchorTop(heZi, st), false); };
+    /** R324⑤：ts 跟随**真实钉的元素**——工具轮钉的是本轮起点（可能不是最后一条），延迟补滚重解析必须找回同一条 */
+    const gunDaoMaoDing = (el, ts0) => { if (!el) return; st.anchorEl = el; gunMuBiao = { type: 'anchor', el, ts: Number(ts0) > 0 ? Number(ts0) : zuiTs }; sheZhiChatGunDong(heZi, chatAnchorTop(heZi, st), false); };
     /** R237：补滚（同步归组后 / 延迟 rAF+140ms）时，锚点元素可能已被 guiNaXingDong 归组重建或后续整块重画销毁。
      *  按「本次回复 ts」在当前 DOM 里重新解析首内容块，拿新鲜元素再钉顶；解析不到则返回 null（保持原位，绝不跳顶）。
      *  真因：endOfRound→drainQueue→loadSessionMessages→refreshEntityView 连续整块重画，旧回调闭包里的 gunMuBiao.el
@@ -8622,15 +8839,15 @@ async function langDuWenBen(text, btnEl) {
       /* R260 项3：ts 匹配不到（重画后窗口滑动/时间戳归一）⇒ 退到最后一条牛马回复，
        * 绝不返回 null 让延迟补滚失去锚点、拿重建瞬间的 scrollTop=0 把聊天跳到最顶。 */
       if (!zuiEl) { const all = heZi.querySelectorAll('.xiaoXi.them'); zuiEl = all[all.length - 1] || null; }
-      const xin = huiFuShouGeEl(heZi, zuiEl) || zuiEl;
+      const xin = (gunMuBiao.ts ? chatChongXinMaoDian(heZi, gunMuBiao.ts) : huiFuShouGeEl(heZi, zuiEl)) || zuiEl;
       if (xin && xin.isConnected) { gunMuBiao.el = xin; return xin; }
       return null;
     };
     /** R239 权威规格：用户接管（滚动/点击）中 ⇒ 停止任何程序自动滚动，视口原样保持，直到发新消息收回。 */
     const jieGuan = !!st.userControl;
-    if (o.keepScroll) {
+    if (keepScrollYing) {
       // 加载历史/夹具重画：跟随且未接管则到底；否则原样保留位置
-      if (genDi && !jieGuan) sheZhiChatGunDong(heZi, maxScrollNow(), false);
+      if (genDi && !jieGuan) { gunMuBiao = { type: 'bottom' }; sheZhiChatGunDong(heZi, maxScrollNow(), false); }
       else if (prevScrollTop != null) sheZhiChatGunDong(heZi, Math.min(prevScrollTop, maxScrollNow()), false);
     } else if (jieGuan) {
       /** 接管中：绝不自动滚底/钉顶/跳转，只保持用户当前视口（gunMuBiao=null 让补滚也保持原位） */
@@ -8656,9 +8873,13 @@ async function langDuWenBen(text, btnEl) {
         const zuiObj = xiaoXi[xiaoXi.length - 1] || null;
         const youLiuKuai = !!heZi.querySelector('[data-streaming="1"]');
         const shiHuiFu = (!!zuiObj && zuiObj.role === 'them' && !zuiObj.system) || youLiuKuai;
-        const maoEl = huiFuShouGeEl(heZi, zuiEl) || zuiEl;
+        /** R324⑤：未勾选时锚点=**本轮回复起点**（工具/多段流/续派落地多条 them 也不往下跳） */
+        const tou = chatBenLunTou(heZi, sid);
+        const maoEl = (tou && Number(tou.ts) > 0 ? chatChongXinMaoDian(heZi, tou.ts) : null)
+          || huiFuShouGeEl(heZi, zuiEl) || zuiEl;
+        const touTs = (tou && Number(tou.ts)) || 0;
         if (shiHuiFu && maoEl) {
-          gunDaoMaoDing(maoEl);
+          gunDaoMaoDing(maoEl, touTs);
           sheZhiGenDi(sid, false);
         } else if (genDi) {
           gunDaoZuiXin();
@@ -8675,6 +8896,7 @@ async function langDuWenBen(text, btnEl) {
       if (prevScrollTop != null) sheZhiChatGunDong(heZi, Math.min(prevScrollTop, maxScrollNow()), false);
     }
     /* R219：渲染后不再「在底部即清」—— 只有用户点/滚/打字（qing）才算看过 */
+    gunDbg('render', { xin: !!youXinNeiRong, keep: !!keepScrollYing, jieGuan, zanTing: !!zanTingZhong, zhuiDi: !!zhuiDi, xinFa: !!yongHuXinFa, zuiTs, goal: gunMuBiao && gunMuBiao.type || '', top: Math.round(heZi.scrollTop), max: Math.round(maxScrollNow()), prev: prevScrollTop == null ? null : Math.round(prevScrollTop), gen: !!genDi, fol: chatGunOf(sid).following, uc: chatGunOf(sid).userControl, ps: chatGunOf(sid).pause });
     syncPendingNewest(sid);
     updateScrollAffordances(heZi);
     // 重建与定位都完成：后续 scroll 事件恢复"用户/程序"判定
@@ -8846,8 +9068,8 @@ async function langDuWenBen(text, btnEl) {
      * 自动滚动也会因为新插入的操作行留下空隙。
      */
     try {
-      /** R130：归组/布局改完高度后，按**本次渲染同一目标**补滚（勾选=最新；未勾选=限制1/2 锚点）；暂停中不动 */
-      if (gunMuBiao && !st.pause && gunMuBiao.type === 'bottom' && autoScrollChat) {
+      /** R130：归组/布局改完高度后，按**本次渲染同一目标**补滚（勾选/跟随=贴底；未勾选=限制1/2 锚点）；暂停中不动 */
+      if (gunMuBiao && !st.pause && gunMuBiao.type === 'bottom' && (autoScrollChat || genDi)) {
         sheZhiChatGunDong(heZi, maxScrollNow(), false);
       } else if (gunMuBiao && !st.pause && gunMuBiao.type === 'anchor' && !autoScrollChat) {
         const mao = chongXinMaoDian();
@@ -8856,15 +9078,40 @@ async function langDuWenBen(text, btnEl) {
         sheZhiChatGunDong(heZi, Math.min(prevScrollTop, maxScrollNow()), false);
       }
     } catch { /* noop */ }
-    /** 字体/长文换行可能在本帧之后才最终布局：按同一目标补一次；暂停/无目标则不动用户位置 */
+    /**
+     * R324②：滚动意图（bottom/anchor/hold）是**会话级**状态，不是“本次渲染的副产品”。
+     * 只有本次渲染真的产生了目标才改写；纯重画（增强状态换 DOM 形态、实体刷新、无新内容）
+     * 保持上一次意图 —— 否则钉顶会被降级成 hold，之后归组折叠/内联互动面再改高度就没有人补钉
+     * （实测视口漂 -604px，正是用户报的「勾选回复增强后滚动不对」）。
+     * 切会话则回到 hold（位置由 chatScrollPos 恢复，不能带着上一会话的锚点重放）。
+     */
+    if (gunMuBiao) st.jinCiMuBiao = { type: String(gunMuBiao.type || ''), ts: Number(gunMuBiao.ts || zuiTs || 0) };
+    else if (!sameChatDom) st.jinCiMuBiao = { type: 'hold' };
+    else if (!st.jinCiMuBiao) st.jinCiMuBiao = { type: 'hold' };
+    /**
+     * R324②：字体/长文换行、归组折叠、内联互动面异步挂载都可能在本帧之后才最终布局。
+     * 按**会话滚动意图**（而不是本次 renderChat 的局部变量）再补一次：
+     * bottom⇒贴底（需仍在跟随/已勾选）；anchor⇒按本轮回复首内容块重新钉顶；hold⇒不动。
+     * 接管/暂停一律不动用户视口。
+     */
     const buZuiZhongGunDong = () => {
       try {
         if (String(state.selectedChat?.id || '') !== sid) return;
-        if (gunMuBiao && !st.pause && gunMuBiao.type === 'bottom' && autoScrollChat) sheZhiChatGunDong(heZi, maxScrollNow(), false);
-        else if (gunMuBiao && !st.pause && gunMuBiao.type === 'anchor' && !autoScrollChat) {
-          const mao = chongXinMaoDian();
-          if (mao) { st.anchorEl = mao; sheZhiChatGunDong(heZi, chatAnchorTop(heZi, st), false); }
+        if (st.userControl || st.pause) return;
+        const yi = st.jinCiMuBiao;
+        if (!yi || yi.type === 'hold') return;
+        if (yi.type === 'bottom') {
+          if (autoScrollChat || genDi) sheZhiChatGunDong(heZi, maxScrollNow(), false);
+          return;
         }
+        if (yi.type !== 'anchor' || autoScrollChat) return;
+        let el = yi.ts ? heZi.querySelector('.xiaoXi.them[data-ts="' + CSS.escape(String(yi.ts)) + '"]') : null;
+        if (!el) { const all = heZi.querySelectorAll('.xiaoXi.them'); el = all[all.length - 1] || null; }
+        /* R324③：首内容块解析失败也要退到消息节点本身（与 chongXinMaoDian 同口径），
+         * 绝不让补钉因为“找不到 .bubble”而静默不执行 —— 那正是回复后视口落底的根因之一。
+         * R324⑤：按意图 ts 取**该条回复自己的首块**（不走流式块优先——续派流块在下方）。 */
+        const mao = (yi.ts ? chatChongXinMaoDian(heZi, yi.ts) : huiFuShouGeEl(heZi, el)) || el;
+        if (mao && mao.isConnected) { st.anchorEl = mao; sheZhiChatGunDong(heZi, chatAnchorTop(heZi, st), false); }
       } catch { /* noop */ }
     };
     requestAnimationFrame(buZuiZhongGunDong);
@@ -9072,10 +9319,31 @@ async function langDuWenBen(text, btnEl) {
     /** 正式回复落了账 ⇒ 这一轮的半成品作废（主进程也同步删），不留重复的一份 */
     if (role === 'them' && chatId) {
       _liuShiShouWei.add(String(chatId)); // R173 项4：正式回复后迟到分片一律丢
+      /** R324③：正式回复落地 = 本轮滚动目标确定（勾选贴底 / 未勾选钉这条回复顶部）。
+       *  原来意图要等下一次 renderChat 才更新，中间的 keepScroll 重画/异步布局会按
+       *  流式首帧的 {anchor,ts:0} 或旧 bottom 重放 ⇒ 视口落底或漂移。 */
+      try {
+        if (!(opts && opts.system) && !(opts && opts.stopped)) {
+          const stT = chatGunOf(String(chatId));
+          if (!stT.userControl) {
+            const tsT = Number((yuanYou[yuanYou.length - 1] && yuanYou[yuanYou.length - 1].ts) || (opts && opts.ts) || 0);
+            if (autoScrollChat) stT.jinCiMuBiao = { type: 'bottom' };
+            else if (tsT) stT.jinCiMuBiao = { type: 'anchor', ts: tsT };
+            stT.anchorEl = null;
+            gunDbg('intent-push', { tsT, auto: !!autoScrollChat, uc: !!stT.userControl });
+          } else {
+            gunDbg('intent-push', { skip: 'userControl' });
+          }
+        }
+      } catch { /* noop */ }
       try {
         const qing = window.warmy.huiFuJinXing?.({ sessionId: String(chatId), clear: true });
         if (qing && qing.catch) qing.catch(() => { /* noop */ });
       } catch { /* noop */ }
+      /** R324③：正常单聊轮末不走 endOfRound（只有队列/群聊路径走）——
+       *  正式回复落地后按会话意图补四拍钉（rAF/140/450/1000ms），等归组折叠、
+       *  内联互动面异步定高之后再校准一次，避免视口落底后无人补钉。 */
+      try { if (!(opts && (opts.system || opts.stopped))) lunMoGunDongShouWei(chatId); } catch { /* noop */ }
       try {
         if (state.jinXing) delete state.jinXing[String(chatId)];
         if (state.jinXingWenGuo) state.jinXingWenGuo.delete(String(chatId));
@@ -9227,6 +9495,8 @@ async function langDuWenBen(text, btnEl) {
     single: ['mianBanShouQuanKuai', 'mianBanMoXingMgrKuai', 'mianBanJiHuaKuai', 'mianBanAssistKuai', 'mianBanZhiShiKuKuai', 'mianBanYaoQiuKuai'],
     /** 第 65 轮 项 24：执行者卡片（mianBanZhiXingKuai）从默认集合移除；第 92 轮起用「要求」替代原「规范」卡 */
     internal: ['mianBanShouQuanKuai', 'mianBanMoXingMgrKuai', 'mianBanJiHuaKuai', 'mianBanAssistKuai', 'xiangMuTaiKuai', 'mianBanJinDuKuai', 'mianBanZhiShiKuKuai', 'mianBanZhiShiKuQunKuai', 'xiangMuWenJianJiKuai', 'mianBanChengYuanJiKuai', 'mianBanZhiBanZheKuai', 'mianBanHuiTuiDianKuai', 'mianBanZhiBiaoKuai', 'mianBanYaoQiuKuai'],
+    /** R325⑤：群聊默认不显示进度卡，也不带项目专属卡；其余常用卡保留，用户可自行添加任意卡。 */
+    qun: ['mianBanMoXingMgrKuai', 'mianBanJiHuaKuai', 'mianBanAssistKuai', 'mianBanZhiShiKuKuai', 'mianBanZhiShiKuQunKuai', 'xiangMuWenJianJiKuai', 'mianBanChengYuanJiKuai', 'mianBanZhiBiaoKuai', 'mianBanYaoQiuKuai'],
   };
   /** T16/R128：群聊（external）不显示「项目四件套」——授权/项目状态/值班者/回退点是项目专属 */
   const PAN_QUN_YIN = ['mianBanShouQuanKuai', 'xiangMuTaiKuai', 'mianBanZhiBanZheKuai', 'mianBanHuiTuiDianKuai'];
@@ -9249,9 +9519,16 @@ async function langDuWenBen(text, btnEl) {
     mianBanShouQuanKuai: 'auth',
     xiangMuJiYiKuai: 'pm',
   };
+  /** R325⑤：第四列布局键 —— 群聊用独立 'qun'，避免与项目共用 internal 而互相改布局；联系人沿用 internal。 */
+  function panCardsKey(kind) {
+    const k = String(kind || '');
+    if (k === 'single') return 'single';
+    if (k === 'external' || k === 'externalGroup' || k === 'extgroup') return 'qun';
+    return 'internal';
+  }
   function panCardsFor(kind) {
-    const ext = kind === 'extgroup' || kind === 'external' || kind === 'extdm';
-    const key = kind === 'single' ? 'single' : 'internal';
+    const key = panCardsKey(kind);
+    const ext = key === 'qun' || kind === 'extdm';
     /** R132：联系人（extdm）没有知识库卡 —— 默认不给、已存布局里也滤掉、添加列表里也不出现 */
     const quLianXiRen = (arr) => (kind === 'extdm' ? arr.filter((x) => x !== 'mianBanZhiShiKuKuai' && x !== 'mianBanZhiShiKuQunKuai') : arr);
     try {
@@ -9471,7 +9748,7 @@ async function langDuWenBen(text, btnEl) {
       btn.addEventListener('click', (e) => {
         e.preventDefault();
         e.stopPropagation();
-        const k = state.selectedChat && state.selectedChat.kind === 'single' ? 'single' : 'internal';
+        const k = panCardsKey(state.selectedChat && state.selectedChat.kind);
         const cur = panCardsFor(k).filter((x) => x !== ka.id);
         state.panCards = state.panCards || {};
         state.panCards[k] = cur;
@@ -9495,7 +9772,7 @@ async function langDuWenBen(text, btnEl) {
    */
   const PAN_KA_SEL = ':scope > .mianBanKuai';
   function panCardKindKey() {
-    return state.selectedChat && state.selectedChat.kind === 'single' ? 'single' : 'internal';
+    return panCardsKey(state.selectedChat && state.selectedChat.kind);
   }
   /** DOM 里（含被隐藏的）卡片的 id，按显示顺序 */
   function panCardsOrdered() {
@@ -9735,7 +10012,7 @@ async function langDuWenBen(text, btnEl) {
     if (kaId === 'diagMianBanKuai' || kaId === 'diag') return;
     const ka = $(kaId);
     if (!ka) return;
-    const k = state.selectedChat && state.selectedChat.kind === 'single' ? 'single' : 'internal';
+    const k = panCardsKey(state.selectedChat && state.selectedChat.kind);
     const cur = panCardsFor(k);
     if (!cur.includes(ka.id)) {
       state.panCards = state.panCards || {};
@@ -9900,6 +10177,119 @@ async function langDuWenBen(text, btnEl) {
     return x;
   }
   function bzShiJian(ts) { try { return new Date(Number(ts) || Date.now()).toLocaleString(); } catch (e) { return ''; } }
+  /* R325①：自我改进申请 —— 全部用普通人看得懂的话说明；不向用户暴露内部标识。 */
+  var BZ_JIN_HUA_MING = {
+    'lu-you-yu-ce': '路由预测参数',
+    'eta-yu-ce': '等待时间预测',
+    'harness-zi-jin-hua': '上下文压缩守卫',
+    'zi-qu-zhi-liang': '自驱任务的质量策略',
+    'kai-fa-ruan-gui-ze': '开发模式的会话规则',
+    'gong-zuo-liang-aimd': '总结工作量判断',
+    'diwen-fen-pi': '确定性内容分批整理',
+    'ni-tai-zi-gai': '拟态助手的互动方式',
+    'jin-hua-zhi-li': '自我改进的方法本身'
+  };
+  function bzJinHuaXiangMu(qingDan, id) {
+    var list = qingDan || [];
+    for (var i = 0; i < list.length; i++) { if (list[i] && list[i].id === id) return list[i]; }
+    return null;
+  }
+  function bzJinHuaMing(qingDan, id) {
+    var it = bzJinHuaXiangMu(qingDan, id);
+    if (it && it.ming) return it.ming;
+    return BZ_JIN_HUA_MING[id] || tOr('jh.itemFallback', '一项自我改进功能');
+  }
+  function bzJinHuaFengXian(p) {
+    if (p && p.niTai) return { deng: tOr('jh.risk.low', '低'), wen: tOr('jh.risk.nitai', '只调整互动的节奏和风格：不会扩大摄像头、麦克风或屏幕的采集范围，不会改动设备权限，也不会动你的文件和凭据。效果不合适时随时可以恢复。') };
+    var lei = (p && p.tiAn && p.tiAn.leiXing) || 'improve';
+    if (lei === 'redefine-positive') return { deng: tOr('jh.risk.midhigh', '中高'), wen: tOr('jh.risk.redef', '这条规则决定 AI 以后拿什么尺子判断“有没有变好”。标准改错时，后续自我优化可能朝你不想要的方向走，影响面比单项调整更大。') };
+    if (lei === 'add' || lei === 'remove') return { deng: tOr('jh.risk.mid', '中'), wen: tOr('jh.risk.inventory', '它改变的是“AI 可以自行调整哪些功能”的范围。范围扩大后，AI 自主决定的事情会变多；范围缩小则可能让某些功能不再自动变好。') };
+    if (lei === 'meta-improve') return { deng: tOr('jh.risk.mid', '中'), wen: tOr('jh.risk.meta', '它影响的是自我改进流程本身，会波及所有功能的优化节奏。程序对嵌套层数有上限和复核，但仍需你确认方向是否正确。') };
+    return { deng: tOr('jh.risk.low', '低'), wen: tOr('jh.risk.improve', '只调整这一项功能的运行参数，不改安全规则，不动你的文件、凭据和其他会话。效果不好时，下一轮复盘会自动回退或再调整。') };
+  }
+  function bzJinHuaKa(p, qingDan) {
+    var tiAn = p.tiAn || {};
+    var lei = tiAn.leiXing || 'improve';
+    var ming = p.niTai ? tOr('jh.nitai.name', '拟态助手的互动方式') : bzJinHuaMing(qingDan, tiAn.xiangMuId);
+    var biaoTi = '';
+    var gai = '';
+    var hui = [];
+    var hao = '';
+    if (p.niTai) {
+      biaoTi = tOr('jh.title.nitai', '自我改进申请：拟态助手的互动节奏与风格');
+      gai = tOr('jh.what.nitai', '拟态助手出现和互动的频率、每条回复的动作数量，以及回复和动作的风格。');
+      var pa = p.niTaiPatch || {};
+      if (p.niTaiReason) hui.push(tOr('jh.nitai.reason', '申请理由：') + String(p.niTaiReason));
+      if (pa.frequencyScale != null) hui.push(fmtKey('jh.nitai.freq', '互动频率调整为原来的 {v} 倍（大于 1 更频繁，小于 1 更安静）。', { v: String(pa.frequencyScale) }));
+      if (pa.maxActions != null) hui.push(fmtKey('jh.nitai.actions', '每条回复最多连续做 {n} 个动作。', { n: String(pa.maxActions) }));
+      if (pa.replyStyle) hui.push(pa.replyStyle === 'concise' ? tOr('jh.nitai.replyConcise', '回复更简短。') : tOr('jh.nitai.replyBalanced', '回复保持适中，不刻意拉长或缩短。'));
+      if (pa.actionStyle) hui.push(pa.actionStyle === 'calm' ? tOr('jh.nitai.actionCalm', '动作更克制。') : tOr('jh.nitai.actionNatural', '动作保持自然。'));
+      if (!hui.length) hui.push(tOr('jh.nitai.fallback', '按拟态助手近期的使用表现，微调它的互动方式。'));
+      var ev = p.niTaiEvidence;
+      if (ev) hui.push(fmtKey('jh.nitai.evidence', '依据：最近统计 {n} 次互动，失败 {f} 次、被撤回 {r} 次，好评 {up}、差评 {down}。', { n: String(ev.sampleCount || 0), f: String(ev.failCount || 0), r: String(ev.revokeCount || 0), up: String(ev.feedbackUp || 0), down: String(ev.feedbackDown || 0) }));
+      hao = tOr('jh.good.nitai', '减少无价值的打扰，让互动更贴合你的节奏。如果你觉得它太频繁、动作太多或回复太啰嗦，这一项就是在解决这些问题。');
+    } else if (lei === 'add') {
+      var xin = tiAn.xinXiangMu || {};
+      ming = xin.ming || ming;
+      biaoTi = fmtKey('jh.title.add', '自我改进申请：把「{name}」加入可自行改进清单', { name: ming });
+      gai = tOr('jh.what.add', '把一项新功能加进「AI 可以自行改进」的清单。');
+      hui.push(fmtKey('jh.do.add', '批准后，AI 可以在「{name}」这一项上自行试验和调整，不再每次都问你。', { name: ming }));
+      if (xin.zhengFangXiang && xin.zhengFangXiang.dingYi) hui.push(tOr('jh.add.standard', '判断是否变好的标准：') + String(xin.zhengFangXiang.dingYi));
+      hao = tOr('jh.good.add', '让这一项能随使用自动变好，减少你反复手动调整的负担。它解决的是同一类毛病反复出现、每次都要你亲自纠正的问题。');
+    } else if (lei === 'remove') {
+      biaoTi = fmtKey('jh.title.remove', '自我改进申请：把「{name}」移出可自行改进清单', { name: ming });
+      gai = tOr('jh.what.remove', '把一项功能从「AI 可以自行改进」的清单里移除。');
+      hui.push(fmtKey('jh.do.remove', '批准后，AI 不再自行改动「{name}」，这一项需要你手动调整。', { name: ming }));
+      hao = tOr('jh.good.remove', '收回这一项的自改权限，避免你不想要的自动调整。它解决的是某项自动调整总与你的预期不一致的问题。');
+    } else if (lei === 'redefine-positive') {
+      biaoTi = fmtKey('jh.title.redef', '自我改进申请：修改「{name}」中“变好”的判断标准', { name: ming });
+      gai = tOr('jh.what.redef', '修改判断这一项“有没有变好”的尺子，包括看哪个指标、往大还是往小算好。');
+      var xd = tiAn.xinDingYi;
+      if (xd) {
+        hui.push(fmtKey('jh.do.redef', '新标准：看「{zhibiao}」，{fangxiang}。', { zhibiao: String(xd.zhiBiao || '—'), fangxiang: xd.fangXiang === 'min' ? tOr('jh.dir.min', '数值越小越好') : tOr('jh.dir.max', '数值越大越好') }));
+        if (xd.dingYi) hui.push(tOr('jh.redef.detail', '具体定义：') + String(xd.dingYi));
+      } else if (tiAn.neiRong) hui.push(String(tiAn.neiRong));
+      hao = tOr('jh.good.redef', '让“变好”更符合你的真实需要。它解决的是“指标在涨、你的体验却没变好”的问题。');
+    } else if (lei === 'meta-improve') {
+      biaoTi = tOr('jh.title.meta', '自我改进申请：改进“自我改进的方法”本身');
+      gai = tOr('jh.what.meta', '调整 AI 评估自己、迭代自己的方式。');
+      hui.push(tOr('jh.do.meta', '批准后，新的评估与迭代方式会用于后续所有自我改进。'));
+      if (tiAn.neiRong) hui.push(String(tiAn.neiRong));
+      hao = tOr('jh.good.meta', '让自我改进更稳、更少空转。它解决的是改进过程反复、效果不稳定的问题。');
+    } else {
+      biaoTi = fmtKey('jh.title.improve', '自我改进申请：「{name}」的参数调整', { name: ming });
+      gai = fmtKey('jh.what.improve', '调整「{name}」的运行参数，让它在同类任务上表现更好。', { name: ming });
+      hui.push(tOr('jh.do.improve', '只影响这一项功能；不改安全规则，不动你的文件、凭据和其他会话。'));
+      if (tiAn.neiRong) hui.push(tOr('jh.improve.content', '调整内容：') + String(tiAn.neiRong));
+      var zj = tiAn.zhengJu;
+      var xiang = bzJinHuaXiangMu(qingDan, tiAn.xiangMuId);
+      if (zj && Number.isFinite(Number(zj.qian)) && Number.isFinite(Number(zj.hou))) {
+        hui.push(fmtKey('jh.improve.evidence', '调整前后对比：{qian} → {hou}{ind}。', { qian: String(zj.qian), hou: String(zj.hou), ind: xiang && xiang.zhengFangXiang && xiang.zhengFangXiang.zhiBiao ? '（' + xiang.zhengFangXiang.zhiBiao + '）' : '' }));
+      }
+      hao = tOr('jh.good.improve', '让它逐步适应你的使用习惯，减少你手动调整的次数。它解决的是同类问题反复出现、每次都要你纠正的问题。');
+    }
+    var feng = bzJinHuaFengXian(p);
+    var men = '';
+    if (!p.niTai && (p.ruan || []).length) {
+      var menList = (p.ruan || []).map(function (m) {
+        if (m === 'positive-definition') return tOr('jh.gate.positive', '保护规则：AI 想改“什么算变好”的标准时，必须先停下来征求你的同意，防止它为了好看的指标而偏离你的真实需要。');
+        if (m === 'inventory-membership') return tOr('jh.gate.inventory', '保护规则：AI 想增加或删除“可以自行改进的功能”时，必须先停下来征求你的同意，防止它擅自扩大自己能改的范围。');
+        return '';
+      }).filter(Boolean);
+      if (menList.length) men = '<div class="bz-jhKuai"><div class="bz-jhBiao">' + escapeHtml(tOr('jh.gate.title', '为什么需要你批准')) + '</div><div class="bz-jhWen">' + menList.map(function (s) { return escapeHtml(s); }).join('<br>') + '</div></div>';
+    }
+    var jhId = escapeHtml(p.id || '');
+    return '<details class="bz-jhDetails" data-bz-jinhua-details="' + jhId + '">'
+      + '<summary class="bz-jhSummary"><span class="bz-jhTitle">' + escapeHtml(biaoTi) + '</span><span class="bz-jhHint">' + escapeHtml(tOr('jh.clickExpand', '点击展开全文')) + '</span></summary>'
+      + '<div class="bz-jhBody">'
+      + '<div class="bz-jhKuai"><div class="bz-jhBiao">' + escapeHtml(tOr('jh.what.title', '要改什么')) + '</div><div class="bz-jhWen">' + escapeHtml(gai) + '</div></div>'
+      + '<div class="bz-jhKuai"><div class="bz-jhBiao">' + escapeHtml(tOr('jh.do.title', '具体会做什么')) + '</div><div class="bz-jhWen">' + hui.map(function (s) { return '· ' + escapeHtml(s); }).join('<br>') + '</div></div>'
+      + '<div class="bz-jhKuai"><div class="bz-jhBiao">' + escapeHtml(tOr('jh.risk.title', '风险与等级')) + '</div><div class="bz-jhWen">' + escapeHtml(tOr('jh.risk.level', '风险等级：') + feng.deng + '。' + feng.wen) + '</div></div>'
+      + '<div class="bz-jhKuai"><div class="bz-jhBiao">' + escapeHtml(tOr('jh.good.title', '有什么好处')) + '</div><div class="bz-jhWen">' + escapeHtml(hao) + '</div></div>'
+      + men
+      + '<div class="bz-jhCao"><button class="anNiuZhuYao" data-bz-jinhua-id="' + jhId + '" data-bz-jinhua-yes="1">' + escapeHtml(tOr('chat.jinHuaAgree', '同意')) + '</button><button class="anNiuXiao" data-bz-jinhua-id="' + jhId + '" data-bz-jinhua-yes="0">' + escapeHtml(tOr('chat.jinHuaDecline', '拒绝')) + '</button></div>'
+      + '</div></details>';
+  }
   async function bzShuaXinHuiZhang() {
     try {
       var jr = await window.warmy.joinRecords().catch(function () { return null; });
@@ -9907,12 +10297,13 @@ async function langDuWenBen(text, btnEl) {
       var reqN = ((jr && jr.items) || []).filter(function (i) { return i.status === 'pending'; }).length;
       var sysWeiDu = ((sm && sm.items) || []).filter(function (i) { return !i.read; });
       var sysN = sysWeiDu.length;
-      /* R315：消息图标圆圈数字只计申请＋重要系统消息（故障/异常/需马上处理）；简报/更新等只进菜单徽标。 */
+      /* R325②：按钮圆圈数字＝全部未读（申请＋所有未读系统消息）；重要消息只决定按钮是否出现。 */
       var ZHONG_YAO = { system: 1, 'schedule-missed': 1, 'governance-approval': 1, remote: 1, ssh: 1, 'anti-sycophancy': 1 };
       var sysImportantN = sysWeiDu.filter(function (i) { return ZHONG_YAO[i.kind]; }).length;
-      var tot = reqN + sysImportantN;
+      var chuFa = reqN + sysImportantN;
+      var tot = reqN + sysN;
       var h = bzEl('bangZhuHuiZhang');
-      if (h) { h.textContent = tot > 99 ? '99+' : String(tot); h.classList.toggle('yinCang', tot === 0); }
+      if (h) { h.textContent = tot > 99 ? '99+' : String(tot); h.classList.toggle('yinCang', chuFa === 0); }
       var rd = bzEl('bzReqDian'); if (rd) { rd.textContent = String(reqN); rd.classList.toggle('yinCang', reqN === 0); }
       var sd = bzEl('bzSysDian'); if (sd) { sd.textContent = String(sysN); sd.classList.toggle('yinCang', sysN === 0); }
     } catch (e) { /* 徽标失败不影响 */ }
@@ -9982,12 +10373,12 @@ async function langDuWenBen(text, btnEl) {
     }
     var jh = await window.warmy.jinHuaQingDan?.().catch(function () { return null; });
     var pending = (jh && jh.piZhun) || [];
-    try { var nt = await window.warmy.niTaiZiGaiCha?.(); pending = pending.concat(((nt && nt.candidates) || []).filter(function (c) { return c.status === 'suggested'; }).map(function (c) { return { id: c.id, tiAn: { xiangMuId: 'ni-tai-zi-gai', leiXing: 'improve', neiRong: '拟态频率/动作/回复策略调整' }, ruan: ['positive-definition'] }; })); } catch { /* noop */ }
+    try { var nt = await window.warmy.niTaiZiGaiCha?.(); pending = pending.concat(((nt && nt.candidates) || []).filter(function (c) { return c.status === 'suggested'; }).map(function (c) { return { id: c.id, niTai: true, niTaiPatch: c.patch || {}, niTaiReason: c.reason || '', niTaiEvidence: c.evidence || null, tiAn: { xiangMuId: 'ni-tai-zi-gai', leiXing: 'improve', neiRong: '' }, ruan: [] }; })); } catch { /* noop */ }
     var youPiZhun = pending.length > 0;
     var piZhunWeiDu = items.some(function (m) { return m.kind === 'governance-approval' && !m.read; });
     var xianShiJiLu = items.filter(function (m) { return !(youPiZhun && m.kind === 'governance-approval'); });
     var jhBlock = youPiZhun ? '<div data-bz-jinhua-card="1" class="bz-xiaoXi' + (piZhunWeiDu ? ' weiDu' : '') + '" style="border:1px solid var(--accent)"><div class="bz-xiaoXiTou"><span class="bz-leiBie">' + escapeHtml(tOr('help.kindSystem', '系统')) + '</span><span class="bz-xiaoXiBiao">' + escapeHtml(tOr('chat.jinHuaShenPiTitle', '自我改进申请（需你批准）')) + '</span></div>'
-      + pending.map(function (p) { const tiAn = p.tiAn || {}; return '<div class="bz-jiLu" style="margin:6px 0"><div><b>' + escapeHtml(tiAn.xiangMuId || '') + '</b> · ' + escapeHtml(tiAn.leiXing || '') + '</div><div class="jingYin">' + escapeHtml(tiAn.neiRong || '') + '</div><div class="jingYin">' + escapeHtml(tOr('chat.jinHuaRuanMen', '触及软门禁') + ': ' + (p.ruan || []).join(' / ')) + '</div><div style="display:flex;gap:6px;margin-top:4px"><button class="anNiuZhuYao" data-bz-jinhua-id="' + escapeHtml(p.id) + '" data-bz-jinhua-yes="1">' + escapeHtml(tOr('chat.jinHuaAgree', '同意')) + '</button><button class="anNiuXiao" data-bz-jinhua-id="' + escapeHtml(p.id) + '" data-bz-jinhua-yes="0">' + escapeHtml(tOr('chat.jinHuaDecline', '拒绝')) + '</button></div></div>'; }).join('') + '</div>' : '';
+      + '<div class="bz-jhList">' + pending.map(function (p) { return bzJinHuaKa(p, jh && jh.qingDan); }).join('') + '</div></div>' : '';
     const r307Items = (await window.warmy.resumeCardList?.({ system: true }).catch(() => null))?.items || [];
     x.innerHTML = head + spBlock + jhBlock + (!xianShiJiLu.length && !youPiZhun && !r307Items.length ? '<div class="bz-kong">' + escapeHtml(tOr('help.sysEmpty', '（暂无系统消息）')) + '</div>' : '') + xianShiJiLu.map(function (m) {
       /* R286：未知模型标签询问⇒勾选种类＋确定＋授权联网 */
@@ -10800,7 +11191,7 @@ async function langDuWenBen(text, btnEl) {
       $('panKaTianJia')?.addEventListener('click', () => {
         const v = $('panKaXuanZe')?.value || 'custom';
         if (v === 'custom') { showCustomCardDialog(); return; }
-        const k = state.selectedChat && String(state.selectedChat.kind || '');
+        const k = panCardsKey(state.selectedChat && state.selectedChat.kind);
         const cur = panCardsFor(k);
         const flashTo = (el) => {
           try {
@@ -10975,7 +11366,7 @@ async function langDuWenBen(text, btnEl) {
     try {
       const sel = $('panKaXuanZe');
       if (sel) {
-        const ext = kind === 'extgroup' || kind === 'external' || kind === 'extdm';
+        const ext = panCardsKey(kind) === 'qun' || kind === 'extdm';
         for (const v of PAN_QUN_YIN) {
           const op = sel.querySelector('option[value="' + v + '"]');
           if (op) op.hidden = ext;
@@ -13291,6 +13682,8 @@ window.__keYiLiaoTian = keYiLiaoTian;
         hang.className = 'qHang qBianJi';
         const ta = document.createElement('textarea');
         ta.value = item.text;
+        // R325：合并消息即一条消息，编辑时整条全部可见（按行数撑高，最多 12 行）
+        ta.rows = Math.min(12, Math.max(2, String(item.text || '').split('\n').length + 1));
         const save = document.createElement('button');
         save.className = 'anNiuXiao';
         save.textContent = t('chat.queueSave');
@@ -13869,7 +14262,7 @@ window.__keYiLiaoTian = keYiLiaoTian;
       if (shiJian) {
         shiJian.textContent =
           tOr('chat.busy.started', '开始') + ' ' + nianYueRiShiFenMiao(yunXingKaiShi) +
-          ' · ' + tOr('chat.busy.updated', '最近更新') + ' ' + nianYueRiShiFenMiao(yunXingZuiXin);
+          ' · ' + tOr('chat.busy.updated', '最近更新') + ' ' + TZ.hms(yunXingZuiXin); /* R325⑫：更新只到时:分:秒，不重复日期 */
       }
       if (miao) miao.textContent = yong + 's';
     };
@@ -14399,9 +14792,69 @@ async function deliver(chatId, text, u, fuJian) {
   }
 
   /** 一轮结束的收尾（直接路径与排队冲刷共用，避免两条路各收一半） */
+  /**
+   * R324③：**轮末滚动守护**。
+   * 一轮回复结束后，字体/长文换行、执行过程归组折叠、内联互动面异步挂载都可能在
+   * renderChat 之后才最终布局；旧实现只在 renderChat 内补 rAF+140ms 两次，实测仍有
+   * “本轮回复后视口落到底部”（意图停在流式首帧的 {anchor,ts:0}，之后无人补钉）。
+   * 这里按**会话意图**在轮末再补四个时间点，永远用当前 DOM 重新解析锚点：
+   *   · 勾选「滚动记录」⇒ 贴底；未勾选 ⇒ 钉本轮回复首内容顶部；
+   *   · 用户接管/暂停/已点下箭头（意图 bottom 且仍在跟随）⇒ 一个像素都不碰；
+   *   · 用户又发了新消息（最后一条有效消息不是 them）⇒ 放弃，交给下一轮。
+   */
+  const lunMoDai = new Map();
+  function lunMoGunDongShouWei(chatId) {
+    const sid = String(chatId || '');
+    if (!sid) return;
+    const dai = Number(lunMoDai.get(sid) || 0) + 1;
+    lunMoDai.set(sid, dai);
+    const ding = () => {
+      try {
+        if (Number(lunMoDai.get(sid) || 0) !== dai) return;
+        if (String(state.selectedChat?.id || '') !== sid) return;
+        const heZi = $('xiaoXiJi');
+        if (!heZi) return;
+        const st = chatGunOf(sid);
+        if (st.userControl || st.pause) return;
+        const quan = msgsOf(sid) || [];
+        const zuiYouXiao = [...quan].reverse().find((m) => m && !m.system);
+        if (!zuiYouXiao || String(zuiYouXiao.role) !== 'them') return;
+        /* 用户主动停止留下的现场不算“本轮正常完成”——不补钉，保留用户停止时的视口 */
+        if (zuiYouXiao.stopped) return;
+        if (autoScrollChat) {
+          st.jinCiMuBiao = { type: 'bottom' };
+          sheZhiChatGunDong(heZi, Math.max(0, heZi.scrollHeight - heZi.clientHeight), false);
+          gunDbg('guard', { dai, bottom: true });
+          return;
+        }
+        const yi0 = st.jinCiMuBiao;
+        /* 用户点下箭头/程序已恢复跟随且意图是 bottom ⇒ 尊重用户，不拉回锚点 */
+        if (yi0 && yi0.type === 'bottom' && st.following) { gunDbg('guard', { dai, bail: 'bottom-following' }); return; }
+        if (yi0 && yi0.type === 'hold') { gunDbg('guard', { dai, bail: 'hold' }); return; }
+        const ts = Number(zuiYouXiao.ts) || 0;
+        st.jinCiMuBiao = { type: 'anchor', ts };
+        let el = ts ? heZi.querySelector('.xiaoXi.them[data-ts="' + CSS.escape(String(ts)) + '"]') : null;
+        if (!el) { const all = heZi.querySelectorAll('.xiaoXi.them'); el = all[all.length - 1] || null; }
+        if (!el) return;
+        /** R324⑤：按**这条消息自己的首内容块**钉（不走「流式块优先」——续派流块在它下方，会把视口拽到底） */
+        const mao = (ts ? chatChongXinMaoDian(heZi, ts) : huiFuShouGeEl(heZi, el)) || el;
+        if (!mao || !mao.isConnected) return;
+        st.anchorEl = mao;
+        gunDbg('guard', { dai, ts, top: Math.round(heZi.scrollTop), max: Math.round(Math.max(0, heZi.scrollHeight - heZi.clientHeight)), maoTop: Math.round(mao.getBoundingClientRect().top - heZi.getBoundingClientRect().top) });
+        sheZhiChatGunDong(heZi, chatAnchorTop(heZi, st), false);
+      } catch { /* noop */ }
+    };
+    requestAnimationFrame(ding);
+    setTimeout(ding, 140);
+    setTimeout(ding, 450);
+    setTimeout(ding, 1000);
+  }
+
   function endOfRound(chatId) {
     window.warmy.checkpointAuto?.('round_end', String(chatId || ''));
     renderChat();
+    /** R324③：轮末异步布局稳定后再按会话意图补钉（见函数注释） */
+    lunMoGunDongShouWei(chatId);
     /** 完成音由 `yunXingZhuangTaiGuan` 统一播（这里再播会同一轮响两遍） */
     refreshMetrics();
     refreshCheckpoints();
@@ -14780,9 +15233,11 @@ async function deliver(chatId, text, u, fuJian) {
     const c = window.__ziJinHuaCur && window.__ziJinHuaCur();
     if (!c || !state.selectedChat || c.sessionId !== String(state.selectedChat.id)) return;
     const ta = arm === 'B' ? $('shuRuB') : $('shuRu');
-    const v = String((ta && ta.value) || '').trim();
+    /* R324⑦：输入框是所见即所得编辑，发送前要把格式模型序列化成 Markdown */
+    const v = String((ta && (window.warmyMdFormat?.serialize(ta) ?? ta.value)) || '').trim();
     if (!v) return;
     ta.value = '';
+    try { window.warmyMdFormat?.clear(ta); } catch { /* noop */ }
     jinHuaShouHuiGunQuan(c.sessionId);
     try { await window.warmy.ziJinHuaFaSong({ sessionId: c.sessionId, arm, content: v }); } catch (e) { showToast(String((e && e.message) || e)); }
   }
@@ -14868,16 +15323,19 @@ async function deliver(chatId, text, u, fuJian) {
       const jc = window.__ziJinHuaCur && window.__ziJinHuaCur();
       if (jc && state.selectedChat && jc.sessionId === String(state.selectedChat.id) && (jc.status === 'split' || jc.status === 'running') && !jc.stoppedEmpty) {
         const a = $('shuRu'); const b = $('shuRuB');
-        const L = String((a && a.value) || '').trim(); const R = b ? String(b.value || '').trim() : '';
+        /* R324⑦：按格式模型序列化（输入框里不显示 ** 等符号） */
+        const L = String((a && (window.warmyMdFormat?.serialize(a) ?? a.value)) || '').trim(); const R = b ? String((window.warmyMdFormat?.serialize(b) ?? b.value) || '').trim() : '';
         if (!L && !R) return;
         if (a) a.value = ''; if (b) b.value = '';
+        try { if (a) window.warmyMdFormat?.clear(a); if (b) window.warmyMdFormat?.clear(b); } catch { /* noop */ }
         jinHuaShouHuiGunQuan(jc.sessionId);
         if (L) { try { await window.warmy.ziJinHuaFaSong({ sessionId: jc.sessionId, arm: 'A', content: L }); } catch (e) { showToast(String((e && e.message) || e)); } }
         if (R) { try { await window.warmy.ziJinHuaFaSong({ sessionId: jc.sessionId, arm: 'B', content: R }); } catch (e) { showToast(String((e && e.message) || e)); } }
         return;
       }
     }
-    const text = $('shuRu').value.trim();
+    /* R324⑦：取 Markdown 序列化结果（输入框显示的是格式，正文里没有 ** 符号） */
+    const text = String(window.warmyMdFormat?.serialize($('shuRu')) ?? $('shuRu').value).trim();
     /**
      * **有内容才能发**：文字或**附件**（截图/文件）任一存在即可。
      * 真机反馈：只附了截图/文件、输入框为空时点发送没反应 —— 以前这里写成 `if (!text) return`，
@@ -14969,6 +15427,7 @@ async function deliver(chatId, text, u, fuJian) {
         dui.push({ id: 'q' + Date.now(), text: Quan, u, editing: false, ts: Date.now(), fuJian: fuJianJi });
       }
       $('shuRu').value = '';
+      try { window.warmyMdFormat?.clear($('shuRu')); } catch { /* noop */ }
       state.attachments = [];
       xuanranFujian();
       renderQueueBar();
@@ -14987,6 +15446,7 @@ async function deliver(chatId, text, u, fuJian) {
       artifacts: fuJianJi.map((a) => ({ name: a.name || '', path: a.path || '', abs: a.path || '', bytes: a.bytes || 0 })),
     });
     $('shuRu').value = '';
+    try { window.warmyMdFormat?.clear($('shuRu')); } catch { /* noop */ }
     state.attachments = [];
     qingYinYong();
     xuanranFujian();
@@ -15941,11 +16401,9 @@ async function renderDashboard(host) {
           </div>
         </div>
 
-        <!-- R298 修复：R267/R276 弹窗重构时丢失的状态徽章与启动/停止/删除按钮补回（轮询与单飞处理器一直在引用它们） -->
+        <!-- R325⑧：牛马设置只保留状态徽章；启动/停用在右键菜单，删除也在右键菜单 -->
         <div class="shiLiHang" style="margin-top:10px;align-items:center;gap:10px">
           <span class="huiZhang ${inst.status === 'running' ? '' : 'off'}">${escapeHtml(inst.status === 'running' ? t('instances.running') : t('instances.stopped'))}</span>
-          <button class="anNiuXiao" id="iQiDongTingZhi" type="button">${escapeHtml(inst.status === 'running' ? t('instances.stop') : t('instances.start'))}</button>
-          <button class="anNiuDanger" id="iDel" type="button">${escapeHtml(t('instances.delete'))}</button>
         </div>
 
         <!-- 运行环境：与项目创建同一套 host|container 语义；容器模式需要先选一个运行时 -->
@@ -18271,9 +18729,9 @@ async function renderDashboard(host) {
           <div class="shiLiHang" style="gap:8px;align-items:center;flex-wrap:wrap">
             <select id="rcMyXuanZe" style="min-width:220px"><option value="">${escapeHtml(tOr('rc.mySelectHint', '选择在线已配对的设备'))}</option></select>
             <button class="anNiuZhuYao" id="rcMyLianJie" type="button">${escapeHtml(tOr('rc.connect', '连接并控制'))}</button>
-            <!-- R223 项11：免确定勾选（默认不勾；勾选后连接不再弹确认） -->
-            <label style="display:inline-flex;align-items:center;gap:4px;cursor:pointer" title="${escapeHtml(tOr('rc.mianQueRenTip', '勾选后连接自己的设备不再弹确认；不勾选则每次连接前询问。'))}">
-              <input type="checkbox" id="rcMianQueRen"/> ${escapeHtml(tOr('rc.mianQueRen', '免确定'))}
+            <!-- R325⑬：原「免确定」改为可理解的「被控制时无需本机确认」（默认不勾；勾选后连接不再弹确认） -->
+            <label style="display:inline-flex;align-items:center;gap:4px;cursor:pointer" title="${escapeHtml(tOr('rc.mianQueRenTip', '勾选后，被控制的设备不需要在本机确认；不勾选则每次连接都要在被控端同意。'))}">
+              <input type="checkbox" id="rcMianQueRen"/> ${escapeHtml(tOr('rc.mianQueRen', '被控制时无需本机确认'))}
             </label>
             <span class="jingYin" id="rcMyXiaoXi"></span>
           </div>
@@ -19006,17 +19464,31 @@ async function renderDashboard(host) {
           </div>
 
           <div class="field" style="margin-top:8px">
-            <!-- R242 报障9：文件夹图标移到「外观模型」文字右侧（同一行） -->
+            <!-- R324⑬：外观模型不再带单文件夹按钮；改为下方两个固定文件夹（不随 2D/3D 切换变动） -->
             <div style="display:flex;align-items:center;gap:6px">
               <label title="${escapeHtml(tOr('mimic.characterTip', '点选预设或文件夹模型即用；「创建2D形态」用提示词生成专属 SVG 形象；3D 需先下载本地生成后端，装好后按钮变「创建3D形象」。'))}">${escapeHtml(tOr('mimic.character', '外观模型'))}</label>
-              <button class="anNiuXiao" id="anNiuMimicMoXingMuLu" title="${escapeHtml(tOr('mimic.openModelDir', '打开模型文件夹') + '\n' + tOr('mimic.characterHint2d', '把模型放进 resources/mimic/characters/ 会被自动识别（静态图 / 精灵图 / Live2D）。'))}" style="width:24px;height:24px;padding:0;display:inline-flex;align-items:center;justify-content:center;flex:none">
-                <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M10 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-8l-2-2z"/></svg>
-              </button>
             </div>
             <!-- R218：2D/3D 形态 + 内置模型库 + 手捏 + 外部模型 + 格式提示 -->
             <div class="shiLiHang" style="gap:10px;margin:4px 0">
               <label style="display:flex;align-items:center;gap:4px"><input type="radio" name="mimicXingTai" value="2d" id="mimicXt2d"/> ${escapeHtml(tOr('mimic.xt2d', '2D 形态'))}</label>
               <label style="display:flex;align-items:center;gap:4px"><input type="radio" name="mimicXingTai" value="3d" id="mimicXt3d"/> ${escapeHtml(tOr('mimic.xt3d', '3D 形态'))}</label>
+            </div>
+            <!-- R324⑬：两个固定文件夹按钮＋说明；悬停显示支持格式（不随形态切换而变） -->
+            <div class="mimicMuLuHang">
+              <div class="mimicMuLuKuai">
+                <button type="button" class="anNiuXiao mimicMuLuAn" id="anNiuMimicMuLu2d" title="${escapeHtml(tOr('mimic.dir2dTip', '打开 2D 模型文件夹（用户目录 mimic/characters2d/）。支持格式：.png / .jpg / .jpeg / .webp / .gif / .svg；精灵图 .json（frames 帧列表）；Live2D .model3.json。放入后自动识别。'))}">
+                  <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M10 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-8l-2-2z"/></svg>
+                  <span>${escapeHtml(tOr('mimic.dir2d', '2D 模型文件夹'))}</span>
+                </button>
+                <div class="jingYin mimicMuLuShuoMing">${escapeHtml(tOr('mimic.dir2dNote', '把 2D 模型放入该文件夹中就会自动识别。'))}</div>
+              </div>
+              <div class="mimicMuLuKuai">
+                <button type="button" class="anNiuXiao mimicMuLuAn" id="anNiuMimicMuLu3d" title="${escapeHtml(tOr('mimic.dir3dTip', '打开 3D 模型文件夹（用户目录 mimic/characters3d/）。支持格式：.glb / .gltf / .vrm（glTF 二进制/文本、VRM 人物模型）。放入后自动识别。'))}">
+                  <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M10 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-8l-2-2z"/></svg>
+                  <span>${escapeHtml(tOr('mimic.dir3d', '3D 模型文件夹'))}</span>
+                </button>
+                <div class="jingYin mimicMuLuShuoMing">${escapeHtml(tOr('mimic.dir3dNote', '把 3D 模型放入该文件夹中就会自动识别。'))}</div>
+              </div>
             </div>
             <!-- 形象网格：预设 + 模型文件夹（3 行滚动） -->
             <div id="mimicNeiZhiJi" class="mimicMoXingKu"></div>
@@ -20296,12 +20768,7 @@ async function renderDashboard(host) {
           function cun() { try { window.warmy.mimicWaiGuanShe?.(wg); } catch { /* noop */ } }
           function hua() {
             const xt = String(wg.xingTai || '2d');
-            /* R223 项12：提示文案随 2D/3D 切换 —— 移入文件夹按钮悬停气泡（内联说明已删） */
-            const tiShiWen = xt === '3d'
-              ? tOr('mimic.characterHint3d', '把模型放进用户目录 mimic/characters3d/ 会被自动识别（.glb / .gltf / .vrm）；文件夹只存你添加的模型，预设不入文件夹。')
-              : tOr('mimic.characterHint2d', '把模型放进用户目录 mimic/characters2d/ 会被自动识别（静态图 / 精灵图 / Live2D）；文件夹只存你添加的模型，预设不入文件夹。');
-            const muLuAn = $('anNiuMimicMoXingMuLu');
-            if (muLuAn) muLuAn.title = tOr('mimic.openModelDir', '打开模型文件夹') + '\n' + tiShiWen;
+            /* R324⑬：文件夹按钮固定两个（2D/3D 各自一个），不再随形态改标题 */
             const r2 = document.querySelector('input[name="mimicXingTai"][value="' + xt + '"]');
             if (r2) r2.checked = true;
             const ji = $('mimicNeiZhiJi');
@@ -20484,9 +20951,9 @@ async function renderDashboard(host) {
         const zhuoChongShiLi = () => {
           let inst = (state.instances || []).find((x) => x && String(x.id || '') === 'mimic-pet');
           if (inst) return inst;
-          // 自动创建「拟态」实例（id 固定，名称默认「拟态」，用户可改；走完整牛马链路）
+          // 自动创建「拟态」实例（id 固定，名称默认「じゅげむ」，用户可改；走完整牛马链路）
           inst = {
-            id: 'mimic-pet', ming: tOr('mimic.petDefaultName', '拟态'), name: tOr('mimic.petDefaultName', '拟态'),
+            id: 'mimic-pet', ming: tOr('mimic.petDefaultName', 'じゅげむ'), name: tOr('mimic.petDefaultName', 'じゅげむ'),
             devEnv: 'host', status: 'running', dutyEligible: false, notify: false,
             model: '', memoryFile: 'persona/mimic-pet.md',
             persona: tOr('mimic.petDefaultPersona', '你是用户桌面上的 AI 拟态：亲切、自然、话不多，像个桌面上的小宠物。'),
@@ -20706,8 +21173,12 @@ async function renderDashboard(host) {
         })();
         /* R219：「设置音视频设备」按钮已删（说明文字保留，音视频仍是全局设置） */
         /* R264：创建2D/3D 改顶层委托（bindMimicChuangJian），此处不再重复绑定 */
-        $('anNiuMimicMoXingMuLu')?.addEventListener('click', () => {
-          try { window.warmy.mimicModelDirOpen?.({ xingTai: $('mimicXt3d')?.checked ? '3d' : '2d' }); } catch { /* noop */ }
+        /* R324⑬：两个固定文件夹按钮（2D/3D）各自打开对应目录 */
+        $('anNiuMimicMuLu2d')?.addEventListener('click', () => {
+          try { window.warmy.mimicModelDirOpen?.({ xingTai: '2d' }); } catch { /* noop */ }
+        });
+        $('anNiuMimicMuLu3d')?.addEventListener('click', () => {
+          try { window.warmy.mimicModelDirOpen?.({ xingTai: '3d' }); } catch { /* noop */ }
         });
         /* R232 本地 3D 生成后端按需下载（不随安装包）；无已验证来源如实提示 */
         (async () => {
@@ -26258,6 +26729,26 @@ async function renderDashboard(host) {
     heZi.dataset.at = String(d.at || '');
   }
 
+  /** R325⑭：主机凭证用独立文本框展示——自动换行不出横向滚动条，点击全选，可一键复制 */
+  async function netShowHostCredential(token) {
+    const wen = String(token || '');
+    const hua = '<div class="zhuJiPingZheng">'
+      + '<textarea id="zhuJiPingZhengWen" class="zhuJiPingZhengWen" readonly rows="4" spellcheck="false" wrap="soft">' + escapeHtml(wen) + '</textarea>'
+      + '<div class="jingYin" style="font-size:11px;margin-top:6px">' + escapeHtml(tOr('net.host.credClickAll', '点击文本框即可全选；点下方「全选并复制」可一次复制。')) + '</div>'
+      + '<div class="jingYin" style="font-size:11px;margin-top:4px">' + escapeHtml(tOr('net.host.credOnceNote', '凭证已复制。明文只显示这一次，请妥善保存；遗失请重新生成。')) + '</div>'
+      + '</div>';
+    const pr = kaiXinXiKuang(tOr('net.host.credTitle', '主机凭证'), hua, [{ ming: tOr('net.host.credCopyAll', '全选并复制'), value: 'copy' }]);
+    const ta = $('zhuJiPingZhengWen');
+    if (ta) {
+      ta.onclick = () => { try { ta.focus(); ta.select(); } catch { /* noop */ } };
+      ta.onfocus = () => { try { ta.select(); } catch { /* noop */ } };
+    }
+    const v = await pr;
+    if (v === 'copy') {
+      try { await navigator.clipboard.writeText(wen); showToast(tOr('net.host.credCopied', '凭证已复制')); } catch { /* noop */ }
+    }
+  }
+
   function renderNetHostMode() {
     if (!$('wangLuoHostMode')) return;
     const st = netState.hostMode;
@@ -26536,19 +27027,20 @@ async function renderDashboard(host) {
     list.innerHTML = visible.length
       ? visible.map((p) => {
           const tls = zhongJiTlsBadge(String(p.id || ''));
-          /* R263：指纹核对成功＝启用，否则待核对 */
-          const heDuiOk = tls.state === 'match';
+    /* R263：指纹核对成功＝启用，否则待核对（R325⑮：内置中继不需要核对，总是启用） */
+          const heDuiOk = !!p.builtin || tls.state === 'match' || tls.state === 'pinned';
           return '<div class="wangLuoProviderHang" data-pid="' + escapeHtml(String(p.id || '')) + '"' +
             ' data-valid="' + (p.invalidAddress ? '0' : '1') + '" data-builtin="' + (p.builtin ? '1' : '0') + '" role="listitem">' +
             '<div class="wangLuoProviderMain">' +
             '<div class="wangLuoProviderName" title="' + escapeHtml(p.name || '') + '">' + escapeHtml(p.name || t('net.provider.unnamed')) + '</div>' +
             '<div class="wangLuoProviderAddr" title="' + escapeHtml(p.address || '') + '"' + (p.addressPending ? ' data-pending="1"' : '') + '>' + escapeHtml(p.address || (p.addressPending ? tOr('net.provider.addressPending', '地址待解析') : '—')) + '</div>' +
             '</div>' +
-            '<span class="wangLuoTlsBadge" data-tls="' + tls.state + '">' + escapeHtml(heDuiOk ? tOr('net.provider.enabled', '启用') : tOr('net.provider.pendingVerify', '待核对')) + '</span>' +
+            '<span class="wangLuoTlsBadge" data-tls="' + tls.state + '">' + escapeHtml(heDuiOk ? tOr('net.provider.enabled', '已启用') : tOr('net.provider.pendingVerify', '待核对')) + '</span>' +
             '<span class="jingYin wangLuoCredWei" data-credwei="' + escapeHtml(String(p.id || '')) + '" title="' + escapeHtml(tOr('net.provider.credWeiTip', '凭证仅显示最后 5 位')) + '"></span>' +
             '<div class="wangLuoProviderActions">' +
-            '<button type="button" class="anNiuXiao" data-ptls="' + escapeHtml(String(p.id || '')) + '">' + escapeHtml(tOr('net.provider.verify', '核对')) + '</button>' +
-            '<button type="button" class="anNiuXiao" data-pedit="' + escapeHtml(String(p.id || '')) + '">' + escapeHtml(t('common.edit')) + '</button>' +
+            /* R325⑮：内置的两个中继无需核对、不能编辑；手动添加的才显示「核对 / 编辑」 */
+            (p.builtin ? '' : '<button type="button" class="anNiuXiao" data-ptls="' + escapeHtml(String(p.id || '')) + '">' + escapeHtml(tOr('net.provider.verify', '核对')) + '</button>' +
+            '<button type="button" class="anNiuXiao" data-pedit="' + escapeHtml(String(p.id || '')) + '">' + escapeHtml(t('common.edit')) + '</button>') +
             (p.builtin ? '' : '<button type="button" class="anNiuXiao" data-pdel="' + escapeHtml(String(p.id || '')) + '">' + escapeHtml(t('common.delete')) + '</button>') +
             '</div></div>';
         }).join('')
@@ -27100,7 +27592,7 @@ async function renderDashboard(host) {
           netPersist();
           renderNetHostMode();
           try { await navigator.clipboard.writeText(String(r.token)); } catch { /* noop */ }
-          await uiAlert(String(r.token) + '\n\n' + tOr('net.host.credOnceNote', '凭证已复制。明文只显示这一次，请妥善保存；遗失请重新生成。'), tOr('net.host.credTitle', '主机凭证'));
+          await netShowHostCredential(String(r.token));
         } else {
           netSetHostMsg(fmtKey('net.host.credGenFailed', { err: String((r && r.error) || 'unknown') }), 'bad');
           renderNetHostMode();
@@ -28697,11 +29189,7 @@ async function renderDashboard(host) {
     caiDan?.classList.toggle('yinCang');
     if (caiDan && !caiDan.classList.contains('yinCang')) {
       try { xuanranGengduoCaidan(); } catch { /* noop */ }
-      // 同步「仅@ai才发言」勾选态（群聊默认勾选）
-      const g = (state.groups || []).find((x) => x.id === state.selectedChat?.id) || (state.chats || []).find((x) => x.id === state.selectedChat?.id);
-      __directed = !!(g && g.directedMode);
-      const m = $('caiDanTuBiaoDingXiangMark');
-      if (m) { m.textContent = __directed ? '✓' : '✕'; }
+      /* R324⑨⑩：「仅@ai才发言」已删除，不再同步该勾选态 */
       const am = $('caiDanTuBiaoAutoscrollMark');
       if (am) am.style.visibility = autoScrollChat ? 'visible' : 'hidden';
       positionMenuFixed($('gengDuoTrigger'), caiDan);
@@ -28723,15 +29211,7 @@ async function renderDashboard(host) {
   document.addEventListener('pointerdown', (e) => {
     if (!$('liaoTianSouSuo')?.contains(e.target)) guanLiaoTianSouSuo(false);
   });
-  let __directed = false;
-  $('caiDanTuBiaoDingXiang')?.addEventListener('click', async () => {
-    __directed = !__directed;
-    const BiaoJi = $('caiDanTuBiaoDingXiangMark');
-    if (BiaoJi) BiaoJi.textContent = __directed ? '✓' : '✕';
-    if (state.selectedChat) {
-      await window.warmy.groupDirected({ groupId: state.selectedChat.id, directed: __directed }).catch(() => {});
-    }
-  });
+  /* R324⑨⑩：删除「仅@ai才发言」功能（按钮、勾选同步与切换监听全部移除） */
   // ADR 004 第七批：「运行/测试在容器中」这个菜单项**已删除**（容器 = 开发环境，测试/运行不在其职责内）。
   // 开发环境在**创建项目时**选定；启用/停用项目与切换容器都在**项目右键菜单**里。
   $('caiDanTuBiaoDaKai')?.addEventListener('click', async () => {
@@ -30154,6 +30634,7 @@ async function renderDashboard(host) {
     if (keys) b.setAttribute('data-shortcut', keys); else b.removeAttribute('data-shortcut');
   }
   window.__shuaXinBianJiQiAnNiu = shuaXinBianJiQiAnNiu;
+  $('anNiuBianJiQi')?.addEventListener('mousedown', (e) => { e.preventDefault(); });
   $('anNiuBianJiQi')?.addEventListener('click', async () => {
     try {
       if (!nmChaJianKai()) {
@@ -30167,8 +30648,21 @@ async function renderDashboard(host) {
       window.__bianJiQiArm = arm;
       const host = $('liaoTianBuJu') || $('xiaoXiJi');
       const rr = host ? host.getBoundingClientRect() : { left: 0, top: 0, width: 720, height: 560 };
+      /* R324⑥：把输入框里的光标位置一起带进编辑器（没焦点的输入框 ⇔ 旧光标不算，放末尾 -1） */
+      const ruNow = arm === 'B' ? $('shuRuB') : $('shuRu');
+      let caret = -1;
+      try {
+        /**
+         * R324⑥（真机取证）：鼠标点按钮会让 textarea 失焦，旧实现用「失焦但折叠位置>0」兜底，
+         * 结果输入框从没聚焦（没有光标）时也会把旧位置带进编辑器，与「没有光标⇒放末尾」不符。
+         * 按钮已改为 mousedown preventDefault（点它不抢焦点）⇒ 这里只认真实焦点/光标。
+         */
+        if (ruNow && document.activeElement === ruNow) caret = Number(ruNow.selectionStart) || 0;
+      } catch { caret = -1; }
       const r = await window.warmy.chatEditorKai?.({
-        content: String((arm === 'B' ? $('shuRuB') : $('shuRu'))?.value || ''),
+        /* R324⑦：编辑器拿到的是 Markdown（输入框里显示的是格式，正文里没有 ** 符号） */
+        content: String((ruNow && (window.warmyMdFormat?.serialize(ruNow) ?? ruNow.value)) || ''),
+        caret,
         sessionId: sid,
         hotkeys: bianJiQiJianWei(),
         rect: { left: rr.left, top: rr.top, width: rr.width, height: rr.height },
@@ -30194,8 +30688,8 @@ async function renderDashboard(host) {
         const ru = (window.__bianJiQiArm === 'B' && $('shuRuB')) ? $('shuRuB') : $('shuRu');
         if (!ru) return;
         const wen = String(d.content || '');
-        if (ru.value === wen) return;
-        ru.value = wen;
+        /* R324⑦：编辑器回传的是 Markdown ⇒ 解析成“纯文字 + 格式模型”，输入框里不显符号 */
+        try { window.warmyMdFormat?.setValue(ru, wen); } catch { ru.value = wen; }
         ru.dispatchEvent(new Event('input'));
         try { ru.focus(); } catch { /* noop */ }
       } catch { /* noop */ }
@@ -30207,7 +30701,7 @@ async function renderDashboard(host) {
         if (!d || !sid || String(d.sessionId || '') !== sid) return;
         const armB = window.__bianJiQiArm === 'B' && $('shuRuB');
         const ru = armB ? $('shuRuB') : $('shuRu'); if (!ru) return;
-        ru.value = String(d.text || '');
+        try { window.warmyMdFormat?.setValue(ru, String(d.text || '')); } catch { ru.value = String(d.text || ''); }
         ru.dispatchEvent(new Event('input'));
         setTimeout(() => { try { if (zjhSplitActive()) void jinHuaFaSongZhiXian(armB ? 'B' : 'A'); else faSong(); } catch { /* noop */ } }, 0);
       } catch { /* noop */ }
@@ -30330,6 +30824,47 @@ async function renderDashboard(host) {
   /** 供自动化/外部触发刷新（建群、对端同步、验收脚本都走这一条） */
   window.__syncGroups = () => syncGroupsFromStore();
 
+  /* R324①：全局创建遮罩——点「创建/添加」瞬间给出可见反馈（灰罩＋创建中），
+     不用等我的名片/容器探测/我的链接返回才弹出窗口（之前那零点几秒的“愣一下”）。
+     返回一个关闭函数；带 15s 安全兑底，任何异常都不会留下死罩。 */
+  let __chuangJianZheZhaoTimer = 0;
+  function chuangJianZheZhao(wen) {
+    let jie = () => {};
+    try {
+      let el = document.getElementById('quanJuChuangJianZheZhao');
+      if (!el) {
+        el = document.createElement('div');
+        el.id = 'quanJuChuangJianZheZhao';
+        el.className = 'quanJuZheZhao';
+        el.innerHTML = '<div class="qjzzKa"><span class="qjzzSpinner" aria-hidden="true"></span><span class="qjzzWen"></span></div>';
+        document.body.appendChild(el);
+      }
+      const w = el.querySelector('.qjzzWen');
+      if (w) w.textContent = String(wen || tOr('common.creating', '创建中…'));
+      el.classList.add('kai');
+      el.setAttribute('aria-hidden', 'false');
+      clearTimeout(__chuangJianZheZhaoTimer);
+      jie = () => {
+        try {
+          el.classList.remove('kai');
+          el.setAttribute('aria-hidden', 'true');
+          clearTimeout(__chuangJianZheZhaoTimer);
+        } catch { /* noop */ }
+      };
+      __chuangJianZheZhaoTimer = setTimeout(jie, 15000);
+    } catch { /* noop */ }
+    return jie;
+  }
+  /** 等一帧真正上屏（遮罩先可见，再跑异步准备） */
+  function rangYiZheng() {
+    return new Promise((r) => {
+      let done = false;
+      const f = () => { if (!done) { done = true; r(); } };
+      try { requestAnimationFrame(() => requestAnimationFrame(f)); } catch { /* noop */ }
+      setTimeout(f, 80);
+    });
+  }
+
   /**
    * 项目/群聊第二列图标入口（第 69 轮口径）：
    * 不再显示单独的「+」；点项目/群图标打开同一个窗口——左侧加入、右侧创建。
@@ -30339,12 +30874,15 @@ async function renderDashboard(host) {
     const isProject = state.nav === 'internalGroup';
     const isGroup = state.nav === 'externalGroup';
     if (!isProject && !isGroup) return;
+    /* R324①：先上遮罩，再等准备（我的名片/容器探测）——避免弹窗前的一小段无反馈延迟 */
+    const jieZheZhao = chuangJianZheZhao(tOr('common.creating', '创建中…'));
+    await rangYiZheng();
     const root = $('duiHuaKuangGen');
-    if (!root) return;
+    if (!root) { jieZheZhao(); return; }
     const title = $('duiHuaKuangBiaoTi');
     const body = $('duiHuaKuangTi');
     const acts = $('duiHuaKuangDongZuoJi');
-    if (!title || !body || !acts) return;
+    if (!title || !body || !acts) { jieZheZhao(); return; }
     const joinMode = isProject ? 'project' : 'group';
     const joinLabel = isProject ? t('nav.addProject') : t('nav.addGroup');
     const createLabel = isProject ? t('list.createProject') : t('list.createGroupChat');
@@ -30503,7 +31041,7 @@ async function renderDashboard(host) {
         try {
           const jr = isProject
             ? await window.warmy.groupCreate({ groupId: id, ming, type: 'internal', directedMode: false, devEnv, directory: String(document.getElementById('erHeYiGongZuoQu')?.value || '').trim() || undefined })
-            : await window.warmy.groupCreate({ groupId: id, ming, type: 'external', directedMode: true });
+            : await window.warmy.groupCreate({ groupId: id, ming, type: 'external', directedMode: false });
           if (jr && jr.ok === false) {
             if (createMsg) createMsg.textContent = String(jr.error || t('common.error'));
             createBtn.disabled = false;
@@ -30536,6 +31074,7 @@ async function renderDashboard(host) {
       };
     }
     root.classList.remove('yinCang');
+    jieZheZhao();
   }
 
   function createGroupFlow() {
@@ -30659,10 +31198,13 @@ async function renderDashboard(host) {
     };
   }
   async function openCreateInstanceDialog(defaultMing, pendingId) {
+    /* R324①：先上遮罩，再跑容器探测（之前要等探测完才弹窗 ⇒ 点“创建牛马”后会愣一下） */
+    const jieZheZhao = chuangJianZheZhao(tOr('common.creating', '创建中…'));
+    await rangYiZheng();
     try { await probeContainers(false); } catch { /* 探测失败也开弹窗（只有本机可选） */ }
     return new Promise((resolve) => {
       const root = $('duiHuaKuangGen');
-      if (!root) { resolve(null); return; }
+      if (!root) { jieZheZhao(); resolve(null); return; }
       $('duiHuaKuangBiaoTi').textContent = tOr('instances.createTitle', '创建牛马');
       const ti = $('duiHuaKuangTi');
       ti.innerHTML = '';
@@ -30732,6 +31274,7 @@ async function renderDashboard(host) {
       sync();
       bangRongQiQueSheng(wrap, () => finish(null));
       root.classList.remove('yinCang');
+      jieZheZhao();
       inp.focus();
       inp.select();
     });
@@ -32289,9 +32832,9 @@ async function renderDashboard(host) {
         checked: shiZhiDing(inst.id),
         onClick: () => sheZhiDing(inst.id, !shiZhiDing(inst.id)),
       },
-      /* R222 项11：我的牛马右键去掉「停止」（停一轮用聊天区停止键）；仅停用时显示「启用」 */
-      running ? null : {
-        biaoQian: t('ctx.enable'),
+      /* R325⑧：我的牛马右键始终显示「停用/启用」（不用红色；停一轮仍用聊天区停止键） */
+      {
+        biaoQian: running ? t('ctx.groupDisable') : t('ctx.enable'),
         onClick: async () => {
           if (running) {
             const ok = await uiConfirm(t('ctx.closeConfirm'));
@@ -32422,11 +32965,13 @@ async function renderDashboard(host) {
   /** #112：项目/群/联系人「查看」弹窗（名称/头像/成员/网络/申请/退出）。 */
   /** 当前打开的信息弹窗句柄（程序化关闭用：头像选择器复用了同一弹窗，取消后要能重开） */
   let dangQianXinXiKuang = null;
-  function kaiXinXiKuang(biaoTi, neiRong, dongZuo, onInline) {
+  function kaiXinXiKuang(biaoTi, neiRong, dongZuo, onInline, opts) {
     return new Promise((resolve) => {
+      opts = opts || {};
       /** 复用时先把上一个关掉（头像选择器取消 → 重开设置弹窗的场景） */
       if (dangQianXinXiKuang) { try { dangQianXinXiKuang.guan(null); } catch { /* noop */ } }
       const root = $('duiHuaKuangGen');
+      if (opts.className) root.classList.add(String(opts.className));
       $('duiHuaKuangBiaoTi').textContent = biaoTi;
       const ti = $('duiHuaKuangTi');
       ti.innerHTML = neiRong;
@@ -32452,20 +32997,31 @@ async function renderDashboard(host) {
       ti.addEventListener('dblclick', inlineDbl);
       const zuo = $('duiHuaKuangDongZuoJi');
       zuo.innerHTML = '';
-      const guan = (v) => { ti.removeEventListener('click', inline); ti.removeEventListener('dblclick', inlineDbl); root.classList.add('yinCang'); if (dangQianXinXiKuang === dang) dangQianXinXiKuang = null; resolve(v); };
+      zuo.style.display = '';
+      const guan = (v) => { ti.removeEventListener('click', inline); ti.removeEventListener('dblclick', inlineDbl); root.classList.add('yinCang'); if (opts.className) root.classList.remove(String(opts.className)); zuo.style.display = ''; if (dangQianXinXiKuang === dang) dangQianXinXiKuang = null; resolve(v); };
       const dang = { guan };
       dangQianXinXiKuang = dang;
-      const close = document.createElement('button');
-      close.className = 'anNiuXiao';
-      close.textContent = tOr('common.close', '关闭');
-      close.onclick = () => guan(null);
-      zuo.appendChild(close);
+      /* R325⑨⑩：设置类弹窗不要底部「关闭」；右上角叉负责关闭 */
+      if (opts.noFooter) {
+        zuo.style.display = 'none';
+      } else {
+        const close = document.createElement('button');
+        close.className = 'anNiuXiao';
+        close.textContent = tOr('common.close', '关闭');
+        close.onclick = () => guan(null);
+        zuo.appendChild(close);
+      }
       for (const x of dongZuo || []) {
         const b = document.createElement('button');
         b.className = x.weixian ? 'anNiuXiao' : 'anNiuZhuYao';
         b.textContent = x.ming;
         b.onclick = () => guan(x.value);
         zuo.appendChild(b);
+      }
+      /* R325⑨⑩：右上角关闭叉（QunSheZhi 类控制显隐） */
+      if (opts.cha) {
+        const ka = root.querySelector('.duiHuaKuangKa');
+        if (ka) duiHuaKuangCha(ka, () => guan(null));
       }
       root.classList.remove('yinCang');
     });
@@ -32556,24 +33112,20 @@ async function renderDashboard(host) {
         <div class="jingYin" style="font-size:10px">${escapeHtml(isProject ? tOr('info.project', '项目') : tOr('info.group', '群聊'))}</div>
       </div>
     </div>`;
-    const duiHua = '<div class="xinXiKuangNei">'
-      + touXiangHtml
-      + membersHtml
-      + (localIsAdmin && invLink
-        ? `<div class="jrgHe">${escapeHtml(tOr('info.inviteTitle', '邀请链接 / 二维码'))}</div>`
-          + `<div style="display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap"><div class="jrQr" data-inline data-jr-copy="1" title="${escapeHtml(tOr('info.dblCopy', '双击复制链接'))}">${invQr}</div><div style="flex:1;min-width:180px"><span id="jrInviteLink" data-inline data-jr-copy="1" style="display:block;word-break:break-all;cursor:pointer" title="${escapeHtml(tOr('info.dblCopy', '双击复制链接'))}">${escapeHtml(invLink)}</span><div class="jingYin" style="font-size:10px;margin-top:4px">${escapeHtml(tOr('info.inviteHint2', '双击链接或二维码复制；对方打开该链接即可带着本机指纹申请加入，批准后才会写进成员表。'))}</div></div></div>`
-        : '')
-      + signSubjectHtml
-      + pendHtml
+    /** R325⑦：上下两部分——上左=图标+名称，上右=邀请链接/二维码；下=成员与加入申请。 */
+    const shangYou = (localIsAdmin && invLink)
+      ? '<div class="qunSheZhiYou">'
+        + `<div class="jrgHe">${escapeHtml(tOr('info.inviteTitle', '邀请链接 / 二维码'))}</div>`
+        + `<div style="display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap"><div class="jrQr" data-inline data-jr-copy="1" title="${escapeHtml(tOr('info.dblCopy', '双击复制链接'))}">${invQr}</div><div style="flex:1;min-width:160px"><span id="jrInviteLink" data-inline data-jr-copy="1" style="display:block;word-break:break-all;cursor:pointer" title="${escapeHtml(tOr('info.dblCopy', '双击复制链接'))}">${escapeHtml(invLink)}</span><div class="jingYin" style="font-size:10px;margin-top:4px">${escapeHtml(tOr('info.inviteHint2', '双击链接或二维码复制；对方打开该链接即可带着本机指纹申请加入，批准后才会写进成员表。'))}</div></div></div>`
+        + '</div>'
+      : '';
+    const duiHua = '<div class="xinXiKuangNei qunSheZhiNei">'
+      + '<div class="qunSheZhiShang"><div class="qunSheZhiZuo">' + touXiangHtml + '</div>' + shangYou + '</div>'
+      + '<div class="qunSheZhiXia">' + signSubjectHtml + pendHtml + membersHtml + '</div>'
       + '</div>';
-    const act = [];
-    if (isCreator) {
-      act.push({ ming: tOr('info.dissolve', '解散'), value: 'dissolve', weixian: true });
-    } else {
-      act.push({ ming: tOr('info.exit', '退出'), value: 'exit', weixian: true });
-    }
-    /** 弹窗标题不再重复显示名称（头部那个名称点击即可改，标题只写类型+设置） */
-    const v = await kaiXinXiKuang((isProject ? tOr('info.project', '项目') : tOr('info.group', '群聊')) + t('ctx.settings'), duiHua, act, async (b, e) => {
+    /** 弹窗标题不再重复显示名称（头部那个名称点击即可改，标题只写类型+设置）
+     *  R325⑨⑩：底部不再有关闭/解散/退出按钮，右上角 × 关闭（解散入口在右键菜单「删除」）。 */
+    await kaiXinXiKuang((isProject ? tOr('info.project', '项目') : tOr('info.group', '群聊')) + t('ctx.settings'), duiHua, [], async (b, e) => {
       if (b.hasAttribute('data-jr-avatar')) {
         const LieBiao = g.type === 'internal' ? PROJECT_AVATARS : GROUP_AVATARS;
         const r = await pickAvatar(LieBiao, Number(g.avatarPreset) || 0, (i) => biaoQianTouXiang(g.type === 'internal' ? 'project' : 'group', i));
@@ -32724,25 +33276,7 @@ async function renderDashboard(host) {
       const hang = b.closest && b.closest('.jrHang');
       if (hang) hang.innerHTML = `<span class="jingYin">${escapeHtml(action === 'agree' ? tOr('info.approved', '已批准并加入成员表') : tOr('info.rejected', '已拒绝'))}</span>`;
       showToast(action === 'agree' ? tOr('info.approved', '已批准并加入成员表') : tOr('info.rejected', '已拒绝'));
-    });
-    if (!v) return;
-    if (v === 'exit' || v === 'dissolve') {
-      if (!(await uiConfirm(v === 'dissolve' ? tOr('info.dissolveConfirm', '解散后成员将无法继续访问，确定吗？') : tOr('info.exitConfirm', '退出后需要重新加入，确定吗？')))) return;
-      /**
-       * R241 报障8：解散/退出 = 真实删除会话。主进程 groupDissolve 现已「总结先行 → 被引用原文专门归档
-       * → 删聊天记录/工作区/会话知识 → 墓碑（重启不恢复）」；渲染层必须同步把会话从列表/选中态/本地镜像去掉。
-       * 旧实现只 renderList()、没过滤 state.groups ⇒ 解散后该会话仍然存在（主人报障）。
-       */
-      const dr = await window.warmy.groupDissolve(g.id).catch(() => null);
-      if (dr && dr.ok === false) { uiAlert(tOr('ctx.dissolveFailed', '解散失败')); return; }
-      state.groups = (state.groups || []).filter((x) => x.id !== g.id);
-      if (window.__msgs) delete window.__msgs[g.id];
-      if (state.selectedChat?.id === g.id) state.selectedChat = null;
-      try { window.__saveState?.(); } catch { /* noop */ }
-      showToast(v === 'dissolve' ? tOr('info.dissolved', '已解散') : tOr('info.exited', '已退出'));
-      renderList();
-      setNav(state.nav);
-    }
+    }, { noFooter: true, cha: true, className: 'qunSheZhi' });
   }
   async function kanLianXiRenKuang(c) {
     const duiHua = '<div class="xinXiKuangNei">'
@@ -32782,7 +33316,7 @@ async function renderDashboard(host) {
       /** 群聊停用/启用（项目停用已在 projectMenuItems，避免重复）；停用后灰头像 + 圆形灰色停用图标 */
       (g.type === 'internal' ? null : {
         biaoQian: g.stoppedAt ? tOr('ctx.groupEnable', '启用') : tOr('ctx.groupDisable', '停用'),
-        weixian: !g.stoppedAt,
+        weixian: false, // R325⑧：停用不再用红色
         onClick: async () => {
           const ting = !g.stoppedAt;
           const r = await window.warmy.qunTingYong?.({ groupId: g.id, ting }).catch(() => null);
@@ -32800,11 +33334,11 @@ async function renderDashboard(host) {
         checked: shiZhiDing(g.id),
         onClick: () => sheZhiDing(g.id, !shiZhiDing(g.id)),
       },
-      /* R263：群/项目右键恢复「对接」（与其他设备同步同一功能，不是只留自动同步） */
-      {
-        biaoQian: tOr('ctx.duijie', '对接') + (shiDuiJieGou(g.type === 'internal' ? 'internalGroup' : 'externalGroup', g.id) ? ' ✓' : ''),
-        onClick: () => void qieDuiJie(g.type === 'internal' ? 'internalGroup' : 'externalGroup', g.id, g.name || g.ming || g.id),
-      },
+      /* R325⑧：对接只保留在项目菜单；群聊强制对接（除非全局禁止），不再提供对接开关。 */
+      g.type === 'internal' ? {
+        biaoQian: tOr('ctx.duijie', '对接') + (shiDuiJieGou('internalGroup', g.id) ? ' ✓' : ''),
+        onClick: () => void qieDuiJie('internalGroup', g.id, g.name || g.ming || g.id),
+      } : null,
       g.legacy ? {
         biaoQian: tOr('ctx.rebuildLegacy', '重建并重新邀请（旧群无指纹）'),
         onClick: async () => {
@@ -32841,10 +33375,8 @@ async function renderDashboard(host) {
             },
           }
         : null,
-      /* R292-4：项目也有重生（群聊/联系人没有） */
-      g.type === 'internal'
-        ? { biaoQian: tOr('ctx.rebirth', '重生'), onClick: () => void chongShengHuiHua(g.id) }
-        : null,
+      /* R325⑧：群聊与项目都有重生 */
+      { biaoQian: tOr('ctx.rebirth', '重生'), onClick: () => void chongShengHuiHua(g.id) },
       (g.type === 'internal' ? null : {
         // R183 项4：总结勾选，勾选后该会话也被总结
         biaoQian: tOr('ctx.review', '总结') + ((g.review !== false) ? ' ✓' : ''),
@@ -33007,10 +33539,11 @@ async function renderDashboard(host) {
         checked: shiZhiDing(c.id),
         onClick: () => sheZhiDing(c.id, !shiZhiDing(c.id)),
       },
-      /* R263：联系人恢复「对接」（与其他设备同步同一功能） */
+      /* R325⑧：联系人菜单固定为 置顶、设置、远程、自驱、总结、提醒、重生、删除；
+         联系人与群聊默认强制对接（除非全局禁止），所以这里不再提供「对接」。 */
       {
-        biaoQian: tOr('ctx.duijie', '对接') + (shiDuiJieGou('externalChat', c.id) ? ' ✓' : ''),
-        onClick: () => void qieDuiJie('externalChat', c.id, c.name || c.ming || c.id),
+        biaoQian: tOr('ctx.settings', '设置'),
+        onClick: () => void kanLianXiRenKuang(c),
       },
       /* R218：联系人远程控制（只有对方在线才可用） */
       {
@@ -33028,34 +33561,6 @@ async function renderDashboard(host) {
         },
       },
       {
-        biaoQian: tOr('ctx.viewProfile', '查看资料'),
-        tip: [t('ctx.contactName'), t('ctx.contactId'), t('ctx.contactNote'), t('ctx.contactPreview')].join(' / '),
-        onClick: () => {
-          uiAlert([
-            tOr('ctx.contactName', '显示名称') + '：' + String(c.name || c.ming || c.id),
-            tOr('ctx.contactId', '身份 ID') + '：' + String(c.id || ''),
-            tOr('ctx.contactNote', '备注') + '：' + String(c.note || tOr('ctx.none', '（无）')),
-            tOr('ctx.contactPreview', '最近消息') + '：' + String(c.lastPreview || tOr('ctx.none', '（无）')),
-          ].join('\n'));
-        },
-      },
-      {
-        biaoQian: tOr('ctx.view', '查看'),
-        onClick: () => void kanLianXiRenKuang(c),
-      },
-      {
-        biaoQian: tOr('ctx.note', '备注'),
-        tipKey: 'ctx.notePrompt',
-        onClick: async () => {
-          const zhu = await uiPrompt(tOr('ctx.notePrompt', '备注（只保存在本机，不会发给对方）'), String(c.note || ''));
-          if (zhu === null || zhu === undefined) return;
-          c.note = String(zhu);
-          try { window.__saveState?.(); } catch { /* noop */ }
-          renderList();
-        },
-      },
-      {
-        /* R296 自驱：勾选项，默认勾选，放在总结上方。 */
         biaoQian: tOr('ctx.autoDrive', '自驱') + ((c.autoDrive !== false) ? ' ✓' : ''),
         onClick: () => {
           c.autoDrive = (c.autoDrive === false);
@@ -33079,6 +33584,10 @@ async function renderDashboard(host) {
           try { window.__saveState?.(); } catch { /* noop */ }
           renderList();
         },
+      },
+      {
+        biaoQian: tOr('ctx.rebirth', '重生'),
+        onClick: () => void chongShengHuiHua(c.id),
       },
       {
         biaoQian: t('ctx.delete'),
@@ -33792,6 +34301,8 @@ async function renderDashboard(host) {
 
   async function probeContainers(force, deep) {
     if (containerUi.probing) return containerUi.report;
+    /* R324①：非强制/非深度探测命中 20s 缓存 —— 打开创建弹窗前不再每次等一轮容器探测 */
+    if (!force && deep !== true && containerUi.report && Date.now() - Number(containerUi.reportAt || 0) < 20000) return containerUi.report;
     containerUi.probing = true;
     const xiaoXi = $('rongQiTanCeXiaoXi');
     if (xiaoXi) { xiaoXi.dataset.probeState = 'probing'; xiaoXi.textContent = t('container.probing'); }
@@ -33801,6 +34312,7 @@ async function renderDashboard(host) {
       const r = await window.warmy.containerProbe({ force: !!force, deep: deep === true });
       const rep = r && r.report ? r.report : null;
       containerUi.report = rep;
+      containerUi.reportAt = Date.now();
       if (xiaoXi) {
         if (rep) {
           xiaoXi.dataset.probeState = 'done';
@@ -33815,6 +34327,7 @@ async function renderDashboard(host) {
       if (xiaoXi) { xiaoXi.dataset.probeState = 'failed'; xiaoXi.textContent = fmtKey('container.probeFailed', { err: String(e && e.message ? e.message : e) }); }
     } finally {
       containerUi.probing = false;
+      containerUi.reportAt = Number(containerUi.reportAt || 0) || Date.now();
       if (btn) btn.disabled = false;
       renderContainerList();
       renderContainerFacts();
@@ -35276,7 +35789,7 @@ async function renderDashboard(host) {
         : {
             biaoQian: t('ctx.projectDisable'),
             tipKey: 'container.project.disableConfirmBody',
-            weixian: true,
+            weixian: false, // R325⑧：停用不再用红色
             onClick: async () => { await disableProjectFlow(g.id); },
           },
     ];
@@ -36640,6 +37153,7 @@ try {
     if (e.key === 'Escape' && String($('shuRu').value || '').trim()) {
       e.preventDefault();
       $('shuRu').value = '';
+      try { window.warmyMdFormat?.clear($('shuRu')); } catch { /* noop */ }
       showToast(tOr('chat.inputCleared', '已清空输入框'));
     }
   });
@@ -38826,7 +39340,7 @@ try {
   try {
     window.warmy.onMimicOpenChat?.(() => {
       const inst = (state.instances || []).find((x) => String(x.id || '') === 'mimic-pet');
-      const ming = inst ? (mingOf(inst) || tOr('mimic.petDefaultName', '拟态')) : tOr('mimic.petDefaultName', '拟态');
+      const ming = inst ? (mingOf(inst) || 'じゅげむ') : 'じゅげむ';
       try {
         window.warmy.openChatWindow({ id: 'mimic-pet', biaoTi: ming, title: ming, kind: 'instance', mode: 'fu' });
       } catch { openChat('instance', 'mimic-pet', ming); }
@@ -39955,6 +40469,9 @@ try {
     // 联系人页的「添加联系人」：左列我的链接/二维码 + 右列添加对方。
     // 项目/群聊的加入/创建走第二列图标的一体化窗口（openJoinCreateDialog）。
     if (state.nav === 'externalChat') {
+      /* R324①：先上遮罩（等我的名片/我的链接两路 IPC 返回前给反馈） */
+      const jieZheZhao = chuangJianZheZhao(tOr('common.creating', '创建中…'));
+      await rangYiZheng();
       $('duiHuaKuangBiaoTi').textContent = t('contact.add');
       const ka = await myCard();
       const benji = await ownLinkColumnHtml();
@@ -40040,6 +40557,7 @@ try {
         if (r?.ok) setTimeout(() => root.classList.add('yinCang'), 800);
       }, $('jiaRuLinkShuRu'));
       root.classList.remove('yinCang');
+      jieZheZhao();
       return;
     }
   });
@@ -40281,10 +40799,7 @@ try {
       return '';
     } catch { return ''; }
   }
-  $('btn-directed')?.addEventListener('change', async (e) => {
-    if (!state.selectedChat) return;
-    await window.warmy.groupDirected({ groupId: state.selectedChat.id, directed: e.target.checked }).catch(() => {});
-  });
+  /* R324⑨⑩：旧面板的「仅@ai才发言」已删除，该监听一并移除。 */
   $('btn-export')?.addEventListener('click', async () => {
     if (!state.selectedChat) return;
     const xiaoXi = (window.__msgs && window.__msgs[state.selectedChat.id]) || [];

@@ -15,6 +15,12 @@
   #pet.xuanTing img { filter: drop-shadow(0 6px 12px rgba(0,0,0,.35)) drop-shadow(0 0 10px rgba(120,190,255,.65)); }
   #pet img { width: 100%; height: 100%; object-fit: contain; pointer-events: none;
     filter: drop-shadow(0 6px 12px rgba(0,0,0,.35)); }
+  /* R324⑫：三层结构 —— 旋转层（角度/明暗）/ 动作层（CSS 关键帧）/ 图形层（正面+背面+纸边） */
+  #xuanZhuan { position: absolute; inset: 0; transform-origin: 50% 100%; will-change: transform, filter; }
+  #dongZuo { position: absolute; inset: 0; transform-origin: 50% 100%; }
+  #cengHou { position: absolute; inset: 0; opacity: 0; }
+  #cengBian { position: absolute; left: 50%; top: 12%; bottom: 8%; width: 4px; margin-left: -2px;
+    border-radius: 2px; opacity: 0; background: linear-gradient(180deg, rgba(0,0,0,.04), rgba(0,0,0,.34), rgba(0,0,0,.04)); }
   /* 漫画式对话框（字幕） */
   #bubble { position: absolute; left: 50%; bottom: 168px; transform: translateX(-50%);
     max-width: 260px; min-width: 90px; padding: 9px 13px; border-radius: 14px;
@@ -47,51 +53,50 @@
     95%           { filter: brightness(1.06); transform: scaleY(0.94); }
     97%           { filter: none; }
   }
-  #pet img {
-    transform-origin: 50% 100%;
+  #dongZuo {
     animation: dzIdleHuXi 3.2s ease-in-out infinite, dzIdleZhaYan 5.7s linear infinite;
   }
   /* 兜底轻摆放前面（特异性低于具名规则，具名动作后定义者赢） */
-  #pet img.dz2d[class*="dz-"] { animation: dzQingBai 1s ease-in-out 2; }
+  #dongZuo.dz2d[class*="dz-"] { animation: dzQingBai 1s ease-in-out 2; }
   @keyframes dzQingBai   { 0%,100%{ transform: rotate(0) translateY(0) } 35%{ transform: rotate(-5deg) translateY(-3px) } 70%{ transform: rotate(4deg) translateY(-1px) } }
-  #pet img.dz2d.dz-kaiXin  { animation: dzKaixin .9s ease-in-out infinite; }
+  #dongZuo.dz2d.dz-kaiXin  { animation: dzKaixin .9s ease-in-out infinite; }
   @keyframes dzKaixin   { 0%,100%{ transform: translateY(0) rotate(0) } 30%{ transform: translateY(-8px) rotate(-4deg) } 60%{ transform: translateY(-4px) rotate(4deg) } }
-  #pet img.dz2d.dz-yaoWei { animation: dzYaoWei 1s ease-in-out infinite; }
+  #dongZuo.dz2d.dz-yaoWei { animation: dzYaoWei 1s ease-in-out infinite; }
   @keyframes dzYaoWei   { 0%,100%{ transform: rotate(0) } 25%{ transform: rotate(-7deg) } 75%{ transform: rotate(7deg) } }
-  #pet img.dz2d.dz-dianTou { animation: dzDianTou .8s ease-in-out 2; }
+  #dongZuo.dz2d.dz-dianTou { animation: dzDianTou .8s ease-in-out 2; }
   @keyframes dzDianTou  { 0%,100%{ transform: rotate(0) } 50%{ transform: rotate(9deg) translateY(3px) } }
-  #pet img.dz2d.dz-yaoTou { animation: dzYaoTou .8s ease-in-out 2; }
+  #dongZuo.dz2d.dz-yaoTou { animation: dzYaoTou .8s ease-in-out 2; }
   @keyframes dzYaoTou   { 0%,100%{ transform: rotate(0) } 30%{ transform: rotate(-9deg) } 70%{ transform: rotate(9deg) } }
-  #pet img.dz2d.dz-waiTou { animation: dzWaiTou 1s ease-in-out 2; }
+  #dongZuo.dz2d.dz-waiTou { animation: dzWaiTou 1s ease-in-out 2; }
   @keyframes dzWaiTou   { 0%,100%{ transform: rotate(0) } 50%{ transform: rotate(-12deg) } }
-  #pet img.dz2d.dz-bengTiao { animation: dzBengTiao .7s ease-in-out 3; }
+  #dongZuo.dz2d.dz-bengTiao { animation: dzBengTiao .7s ease-in-out 3; }
   @keyframes dzBengTiao { 0%,100%{ transform: translateY(0) } 40%{ transform: translateY(-16px) } 70%{ transform: translateY(0) scaleY(.92) } }
-  #pet img.dz2d.dz-zhaoshou { animation: dzZhaoShou 1.1s ease-in-out 2; }
+  #dongZuo.dz2d.dz-zhaoshou { animation: dzZhaoShou 1.1s ease-in-out 2; }
   @keyframes dzZhaoShou { 0%,100%{ transform: rotate(0) } 25%{ transform: rotate(-12deg) } 60%{ transform: rotate(10deg) } }
-  #pet img.dz2d.dz-huiShou { animation: dzZhaoShou 1.1s ease-in-out 2; }
-  #pet img.dz2d.dz-huanYing { animation: dzZhaoShou 1.1s ease-in-out 2; }
-  #pet img.dz2d.dz-zhuanQuan { animation: dzZhuanQuan 1s ease-in-out 1; }
+  #dongZuo.dz2d.dz-huiShou { animation: dzZhaoShou 1.1s ease-in-out 2; }
+  #dongZuo.dz2d.dz-huanYing { animation: dzZhaoShou 1.1s ease-in-out 2; }
+  #dongZuo.dz2d.dz-zhuanQuan { animation: dzZhuanQuan 1s ease-in-out 1; }
   @keyframes dzZhuanQuan { 0%{ transform: rotate(0) } 100%{ transform: rotate(360deg) } }
-  #pet img.dz2d.dz-tiaoWu { animation: dzTiaoWu 1.2s ease-in-out infinite; }
+  #dongZuo.dz2d.dz-tiaoWu { animation: dzTiaoWu 1.2s ease-in-out infinite; }
   @keyframes dzTiaoWu  { 0%,100%{ transform: translateY(0) rotate(-5deg) } 50%{ transform: translateY(-10px) rotate(5deg) } }
-  #pet img.dz2d.dz-guZhang { animation: dzGuZhang .6s ease-in-out 3; }
+  #dongZuo.dz2d.dz-guZhang { animation: dzGuZhang .6s ease-in-out 3; }
   @keyframes dzGuZhang  { 0%,100%{ transform: scale(1) } 50%{ transform: scale(1.08) } }
-  #pet img.dz2d.dz-daHaQian { animation: dzDaHaQian 1.4s ease-in-out 1; }
+  #dongZuo.dz2d.dz-daHaQian { animation: dzDaHaQian 1.4s ease-in-out 1; }
   @keyframes dzDaHaQian { 0%,100%{ transform: scaleY(1) } 45%{ transform: scaleY(1.1) rotate(-4deg) } }
-  #pet img.dz2d.dz-shenLan { animation: dzShenLan 1.4s ease-in-out 1; }
+  #dongZuo.dz2d.dz-shenLan { animation: dzShenLan 1.4s ease-in-out 1; }
   @keyframes dzShenLan { 0%,100%{ transform: scale(1,1) } 40%{ transform: scale(1.06,1.12) translateY(-6px) } }
-  #pet img.dz2d.dz-daGun { animation: dzDaGun 1.2s ease-in-out 1; }
+  #dongZuo.dz2d.dz-daGun { animation: dzDaGun 1.2s ease-in-out 1; }
   @keyframes dzDaGun    { 0%{ transform: rotate(0) } 100%{ transform: rotate(360deg) translateY(-4px) } }
-  #pet img.dz2d.dz-paXia { animation: dzPaXia 1s ease-in-out 1 forwards; }
+  #dongZuo.dz2d.dz-paXia { animation: dzPaXia 1s ease-in-out 1 forwards; }
   @keyframes dzPaXia    { 100%{ transform: scaleY(.8) translateY(6px) } }
-  #pet img.dz2d.dz-qiLi { animation: dzQiLi 1s ease-in-out 1; }
+  #dongZuo.dz2d.dz-qiLi { animation: dzQiLi 1s ease-in-out 1; }
   @keyframes dzQiLi     { 0%{ transform: scaleY(.8) translateY(6px) } 100%{ transform: scaleY(1) translateY(0) } }
-  #pet img.dz2d.dz-shuiJiao, #pet img.dz2d.dz-keShui { animation: dzShuiJiao 3s ease-in-out infinite; }
+  #dongZuo.dz2d.dz-shuiJiao, #dongZuo.dz2d.dz-keShui { animation: dzShuiJiao 3s ease-in-out infinite; }
   @keyframes dzShuiJiao { 0%,100%{ transform: scaleY(1) rotate(0) } 50%{ transform: scaleY(.96) rotate(-3deg) } }
   /* R259 报障26：本体走到图标旁互动——走路步态 + 到达互动 */
-  #pet img.dz-zouLu { animation: dzZouLu .5s ease-in-out infinite; }
+  #dongZuo.dz-zouLu { animation: dzZouLu .5s ease-in-out infinite; }
   @keyframes dzZouLu { 0%,100%{ transform: translateY(0) rotate(-3deg) } 25%{ transform: translateY(-5px) rotate(0) } 50%{ transform: translateY(0) rotate(3deg) } 75%{ transform: translateY(-5px) rotate(0) } }
-  #pet img.dz-huDong { animation: dzHuDong .65s ease-in-out 2; }
+  #dongZuo.dz-huDong { animation: dzHuDong .65s ease-in-out 2; }
   @keyframes dzHuDong { 0%,100%{ transform: translateY(0) scale(1) } 35%{ transform: translateY(-12px) scale(1.06) rotate(-4deg) } 70%{ transform: translateY(0) scale(.96,.98) } }
 
 </style>
@@ -100,7 +105,13 @@
   <div id="stage">
     <div id="dot"></div>
     <div id="bubble"></div>
-    <div id="pet"><img id="tupian" alt=""/></div>
+    <div id="pet">
+      <div id="xuanZhuan"><div id="dongZuo">
+        <img id="cengHou" alt=""/>
+        <img id="tupian" alt=""/>
+        <div id="cengBian"></div>
+      </div></div>
+    </div>
     <div id="caiDan" hidden></div>
   </div>
   <audio id="yinPin" hidden></audio>
@@ -109,11 +120,17 @@
   <script>
     const pet = document.getElementById('pet');
     const tupian = document.getElementById('tupian');
+    /* R324⑫：2D 动作类挂在动作层上（图形层要留给角度变换，两者互不覆盖） */
+    const dongZuoEl = document.getElementById('dongZuo');
     const bubble = document.getElementById('bubble');
     const dot = document.getElementById('dot');
 
     // 主进程注入当前人物模型
-    window.__setTi = (src) => { tupian.src = src || ''; };
+    window.__setTi = (src) => {
+      tupian.src = src || '';
+      const hou = document.getElementById('cengHou');
+      if (hou) hou.src = src || '';
+    };
     // 字幕：显示一段回复（漫画气泡），到时自动收起
     let zmTimer = 0;
     window.__shuo = (wen, ms) => {
@@ -198,13 +215,15 @@
     pet.addEventListener('mousedown', (e) => {
       if (e.button === 2) {
         youJian = true; xuanZhuanGuo = false; yjX0 = e.screenX; yjY0 = e.screenY; xzX = e.screenX; xzY = e.screenY;
-        if (window.__mimicIs3D && window.__mimicIs3D()) xuanZhuanZhong = true;
+        if (window.__mimicKeXuanZhuan ? window.__mimicKeXuanZhuan() : (window.__mimicIs3D && window.__mimicIs3D())) xuanZhuanZhong = true;
         e.preventDefault();
       }
     }, true);
     window.addEventListener('mousemove', (e) => {
       if (youJian && (Math.abs(e.screenX - yjX0) >= 5 || Math.abs(e.screenY - yjY0) >= 5)) xuanZhuanGuo = true;
       if (!xuanZhuanZhong) return;
+      /* R324⑫：先过 5px 阈值再转 —— 右键只想开菜单时不扰动角度 */
+      if (!xuanZhuanGuo) return;
       try { window.__mimicXuanZhuanBy?.(e.screenX - xzX, e.screenY - xzY); } catch { /* noop */ }
       xzX = e.screenX; xzY = e.screenY;
     });
@@ -324,9 +343,9 @@
     /* R259 报障26：本体走路/互动阶段（主进程驱动窗口移动，渲染层只负责步态/互动动画） */
     window.warmyMimic?.onZouLu?.((d) => {
       const ph = String((d && d.phase) || '');
-      tupian.classList.remove('dz-zouLu', 'dz-huDong');
-      if (ph === 'walk' || ph === 'back') { tupian.classList.add('dz-zouLu'); try { window.__mimicDongZuo('zouLu'); } catch { /* noop */ } }
-      else if (ph === 'arrive') { tupian.classList.add('dz-huDong'); try { window.__mimicDongZuo(String((d && d.dongZuo) || 'tuiShou')); } catch { /* noop */ } }
+      dongZuoEl.classList.remove('dz-zouLu', 'dz-huDong');
+      if (ph === 'walk' || ph === 'back') { dongZuoEl.classList.add('dz-zouLu'); try { window.__mimicDongZuo('zouLu'); } catch { /* noop */ } }
+      else if (ph === 'arrive') { dongZuoEl.classList.add('dz-huDong'); try { window.__mimicDongZuo(String((d && d.dongZuo) || 'tuiShou')); } catch { /* noop */ } }
       if (ph === 'arrive') window.__shuo({ open: '打开看看～', create: '放好啦～', delete: '收走啦～', modify: '改好～', move: '搬好～' }[String((d && d.op) || '')] || '到啦～', 1400);
     });
     /* R218：说话口型（语音合成/ASR 期间） */

@@ -49,13 +49,19 @@ Use a local model for work you want to keep on your machine. Add a cloud model w
 
 With **Reply boost** enabled, a ready checklist or form replaces the plain text inside the conversation, so you can tick, type and click without leaving the chat. Select text and right-click for copy, quote, translate, translate-selection and an Open entry. If generation fails, the readable text stays in place and a brief notice disappears on its own. Export buttons, such as an Excel or PDF archive, create real files in the session workspace.
 
-## New in 0.4.69
+## New in 0.4.70
 
-- Adding a provider no longer risks freezing the window when the background summary scan starts.
-- Large lists, busy sessions and shared model endpoints use bounded caches, single-row updates and FIFO concurrency limits to keep the interface responsive.
-- Notification, warning and completion sounds share one queue: identical sounds inside two seconds are ignored, different sounds keep at least 1.7 seconds apart, and bursts cannot pile up timers.
-- Duty conversations can continue without repeated @ mentions while relevance remains; unrelated rounds count toward the configured sleep threshold.
-- Saving a workhorse no longer clears its model chain or aborts an in-flight request when the rendered copy omits chain fields.
+- Creating a workhorse, project, group or contact opens its dialog at once. The rest of the window dims with a creating notice until the record exists.
+- Reply boost follows the same scroll rules as a plain reply: an unfinished answer keeps its first block pinned, a finished one follows the bottom, and the scroll-record and self-evolution switches change neither behavior.
+- Right-clicking the horse head before a final reply regenerates the text or the interactive result reliably, including after the round has ended.
+- Markdown candidates take typing directly: after Ctrl+Space, letters reach the search box without a click, and paging with - = or the arrow keys keeps them there.
+- Markdown formats render inline as you type, with the ** and ## markers hidden. A selection with formats lists its cancel entries first, and cancelling one keeps the other formats and the words before and after the selection intact.
+- The 2D companion turns through layered angle views. Model folders are fixed at two (2D and 3D), each recognized on drop with supported formats on hover, and the default name is `じゅげむ` in every language.
+- Background images cover every WArmy window except the companion. The project and group menus drop the "only speak when @'d" switch, the intermediate-reply color bar is gone, and the lower-left expand menu is compact with the logo behind the label.
+- The fourth-column requirements card no longer carries an "attached every round" badge, and its hint reads: important content that applies only to this conversation. Group chats hide the progress card by default and show a dismissible "@ the agent's name to talk to it" banner at the top; the progress card can still be added by hand.
+- The message button counts every unread item, while important messages only decide whether the button appears. Self-improvement requests are written in plain language, collapsed by default, and no longer expose internal identifiers.
+- Group and project settings split into an identity/invite block on top and members below, with the bottom action row removed and an X in the top-right corner. Right-click menus keep disable/enable visible, drop docking for groups, add regenerate to groups, keep eight fixed contact entries, and stop painting disable in red.
+- The pending queue no longer shows an extra empty frame, and editing a merged message shows the whole message. Updates show time only, "no confirmation" is now "no local confirmation when controlled", host credentials use a wrapping text box that selects and copies on click, and the two built-in relays need no verification and stay enabled.
 
 ## What you get
 
@@ -63,10 +69,10 @@ With **Reply boost** enabled, a ready checklist or form replaces the plain text 
 - **A place for work in progress.** Conversations, plans, knowledge and output files stay linked to the session.
 - **Memory you can inspect.** Search earlier work, open source records, and edit the knowledge used by the team. Summaries are navigation aids, not proof that a fact is correct.
 - **A choice of models.** Connect local, self-hosted or cloud endpoints. Input/output types cover text, image, audio (listening models take audio in; speaking models output audio), video and classification. You control which models are enabled and can select one explicitly.
-- **A desktop companion.** Customize its appearance and interaction. Camera, microphone, speaker and network controls are separate.
+- **A desktop companion.** Customize its appearance and interaction; the 2D form can be turned to other angles. Camera, microphone, speaker and network controls are separate.
 - **Interactive replies.** A ready interactive result replaces the plain text in the chat while preserving selection, copy, quote and translation. Every final reply shows a horse head: font-colored when there is no artifact, a bottom-up theme ripple while generating, and solid theme color when ready. Left-click opens the text copy or interactive result in the nm viewer, with a browser fallback; right-click offers regenerate-text, regenerate-interactive and cancel. Failed generation keeps the readable text and shows a self-dismissing notice.
-- **A background that follows you.** Choose one of five built-in scenes or add your own images (the five most recent are kept for one-click switching). Set opacity and fit —fill, tile with adjustable size, stretch, or keep-ratio —and the same background applies to the main window, the nm viewer and every separate window.
-- **Markdown formatting within reach.** Press Ctrl+Space in the chat input, the text editor or the nm markdown editor to pick a format from a frequency-sorted list; nested formats can be cancelled one by one or all at once. The trigger and the two navigation key pairs are configurable in Settings → Shortcuts.
+- **A background that follows you.** Choose one of five built-in scenes or add your own images (the five most recent are kept for one-click switching). Set opacity and fit —fill, tile with adjustable size, stretch, or keep-ratio —and the same background applies to the main window, the nm viewer and every separate window except the desktop companion.
+- **Markdown formatting within reach.** Press Ctrl+Space in the chat input, the text editor or the nm markdown editor to pick a format from a frequency-sorted list; chosen formats render inline as you type, and nested formats can be cancelled one by one or all at once. The trigger and the two navigation key pairs are configurable in Settings → Shortcuts.
 - **Optional desktop control.** Connect an external Computer Use MCP server for window listing, screenshots, clicks, typing, dragging and scrolling. It is off by default; sensitive actions ask again each time.
 
 Model output still needs review. Different models and services support different tools, document formats and media capabilities.
@@ -122,7 +128,7 @@ The conventional local service port is **59599**. Network reachability and remot
 
 Install WArmy, then connect the model endpoint you want to use.
 
-1. Download `WArmy-Setup-0.4.69.exe` from the [latest release](https://github.com/Pondsi/WArmy/releases).
+1. Download `WArmy-Setup-0.4.70.exe` from the [latest release](https://github.com/Pondsi/WArmy/releases).
 2. Run the installer, choose a folder, launch **WArmy / 无限牛马**.
 3. First run: choose a language, create your self-custodied identity, save the 24-word mnemonic, set a PIN; add a model provider and create your first workhorse.
 
