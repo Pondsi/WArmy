@@ -23,6 +23,8 @@ export interface KeLongYinQingPeiZhi {
 }
 const MO_REN_PEI: KeLongYinQingPeiZhi = { sampleRate: 22050, nFft: 1024, hop: 256, win: 1024, nMels: 80, fmin: 0, fmax: 8000 };
 const WEN_JIAN = ['config.json', 'se.onnx', 'converter.onnx', 'vocoder.onnx'];
+/** R328：内置 A（OpenVoice v2 ONNX）默认模型包源（HF 镜像，不随包）；可被 voiceClonePackUrl 覆盖。 */
+const MO_REN_KE_LONG_BAO_URL = 'https://hf-mirror.com/AaryanAKAanthu1/OpenVoice-onnx/resolve/main';
 
 export function keLongYinQingMuLu(userData: string): string { return path.join(userData, 'voice-clone-models'); }
 
@@ -40,8 +42,7 @@ export function keLongYinQingZhuangTai(userData: string): { installed: boolean; 
 export async function anZhuangKeLongYinQing(userData: string, baseUrl: string, onProgress?: (p: number) => void): Promise<{ ok: boolean; error?: string }> {
   const dir = keLongYinQingMuLu(userData);
   fs.mkdirSync(dir, { recursive: true });
-  const base = String(baseUrl || '').replace(/\/+$/, '');
-  if (!base) return { ok: false, error: 'clone-pack-url-missing（未配置模型包地址）' };
+  const base = String(baseUrl || '').replace(/\/+$/, '') || MO_REN_KE_LONG_BAO_URL;
   let done = 0;
   for (const f of WEN_JIAN) {
     try {

@@ -4161,5 +4161,10 @@
   "audio.cloneReinstall": "Reinstalar motor de clonagem",
   "audio.cloneEngineReady": "Motor de clonagem pronto",
   "audio.cloneEngineMissing": "Motor de clonagem não instalado:",
-  "audio.cloneInstalling": "Instalando motor de clonagem…"
+  "audio.cloneInstalling": "Instalando motor de clonagem…",
+  "audio.cloneExternal": "Usar serviço GPU externo",
+  "audio.cloneExternalPh": "External zero-shot service URL (http://…)",
+  "audio.cloneRecA": "Com base no seu hardware, recomenda-se A integrado (OpenVoice v2, CPU/offline/chinês).",
+  "audio.cloneRecB": "Sem GPU, RAM ampla e inglês: opção B (Pocket TTS); A por padrão.",
+  "audio.cloneRecC": "GPU dedicada detectada: recomenda-se C (serviço GPU externo); A continua disponível."
 }

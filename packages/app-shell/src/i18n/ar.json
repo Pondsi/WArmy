@@ -4161,5 +4161,10 @@
   "audio.cloneReinstall": "Reinstall clone engine",
   "audio.cloneEngineReady": "Clone engine ready",
   "audio.cloneEngineMissing": "Clone engine not installed:",
-  "audio.cloneInstalling": "Installing clone engine…"
+  "audio.cloneInstalling": "Installing clone engine…",
+  "audio.cloneExternal": "Use external GPU service",
+  "audio.cloneExternalPh": "External zero-shot service URL (http://…)",
+  "audio.cloneRecA": "Based on your hardware, built-in A (OpenVoice v2, CPU/offline/Chinese) is recommended.",
+  "audio.cloneRecB": "No GPU, ample RAM and English: option B (Pocket TTS, more natural English); default built-in A (Chinese).",
+  "audio.cloneRecC": "Discrete GPU detected: recommend C (external GPU service, best quality/languages); built-in A still works."
 }

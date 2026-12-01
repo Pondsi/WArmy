@@ -18634,6 +18634,13 @@ async function renderDashboard(host) {
             <button class="anNiuXiao" id="anNiuKeLongAnZhuang" type="button">${escapeHtml(tOr('audio.cloneInstall', '安装克隆引擎'))}</button>
             <span class="jingYin" id="keLongYinQingZhuangTai" style="font-size:11px"></span>
           </div>
+          <!-- R328：按硬件推荐 A/B，有 GPU 引导 C（外部服务） -->
+          <div class="shiLiHang" style="align-items:center;gap:10px;margin-top:6px;flex-wrap:wrap">
+            <span class="jingYin" id="keLongTuiJian" style="font-size:11px"></span>
+            <button class="anNiuXiao" id="anNiuKeLongWaiBu" type="button" style="display:none">${escapeHtml(tOr('audio.cloneExternal', '使用外部 GPU 服务'))}</button>
+            <input id="keLongWaiBuUrl" style="display:none;min-width:220px" placeholder="${escapeHtml(tOr('audio.cloneExternalPh', '外部零样本服务地址（http://…）'))}"/>
+            <button class="anNiuXiao" id="anNiuKeLongWaiBuCun" type="button" style="display:none">${escapeHtml(tOr('common.save', '保存'))}</button>
+          </div>
           <div class="jinDu" id="keLongJinDuGui" hidden><div class="jinDuTiao" id="keLongJinDuTiao" role="progressbar" aria-label="${escapeHtml(tOr('audio.cloneProgress', '克隆进度'))}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" style="width:0%"></div></div>
           <!-- 第 31 轮 项 1：旧的「本地语音识别」说明区已删除，功能并入下方「本地语音与文字互转」 -->
         </div>
@@ -22774,6 +22781,39 @@ async function renderDashboard(host) {
           await shuaYinQing();
         };
         void shuaYinQing();
+        /* R328：按硬件推荐 A/B，有 GPU 引导 C。A=内置 OpenVoice v2（默认）；B=Pocket TTS（英语/大内存）；C=外部 GPU 服务。
+           注：navigator.deviceMemory 被 Chromium 钉在最高 8（≥8GB 都报 8），故「内存充足」用 mem>=8 这一最高档判定，不能用 >=12（恒假）。 */
+        const tuiJian = $('keLongTuiJian'); const waiBu = $('anNiuKeLongWaiBu'); const waiUrl = $('keLongWaiBuUrl'); const waiCun = $('anNiuKeLongWaiBuCun');
+        const yingJian = () => {
+          const cores = Number(navigator.hardwareConcurrency) || 2;
+          const mem = Number(navigator.deviceMemory) || 8;
+          let gpu = '';
+          try { const cv = document.createElement('canvas'); const gl = cv.getContext('webgl'); const ext = gl && gl.getExtension('WEBGL_debug_renderer_info'); gpu = ext ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)) : ''; } catch { /* noop */ }
+          const youGpu = /NVIDIA|GeForce|RTX|GTX|AMD|Radeon|Apple M|Iris|Arc/i.test(gpu) && !/SwiftShader|llvmpipe|Software|Microsoft Basic/i.test(gpu);
+          const en = String(state.yuYan || '').startsWith('en');
+          if (youGpu) return { opt: 'C', cores, mem, gpu };
+          if (!youGpu && mem >= 8 && en) return { opt: 'B', cores, mem, gpu };
+          return { opt: 'A', cores, mem, gpu };
+        };
+        const huaTuiJian = () => {
+          const y = yingJian();
+          if (tuiJian) {
+            if (y.opt === 'C') tuiJian.textContent = tOr('audio.cloneRecC', '检测到独立 GPU：推荐 C（外部 GPU 服务，音质/多语最佳）；内置 A 仍可用。');
+            else if (y.opt === 'B') tuiJian.textContent = tOr('audio.cloneRecB', '无 GPU、内存充足且英语：可选 B（Pocket TTS，更自然英语）；默认内置 A（含中文）。');
+            else tuiJian.textContent = tOr('audio.cloneRecA', '按你的硬件（' + y.cores + ' 核/' + y.mem + 'GB）推荐内置 A（OpenVoice v2，CPU/离线/含中文）。');
+          }
+          if (waiBu) waiBu.style.display = y.opt === 'C' ? '' : 'none';
+          return y;
+        };
+        if (waiBu) waiBu.onclick = () => { if (waiUrl) waiUrl.style.display = ''; if (waiCun) waiCun.style.display = ''; };
+        if (waiCun) waiCun.onclick = async () => {
+          const u = String((waiUrl && waiUrl.value) || '').trim();
+          if (!u) return;
+          await window.warmy.settingsSave?.({ voiceCloneEngine: { url: u } });
+          if (waiUrl) waiUrl.style.display = 'none'; if (waiCun) waiCun.style.display = 'none';
+          await shuaYinQing();
+        };
+        huaTuiJian();
         let yuanLu = '';
         const setYuan = (p) => { yuanLu = String(p || ''); if (yiXuan) yiXuan.textContent = yuanLu ? (tOr('audio.cloneSelected', '已选：') + yuanLu.split(/[\\/]/).pop()) : ''; };
         xuan.onclick = async () => {

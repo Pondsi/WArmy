@@ -63,6 +63,10 @@ With **Reply boost** enabled, a ready checklist or form replaces the plain text 
 - Group and project settings split into an identity/invite block on top and members below, with the bottom action row removed and an X in the top-right corner. Right-click menus keep disable/enable visible, drop docking for groups, add regenerate to groups, keep eight fixed contact entries, and stop painting disable in red.
 - The pending queue no longer shows an extra empty frame, and editing a merged message shows the whole message. Updates show time only, "no confirmation" is now "no local confirmation when controlled", host credentials use a wrapping text box that selects and copies on click, and the two built-in relays need no verification and stay enabled.
 
+## New in 0.4.73
+
+- The clone installer now reads your hardware (CPU cores, RAM, GPU) and recommends: built-in A (OpenVoice v2, CPU/offline/Chinese) by default; B (Pocket TTS) for English on big-RAM machines without a GPU; and guides you to C (an external GPU service) when a discrete GPU is detected. The built-in A model pack downloads on demand from a configurable source.
+
 ## New in 0.4.72
 
 - Device sync is now docking-driven: contacts and group chats always sync; your workhorses and projects sync only when you enable docking for them. The separate per-session "sync" toggle is gone.
@@ -146,7 +150,7 @@ The conventional local service port is **59599**. Network reachability and remot
 
 Install WArmy, then connect the model endpoint you want to use.
 
-1. Download `WArmy-Setup-0.4.72.exe` from the [latest release](https://github.com/Pondsi/WArmy/releases).
+1. Download `WArmy-Setup-0.4.73.exe` from the [latest release](https://github.com/Pondsi/WArmy/releases).
 2. Run the installer, choose a folder, launch **WArmy / 无限牛马**.
 3. First run: choose a language, create your self-custodied identity, save the 24-word mnemonic, set a PIN; add a model provider and create your first workhorse.
 

@@ -4161,5 +4161,10 @@
   "audio.cloneReinstall": "클론 엔진 다시 설치",
   "audio.cloneEngineReady": "클론 엔진 준비됨",
   "audio.cloneEngineMissing": "클론 엔진 미설치:",
-  "audio.cloneInstalling": "클론 엔진 설치 중…"
+  "audio.cloneInstalling": "클론 엔진 설치 중…",
+  "audio.cloneExternal": "외부 GPU 서비스 사용",
+  "audio.cloneExternalPh": "External zero-shot service URL (http://…)",
+  "audio.cloneRecA": "하드웨어 기준 내장 A(OpenVoice v2, CPU/오프라인/중국어) 추천.",
+  "audio.cloneRecB": "GPU 없음·메모리 충분·영어: B(Pocket TTS) 선택 가능; 기본 내장 A.",
+  "audio.cloneRecC": "독립 GPU 감지: C(외부 GPU 서비스) 추천; 내장 A도 사용 가능."
 }

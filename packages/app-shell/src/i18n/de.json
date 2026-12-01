@@ -4161,5 +4161,10 @@
   "audio.cloneReinstall": "Klon-Engine neu installieren",
   "audio.cloneEngineReady": "Klon-Engine bereit",
   "audio.cloneEngineMissing": "Klon-Engine nicht installiert:",
-  "audio.cloneInstalling": "Klon-Engine wird installiert…"
+  "audio.cloneInstalling": "Klon-Engine wird installiert…",
+  "audio.cloneExternal": "Externen GPU-Dienst nutzen",
+  "audio.cloneExternalPh": "External zero-shot service URL (http://…)",
+  "audio.cloneRecA": "Basierend auf Ihrer Hardware wird A integriert (OpenVoice v2, CPU/offline/Chinesisch) empfohlen.",
+  "audio.cloneRecB": "Keine GPU, viel RAM, Englisch: Option B (Pocket TTS); Standard A.",
+  "audio.cloneRecC": "Diskrete GPU erkannt: C (externer GPU-Dienst) empfohlen; A funktioniert weiter."
 }

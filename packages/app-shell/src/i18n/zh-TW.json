@@ -4161,5 +4161,10 @@
   "audio.cloneReinstall": "重新安裝克隆引擎",
   "audio.cloneEngineReady": "克隆引擎已就緒",
   "audio.cloneEngineMissing": "未安裝克隆引擎：",
-  "audio.cloneInstalling": "克隆引擎安裝中…"
+  "audio.cloneInstalling": "克隆引擎安裝中…",
+  "audio.cloneExternal": "使用外部 GPU 服務",
+  "audio.cloneExternalPh": "外部零樣本服務地址（http://…）",
+  "audio.cloneRecA": "按你的硬體推薦內置 A（OpenVoice v2，CPU/離線/含中文）。",
+  "audio.cloneRecB": "無 GPU、記憶體充足且英語：可選 B（Pocket TTS，更自然英語）；預設內置 A（含中文）。",
+  "audio.cloneRecC": "偵測到獨立 GPU：推薦 C（外部 GPU 服務，音質/多語最佳）；內置 A 仍可用。"
 }

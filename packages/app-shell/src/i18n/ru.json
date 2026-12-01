@@ -4161,5 +4161,10 @@
   "audio.cloneReinstall": "Переустановить движок клонирования",
   "audio.cloneEngineReady": "Движок клонирования готов",
   "audio.cloneEngineMissing": "Движок клонирования не установлен:",
-  "audio.cloneInstalling": "Установка движка клонирования…"
+  "audio.cloneInstalling": "Установка движка клонирования…",
+  "audio.cloneExternal": "Использовать внешний GPU-сервис",
+  "audio.cloneExternalPh": "External zero-shot service URL (http://…)",
+  "audio.cloneRecA": "По вашему оборудованию рекомендуется встроенный A (OpenVoice v2, CPU/офлайн/китайский).",
+  "audio.cloneRecB": "Нет GPU, много ОЗУ, английский: вариант B (Pocket TTS); по умолчанию A.",
+  "audio.cloneRecC": "Обнаружена дискретная GPU: рекомендуется C (внешний GPU-сервис); A тоже работает."
 }

@@ -4161,5 +4161,10 @@
   "audio.cloneReinstall": "クローンエンジンを再インストール",
   "audio.cloneEngineReady": "クローンエンジン準備完了",
   "audio.cloneEngineMissing": "クローンエンジン未インストール：",
-  "audio.cloneInstalling": "クローンエンジンインストール中…"
+  "audio.cloneInstalling": "クローンエンジンインストール中…",
+  "audio.cloneExternal": "外部 GPU サービスを使用",
+  "audio.cloneExternalPh": "External zero-shot service URL (http://…)",
+  "audio.cloneRecA": "ハードウェアに基づき内蔵 A（OpenVoice v2、CPU/オフライン/中国語）を推奨。",
+  "audio.cloneRecB": "GPU なし・メモリ十分・英語：B（Pocket TTS）選択可；默认内蔵 A。",
+  "audio.cloneRecC": "独立 GPU 検出：C（外部 GPU サービス）推奨；内蔵 A も利用可。"
 }
