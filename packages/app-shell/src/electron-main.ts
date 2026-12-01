@@ -18625,6 +18625,7 @@ async function zhenZhengFaSongBen(
             completionTokens: xiangYing.usage.completionTokens,
             cacheHitTokens: xiangYing.usage.cacheHitTokens,
             cacheMissTokens: xiangYing.usage.cacheMissTokens,
+            cacheReported: xiangYing.usage.cacheReported !== false,
             durationMs: benLunHaoShi(),
             providerId: String((zhu as { presetId?: string } | undefined)?.presetId || providerCfg.presetId || ''),
             providerName: String((zhu as { biaoQian?: string } | undefined)?.biaoQian || ''),
@@ -18997,6 +18998,7 @@ async function zhenZhengFaSongBen(
         completionTokens: xiangYing.usage.completionTokens,
         cacheHitTokens: xiangYing.usage.cacheHitTokens,
         cacheMissTokens: xiangYing.usage.cacheMissTokens,
+        cacheReported: xiangYing.usage.cacheReported !== false,
         durationMs: benLunHaoShi(),
         /**
          * **本轮的供应商 = 真正跑这一轮的那个**（真机反馈：本地 ollama 跑出来却显示 deepseek）。
@@ -22887,7 +22889,7 @@ chuliIpc('warmy:chaHuaTongBu', (_e, p?: { sessionId?: string; items?: Array<{ id
 });
 
 // ── 指标 ──
-chuliIpc('warmy:zhiBiaoJiZhaiYao', () => anQuanChuLi(() => ({ ok: true, ...metrics.summary() }), { ok: true, turns: 0, avgDurationMs: 0, promptTokens: 0, completionTokens: 0, cacheHitRate: 0, cacheHitTokens: 0, cacheMissTokens: 0, ccrOriginalBytes: 0, ccrCompressedBytes: 0, ccrRatio: 1, healthyCache: false, viewSamples: 0, viewBytes: 0, logBytes: 0, viewBudgetChars: 0, viewBytesMin: 0, viewBytesMax: 0, logEntries: 0, viewPointers: 0, viewBounded: true, gongJuDiaoYongJi: 0, toolCallsOk: 0, toolChars: 0, toolTurns: 0, toolDegradedTurns: 0, toolStopReasons: {}, toolLoopBounded: true }))
+chuliIpc('warmy:zhiBiaoJiZhaiYao', () => anQuanChuLi(() => ({ ok: true, ...metrics.summary() }), { ok: true, turns: 0, avgDurationMs: 0, promptTokens: 0, completionTokens: 0, cacheHitRate: 0, cacheHitTokens: 0, cacheMissTokens: 0, cacheReportedTurns: 0, cacheUnreportedTurns: 0, cacheFeedbackRate: 0, ccrOriginalBytes: 0, ccrCompressedBytes: 0, ccrRatio: 1, healthyCache: false, viewSamples: 0, viewBytes: 0, logBytes: 0, viewBudgetChars: 0, viewBytesMin: 0, viewBytesMax: 0, logEntries: 0, viewPointers: 0, viewBounded: true, gongJuDiaoYongJi: 0, toolCallsOk: 0, toolChars: 0, toolTurns: 0, toolDegradedTurns: 0, toolStopReasons: {}, toolLoopBounded: true }))
 chuliIpc('warmy:zhiBiaoJiLunCi', () => anQuanChuLi(() => ({ ok: true, turns: metrics.lastTurns(20) }), { ok: true, turns: [] }))
 chuliIpc('warmy:zhiBiaoJiGongJu', () => anQuanChuLi(() => ({ ok: true, diaoYongJi: metrics.lastToolCalls(50) }), { ok: true, diaoYongJi: [] }))
 /**
@@ -24065,27 +24067,12 @@ chuliIpc('warmy:a2uiChongShi', async (_e, p0?: { sessionId?: string; messageId?:
     }
     if (!reply) return { ok: false, error: 'a2ui-message-missing' };
   }
-  /* R318：重生成一律用「当前生效供应商」（与 chongShengHuiFu 同口径）——旧产物里的供应商可能已删/过期（provider-missing 真因）；
-     仅当当前缺失且旧供应商仍配置时才回落旧供应商。 */
-  const settings = settingsStore?.load();
-  let id = String(providerCfg.presetId || '');
-  let protocol = providerCfg.protocol as 'openai-compatible' | 'anthropic' | 'ollama';
-  let baseURL = String(providerCfg.baseURL || '');
-  let apiKey = protocol === 'ollama' ? '' : await jiexiGongyingshangMiyao(id, providerCfg.apiKey);
-  let model = jieMoXingMing(String(providerCfg.model || ''));
-  if (!id || (protocol !== 'ollama' && !apiKey)) {
-    const jiuId = String(state?.provider || '');
-    const jiu = settings?.providers?.find((x) => x.id === jiuId);
-    if (jiu) {
-      id = jiuId; protocol = jiu.protocol as typeof protocol; baseURL = String(jiu.baseURL || '');
-      apiKey = protocol === 'ollama' ? '' : await jiexiGongyingshangMiyao(id, undefined);
-      model = String(state?.model || '');
-    }
-  }
-  if (!id || (protocol !== 'ollama' && !apiKey)) return { ok: false, error: 'a2ui-provider-missing' };
-  const snapshot = { presetId: id, baseURL, protocol, apiKey };
+  /* R329：与文字重生成共用同一解析器：消息实际模型 → 会话链 → 当前活动配置。 */
+  const use = await jieHuiFuZaiShengChengPeiZhi(sid, mid, { content: reply, moXing: at >= 0 ? String((records[at] as { moXing?: string })?.moXing || '') : String(state?.model || '') }, String(state?.model || ''));
+  if (!use) return { ok: false, error: 'a2ui-provider-missing' };
+  const snapshot = { presetId: use.presetId, baseURL: use.baseURL, protocol: use.protocol, apiKey: use.apiKey };
   void a2uiHuiFu.kaiShi({ sessionId: sid, messageId: mid, reply, userText,
-    model: model || String(state?.model || (at >= 0 ? (records[at] as { moXing?: string })?.moXing : '') || ''), provider: id, providerConfig: snapshot, force: true });
+    model: use.model, provider: use.presetId, providerConfig: snapshot, force: true });
   return { ok: true, state: a2uiHuiFu.cha(sid, mid) };
 });
 /** R315：审批偏好典型例子——模型自判是否值得事后询问；值得且频率允许才发系统消息；频率存专门判断文件自改进。 */
@@ -24114,6 +24101,32 @@ async function maybeSendPreferenceExample(sid: string, userText: string, reply: 
     jiXiTongXiaoXi('system', '审批偏好典型例子', '例子：' + String(j.example || '').slice(0, 200) + '（特征 ' + String(j.feature || '') + '）。请到授权面板「本任务的审批辅助反馈（不授予权限）」事后选择需要/不需要；本消息不授予任何权限。');
     try { audit?.log('policy.preference-example', { sessionId: sid, feature: String(j.feature || '') }); } catch { /* noop */ }
   } catch { /* 观察失败不影响业务 */ }
+}
+/** R329：重生成共用供应商解析。普通对话按「消息实际模型 → 会话链 → 当前活动配置」路由；
+ *  重生成必须复现同一条链，不能只读全局 activeProvider（用户牛马用 Ollama、全局仍是未配密钥预设时会假报缺供应商）。 */
+async function jieHuiFuZaiShengChengPeiZhi(sid: string, mid: string, rec: { content?: string; moXing?: string }, stateModel?: string): Promise<MoXingGongYingXinXi & { model: string } | null> {
+  const candidates = [
+    String(rec.moXing || ''),
+    ...huiHuaMoXingLianOf(sid),
+    String(stateModel || ''),
+    String(providerCfg.model || ''),
+  ];
+  const seen = new Set<string>();
+  for (const raw of candidates) {
+    if (!raw.trim()) continue;
+    const bare = jieMoXingMing(raw);
+    for (const candidate of [raw.trim(), bare]) {
+      if (!candidate || seen.has(candidate)) continue;
+      seen.add(candidate);
+      const an = await jieMoXingGongYingShang(candidate);
+      if (an && (an.apiKey || an.protocol === 'ollama')) return { ...an, model: bare || candidate };
+    }
+  }
+  if (providerCfg.presetId && (providerCfg.protocol === 'ollama' || providerCfg.apiKey)) {
+    return { presetId: providerCfg.presetId, baseURL: providerCfg.baseURL, protocol: providerCfg.protocol, apiKey: providerCfg.apiKey, biaoQian: providerCfg.presetId, model: jieMoXingMing(providerCfg.model) };
+  }
+  void mid;
+  return null;
 }
 /** R315：进化支线最终回复不在 chatLogs 主表而在 evolvePair 臂历史——马头打开文字需跨两者查找，否则 message-missing。 */
 function zhaoHuiFuJiLu(sid: string, mid: string): { content?: string } | undefined {
@@ -24176,13 +24189,10 @@ chuliIpc('warmy:chongShengHuiFu', async (_e, p0?: { sessionId?: string; messageI
     }
     return '';
   })();
-  /* R317：重生成一律用「当前生效供应商」（用户正在用、密钥有效）——不再用旧消息/产物里的过期供应商（否则 401 / provider-missing）。 */
-  const id = String(providerCfg.presetId || '');
-  const protocol = providerCfg.protocol as 'openai-compatible' | 'anthropic' | 'ollama';
-  const apiKey = protocol === 'ollama' ? '' : await jiexiGongyingshangMiyao(id, providerCfg.apiKey);
-  const baseURL = String(providerCfg.baseURL || '');
-  const model = jieMoXingMing(String(providerCfg.model || ''));
-  if (!id || (protocol !== 'ollama' && !apiKey)) return { ok: false, error: 'a2ui-provider-missing' };
+  /* R329：重生成一律复现普通对话的模型路由，不再只读全局 activeProvider。 */
+  const use = await jieHuiFuZaiShengChengPeiZhi(sid, mid, rec as { content?: string; moXing?: string }, '');
+  if (!use) return { ok: false, error: 'a2ui-provider-missing' };
+  const id = use.presetId, protocol = use.protocol, apiKey = use.apiKey, baseURL = use.baseURL, model = use.model;
   if (kind === 'a2ui') {
     const r = await a2uiHuiFu.kaiShi({ sessionId: sid, messageId: mid, reply: String(rec.content || ''), userText,
       model, provider: id, providerConfig: { presetId: id, apiKey, baseURL, protocol }, force: true });
@@ -28582,15 +28592,21 @@ chuliIpc('warmy:yinSeKeLong', async (_e, p0?: { sourcePath?: string; name?: stri
   const mu = benDiYinSeMuLu(); fs.mkdirSync(mu, { recursive: true });
   if (fs.readdirSync(mu).some((n) => path.parse(n).name === name)) return { ok: false, error: 'clone-name-dup（不可与本地音色文件夹中的文件同名）' };
   if (!fs.existsSync(src)) return { ok: false, error: 'clone-source-missing' };
-  /* R327⑧：内置 WASM 引擎已装⇒优先零样本克隆；否则外部引擎；都无⇒如实报错。 */
+  /* R329：A/C 方案由 voiceCloneEngine.prefer 明确选择；C 保存后即使 A 已装也走外部服务。 */
   let he: { ok: boolean; wav?: Buffer; error?: string };
   const zt = keLongYinQingZhuangTai(app.getPath('userData'));
-  if (zt.installed) {
+  const vc = (settingsStore?.load() as { voiceCloneEngine?: { url?: string; prefer?: string } } | undefined)?.voiceCloneEngine;
+  const waiBuUrl = keLongYinQingUrl();
+  if (vc?.prefer === 'external' && waiBuUrl) {
+    he = await keLongHeCheng(src, '你好，这是一段音色克隆样本。');
+  } else if (zt.installed) {
     const base = await benDiHeCheng('你好，这是一段音色克隆样本。', 0, 1);
     if (!base.ok || !base.wav?.length) return { ok: false, error: 'clone-base-tts-failed（本地语音未就绪）' };
     he = await keLongHeChengWasm(app.getPath('userData'), base.wav, fs.readFileSync(src));
-  } else {
+  } else if (waiBuUrl) {
     he = await keLongHeCheng(src, '你好，这是一段音色克隆样本。');
+  } else {
+    return { ok: false, error: 'clone-engine-missing（请先安装克隆引擎或配置 GPU 克隆引擎）' };
   }
   if (!he.ok || !he.wav?.length) return { ok: false, error: he.error || 'clone-failed' };
   const out = path.join(mu, name + '.wav');
@@ -34498,6 +34514,8 @@ async function qunXieTiao(_e: unknown, xiaoXi: DutyInput, resume?: XuPaoDian): P
       ccr,
       history: chatHistories,
       currentUserName: () => dangQianYongHuMing(),
+      /* R329：值班者文字回复与单聊共用流式通道，思考/正文逐片显示。 */
+      onDutyDelta: (gid, d) => boXingPianDuan(String(gid || ''), d),
       // 值班者输入与 chat-send 共享同一份日志 + 同一个渲染器（不变量 #2）
       logOf: (key: string) => chatLogs.get(key) || [],
       dutyBudgetTokens,
@@ -34827,6 +34845,8 @@ async function qunXieTiao(_e: unknown, xiaoXi: DutyInput, resume?: XuPaoDian): P
           if (!batch[0]!.signal.aborted) {
             result = await dispatch(batch);
             if (result.reply) {
+              /* R329：流式气泡收口，正式回复随后由 IPC 返回落账，避免残留半截。 */
+              try { broadcastToWindows('warmy:suiXingPianDuan', { sessionId: gidT, reasoning: '', content: '', end: true, ts: Date.now() }); } catch { /* noop */ }
               /* R318：值班回复落账带 instId/moXing/messageId——重启后头像/模型/马头与我的牛马同口径；
                  值班者自己回复（非分身），仅 @ 派活任务才走执行者。 */
               const rid = xinLiaoTianJiLuId('a');
@@ -34866,6 +34886,7 @@ async function qunXieTiao(_e: unknown, xiaoXi: DutyInput, resume?: XuPaoDian): P
       completionTokens: result.usage.completionTokens,
       cacheHitTokens: result.usage.cacheHitTokens,
       cacheMissTokens: Math.max(0, result.usage.promptTokens - result.usage.cacheHitTokens),
+      cacheReported: result.usage.cacheReported !== false,
       durationMs: 0,
       // 群聊这条路径的供应商同样要如实记（不是"当前生效的供应商"，而是这一轮真正用的）
       providerId: String((result as { providerId?: string }).providerId || providerCfg.presetId),
@@ -36538,6 +36559,11 @@ chuliIpc('warmy:menJinRuanShenQing', (_e, payload?: { neiRong?: string; yongHuMi
 chuliIpc('warmy:menJinYunXing', async (_e, payload?: { cmd?: string; id?: string }) => {
   try {
     const cmd = String(payload?.cmd || '').trim();
+    const gateId = String(payload?.id || '');
+    const sheZhi = settingsStore?.load() as { gateEnabled?: Record<string, boolean>; softGates?: Array<{ id?: string; enabled?: boolean }> } | undefined;
+    if (gateId && (sheZhi?.gateEnabled?.[gateId] === false || (sheZhi?.softGates || []).some((g) => String(g.id || '') === gateId && g.enabled === false))) {
+      return { ok: true, skipped: true, code: 0, out: 'SKIPPED: gate disabled', cmd };
+    }
     // 形状白名单：node <路径> [纯标识参数…]。**不收 shell**（管道/重定向/&/引号一律拒绝）
     const m = /^(?:node|nodejs)\s+([^\s]+?\.(?:mjs|cjs|js))(?:\s+([A-Za-z0-9_.\-]+(?:\s+[A-Za-z0-9_.\-]+)*))?$/.exec(cmd);
     if (!m) {
@@ -40691,11 +40717,16 @@ chuliIpc('warmy:daKaiBangZhuWenDang', async () => {
   try {
     const lu = path.join(__dirname, 'renderer', 'help.md');
     if (!fs.existsSync(lu)) return { ok: false, error: 'help-missing' };
-    /* R314⑤：帮助文档用 .nm 格式（内容仍 markdown），nm 查看器只读单列渲染；带 BOM 防 Windows 编码误判。 */
-    const md = fs.readFileSync(lu, 'utf8');
-    const nmLu = path.join(app.getPath('userData'), 'help.nm');
-    fs.writeFileSync(nmLu, '\uFEFF' + md.replace(/^\uFEFF/, ''), 'utf8');
-    if (nmKaiWenJianKai() && nmChaJianQiYong()) { try { nmShiTuKai({ luJing: nmLu, zhuTi: nmShiTuZhuTi(), zhiDuYuLan: 'md' }); return { ok: true, via: 'nm' }; } catch { /* 回落系统 */ } }
+    /* R329：帮助文档显式按 Markdown 只读渲染；不再借 .nm 信封/裸内容嗅探，避免 BOM 与格式识别造成乱码。 */
+    const md = fs.readFileSync(lu, 'utf8').replace(/^\uFEFF/, '');
+    const nmLu = path.join(app.getPath('userData'), 'help.md');
+    fs.writeFileSync(nmLu, md, 'utf8');
+    if (nmKaiWenJianKai() && nmChaJianQiYong()) {
+      try {
+        const opened = nmShiTuKai({ luJing: nmLu, zhuTi: nmShiTuZhuTi(), zhiDuYuLan: 'md' });
+        if (opened.ok) return { ok: true, via: 'nm' };
+      } catch { /* 回落系统 */ }
+    }
     await shell.openPath(nmLu);
     return { ok: true, via: 'system' };
   } catch (e) { return { ok: false, error: xiJingCuoWu(e) }; }
@@ -41760,7 +41791,9 @@ chuliIpc('warmy:teShuMoXingJiSheZhi', (_e, cfg: { asr?: { provider: string }; em
 chuliIpc('warmy:teShuMoXingJiQu', () => {
   try {
     const s = settingsStore?.load() as unknown as Record<string, unknown>;
-    return { ok: true, specialModels: s?.specialModels || {} };
+    /* R329：IPC 只返回可结构化克隆的纯数据，避免设置对象里的特殊值导致反复弹错。 */
+    const specialModels = JSON.parse(JSON.stringify(s?.specialModels || {})) as Record<string, unknown>;
+    return { ok: true, specialModels };
   } catch (e) { return { ok: false, error: xiJingCuoWu(e) }; }
 });
 

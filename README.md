@@ -63,9 +63,13 @@ With **Reply boost** enabled, a ready checklist or form replaces the plain text 
 - Group and project settings split into an identity/invite block on top and members below, with the bottom action row removed and an X in the top-right corner. Right-click menus keep disable/enable visible, drop docking for groups, add regenerate to groups, keep eight fixed contact entries, and stop painting disable in red.
 - The pending queue no longer shows an extra empty frame, and editing a merged message shows the whole message. Updates show time only, "no confirmation" is now "no local confirmation when controlled", host credentials use a wrapping text box that selects and copies on click, and the two built-in relays need no verification and stay enabled.
 
-## New in 0.4.73
+## New in 0.4.74
 
-- The clone installer now reads your hardware (CPU cores, RAM, GPU) and recommends: built-in A (OpenVoice v2, CPU/offline/Chinese) by default; B (Pocket TTS) for English on big-RAM machines without a GPU; and guides you to C (an external GPU service) when a discrete GPU is detected. The built-in A model pack downloads on demand from a configurable source.
+- Model right-click settings open reliably after fetching models, and background worker pipe errors no longer surface as repeated `EPIPE` popups.
+- Regenerating text or interactive replies now follows the same model/provider route as the original chat, including local Ollama, whether reply boost is on or off. A2UI transport normalization corrects surface IDs and common field aliases before strict protocol validation.
+- Project duty replies stream their reasoning and answer incrementally. The fourth column shows only the current project's members and duty candidates, without duplicate names or raw `idle` labels, and refreshes when you switch sessions.
+- Cache hit rate now excludes turns where the provider did not report cache details and shows feedback coverage, so “unknown” is no longer counted as a miss. Soft gates have real enable/delete controls, auto-discovery directories live inside the soft-gate section, and security levels include plain-language examples.
+- Wake-word mode adds the mimic's current name by default. Message menus can be resized from the top and right edges and remember the size. Help opens as correctly rendered Markdown. Clone engines A and C are side by side with explicit scheme selection. Diwen is updated to 6.30.0.
 
 ## New in 0.4.72
 
@@ -150,7 +154,7 @@ The conventional local service port is **59599**. Network reachability and remot
 
 Install WArmy, then connect the model endpoint you want to use.
 
-1. Download `WArmy-Setup-0.4.73.exe` from the [latest release](https://github.com/Pondsi/WArmy/releases).
+1. Download `WArmy-Setup-0.4.74.exe` from the [latest release](https://github.com/Pondsi/WArmy/releases).
 2. Run the installer, choose a folder, launch **WArmy / 无限牛马**.
 3. First run: choose a language, create your self-custodied identity, save the 24-word mnemonic, set a PIN; add a model provider and create your first workhorse.
 
@@ -175,7 +179,7 @@ WArmy stands on open-source work. Resolved dependency versions are listed in `pn
 - **DeepSeek Harness (dsh)** —MIT —<https://github.com/deepseek-ai/deepseek-harness> —the agent harness WArmy builds on: bundled runtime + plugin-first compatibility. Companions: **@nanmicoder/dsh-agent-teams** —<https://www.npmjs.com/package/@nanmicoder/dsh-agent-teams>; **node-pty** —MIT —<https://github.com/microsoft/node-pty>; **koffi** —MIT —<https://github.com/Koromix/koffi>; **protobufjs** —BSD-3-Clause —<https://github.com/protobufjs/protobuf.js>; **@google/genai** —Apache-2.0 —<https://github.com/googleapis/js-genai>.
 - **Electron** —MIT —<https://github.com/electron/electron>; **Chromium** —BSD-3-Clause —<https://github.com/chromium/chromium>; **Node.js** —MIT —<https://github.com/nodejs/node> —the desktop shell and runtime (a bundled `node.exe` runs the memory service in its own process).
 - **SQLite** —Public Domain —<https://www.sqlite.org/>; **better-sqlite3** —MIT —<https://github.com/WiseLibs/better-sqlite3>; **better-sqlite3-multiple-ciphers** —MIT —<https://github.com/m4heshd/better-sqlite3-multiple-ciphers>; **SQLCipher** —BSD-style —<https://github.com/sqlcipher/sqlcipher>; **bindings** —MIT —<https://github.com/TooTallNate/node-bindings>; **file-uri-to-path** —MIT —<https://github.com/TooTallNate/file-uri-to-path> —the memory store (FTS5 + optional encryption, subprocess only).
-- **Diwen** —[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) —by **Pondsi**, <https://github.com/Pondsi/Diwen> —concept-coordinate layer, integrated as pinned npm `diwen@6.16.4`. The upstream LICENSE and NOTICE are included unchanged. Mechanical mapping is not semantic approval; uncertain content stays as the original text.
+- **Diwen** —[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) —by **Pondsi**, <https://github.com/Pondsi/Diwen> —concept-coordinate layer, integrated as pinned npm `diwen@6.30.0`. The upstream LICENSE is included unchanged. Mechanical mapping is not semantic approval; uncertain content stays as the original text.
 - **hash-wasm** —MIT —<https://github.com/Daninet/hash-wasm> —argon2id/hashing in pure WASM (identity & keys).
 - **franc-all** —MIT —<https://github.com/wooorm/franc> —language detection for the AI output-language guard (with **trigram-utils**, **collapse-white-space**, **n-gram**, all MIT).
 - **three.js** —MIT —<https://github.com/mrdoob/three.js>; **@pixiv/three-vrm** —MIT —<https://github.com/pixiv/three-vrm> —3D/VRM rendering for the mimic (license text bundled beside the vendor bundle).

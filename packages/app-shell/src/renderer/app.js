@@ -133,6 +133,8 @@
     pinned: {},
     /** 备用快捷键（动作 id → 组合键）：一个动作可同时有两个快捷键 */
     shortcuts2: {},
+    /** R329：右键菜单用户手动调整后的尺寸（所有消息/会话菜单共用） */
+    ctxMenuSize: { w: 0, h: 0 },
     smtp: { host: '', port: 465, secure: true, user: '', pass: '' },
     smtpAccounts: [],
     embedUseGpu: true,
@@ -3871,14 +3873,16 @@ async function langDuWenBen(text, btnEl) {
     if (!shiQun) { he.textContent = '—'; return; }
     let d = null;
     try { d = await window.warmy.groupDuty?.(String(cur.id)); } catch { /* noop */ }
+    /* R329：切会话后旧请求不得回写第四列，否则会出现“别的项目的牛马/值班者串卡”。 */
+    if (state.selectedChat !== cur) return;
     if (!d || !d.ok) { he.textContent = '—'; return; }
-    const keXuan = (d.members || []).filter((m) => m.local && m.dutyEligible);
-    /* R318：刚添加尚未入群的牛马也可选为值班（选中时自动先入群再设置），修「添加牛马后值班者仍空」。 */
-    const yiYou = new Set(keXuan.map((m) => m.id));
-    for (const i of (state.instances || [])) {
-      if (!i || shiNiTaiBenTi(i) || yiYou.has(i.id) || i.dutyEligible === false) continue;
-      keXuan.push({ id: i.id, ming: mingOf(i), status: i.status || 'idle', local: true, dutyEligible: true, fixedDuty: false });
-    }
+    const seen = new Set();
+    const keXuan = (d.members || []).filter((m) => {
+      if (!m || !m.local || !m.dutyEligible) return false;
+      const key = String(m.instanceId || m.id || '');
+      if (!key || seen.has(key)) return false;
+      seen.add(key); return true;
+    });
     const dangQian = d.dutyMing
       ? escapeHtml(d.dutyMing) + (d.fixed ? '（' + escapeHtml(tOr('panel.dutyFixed', '固定')) + '）' : '')
       : escapeHtml(tOr('panel.dutyNone', '暂无空闲值班者'));
@@ -3893,7 +3897,7 @@ async function langDuWenBen(text, btnEl) {
           + '<option value="">' + escapeHtml(tOr('panel.dutyAuto', '自动（序号最小的空闲牛马）')) + '</option>'
           + keXuan.map((m) =>
             '<option value="' + escapeHtml(m.id) + '"' + (m.fixedDuty ? ' selected' : '') + '>'
-            + escapeHtml(m.ming) + ' · ' + escapeHtml(m.status) + '</option>').join('')
+            + escapeHtml(m.ming) + '</option>').join('')
           + '</select></div>'
         : '')
       + '<div class="jingYin" style="margin-top:4px">' + escapeHtml(tOr('panel.dutyHint', '值班者负责听取并调度；执行者真正干活。')) + '</div>';
@@ -3904,10 +3908,6 @@ async function langDuWenBen(text, btnEl) {
         try {
           const gid = String(cur.id);
           const zhi = xuan.value || '';
-          /* R318：候选含未入群牛马⇒先入群再设值班。 */
-          if (zhi && !(d.members || []).some((m) => m.id === zhi)) {
-            try { await window.warmy.groupJoinInstance(gid, zhi); } catch { /* noop */ }
-          }
           await window.warmy.groupSetDuty?.({ groupId: gid, instanceId: zhi });
           showToast(tOr('panel.dutySaved', '已更新值班设置'));
         } catch { /* noop */ }
@@ -13389,7 +13389,7 @@ window.__keYiLiaoTian = keYiLiaoTian;
           const shiShouQuanKa = q.kind === 'authorization' && !q.oneTime && !!q.standingOptionId;
           if (shiShouQuanKa) {
             rawOpts.push({
-              html: `<button class="anNiuXiao" data-aiq="${escapeHtml(q.id)}" data-opt="__allow__">${escapeHtml(tOr('aiq.allowStanding24h', '本会话长期允许（24 小时）'))}</button>`,
+              html: `<button class="anNiuXiao" data-aiq="${escapeHtml(q.id)}" data-opt="__allow__">${escapeHtml(tOr('aiq.allowStanding24h', '本会话中始终允许'))}</button>`,
               order: mimicVoiceCard ? (q.options || []).length + 1 : 2,
             });
           }
@@ -13411,7 +13411,7 @@ window.__keYiLiaoTian = keYiLiaoTian;
             .map((o) => escapeHtml(String(o.biaoQian)) + ' = ' + escapeHtml(String(o.description)))
             .join(' ｜ ');
           const wanHao = '<svg class="ico hollowIco" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.2a2.6 2.6 0 1 1 3.6 2.4c-.8.36-1.1.9-1.1 1.8v.4"/><path d="M12 17.2h.01"/></svg>';
-          const bangZhu = escapeHtml(tOr('aiq.helpTipR307', '普通选择只影响当前任务。「本会话长期允许」默认 24 小时，作用域和读写匹配不变，可在授权卡撤销，到期重新询问。「其他」只填写补充说明，需要澄清，不能授予操作权限。计划、工具权限、澄清及治理卡都须由你决定。'));
+          const bangZhu = escapeHtml(tOr('aiq.helpTipR307', '普通选择只影响当前任务。「本会话中始终允许」在本会话内持续有效，作用域和读写匹配不变，可在授权卡撤销；关闭会话后失效。「其他」只填写补充说明，需要澄清，不能授予操作权限。计划、工具权限、澄清及治理卡都须由你决定。'));
           return `<div class="aiqKa" data-qid="${escapeHtml(q.id)}" data-qtitle="${escapeHtml(String(q.biaoTi || q.title || ''))}" data-qtip="${escapeHtml(String(q.ti || ''))}">
             <div class="aiqBiaoTi">${jiShu}${(q.biaoTi || q.title) ? escapeHtml(String(q.biaoTi || q.title)) : ''}
               <!-- 问号说明：用项目统一的 .ddWen + .ddDesc（悬停/聚焦/点击都能展开）。
@@ -15659,10 +15659,11 @@ async function renderDashboard(host) {
      *   · 窗口列用**第二列显示的那个名称**（不是内部 sessionId —— 以前显示的是 id，用户看不懂）。
      */
     let tokenTotal = 0;
+    let cacheSummary = null;
     window.__costData = [];
     try {
       const sum = await window.warmy.metricsSummary?.();
-      if (sum && typeof sum.promptTokens === 'number') tokenTotal = (sum.promptTokens || 0) + (sum.completionTokens || 0);
+      if (sum && typeof sum.promptTokens === 'number') { tokenTotal = (sum.promptTokens || 0) + (sum.completionTokens || 0); cacheSummary = sum; }
       /**
        * 细目来源：summary 自带 turnsDetail **不存在**（真事故：明细永远是空的，
        * 因为主进程的 summary() 里根本没有这个字段）。所以回落到 metricsTurns()。
@@ -15683,6 +15684,7 @@ async function renderDashboard(host) {
             chu: x.completionTokens || 0,
             /* R292：缓存命中词元（metricsTurns 已带 cacheHitTokens）——使用量表「输入（缓存）」与命中率列用 */
             huan: Number(x.cacheHitTokens || 0),
+            reported: x.cacheReported !== false,
             tokens: (x.promptTokens || 0) + (x.completionTokens || 0),
           }));
       }
@@ -15860,15 +15862,18 @@ async function renderDashboard(host) {
           list.innerHTML = '<div class="jingYin">' + escapeHtml(tOr('dashboard.noUsage', '还没有用量记录（发一轮对话后就有了）')) + '</div>';
           return;
         }
-        const heJi = rows.reduce((a, r) => ({ ru: a.ru + r.ru, chu: a.chu + r.chu, huan: a.huan + r.huan, tokens: a.tokens + r.tokens }), { ru: 0, chu: 0, huan: 0, tokens: 0 });
-        /* R292：输入列显示「总输入（缓存）」，输出后加命中率列（缓存/输入） */
-        const lvWen = (ru, huan) => ru > 0 ? (huan / ru * 100).toFixed(1) + '%' : '—';
-        list.innerHTML = '<table class="usageBiao"><thead><tr>'
+        const heJi = rows.reduce((a, r) => ({ ru: a.ru + r.ru, chu: a.chu + r.chu, huan: a.huan + (r.reported ? r.huan : 0), tokens: a.tokens + r.tokens, reported: a.reported + (r.reported ? 1 : 0) }), { ru: 0, chu: 0, huan: 0, tokens: 0, reported: 0 });
+        const reportedRu = rows.filter((r) => r.reported).reduce((s, r) => s + r.ru, 0);
+        /* R292/R329：未反馈缓存的轮次不计入命中率，避免把“不知道”当成 0% 命中。 */
+        const lvWen = (ru, huan, reported = true) => !reported ? '—' : ru > 0 ? (huan / ru * 100).toFixed(1) + '%' : '—';
+        const feedback = rows.length ? (heJi.reported + '/' + rows.length + ' 轮') : '0/0 轮';
+        list.innerHTML = '<div class="jingYin" style="font-size:11px;margin-bottom:6px">' + escapeHtml(tOr('usage.cacheFeedback', '缓存反馈覆盖：{n}；未反馈轮次不参与命中率。').replace('{n}', feedback)) + (cacheSummary && Number(cacheSummary.cacheFeedbackRate) >= 0 && Number(cacheSummary.cacheFeedbackRate) < 1 ? ' ' + escapeHtml(tOr('usage.cacheFeedbackPartial', '当前命中率仅代表已反馈轮次。')) : '') + '</div>'
+          + '<table class="usageBiao"><thead><tr>'
           + th(tOr('usage.window', '窗口'), 'window') + th(tOr('usage.provider', '供应商'), 'provider') + th(tOr('usage.model', '模型'), 'model')
           + th(tOr('usage.inputCache', '输入（缓存）'), 'ru', true) + th(tOr('usage.output', '输出'), 'chu', true) + th(tOr('usage.cacheRate', '缓存命中率'), 'lv', true) + th(tOr('usage.grandTotal', '总计'), 'tokens', true)
           + '</tr></thead><tbody>'
-          + rows.map((r) => '<tr>' + td(r.window) + td(r.provider) + td(r.model) + td(r.ru + ' (' + r.huan + ')', true) + td(r.chu, true) + td(lvWen(r.ru, r.huan), true) + td(r.tokens, true) + '</tr>').join('')
-          + '</tbody><tfoot><tr>' + td(tOr('usage.total', '合计')) + td('') + td('') + td(heJi.ru + ' (' + heJi.huan + ')', true) + td(heJi.chu, true) + td(lvWen(heJi.ru, heJi.huan), true) + td(heJi.tokens, true) + '</tr></tfoot></table>';
+          + rows.map((r) => '<tr>' + td(r.window) + td(r.provider) + td(r.model) + td(r.ru + ' (' + (r.reported ? r.huan : '—') + ')', true) + td(r.chu, true) + td(lvWen(r.ru, r.huan, r.reported), true) + td(r.tokens, true) + '</tr>').join('')
+          + '</tbody><tfoot><tr>' + td(tOr('usage.total', '合计')) + td('') + td('') + td(heJi.ru + ' (' + heJi.huan + ')', true) + td(heJi.chu, true) + td(lvWen(reportedRu, heJi.huan), true) + td(heJi.tokens, true) + '</tr></tfoot></table>';
         // 表头点击 = 排序（产品要求）
         list.querySelectorAll('[data-sort-h]').forEach((h) => {
           h.onclick = () => {
@@ -18618,7 +18623,7 @@ async function renderDashboard(host) {
           <div class="shiLiHang" style="align-items:center;gap:10px;margin-top:10px;flex-wrap:wrap">
             <span class="jingYin" style="min-width:160px;display:inline-flex;align-items:center;gap:4px">${escapeHtml(tOr('audio.cloneTitle', '克隆音色'))}</span>
             <button class="anNiuXiao" id="anNiuKeLongXuanWenJian" type="button" title="${escapeHtml(tOr('audio.clonePickTip', '选择一个音频文件作为克隆样本（wav/mp3/flac/m4a/ogg/webm）'))}">
-              <svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 19h16"/></svg>
+              <svg class="ico" viewBox="0 0 24 24" style="width:14px;height:14px;flex:none" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 19h16"/></svg>
               ${escapeHtml(tOr('audio.clonePick', '选择音频文件'))}
             </button>
             <button class="anNiuXiao" id="anNiuKeLongLuZhi" type="button">${escapeHtml(tOr('audio.cloneRecord', '录制'))}</button>
@@ -18629,15 +18634,17 @@ async function renderDashboard(host) {
             <button class="anNiuZhuYao" id="anNiuKeLongKaiShi" type="button">${escapeHtml(tOr('audio.cloneStart', '克隆声音'))}</button>
             <span class="jingYin" id="keLongXiaoXi" style="font-size:11px"></span>
           </div>
-          <!-- R327⑧：内置 WASM 零样本引擎不随包；未装时此按钮可点安装，装好后显示重新安装 -->
+          <!-- R327⑧/R329：A 内置 WASM 与 C 外部 GPU 是两个并列方案；都常显，按硬件给推荐。 -->
           <div class="shiLiHang" style="align-items:center;gap:10px;margin-top:6px;flex-wrap:wrap">
             <button class="anNiuXiao" id="anNiuKeLongAnZhuang" type="button">${escapeHtml(tOr('audio.cloneInstall', '安装克隆引擎'))}</button>
+            <button class="anNiuXiao" id="anNiuKeLongWaiBu" type="button">${escapeHtml(tOr('audio.cloneExternal', '安装GPU克隆引擎'))}</button>
             <span class="jingYin" id="keLongYinQingZhuangTai" style="font-size:11px"></span>
           </div>
+          <div class="jingYin" id="keLongFangAnShuoMing" style="font-size:11px;margin-top:4px">${escapeHtml(tOr('audio.cloneSchemeHint', '安装克隆引擎＝内置 A（CPU、离线、含中文，默认推荐）；安装GPU克隆引擎＝C（外部 GPU 服务，音质/多语更好，需要你自行部署或提供可信服务地址）。'))}</div>
+          <div class="jingYin" id="keLongJinYongYuanYin" style="font-size:11px;margin-top:4px"></div>
           <!-- R328：按硬件推荐 A/B，有 GPU 引导 C（外部服务） -->
           <div class="shiLiHang" style="align-items:center;gap:10px;margin-top:6px;flex-wrap:wrap">
             <span class="jingYin" id="keLongTuiJian" style="font-size:11px"></span>
-            <button class="anNiuXiao" id="anNiuKeLongWaiBu" type="button" style="display:none">${escapeHtml(tOr('audio.cloneExternal', '使用外部 GPU 服务'))}</button>
             <input id="keLongWaiBuUrl" style="display:none;min-width:220px" placeholder="${escapeHtml(tOr('audio.cloneExternalPh', '外部零样本服务地址（http://…）'))}"/>
             <button class="anNiuXiao" id="anNiuKeLongWaiBuCun" type="button" style="display:none">${escapeHtml(tOr('common.save', '保存'))}</button>
           </div>
@@ -18806,7 +18813,7 @@ async function renderDashboard(host) {
         </div>
         <!-- R218：安全 —— 我的设备（同一账号的设备；在线可远程退出登录） -->
         <div class="sheZhiSection sheZhiKa" id="anQuanSheBeiKa" data-sec="safe">
-          <h2 title="${escapeHtml(tOr('sec.devicesHint', '所有登录了当前账号的我的设备（无论是否在线都列出，在线状态有区分）。点击在线设备后的「退出」可让该设备上的 WArmy 直接退出登录，之后需要用助记词才能重新登录。'))}">${escapeHtml(tOr('settings.securityDevices', '安全'))}</h2>
+          <h2 title="${escapeHtml(tOr('sec.devicesHint', '所有登录了当前账号的我的设备（无论是否在线都列出，在线状态有区分）。点击在线设备后的「退出」可让该设备上的 WArmy 直接退出登录，之后需要用助记词才能重新登录。'))}">${escapeHtml(tOr('settings.securityDevices', '我的设备'))}</h2>
           <div id="secSheBeiLieBiao"></div>
           <div class="jingYin" id="secSheBeiXiaoXi"></div>
         </div>
@@ -18824,6 +18831,7 @@ async function renderDashboard(host) {
              安装/升级入口在「关于」页（DeepSeek Shell 检查与升级按钮）。 -->
         <div class="sheZhiSection sheZhiKa" id="anQuanDangWeiKa" data-sec="safe">
           <h2>${escapeHtml(t('settings.security'))}</h2>
+          <p class="jingYin" style="font-size:12px;line-height:1.7;margin:4px 0 10px">${escapeHtml(tOr('settings.securityExplain', '安全档位决定牛马在本机执行操作前要经过多少审批。常规：工作区内读写和低风险命令直接放行，越出工作区或高风险命令再询问；严格：任何命令和文件修改都先问你；完全：只允许只读查看，所有写入/命令/设备操作都拒绝。例：让牛马在工作区新建 hello.txt，常规可直接完成；删除工作区外文件会先弹授权；完全模式下则直接拒绝。信任文件夹只放宽读取，不自动放宽写入和执行。'))}</p>
           <div class="secHang">
             <select id="xuanZeSec" title="${escapeHtml(t('settings.securityHint'))}">
               <option value="normal">${escapeHtml(t('settings.securityNormal'))}</option>
@@ -18969,22 +18977,9 @@ async function renderDashboard(host) {
             <div class="jingYin" id="plugSaoMiaoXiaoXi"></div>
           </div>
         </div>
-        <!-- 门禁：dao 合规检查等开发工具（心跳没有界面：引擎照跑，状态看审计与日志） -->
-        <div class="sheZhiSection" data-sec="safe"><h2 style="color:var(--accent)">${escapeHtml(tOr('settings.tabGates', '门禁'))}</h2></div>
-        <div class="sheZhiSection sheZhiKa" data-sec="safe">
-          <h2 title="${escapeHtml(tOr('gate.hint', '自动检查代码与文档是否符合 dao.md 的关键条款（硬编码密钥、静默吞异常、证据分级等）。在命令行运行，不显示在插件/工具列表中。'))}&#10;${escapeHtml(tOr('gate.scanHint', '从这些目录自动发现门禁脚本。默认目录不可删，最多 10 个。'))}">${escapeHtml(tOr('gate.title', '合规门禁'))}</h2>
+        <!-- 门禁：无外框；软门禁在上、硬门禁在下，自动发现目录属于软门禁。 -->
+        <div class="sheZhiSection" data-sec="safe"><h2 style="color:var(--accent)">${escapeHtml(tOr('settings.tabGates', '门禁'))}</h2>
           <div id="gateLieBiao"></div>
-          <!-- 门禁自动发现目录（产品要求：默认 1 个不可删，最多 10 个，加完自动扫描入库） -->
-          <div class="jinengSaoMiaoKuai" style="margin-top:10px">
-            <div class="jinengSaoMiaoBiaoTi">${escapeHtml(tOr('gate.scanTitle', '门禁自动发现目录'))}</div>
-            <div id="gateSaoMiaoMuLuJi"></div>
-            <div class="shiLiHang" style="margin-top:6px;align-items:center">
-              <input id="gateSaoMiaoMuLuShuRu" style="flex:1;min-width:120px" placeholder="${escapeHtml(t('settings.skillsScanPlaceholder'))}"/>
-              <button class="anNiuXiao" id="anNiuGateSaoMiaoBrowse">${escapeHtml(t('settings.pickFolder'))}</button>
-              <button class="anNiuXiao" id="anNiuGateSaoMiaoTianJia">${escapeHtml(t('settings.skillsScanAdd'))}</button>
-            </div>
-            <div class="jingYin" id="gateSaoMiaoXiaoXi"></div>
-          </div>
         </div>
         <!-- 内网同步 / 多节点组网 旧设置块已移除：功能由下方「组网设置」卡片承接。
              底层 IPC 通道 warmy:lan-* / warmy:mesh-* 保留为产品契约，仅去掉 UI 与死渲染代码。 -->
@@ -20646,6 +20641,7 @@ async function renderDashboard(host) {
           r.onchange = () => {
             const v = duMoShi();
             try { window.warmy.settingsSave?.({ mimicVoiceMode: v }); } catch { /* noop */ }
+            if (v === 'wake') tianJiaMoRenGuanJianCi();
           };
         });
 
@@ -21125,7 +21121,10 @@ async function renderDashboard(host) {
           }
         };
         const mingIn = $('mimicMing');
-        if (mingIn) mingIn.onchange = () => zhuoCun((it) => { const v = mingIn.value.trim(); if (v) { it.ming = v; it.name = v; } });
+        if (mingIn) mingIn.onchange = () => {
+          zhuoCun((it) => { const v = mingIn.value.trim(); if (v) { it.ming = v; it.name = v; } });
+          if (duMoShi() === 'wake') tianJiaMoRenGuanJianCi();
+        };
         const rz = $('mimicRenzhi');
         if (rz) rz.onchange = () => zhuoCun((it) => { it.persona = rz.value; });
         /* 可用模型：全部可用切换 */
@@ -21190,12 +21189,22 @@ async function renderDashboard(host) {
             };
           });
         };
+        const tianJiaMoRenGuanJianCi = () => {
+          const name = String((mingIn && mingIn.value) || '').trim();
+          if (!name) return;
+          const arr = Array.isArray(window.__mimicCi) ? window.__mimicCi : (window.__mimicCi = []);
+          if (arr.includes(name)) return;
+          arr.push(name);
+          try { window.warmy.settingsSave?.({ mimicWakeWords: arr }); } catch { /* noop */ }
+          huaCiJi();
+        };
         (async () => {
           try {
             const r = await window.warmy.settingsGet?.();
             window.__mimicCi = Array.isArray((r && r.settings && r.settings.mimicWakeWords)) ? r.settings.mimicWakeWords : [];
           } catch { window.__mimicCi = []; }
           huaCiJi();
+          if (duMoShi() === 'wake') tianJiaMoRenGuanJianCi();
         })();
         const ciRu = $('mimicCiShuRu');
         $('anNiuMimicCiTianJia')?.addEventListener('click', () => {
@@ -21465,7 +21474,7 @@ async function renderDashboard(host) {
           let runtime = [];
           try { const r = await window.warmy.jinHuaQingDan?.(); runtime = (r && r.ruanMenJin) || []; } catch { /* 目录失败不挡用户脚本门禁 */ }
           const hangHtml = (g) => {
-            const on = yong[g.id] !== false;
+            const on = yong[g.id] !== false && (g.hard || g.enabled !== false);
             const j = jieGuo[g.id];
             return '<div class="ctgHang" data-gate-row="' + escapeHtml(g.id) + '">' +
               '<div class="ctgHangHead">' +
@@ -21502,7 +21511,18 @@ async function renderDashboard(host) {
             '<summary>' + escapeHtml(tOr('gate.softSection', '软门禁（可自建 · 可改 · 可删）')) +
             '<span class="jingYin" style="margin-left:8px">' + escapeHtml(tOr('gate.softSectionHint', '项目/你自己定的检查；自动发现目录扫到的脚本也登记在这里。')) + '</span></summary>' +
             '<div style="margin-top:8px">' +
-            (runtime.length ? '<div class="ctgHang"><div class="jingYin" style="font-weight:600">' + escapeHtml(tOr('gate.runtimeTitle', '运行时软策略（真实状态）')) + '</div><div class="jingYin">' + escapeHtml(tOr('gate.runtimeHint', '由各子系统 owner 执行与自改进；这里显示状态和正方向，不提供总停止入口。')) + '</div></div>' + runtime.map((g) => '<div class="ctgHang" data-runtime-gate="' + escapeHtml(g.id) + '"><div class="ctgHangHead"><span class="pfMing">' + escapeHtml(g.ming) + '</span><span class="jingYin" style="margin-left:6px">' + escapeHtml(g.jiaLei) + '</span><span class="jingYin" style="margin-left:6px">' + escapeHtml(g.zhuangTai) + '</span></div><div class="ctgDim">' + escapeHtml(tOr('gate.adjustable', '可调整') + ': ' + g.keDiao.join(' / ')) + '</div><div class="ctgDim">' + escapeHtml(tOr('gate.positive', '正方向') + ': ' + g.fangXiang) + '</div><div class="ctgDim">' + escapeHtml(g.zhengJu) + '</div></div>').join('') : '') +
+            /* R329：自动发现目录属于软门禁，放在软门禁展开区最前面。 */
+            '<div class="jinengSaoMiaoKuai" style="margin-bottom:10px">' +
+            '<div class="jinengSaoMiaoBiaoTi">' + escapeHtml(tOr('gate.scanTitle', '门禁自动发现目录（软门禁）')) + '</div>' +
+            '<div class="jingYin" style="font-size:11px;margin-bottom:6px">' + escapeHtml(tOr('gate.scanSoftHint', '这里扫描到的脚本会登记为下方软门禁，可停用、编辑或删除；默认目录不可删，最多 10 个。')) + '</div>' +
+            '<div id="gateSaoMiaoMuLuJi"></div>' +
+            '<div class="shiLiHang" style="margin-top:6px;align-items:center">' +
+            '<input id="gateSaoMiaoMuLuShuRu" style="flex:1;min-width:120px" placeholder="' + escapeHtml(t('settings.skillsScanPlaceholder')) + '"/>' +
+            '<button class="anNiuXiao" id="anNiuGateSaoMiaoBrowse">' + escapeHtml(t('settings.pickFolder')) + '</button>' +
+            '<button class="anNiuXiao" id="anNiuGateSaoMiaoTianJia">' + escapeHtml(t('settings.skillsScanAdd')) + '</button></div>' +
+            '<div class="jingYin" id="gateSaoMiaoXiaoXi"></div></div>' +
+            (runtime.length ? '<div class="ctgHang"><div class="jingYin" style="font-weight:600">' + escapeHtml(tOr('gate.runtimeTitle', '内置运行时策略（只读状态）')) + '</div><div class="jingYin">' + escapeHtml(tOr('gate.runtimeHint', '由各子系统 owner 执行与自改进；这里只展示真实状态，不提供总停止入口，也不可删除。')) + '</div></div>' + runtime.map((g) => '<div class="ctgHang" data-runtime-gate="' + escapeHtml(g.id) + '"><div class="ctgHangHead"><span class="pfMing">' + escapeHtml(g.ming) + '</span><span class="jingYin" style="margin-left:6px">' + escapeHtml(g.jiaLei) + '</span><span class="jingYin" style="margin-left:6px">' + escapeHtml(g.zhuangTai) + '</span></div><div class="ctgDim">' + escapeHtml(tOr('gate.adjustable', '可调整') + ': ' + g.keDiao.join(' / ')) + '</div><div class="ctgDim">' + escapeHtml(tOr('gate.positive', '正方向') + ': ' + g.fangXiang) + '</div><div class="ctgDim">' + escapeHtml(g.zhengJu) + '</div></div>').join('') : '') +
+            '<div class="ctgHang" style="margin-top:8px"><div class="ctgHangHead"><b>' + escapeHtml(tOr('gate.scriptSection', '可执行软门禁（可启停 · 可删除）')) + '</b><span class="jingYin" style="margin-left:8px">' + escapeHtml(tOr('gate.scriptSectionHint', '勾选＝启用；删除＝从本项目门禁清单移除。自动发现目录扫描到的脚本也登记在这里。')) + '</span></div></div>' +
             (ruanJi().length
               ? ruanJi().map(hangHtml).join('')
               : '<div class="ctgHang"><div class="jingYin">' + escapeHtml(tOr('gate.softEmpty', '还没有自定义脚本软门禁。上方运行时软策略由程序内置并持续自我改进。')) + '</div></div>') +
@@ -21549,7 +21569,9 @@ async function renderDashboard(host) {
               window.__gateEnabled = window.__gateEnabled || {};
               if (ck.checked) delete window.__gateEnabled[ck.dataset.gateOn];
               else window.__gateEnabled[ck.dataset.gateOn] = false;
-              try { window.warmy.settingsSave?.({ gateEnabled: window.__gateEnabled }); } catch { /* noop */ }
+              const sg = ruanJi().find((g) => g.id === ck.dataset.gateOn);
+              if (sg) sg.enabled = ck.checked;
+              try { window.warmy.settingsSave?.({ gateEnabled: window.__gateEnabled, softGates: ruanJi(), softGatesUserExplicit: true }); } catch { /* noop */ }
             };
           });
           /**
@@ -21602,6 +21624,8 @@ async function renderDashboard(host) {
               else menJinZheDie.ying = kai;
             });
           });
+          /* R329：软门禁区重绘后，自动发现目录的列表与输入按钮也要重新绑定。 */
+          try { void window.__renderGateScanDirs?.(); } catch { /* noop */ }
         };
         void huaGates();
         window.__renderGates = huaGates;
@@ -21637,12 +21661,8 @@ async function renderDashboard(host) {
         })();
       })();
       // ── 门禁自动发现目录（默认 1 个不可删，最多 10 个，加完自动扫描入库）──
-      (function bindGateScanDirs() {
-        const he = $('gateSaoMiaoMuLuJi');
-        if (!he || he.dataset.bound) return;
-        he.dataset.bound = '1';
+      (async function bindGateScanDirs() {
         const MAX = 10;
-        /** 默认目录：真实绝对路径（主进程创建） */
         let moRenLu = '';
         const qu = async () => {
           try {
@@ -21660,6 +21680,8 @@ async function renderDashboard(host) {
           try { await window.warmy.settingsSave?.({ gateScanDirs: dirs }); return true; } catch { return false; }
         };
         const hua = async () => {
+          const he = $('gateSaoMiaoMuLuJi');
+          if (!he) return;
           const dirs = await qu();
           if (!dirs.length) {
             he.innerHTML = '<div class="jingYin">' + escapeHtml(t('settings.skillsScanEmpty')) + '</div>';
@@ -21692,33 +21714,38 @@ async function renderDashboard(host) {
             };
           });
         };
-        $('anNiuGateSaoMiaoBrowse')?.addEventListener('click', async () => {
-          try {
-            const r = await window.warmy.pickDirectory?.() || await window.warmy.pickFolder?.();
-            if (r && r.path && $('gateSaoMiaoMuLuShuRu')) $('gateSaoMiaoMuLuShuRu').value = r.path;
-          } catch { /* noop */ }
-        });
-        $('anNiuGateSaoMiaoTianJia')?.addEventListener('click', async () => {
-          const input = $('gateSaoMiaoMuLuShuRu');
-          const xiaoXi = $('gateSaoMiaoXiaoXi');
-          const v = String((input && input.value) || '').trim();
-          if (!v) return;
-          const dirs = await qu();
-          if (dirs.includes(v)) {
-            if (xiaoXi) xiaoXi.textContent = t('settings.skillsScanInvalid');
-            return;
+        const bangShuRu = () => {
+          const browse = $('anNiuGateSaoMiaoBrowse');
+          if (browse && browse.dataset.r329Bound !== '1') {
+            browse.dataset.r329Bound = '1';
+            browse.addEventListener('click', async () => {
+              try {
+                const r = await window.warmy.pickDirectory?.() || await window.warmy.pickFolder?.();
+                if (r && r.path && $('gateSaoMiaoMuLuShuRu')) $('gateSaoMiaoMuLuShuRu').value = r.path;
+              } catch { /* noop */ }
+            });
           }
-          if (dirs.length >= MAX) {
-            if (xiaoXi) xiaoXi.textContent = t('settings.skillsScanMax');
-            return;
+          const add = $('anNiuGateSaoMiaoTianJia');
+          if (add && add.dataset.r329Bound !== '1') {
+            add.dataset.r329Bound = '1';
+            add.addEventListener('click', async () => {
+              const input = $('gateSaoMiaoMuLuShuRu');
+              const xiaoXi = $('gateSaoMiaoXiaoXi');
+              const v = String((input && input.value) || '').trim();
+              if (!v) return;
+              const dirs = await qu();
+              if (dirs.includes(v)) { if (xiaoXi) xiaoXi.textContent = t('settings.skillsScanInvalid'); return; }
+              if (dirs.length >= MAX) { if (xiaoXi) xiaoXi.textContent = t('settings.skillsScanMax'); return; }
+              dirs.push(v);
+              await cun(dirs);
+              if (input) input.value = '';
+              await hua();
+              if (xiaoXi) xiaoXi.textContent = t('settings.skillsScanOk');
+            });
           }
-          dirs.push(v);
-          await cun(dirs);
-          if (input) input.value = '';
-          await hua();
-          if (xiaoXi) xiaoXi.textContent = t('settings.skillsScanOk');
-        });
-        void hua();
+        };
+        window.__renderGateScanDirs = async () => { await hua(); bangShuRu(); };
+        await window.__renderGateScanDirs();
       })();
 
       (async () => {
@@ -22760,13 +22787,26 @@ async function renderDashboard(host) {
         if (!xuan || !kai) return;
         /* R327⑧：引擎安装按钮＋状态机。未装⇒其他克隆功能禁用、安装按钮可点；已装⇒显示重新安装。 */
         const anZhuang = $('anNiuKeLongAnZhuang'); const yinQingZt = $('keLongYinQingZhuangTai');
+        const yinYongYuanYin = $('keLongJinYongYuanYin');
         const shuaYinQing = async () => {
           const r = await window.warmy.keLongYinQingZhuangTai?.().catch(() => null);
           const installed = !!(r && r.installed);
+          let vc = {};
+          try { const s = await window.warmy.settingsGet?.(); vc = (s && s.settings && s.settings.voiceCloneEngine) || {}; } catch { /* noop */ }
+          const external = !!String(vc.url || '').trim();
+          const useExternal = external && (vc.prefer === 'external' || !installed);
+          const ready = installed || useExternal;
           if (anZhuang) { anZhuang.textContent = installed ? tOr('audio.cloneReinstall', '重新安装克隆引擎') : tOr('audio.cloneInstall', '安装克隆引擎'); anZhuang.disabled = false; }
-          if (yinQingZt) yinQingZt.textContent = installed ? tOr('audio.cloneEngineReady', '克隆引擎已就绪') : (tOr('audio.cloneEngineMissing', '未安装克隆引擎：') + ((r && r.missing) || []).join('、'));
-          [xuan, lu, ming, kai].forEach((el) => { if (el) el.disabled = !installed; });
-          return installed;
+          if (yinQingZt) yinQingZt.textContent = useExternal ? tOr('audio.cloneGpuReady', 'GPU 克隆引擎已配置（外部服务）') : installed ? tOr('audio.cloneEngineReady', '克隆引擎已就绪') : (tOr('audio.cloneEngineMissing', '未安装克隆引擎：') + ((r && r.missing) || []).join('、'));
+          [xuan, lu, ming, kai].forEach((el) => { if (el) el.disabled = !ready; });
+          const why = ready ? '' : tOr('audio.cloneDisabledReason', '请先点击左侧「安装克隆引擎」，安装完成后才能选择/录制样本并克隆。');
+          if (yinYongYuanYin) yinYongYuanYin.textContent = why;
+          for (const el of [xuan, lu, ming, kai]) {
+            if (!el) continue;
+            if (el.dataset.warmyCloneTitle === undefined) el.dataset.warmyCloneTitle = el.getAttribute('title') || '';
+            el.title = ready ? el.dataset.warmyCloneTitle : why;
+          }
+          return ready;
         };
         if (anZhuang) anZhuang.onclick = async () => {
           anZhuang.disabled = true;
@@ -22776,7 +22816,10 @@ async function renderDashboard(host) {
           const r = await window.warmy.keLongYinQingAnZhuang?.({}).catch(() => null);
           try { off && off(); } catch { /* noop */ }
           if (gui) gui.hidden = true;
-          if (r && r.ok) { if (yinQingZt) yinQingZt.textContent = tOr('audio.cloneEngineReady', '克隆引擎已就绪'); }
+          if (r && r.ok) {
+            if (yinQingZt) yinQingZt.textContent = tOr('audio.cloneEngineReady', '克隆引擎已就绪');
+            try { const s = await window.warmy.settingsGet?.(); const old = (s && s.settings && s.settings.voiceCloneEngine) || {}; await window.warmy.settingsSave?.({ voiceCloneEngine: { ...old, prefer: 'wasm' } }); } catch { /* noop */ }
+          }
           else if (yinQingZt) yinQingZt.textContent = String((r && r.error) || t('common.error'));
           await shuaYinQing();
         };
@@ -22802,14 +22845,14 @@ async function renderDashboard(host) {
             else if (y.opt === 'B') tuiJian.textContent = tOr('audio.cloneRecB', '无 GPU、内存充足且英语：可选 B（Pocket TTS，更自然英语）；默认内置 A（含中文）。');
             else tuiJian.textContent = tOr('audio.cloneRecA', '按你的硬件（' + y.cores + ' 核/' + y.mem + 'GB）推荐内置 A（OpenVoice v2，CPU/离线/含中文）。');
           }
-          if (waiBu) waiBu.style.display = y.opt === 'C' ? '' : 'none';
+          if (waiBu) waiBu.style.display = '';
           return y;
         };
         if (waiBu) waiBu.onclick = () => { if (waiUrl) waiUrl.style.display = ''; if (waiCun) waiCun.style.display = ''; };
         if (waiCun) waiCun.onclick = async () => {
           const u = String((waiUrl && waiUrl.value) || '').trim();
           if (!u) return;
-          await window.warmy.settingsSave?.({ voiceCloneEngine: { url: u } });
+          try { const s = await window.warmy.settingsGet?.(); const old = (s && s.settings && s.settings.voiceCloneEngine) || {}; await window.warmy.settingsSave?.({ voiceCloneEngine: { ...old, url: u, prefer: 'external' } }); } catch { await window.warmy.settingsSave?.({ voiceCloneEngine: { url: u, prefer: 'external' } }); }
           if (waiUrl) waiUrl.style.display = 'none'; if (waiCun) waiCun.style.display = 'none';
           await shuaYinQing();
         };
@@ -31838,7 +31881,7 @@ async function renderDashboard(host) {
     { id: 'toggleSidebar', def: '{mod}+B', alt: '', run: () => { const b = $('appTi'); if (b) b.classList.toggle('yinCangLieBiao'); } },
     { id: 'openSettings', def: '{mod}+,', alt: '', run: () => setNav('settings') },
     { id: 'newSession', def: '{mod}+N', alt: '', run: () => { const b = primaryAddButton(); if (b) b.click(); } },
-    { id: 'focusSearch', def: 'F3', alt: '{mod}+S', run: () => {
+    { id: 'focusSearch', def: 'F3', alt: '{mod}+F', run: () => {
       /**
        * **搜索快捷键的落点**（产品要求）：
        *   ① 在聊天界面 ⇒ 展开聊天头搜索；
@@ -32896,6 +32939,44 @@ async function renderDashboard(host) {
     yuanSu.style.left = Math.min(x, window.innerWidth - 200) + 'px';
     yuanSu.style.top = Math.min(y, window.innerHeight - 220) + 'px';
     document.body.appendChild(yuanSu);
+    /* R329：菜单自然尺寸为下限；用户曾调整过则复用。左侧/底边固定，只允许向上、向右拖。 */
+    requestAnimationFrame(() => {
+      const natW = Math.max(140, yuanSu.offsetWidth), natH = Math.max(36, yuanSu.offsetHeight);
+      const saved = state.ctxMenuSize || { w: 0, h: 0 };
+      const w = Math.max(natW, Math.min(Number(saved.w) || natW, window.innerWidth - 16));
+      const h = Math.max(natH, Math.min(Number(saved.h) || natH, window.innerHeight - 16));
+      const left = Math.max(8, Math.min(Number(x) || 8, window.innerWidth - w - 8));
+      const top = Math.max(8, Math.min(Number(y) || 8, window.innerHeight - h - 8));
+      Object.assign(yuanSu.style, { width: w + 'px', height: h + 'px', left: left + 'px', top: top + 'px', overflow: 'auto', minWidth: natW + 'px', minHeight: natH + 'px' });
+      yuanSu.dataset.ctxNatW = String(natW); yuanSu.dataset.ctxNatH = String(natH);
+      const topHandle = document.createElement('div'); topHandle.className = 'ctxResizeHandle ctxResizeTop'; topHandle.title = '向上拖高';
+      const rightHandle = document.createElement('div'); rightHandle.className = 'ctxResizeHandle ctxResizeRight'; rightHandle.title = '向右拖宽';
+      yuanSu.append(topHandle, rightHandle);
+      const bind = (handle, dir) => {
+        handle.addEventListener('pointerdown', (ev) => {
+          ev.preventDefault(); ev.stopPropagation();
+          const startX = ev.clientX, startY = ev.clientY, startW = yuanSu.offsetWidth, startH = yuanSu.offsetHeight;
+          const bottom = top + startH;
+          try { handle.setPointerCapture?.(ev.pointerId); } catch { /* 合成事件无活动指针时忽略 */ }
+          const move = (e) => {
+            if (dir === 'x') {
+              const nw = Math.max(natW, Math.min(startW + e.clientX - startX, window.innerWidth - left - 8));
+              yuanSu.style.width = nw + 'px';
+            } else {
+              const nh = Math.max(natH, Math.min(startH - (e.clientY - startY), bottom - 8));
+              yuanSu.style.height = nh + 'px'; yuanSu.style.top = (bottom - nh) + 'px';
+            }
+          };
+          const up = () => {
+            document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', up);
+            state.ctxMenuSize = { w: yuanSu.offsetWidth, h: yuanSu.offsetHeight };
+            try { window.warmy.settingsSave?.({ contextMenuSize: state.ctxMenuSize }); } catch { /* noop */ }
+          };
+          document.addEventListener('pointermove', move); document.addEventListener('pointerup', up, { once: true });
+        });
+      };
+      bind(topHandle, 'y'); bind(rightHandle, 'x');
+    });
     setTimeout(() => {
       // R173 项1：改用**可同步移除**的常驻监听（不用 once）。
       // once 的 contextmenu 监听会在下一次右键时把刚弹的新菜单立刻收掉（第一次能弹、后面不行）。
@@ -39160,6 +39241,11 @@ try {
     const current = () => state.selectedChat === sel && String(state.selectedChat.id) === sid && state.membersGeneration === generation;
     const r = await window.warmy.groupMembers(sid).catch(() => null);
     if (!current() || !r || r.ok !== true) return;
+    /* R329：首屏实例目录尚未灌入时，成员“拉入牛马”下拉会短暂空白；先同步真实实例再渲染。 */
+    if (!(state.instances || []).length) {
+      try { await window.__r309SyncInstances?.(); } catch { /* noop */ }
+      if (!current()) return;
+    }
     /** 旧数据里出现过 `ming:"undefined"`（历史版本把 undefined 直接写进了成员表）⇒ 一律按缺名处理，绝不上屏 */
     const qingMing = (v) => {
       const t0 = String(v == null ? '' : v).trim();
@@ -39169,6 +39255,9 @@ try {
       const m = typeof x === 'string' ? { id: x, ming: x } : (x || {});
       const name = qingMing(m.ming) || qingMing(m.name) || qingMing(m.instanceId) || qingMing(m.id) || '—';
       return { ...m, id: String(m.id || m.instanceId || ''), instanceId: String(m.instanceId || ''), ming: name, name };
+    }).filter((x, i, arr) => {
+      const key = x.instanceId || x.id;
+      return !!key && arr.findIndex((y) => (y.instanceId || y.id) === key) === i;
     });
     /** 只有创建者能改角色/踢人（主进程还会再校验一次，界面这里只是少给错按钮） */
     const keGuanLi = r.localIsCreator === true;
@@ -41824,6 +41913,16 @@ try {
         // 备用按键（一个动作可有第二个快捷键）
         if (s.settings.shortcuts2 && typeof s.settings.shortcuts2 === 'object') {
           state.shortcuts2 = Object.assign({}, s.settings.shortcuts2);
+          /* R329：搜索快捷键默认从 Ctrl+S 改为 Ctrl+F；只迁移旧默认值，不覆盖用户自定绑定。 */
+          const old = String(state.shortcuts2.focusSearch || '').replace(/\s+/g, '').toLowerCase();
+          if (old === '{mod}+s' || old === 'ctrl+s' || old === 'control+s') {
+            state.shortcuts2.focusSearch = '{mod}+F';
+            try { window.warmy.settingsSave?.({ shortcuts2: state.shortcuts2 }); } catch { /* noop */ }
+          }
+        }
+        // R329：右键菜单尺寸记忆
+        if (s.settings.contextMenuSize && typeof s.settings.contextMenuSize === 'object') {
+          state.ctxMenuSize = { w: Math.max(0, Number(s.settings.contextMenuSize.w) || 0), h: Math.max(0, Number(s.settings.contextMenuSize.h) || 0) };
         }
         // R310⑤：Markdown 候选导航键（两组可设单键）
         if (s.settings.mdNavKeys && typeof s.settings.mdNavKeys === 'object') {

@@ -1725,6 +1725,11 @@ table.chaJianJi th, table.chaJianJi td { text-align: start; padding: 8px; border
 .shangXiaWenCaiDan button.jinYong { opacity: .42; cursor: default; }
 .shangXiaWenCaiDan button:disabled:hover { background: transparent; }
 .shangXiaWenFenGe { height: 1px; background: var(--line); margin: 4px 8px; }
+/* R329：消息/会话右键菜单只允许向上、向右拉伸；左侧与底边固定。 */
+.ctxResizeHandle { position: absolute; z-index: 3; touch-action: none; }
+.ctxResizeTop { left: 6px; right: 6px; top: 0; height: 6px; cursor: ns-resize; }
+.ctxResizeRight { top: 6px; bottom: 6px; right: 0; width: 6px; cursor: ew-resize; }
+.ctxResizeHandle:hover { background: color-mix(in srgb, var(--accent) 35%, transparent); border-radius: 4px; }
 
 .gengDuoDd { position: relative; display: inline-flex; }
 .jinJiTrigger .ico { width: 18px; height: 18px; fill: currentColor; }

@@ -102,6 +102,14 @@ function qiWorker(): Promise<ChildProcessWithoutNullStreams | null> {
       windowsHide: true,
     });
     worker = w;
+    /** R329：子进程退出后 stdin.write 会异步 emit EPIPE；必须消费 stream error，否则冒泡成全局错误弹窗。 */
+    w.stdin.on('error', () => {
+      if (worker !== w) return;
+      worker = null;
+      workerFailed = true;
+      for (const [, p] of pending) { clearTimeout(p.timer); p.resolve(null); }
+      pending.clear();
+    });
     /** 子进程输出必须有人读（pipe 写满会卡死子进程）——stderr 进有界缓冲 */
     let errBuf = '';
     w.stderr.on('data', (d) => { errBuf = (errBuf + String(d)).slice(-4000); });
@@ -140,7 +148,12 @@ async function dwCall(fn: string, args: any, force = false): Promise<any> {
     const id = daiId++;
     const timer = setTimeout(() => { pending.delete(id); resolve(null); }, 20000);
     pending.set(id, { resolve, timer });
-    try { w.stdin.write(JSON.stringify({ id, fn, args }) + '\n'); } catch { clearTimeout(timer); pending.delete(id); resolve(null); }
+    try {
+      w.stdin.write(JSON.stringify({ id, fn, args }) + '\n', (err) => {
+        if (!err || pending.get(id)?.resolve !== resolve) return;
+        pending.delete(id); clearTimeout(timer); resolve(null);
+      });
+    } catch { clearTimeout(timer); pending.delete(id); resolve(null); }
   });
 }
 

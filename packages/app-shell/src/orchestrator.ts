@@ -68,6 +68,8 @@ export interface XietiaoqiYilai {
   history: Map<string, LiaoTianXiaoXi[]>;
   /** R319：本机操作者真实用户名——「我」指用户本人，不是值班者或执行者。 */
   currentUserName?: () => string;
+  /** R329：值班者文字回复流式增量；宿主转发给与单聊相同的 renderer 通道。 */
+  onDutyDelta?: (groupId: string, delta: { reasoning?: string; content?: string }) => void;
   /** 知识库写入（可选） */
   addEvent?: (title: string, ti: string, groupId: string) => void;
   /** 取本机实例 ID 列表（含人设/思考级别/模型链/是否正在忙，供值班者按三轴派发） */
@@ -173,7 +175,7 @@ export interface XietiaoJieguo {
   executorIds?: string[];
   boardEvent?: string;
   queueLength: number;
-  usage?: { promptTokens: number; completionTokens: number; cacheHitTokens: number };
+  usage?: { promptTokens: number; completionTokens: number; cacheHitTokens: number; cacheReported?: boolean };
   /** 本轮任务黑板概况（门禁与界面用）：条目数、已落盘数、冲突数 */
   renWuHeiBan?: { renWuId: string; tiaoShu: number; yiLuoPan: number; chongTu: number };
   /** 每个执行者的蒸馏概况（结构化程度、核实过的产物、没找到的产物、是否截过、存档指针） */
@@ -731,12 +733,29 @@ export async function xietiaoQunXiaoxi(
         const p = congYuSheChuangJian(g.presetId || cfg.presetId, { baseURL: g.baseURL, apiKey: g.apiKey }, protocol);
         const messages = [system, ...tail.reverse().flat(), user];
         if (qingQiuToken(messages, maxTokens) > budget) continue;
-        const r = await p.chat({ model: g.model, xiaoXiJi: messages, maxTokens }, AbortSignal.any([signal, AbortSignal.timeout(g.timeoutMs || 60000)]));
+        const streamSignal = AbortSignal.any([signal, AbortSignal.timeout(g.timeoutMs || 60000)]);
+        let reply = '', reasoning = '', usage: any;
+        try {
+          for await (const pian of p.chatStream({ model: g.model, xiaoXiJi: messages, maxTokens }, streamSignal)) {
+            if (stopped()) return silent;
+            const d = (pian.choices?.[0]?.delta || {}) as { reasoning?: string; content?: string };
+            if (d.reasoning) { reasoning += String(d.reasoning); deps.onDutyDelta?.(xiaoXi.groupId, { reasoning: String(d.reasoning) }); }
+            if (d.content) { reply += String(d.content); deps.onDutyDelta?.(xiaoXi.groupId, { content: String(d.content) }); }
+            if (pian.usage) usage = pian.usage;
+          }
+        } catch {
+          if (!reply) {
+            const r = await p.chat({ model: g.model, xiaoXiJi: messages, maxTokens }, streamSignal);
+            const message = r.choices[0]?.message;
+            reply = neiRongWenBen(message?.content).trim();
+            reasoning = String((message as { reasoning?: string })?.reasoning || '');
+            usage = r.usage;
+          }
+        }
         if (stopped()) return silent;
-        const message = r.choices[0]?.message;
-        const reply = neiRongWenBen(message?.content).trim();
-        if (!reply || message?.gongJuDiaoYongJi?.length) continue;
-        return { action: 'dispatch', reply, queueLength: 0, dutyId, model: g.model, providerId: g.presetId || cfg.presetId, usage: r.usage, reasoning: String((message as { reasoning?: string })?.reasoning || '') };
+        reply = reply.trim();
+        if (!reply) continue;
+        return { action: 'dispatch', reply, queueLength: 0, dutyId, model: g.model, providerId: g.presetId || cfg.presetId, usage, reasoning };
       } catch { /* 仅降级到同一调用链里的下一候选 */ }
       finally { lease?.(); }
     }

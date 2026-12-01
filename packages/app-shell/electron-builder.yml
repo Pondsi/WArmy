@@ -34,7 +34,7 @@ extraResources:
       - "!**/rollup.config.*"
       - "!**/biome.json"
       - "!src/**"
-  # Diwen npm 6.16：保留 index.mjs/env.cjs/core.mjs/data.gz 与 CC BY 4.0 LICENSE/NOTICE。
+  # Diwen npm 6.30：保留 index.mjs/env.cjs/core.mjs/data.enc 与 CC BY 4.0 LICENSE。
   # extraResources 相对 resources，平铺到 resources/node_modules；核心只由独立 Node worker 加载。
   - from: node_modules/diwen
     to: node_modules/diwen

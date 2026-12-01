@@ -271,6 +271,7 @@ export class OllamaGongYing extends JichuGongYing {
       if (!res.ok) return null;
       const json = await res.json() as {
         model?: string;
+        usage?: Record<string, unknown>;
         choices?: Array<{ message?: { content?: string; thinking?: string; reasoning_content?: string; tool_calls?: Array<{ id?: string; function?: { name?: string; arguments?: unknown } }> } }>;
       };
       const msg = json.choices?.[0]?.message || {};
@@ -299,14 +300,7 @@ export class OllamaGongYing extends JichuGongYing {
           },
           finishReason: gongJu.length ? 'tool_calls' : 'stop',
         }],
-        usage: {
-          promptTokens: 0,
-          completionTokens: 0,
-          totalTokens: 0,
-          cacheHitTokens: 0,
-          cacheMissTokens: 0,
-          source: 'none',
-        },
+        usage: guiFanYongLiang(json.usage, 'openai-compatible'),
       };
     } catch (e) {
       /* R231：预算/许可错误不得被兼容路径吞掉降级（方案 §6.2） */

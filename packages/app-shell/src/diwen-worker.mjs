@@ -228,7 +228,7 @@ async function chuLi(req) {
       const l = lex();
       return hui(true, { version: baoBanBen(), format: dw.DIWEN_VERSION, size: l.size, privateCount: l.privateCount || 0, jieba: jiebaReady,
         source: baoDangQian?.dir === suiBaoDir ? 'bundled' : 'update',
-        dataFormat: fs.existsSync(path.join(baoDangQian.dir, 'dist', 'data.gz')) ? 'gzip' : 'legacy', semanticApproval: false });
+        dataFormat: fs.existsSync(path.join(baoDangQian.dir, 'dist', 'data.enc')) ? 'aes-gcm-v2' : (fs.existsSync(path.join(baoDangQian.dir, 'dist', 'data.gz')) ? 'gzip' : 'legacy'), semanticApproval: false });
     }
     if (fn === 'refresh') {
       lexHuan = dw.loadLexicon(undefined, { noCache: true });

@@ -72,16 +72,18 @@ export function guiFanYongLiang(
     };
   }
 
-  // ollama: prompt_eval_count / eval_count；无缓存字段
+  // ollama：原生 /api/chat 通常只给 prompt_eval_count/eval_count；新版若带 cached_tokens 也如实采纳。
   const tiShiCi = shuZhi(raw?.prompt_eval_count);
   const wancheng = shuZhi(raw?.eval_count);
+  const huanCun = shuZhi(raw?.cached_tokens) || shuZhi(raw?.cache_hit_tokens) || shuZhi((raw?.prompt_tokens_details as { cached_tokens?: number } | undefined)?.cached_tokens);
+  const baoCun = typeof raw?.cached_tokens === 'number' || typeof raw?.cache_hit_tokens === 'number' || typeof (raw?.prompt_tokens_details as { cached_tokens?: number } | undefined)?.cached_tokens === 'number';
   return {
     promptTokens: tiShiCi,
     completionTokens: wancheng,
     totalTokens: tiShiCi + wancheng,
-    cacheHitTokens: 0,
-    cacheMissTokens: tiShiCi,
-    cacheReported: false,
+    cacheHitTokens: huanCun,
+    cacheMissTokens: Math.max(0, tiShiCi - huanCun),
+    cacheReported: baoCun,
     /** Ollama 的 `prompt_eval_count` 是它**自己分词器数出来的**，是原生测量而非估算 ⇒ `native` */
     source: tiShiCi || wancheng ? 'native' : 'none',
   };

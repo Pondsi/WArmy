@@ -9,6 +9,8 @@ export interface LunciZhibiao {
   completionTokens: number;
   cacheHitTokens: number;
   cacheMissTokens: number;
+  /** R329：供应商是否真实反馈缓存明细；false 的轮次不参与命中率分母。 */
+  cacheReported?: boolean;
   durationMs: number;
   providerId: string;
   /**
@@ -110,8 +112,9 @@ export class ZhiBiaoCaiJiQi {
 
   summary() {
     const t = this.turns;
-    const mingZhong = t.reduce((s, x) => s + x.cacheHitTokens, 0);
-    const weiMingZhong = t.reduce((s, x) => s + x.cacheMissTokens, 0);
+    const reported = t.filter((x) => x.cacheReported !== false);
+    const mingZhong = reported.reduce((s, x) => s + x.cacheHitTokens, 0);
+    const weiMingZhong = reported.reduce((s, x) => s + x.cacheMissTokens, 0);
     const total = mingZhong + weiMingZhong;
     const ccrIn = this.ccr.reduce((s, x) => s + x.originalBytes, 0);
     const ccrOut = this.ccr.reduce((s, x) => s + x.compressedBytes, 0);
@@ -126,6 +129,9 @@ export class ZhiBiaoCaiJiQi {
       cacheHitRate: total ? +(mingZhong / total).toFixed(4) : 0,
       cacheHitTokens: mingZhong,
       cacheMissTokens: weiMingZhong,
+      cacheReportedTurns: reported.length,
+      cacheUnreportedTurns: t.length - reported.length,
+      cacheFeedbackRate: t.length ? +(reported.length / t.length).toFixed(4) : 0,
       ccrOriginalBytes: ccrIn,
       ccrCompressedBytes: ccrOut,
       ccrRatio: ccrIn ? +(ccrOut / ccrIn).toFixed(4) : 1,

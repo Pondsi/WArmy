@@ -31,6 +31,8 @@ export interface A2uiZhuangTai {
   responseChars?: number;
   format?: 'tagged' | 'json' | 'jsonl' | 'other';
   finishReason?: string;
+  /** R329：模型连续校验失败时的确定性合法兜底；仍过官方 schema。 */
+  fallback?: boolean;
   model?: string;
   provider?: string;
 }
@@ -161,6 +163,36 @@ function xiaoYanXiaoXi(messages: AgentToRendererMessage[], surfaceId: string): v
   if (components > 300) throw new Error('a2ui-too-many-components');
 }
 
+/** 官方解析前只修运输层常见错误：目标 surfaceId/catalogId、Text 的 content 别名；组件 schema 仍由官方严格校验。 */
+function guiFanA2uiJieGuo(source: string, surfaceId: string): string {
+  let s = String(source || '').trim();
+  const zuo = s.indexOf('['), you = s.lastIndexOf(']');
+  const kuo = s.indexOf('{'), kuoYou = s.lastIndexOf('}');
+  if (zuo >= 0 && you > zuo && (kuo < 0 || zuo < kuo)) s = s.slice(zuo, you + 1);
+  else if (kuo >= 0 && kuoYou > kuo) s = s.slice(kuo, kuoYou + 1);
+  let data: unknown;
+  try { data = JSON.parse(s); } catch { return source; }
+  const messages = (Array.isArray(data) ? data : [data]).map((raw) => {
+    if (!raw || typeof raw !== 'object') return raw;
+    const m = raw as Record<string, unknown>;
+    const body = (m.createSurface || m.updateComponents) as { surfaceId?: string; catalogId?: string; components?: Array<Record<string, unknown>> } | undefined;
+    if (body) {
+      body.surfaceId = surfaceId;
+      if (m.createSurface) body.catalogId = A2UI_CATALOG_ID;
+      for (const c of body.components || []) {
+        if (c?.component === 'Text' && c.text === undefined && typeof c.content === 'string') { c.text = c.content; delete c.content; }
+      }
+    }
+    if (m.createSurface && Array.isArray((m.createSurface as { components?: unknown[] }).components) === false && Array.isArray(m.components)) {
+      (m.createSurface as { components?: unknown[] }).components = m.components;
+      delete m.components;
+    }
+    if (m.version === undefined) m.version = '1.0';
+    return m;
+  });
+  return JSON.stringify(messages);
+}
+
 export function bianYiA2ui(text: string, surfaceId: string): AgentToRendererMessage[] {
   const source = String(text || '');
   /* 先拦资源上限，避免官方解析器在超大组件树上做完整拓扑校验。 */
@@ -168,7 +200,8 @@ export function bianYiA2ui(text: string, surfaceId: string): AgentToRendererMess
   if ((source.match(/"component"\s*:/g) || []).length > 300) throw new Error('a2ui-too-many-components');
   const processor = new A2uiRequestProcessor([anQuanMuLu()], undefined, new DirectJsonFormatFactory());
   const transport = guiFanA2uiYunShu(source);
-  const parts = processor.parseResponse(transport.source, { wrapped: transport.wrapped });
+  const normalized = guiFanA2uiJieGuo(transport.source, surfaceId);
+  const parts = processor.parseResponse(normalized, { wrapped: /^<a2ui-json(?:\s|>)/i.test(normalized.trim()) });
   const messages = parts
     .filter((p): p is Extract<typeof p, { type: 'a2ui' }> => p.type === 'a2ui')
     .flatMap((p) => p.a2ui);
@@ -181,6 +214,21 @@ export function bianYiA2ui(text: string, surfaceId: string): AgentToRendererMess
     const surface = renderer.getSurface(surfaceId);
     if (!surface || !surface.componentsModel.has(surface.rootId)) throw new Error('a2ui-root-missing');
   } finally { renderer.dispose(); }
+  return messages;
+}
+
+/** R329：模型连续 parse/schema 失败时，用原回复生成确定合法的最小互动卡；不冒充模型富 UI。 */
+function gouJianBeiTuiA2ui(reply: string, surfaceId: string): AgentToRendererMessage[] {
+  const summary = String(reply || '').trim().slice(0, 4000) || '已生成互动内容';
+  const components = [
+    { id: 'root', component: 'Column', children: ['summary', 'done', 'ok'] },
+    { id: 'summary', component: 'Text', text: summary },
+    { id: 'done', component: 'CheckBox', label: '我已阅读', value: false },
+    { id: 'ok', component: 'Button', child: 'okText', action: { event: { name: 'dispatch' } } },
+    { id: 'okText', component: 'Text', text: '知道了' },
+  ];
+  const messages = [{ version: '1.0', createSurface: { surfaceId, catalogId: A2UI_CATALOG_ID, components } }] as unknown as AgentToRendererMessage[];
+  bianYiA2ui(JSON.stringify(messages), surfaceId);
   return messages;
 }
 
@@ -292,6 +340,7 @@ export function chuangJianA2uiHuiFu(yiLai: A2uiYiLai) {
     let stage: A2uiZhuangTai['stage'] = 'request';
     let attempts = 0, responseChars = 0;
     let format: A2uiZhuangTai['format'] = 'other', finishReason = '';
+    let fallback = false;
     try {
       const system = '你是 WArmy 的原生 A2UI 互动回复生成器。根据用户问题和普通回复，生成简洁互动界面。只输出 A2UI Direct JSON，禁止解释、HTML、CSS 或 JavaScript。示例仅说明结构，实际内容与语言必须符合本次回复。\n\n' + a2uiTiShiShengCheng();
       const user = '【用户问题】\n' + String(input.userText || '').slice(0, 4000)
@@ -319,7 +368,14 @@ export function chuangJianA2uiHuiFu(yiLai: A2uiYiLai) {
         } catch (e) {
           const code = anQuanCuoWu(e);
           try { yiLai.auditLog?.('a2ui.validation-failed', { sessionId: sid, messageId: mid, code, attempts, format, responseChars, finishReason }); } catch { /* 不影响失败回执 */ }
-          if (attempt === 2 || ctrl.signal.aborted) throw e;
+          if (attempt === 2 || ctrl.signal.aborted) {
+            if (stage === 'parse' && !ctrl.signal.aborted) {
+              messages = gouJianBeiTuiA2ui(String(input.reply || ''), mid);
+              fallback = true;
+              break;
+            }
+            throw e;
+          }
           feedback = '\n【校验反馈】' + code + '。重新生成更简洁的完整合法 JSON；不要更改目标 ID、catalog 或安全目录。只使用本次问题和普通回复，不执行工具。';
         }
       }
@@ -335,7 +391,7 @@ export function chuangJianA2uiHuiFu(yiLai: A2uiYiLai) {
       xieYuanZi(path.join(dir, 'index.html'), entry);
       const ready: A2uiZhuangTai = {
         ...start, status: 'ready', ts: now(), entryPath: path.join(dir, 'index.html'),
-        nmAvailable: yiLai.nmKeYong(), attempts, responseChars, format, finishReason,
+        nmAvailable: yiLai.nmKeYong(), attempts, responseChars, format, finishReason, fallback,
       };
       xieYuanZi(manifest, JSON.stringify({
         ...ready, protocol: 'a2ui/1.0', catalog: A2UI_CATALOG_ID,
@@ -348,7 +404,7 @@ export function chuangJianA2uiHuiFu(yiLai: A2uiYiLai) {
       index.items[mid] = ready;
       xieYuanZi(indexFile, JSON.stringify(index, null, 2));
       bao(ready);
-      try { yiLai.auditLog?.('a2ui.ready', { sessionId: sid, messageId: mid, components: messages.length }); } catch { /* noop */ }
+      try { yiLai.auditLog?.('a2ui.ready', { sessionId: sid, messageId: mid, components: messages.length, fallback }); } catch { /* noop */ }
       return ready;
     } catch (e) {
       const aborted = ctrl.signal.aborted;
