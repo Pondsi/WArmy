@@ -342,6 +342,7 @@ import { chaUIWenAn, jianUIWenAnSuoYin, tiQuJieMianWenAn, saoMiaoQuanPan, saoMia
 import { jiLuMenJin, duMenJinLiShi, menJinQuShi } from './gate-archive.js';
 import { TrashStore, jieZhiZhaiYao, shiTrashKind, type TrashKind } from './trash-store.js';
 import { TuoMinQi } from './redactor.js';
+import { kongKu, chuShiHuaNeiZhi, xiaYiGeMing, jiYongMing, weiShiYongZuShu, tianJiaZu, shanChuWeiShiYongZu, type MingChengZuKu } from './ming-cheng-zu.js';
 import { WaiBuBianJiGuanLiQi } from './external-edit.js';
 import { yingMenJinQingDan, yingMenJinTiShi, jianChaRuanMenJin, panDuanRuanGai } from './gate-policy.js';
 /* cron-lite 仍由 ji-chu/ding-shi-gui-ze 内部使用；main 不再直接依赖（R298 时间语义唯一 owner） */
@@ -15517,6 +15518,107 @@ chuliIpc('warmy:xuanZeWenJian', async (_e, opts?: { filters?: string[] }) => {
 });
 
 // ── 群聊编排 + 看板 ──
+/* ══ R331：会话名称组机制（项目/群聊默认名）══ */
+function mingChengNeiZhiPools(): { pj: string[]; qun: string[] } {
+  const du = (pre: string, n: number) => Array.from({ length: n }, (_, i) => tMain(pre + i, '')).filter(Boolean);
+  return { pj: du('pool.pj.', 11), qun: du('pool.qun.', 12) };
+}
+function duMingChengZuKu(): MingChengZuKu {
+  const s = settingsStore?.load() as { nameGroups?: MingChengZuKu } | undefined;
+  const ku: MingChengZuKu = (s?.nameGroups && typeof s.nameGroups === 'object') ? JSON.parse(JSON.stringify(s.nameGroups)) : kongKu();
+  return chuShiHuaNeiZhi(ku, mingChengNeiZhiPools());
+}
+function cunMingChengZuKu(ku: MingChengZuKu): void { try { settingsStore?.save({ nameGroups: ku } as never); } catch { /* noop */ } }
+/** 最近用户会话文本（供名称风格采样）。 */
+function zuiJinYongHuWenBen(limit = 24): string[] {
+  const out: string[] = [];
+  try {
+    for (const [, msgs] of chatLogs) {
+      for (const m of (msgs || [])) { if (String((m as { role?: string }).role || '') === 'wo') { const c = String((m as { content?: string }).content || '').trim(); if (c) out.push(c.slice(0, 200)); } }
+    }
+  } catch { /* noop */ }
+  return out.slice(-limit);
+}
+/** 用当前活动模型生成一组名称（风格依用户最新会话）；失败返回空数组（不阻断）。 */
+async function shengChengMingChengZu(kind: 'pj' | 'qun', count: number): Promise<{ names: string[]; style: string }> {
+  try {
+    const yangBen = zuiJinYongHuWenBen();
+    const style = yangBen.slice(-8).join(' / ').slice(0, 400);
+    const mo = (await lieKeYongMoXing())[0] || '';
+    if (!mo) return { names: [], style };
+    const an = await jieMoXingGongYingShang(mo);
+    if (!an || (!an.apiKey && an.protocol !== 'ollama')) return { names: [], style };
+    const p = congYuSheChuangJian(an.presetId, { apiKey: an.apiKey, baseURL: an.baseURL, protocol: an.protocol } as never, an.protocol);
+    const leiXing = kind === 'pj' ? '项目/团队' : '群聊/组织';
+    const prompt = `根据用户最近的聊天风格与喜好，生成 ${count} 个中文${leiXing}名称（每个 2–10 字，风格统一、彼此不重复、不要用序号）。\n用户最近会话样本：${style || '（暂无）'}\n只输出 JSON 数组，例如 ["名称1","名称2"]，不要任何解释。`;
+    const r = await p.chat({ model: jieMoXingMing(mo), maxTokens: 600, xiaoXiJi: [{ role: 'user', content: prompt }] } as never, AbortSignal.timeout(30000));
+    const txt = neiRongWenBen((r as { choices?: Array<{ message?: { content?: unknown } }> }).choices?.[0]?.message?.content) || '';
+    const m = txt.match(/\[[\s\S]*\]/);
+    const arr = m ? JSON.parse(m[0]) : [];
+    const names = (Array.isArray(arr) ? arr : []).map((x) => String(x || '').trim()).filter((x) => x && x.length <= 24).slice(0, count);
+    return { names, style };
+  } catch { return { names: [], style: '' }; }
+}
+/** 总结时维护：未使用组 <2 ⇒ 生成一组（每次只 1 组）。 */
+async function mingChengZuZongJieWeiHu(): Promise<void> {
+  try {
+    const ku = duMingChengZuKu();
+    let gai = false;
+    for (const kind of ['pj', 'qun'] as const) {
+      if (weiShiYongZuShu(ku, kind) < 2) {
+        const count = (mingChengNeiZhiPools()[kind] || []).length || (kind === 'pj' ? 11 : 12);
+        const { names, style } = await shengChengMingChengZu(kind, count);
+        if (names.length) { tianJiaZu(ku, kind, names, style); gai = true; try { audit?.log('namegroup.generated', { kind, count: names.length }); } catch { /* noop */ } }
+      }
+    }
+    if (gai) cunMingChengZuKu(ku);
+  } catch { /* noop */ }
+}
+/** 周检查：未使用组是否仍符合用户最新风格；不符合⇒删除并生成一组新的。 */
+async function mingChengZuZhouJianCha(): Promise<void> {
+  try {
+    const ku = duMingChengZuKu();
+    const now = Date.now();
+    if (now - Number(ku.lastWeeklyCheck || 0) < 7 * 24 * 3600 * 1000) return;
+    ku.lastWeeklyCheck = now;
+    const yangBen = zuiJinYongHuWenBen().slice(-8).join(' / ').slice(0, 400);
+    let gai = false;
+    for (const kind of ['pj', 'qun'] as const) {
+      const weiShiYong = (ku[kind] || []).filter((g) => !(g.used || []).length && !g.builtin);
+      if (!weiShiYong.length) continue;
+      // 有用户样本才判风格；无样本不删（避免误删）
+      if (yangBen) {
+        const mo = (await lieKeYongMoXing())[0] || '';
+        const an = mo ? await jieMoXingGongYingShang(mo) : null;
+        if (an && (an.apiKey || an.protocol === 'ollama')) {
+          const p = congYuSheChuangJian(an.presetId, { apiKey: an.apiKey, baseURL: an.baseURL, protocol: an.protocol } as never, an.protocol);
+          for (const g of weiShiYong) {
+            try {
+              const prompt = `用户最近聊天风格：${yangBen}\n待评估的名称组：${JSON.stringify(g.names)}\n这些名称的风格是否符合用户最近的喜好？只回答 YES 或 NO。`;
+              const r = await p.chat({ model: jieMoXingMing(mo), maxTokens: 8, xiaoXiJi: [{ role: 'user', content: prompt }] } as never, AbortSignal.timeout(20000));
+              const txt = (neiRongWenBen((r as { choices?: Array<{ message?: { content?: unknown } }> }).choices?.[0]?.message?.content) || '').toUpperCase();
+              if (/NO/.test(txt)) { shanChuWeiShiYongZu(ku, kind, (x) => x.id === g.id); gai = true; try { audit?.log('namegroup.weekly-dropped', { kind, id: g.id }); } catch { /* noop */ } }
+            } catch { /* 单组评估失败不阻断 */ }
+          }
+        }
+      }
+      if (weiShiYongZuShu(ku, kind) < 1) {
+        const count = (mingChengNeiZhiPools()[kind] || []).length || (kind === 'pj' ? 11 : 12);
+        const { names, style } = await shengChengMingChengZu(kind, count);
+        if (names.length) { tianJiaZu(ku, kind, names, style); gai = true; }
+      }
+    }
+    cunMingChengZuKu(ku);
+    void gai;
+  } catch { /* noop */ }
+}
+chuliIpc('warmy:mingChengZuXiaYiGe', (_e, p0?: { kind?: 'pj' | 'qun'; existingNames?: string[] }) => {
+  const kind = p0?.kind === 'qun' ? 'qun' : 'pj';
+  const ku = duMingChengZuKu();
+  const r = xiaYiGeMing(ku, kind, Array.isArray(p0?.existingNames) ? p0!.existingNames! : []);
+  return { ok: true, name: r.name, zuId: r.zuId, weiShiYongZu: weiShiYongZuShu(ku, kind) };
+});
+chuliIpc('warmy:mingChengZuZhuangTai', () => { const ku = duMingChengZuKu(); return { ok: true, pj: ku.pj, qun: ku.qun, lastWeeklyCheck: ku.lastWeeklyCheck || 0 }; });
 chuliIpc(
   'warmy:qunChuangJian',
   (_e, cfg: { groupId: string; ming: string; type: 'internal' | 'external'; directedMode?: boolean; devEnv?: 'host' | 'container'; directory?: string }) => {
@@ -15563,6 +15665,8 @@ chuliIpc(
       try { fs.mkdirSync(workspaceDirOf(app.getPath('userData'), cfg.groupId), { recursive: true }); } catch { /* 建不出后续工具如实报错 */ }
       // 项目创建后保持空成员表；牛马和人员必须由用户在成员管理里手动添加。
       audit?.log('group.create', { groupId: cfg.groupId, type: cfg.type, devEnv: cfg.devEnv === 'container' ? 'container' : 'host' });
+      /* R331：记录名称被使用（项目→pj、群聊→qun），供名称组顺序消费与未使用组计数。 */
+      try { const ku = duMingChengZuKu(); jiYongMing(ku, cfg.type === 'internal' ? 'pj' : 'qun', cfg.ming); cunMingChengZuKu(ku); } catch { /* noop */ }
       return { ok: true, groupId: cfg.groupId, project: groupStore?.projectOf(cfg.groupId) || null };
     } catch (e) {
       return { ok: false, error: 'group create failed' };
@@ -41569,7 +41673,12 @@ zongJieXunCha = chuangJianZongJieXunCha({
     if (id.startsWith('kf:')) { await kaiFaRuanGuiZeXunCha(id.slice(3), ctx); return { ok: ctx.valid() }; }
     if (id.startsWith('duty:')) return r307DutyZongJie(id.slice(5), ctx);
     if (id.startsWith('decision:')) return r307DecisionZongJie(id.slice(9), ctx);
-    if (id.startsWith('session:')) return zongJieJianBaoZhai(id.slice(8), ctx);
+    if (id.startsWith('session:')) {
+      const r = await zongJieJianBaoZhai(id.slice(8), ctx);
+      /* R331：总结后维护名称组（未使用组<2 补一组；顺带周检查风格）。fire-and-forget 不阻断总结。 */
+      void mingChengZuZongJieWeiHu().then(() => mingChengZuZhouJianCha()).catch(() => { /* noop */ });
+      return r;
+    }
     if (id.startsWith('short-memory:')) { if (!ctx.valid()) return { ok: false }; guiNaDuanJiYi(id.slice(13)); ctx.afterCommit?.(); return { ok: true }; }
     if (id.startsWith('knowledge:')) {
       const layer = id.slice(10) as ZhishiCeng;

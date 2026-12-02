@@ -195,6 +195,8 @@ export interface YingYongPeizhi {
    * 空串/缺省 = 自动（跟随界面语言 yuYan）；其余值 = SETTINGS_SUPPORTED_LOCALES 之一。
    */
   fanYiMuBiaoYuYan?: string;
+  /** R331：会话名称组（项目 pj / 群聊 qun）——内置一组＋生成组，顺序消费、总结 replenish、周检查风格。 */
+  nameGroups?: { pj: Array<{ id: string; names: string[]; used: string[]; builtin?: boolean; createdAt: number; style?: string }>; qun: Array<{ id: string; names: string[]; used: string[]; builtin?: boolean; createdAt: number; style?: string }>; lastWeeklyCheck?: number };
   /**
    * **顶部网络开关**（R128 N7）：三态 —— 'all'（本地+局域网+互联网，默认）/
    * 'lan'（仅本地+局域网，互联网禁用）/ 'off'（全部断开，仅本机）。

@@ -49,12 +49,20 @@ Use a local model for work you want to keep on your machine. Add a cloud model w
 
 With **Reply boost** enabled, a ready checklist or form replaces the plain text inside the conversation, so you can tick, type and click without leaving the chat. Select text and right-click for copy, quote, translate, translate-selection and an Open entry. If generation fails, the readable text stays in place and a brief notice disappears on its own. Export buttons, such as an Excel or PDF archive, create real files in the session workspace.
 
+## New in 0.4.76
+
+- The faint continuous buzzing while running is gone: the audio keep-alive now uses a 1-second aperiodic buffer instead of a short looped tone, so it stays inaudible while keeping the output device warm.
+- Intermediate replies no longer carry a theme-colored vertical bar, in any session or form.
+- Clicking an interactive option now behaves exactly like typing the same request: it follows the evolution routing, dedup and busy queue, so the reply lands in the right column, is not duplicated, and the authorization card appears on the first click.
+- Project and group-chat default names now come from name groups: built-in names form one group, summaries keep one to two unused groups replenished in your recent chat style, names are consumed group-by-group without repeats (letter suffixes when all are used), and a weekly check refreshes groups that no longer match your style.
+
 ## New in 0.4.75
 
 - Right-clicking a fetched model opens its settings window reliably: settings-derived IPC replies are sanitized to cloneable plain values, and the quota window reports failures instead of staying silent.
 - The periodic `EPIPE: broken pipe, write` popup is fixed at every child-process source (instance runtime, memory service, dsh entry); pipe-teardown errors go to diagnostics only and no longer raise a user-facing error dialog.
 - Every soft-gate runtime policy row has a real enable checkbox. Harness guards toggle the guard itself; unchecking a parameter policy freezes its current parameters and stops its learning/observation while basic features keep running.
 - The long security-level explanation paragraph in Settings → Security is removed; the level names and their tooltips carry the meaning.
+- A disk-space leak is fixed: Diwen 6.30 extracted its data container into a new temp directory on every import and never cleaned it up; workers and the bridge now clean up on exit/restart, verified zero new leaks.
 
 ## New in 0.4.74
 
@@ -146,7 +154,7 @@ The conventional local service port is **59599**. Network reachability and remot
 
 Install WArmy, then connect the model endpoint you want to use.
 
-1. Download `WArmy-Setup-0.4.75.exe` from the [latest release](https://github.com/Pondsi/WArmy/releases).
+1. Download `WArmy-Setup-0.4.76.exe` from the [latest release](https://github.com/Pondsi/WArmy/releases).
 2. Run the installer, choose a folder, launch **WArmy / 无限牛马**.
 3. First run: choose a language, create your self-custodied identity, save the 24-word mnemonic, set a PIN; add a model provider and create your first workhorse.
 

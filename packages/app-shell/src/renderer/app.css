@@ -5168,8 +5168,8 @@ html { font-weight: var(--fw-ui, 400); }
 }
 .gongZuoQuXuan2:hover { color: var(--accent); }
 .gongZuoQuXuan2 .ico { width: 16px; height: 16px; }
-/* R311⑬：进化中间回复合并后同样式 */
-.zhongJianBiao { border-left: 3px solid var(--accent); background: color-mix(in srgb, var(--accent) 6%, var(--card)); }
+/* R311⑬：进化中间回复合并后同样式。R331：产品要求任何中间回复都不带主题色竖线/底色。 */
+.zhongJianBiao { border-left: 0; background: transparent; }
 /* R311⑨/R316：内联增强面与 nm 查看器同一样式（不再覆盖按钮/输入，统一用安全目录默认样式）。 */
 .a2uiNeiLianPao a2ui-surface { display: block; width: 100%; font-size: 13px; line-height: 1.55; }
 

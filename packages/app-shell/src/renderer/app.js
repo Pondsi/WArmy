@@ -1472,12 +1472,12 @@
     if (!ctx || yinPinBaoHuo) return;
     try {
       /**
-       * 4 个采样的**极低电平噪声**循环保活（防声卡静音检测休眠）。
-       * R230 项6：原 0.0012 ≈ -58dBFS，真机反馈"开机后音响一直有极低滋滋声"——
-       * 4 采样循环在 48kHz 下是 12kHz 重复的周期 buzz，-58dBFS 在安静环境/好音箱上可闻。
-       * 现 0.00001 ≈ -100dBFS：低于绝大多数 DAC 的本底噪底，人耳不可闻，仍非纯零（保活有效）。
+       * R331：保活噪声改为**1 秒非周期**极低电平缓冲。
+       * 旧版 4 采样循环在 48kHz 下是 12kHz 重复的**周期 buzz**——即使 -100dBFS，
+       * 人耳对纯音的察觉阈远低于噪声底，好音箱/安静环境仍会听到持续「滋滋滋」。
+       * 1 秒随机缓冲无周期性⇒无可辨纯音，-100dBFS  truly 不可闻；仍非纯零（保活有效）。
        */
-      const n = 4;
+      const n = Math.max(48000, Math.round(ctx.sampleRate || 48000));
       const buf = ctx.createBuffer(1, n, ctx.sampleRate || 48000);
       const d = buf.getChannelData(0);
       for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * 0.00001;
@@ -5932,10 +5932,12 @@ async function langDuWenBen(text, btnEl) {
       }
     } catch { /* noop */ }
   }); } catch { /* noop */ }
-  /* R315：交互面「派活」按钮⇒把交互内容作为新消息发给该会话牛马（主进程广播）。 */
+  /* R315：交互面「派活」按钮⇒把交互内容作为新消息发给该会话牛马（主进程广播）。
+   * R331：走与输入框/继续按钮同一条派发路（paiFaYiLun）——带上 evolve 标志/去重/忙队列/收尾，
+   * 修复旧版直调 chatSend 绕过进化路由⇒回复落在分栏外、与支线回复重复、首点无响应。 */
   try { window.warmy.onA2uiPaiHuo?.((d) => {
     if (!d || !d.sessionId || !String(d.text || '').trim()) return;
-    try { void window.warmy.chatSend({ sessionId: String(d.sessionId), content: String(d.text) }); } catch { /* noop */ }
+    try { void paiFaYiLun(String(d.sessionId), String(d.text), 'P2'); } catch { /* noop */ }
   }); } catch { /* noop */ }
   /* R305④：值班待处理台账广播⇒消息行对侧等待图标。 */
   try { window.warmy.onDutyPending?.((d) => {
@@ -31213,16 +31215,14 @@ async function renderDashboard(host) {
     const nd = TZ.parts(Date.now());
     const p2 = (n) => String(n).padStart(2, '0');
     const suffix = p2(nd.month) + '-' + p2(nd.day) + ' ' + p2(nd.hour) + ':' + p2(nd.minute);
-    /* R230 项5：项目=Overlord 哥布林兵团名池 / 群聊=著名动漫组织名池（当前语言本地译名），
-       与既有群/项目去重；创建时落盘字面串 ⇒ 换语言不变。池尽时随机名+时间后缀兜底。 */
+    /* R331：名称组机制——主进程统一计算（内置一组＋总结生成组，按组顺序消费、不重复、
+       全用尽且无新组⇒续用最后一组加字母后缀）。渲染层先用内置池首个未用名即时占位，再异步取名称组结果。 */
+    const existingNames = (state.groups || []).map((x) => String(x.name || x.ming || '')).filter(Boolean);
     const poolPre = isProject ? 'pool.pj.' : 'pool.qun.';
     const poolLen = isProject ? 11 : 12;
     const pool = Array.from({ length: poolLen }, (_, i) => tOr(poolPre + i, '')).filter(Boolean);
-    const usedNames = new Set((state.groups || []).map((x) => String(x.name || x.ming || '')));
-    const free = pool.filter((x) => !usedNames.has(x));
-    const defaultName = free.length
-      ? free[Math.floor(Math.random() * free.length)]
-      : (pool[Math.floor(Math.random() * pool.length)] || (isProject ? t('list.createProject') : t('list.createGroupChat'))) + '-' + suffix;
+    const usedSet = new Set(existingNames);
+    const fallback = pool.find((x) => !usedSet.has(x)) || ((pool[0] || (isProject ? t('list.createProject') : t('list.createGroupChat'))) + '-' + suffix);
     const nameInput0 = $('erHeYiMing');
     /* R308①：项目工作区目录默认自填（不创建文件夹）＋文件夹选择；字段已在名称与运行环境之间。 */
     const pendingGid = 'g' + Date.now();
@@ -31231,7 +31231,10 @@ async function renderDashboard(host) {
       const muLuInp = $('erHeYiGongZuoQu');
       void window.warmy.moRenGongZuoQu?.(pendingGid).then((r) => { if (r && r.dir && muLuInp && !muLuInp.value) muLuInp.value = String(r.dir); }).catch(() => {});
     }
-    if (nameInput0) nameInput0.value = defaultName;
+    if (nameInput0) nameInput0.value = fallback;
+    void window.warmy.mingChengZuXiaYiGe?.({ kind: isProject ? 'pj' : 'qun', existingNames }).then((r) => {
+      if (r && r.ok && r.name && nameInput0 && nameInput0.value === fallback) nameInput0.value = r.name;
+    }).catch(() => {});
     /* R292-5：底部「关闭」按钮去掉，改右上角关闭叉（与牛马设置弹窗同一助手）。
        遮罩/Esc＝关闭（与原关闭按钮同语义）。叉只在 youGuanCha 类下显示，不会漏到其它通用弹窗。 */
     const guanBi = () => {

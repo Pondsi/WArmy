@@ -131,6 +131,9 @@ contextBridge.exposeInMainWorld('warmy', {
    */
   copyText: (t) => ipcRenderer.invoke('warmy:copyText', String(t ?? '')),
   groupCreate: (cfg) => ipcRenderer.invoke('warmy:qunChuangJian', cfg),
+  /** R331：会话名称组——取下一个可用名（按组顺序/不重复/字母后缀）与状态查询 */
+  mingChengZuXiaYiGe: (p) => ipcRenderer.invoke('warmy:mingChengZuXiaYiGe', p),
+  mingChengZuZhuangTai: () => ipcRenderer.invoke('warmy:mingChengZuZhuangTai'),
   groupList: () => ipcRenderer.invoke('warmy:qunLieBiao'),
   /** 第 128 轮：群聊/项目改名与停用/启用（落盘 groups.json；渲染层弹窗点名称直接改、右键菜单停用） */
   qunGaiMing: (p) => ipcRenderer.invoke('warmy:qunGaiMing', p),
