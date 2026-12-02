@@ -84,6 +84,7 @@ export class AnQuanMiyaoCang {
   async load(providerId: string): Promise<string | null> {
     const all = this.loadRaw();
     const raw = all[providerId];
+    /** R330：null/非对象条目（损坏文件）如实当没有，不让 raw.protector 抛 TypeError。 */
     if (!raw) return null;
 
     // v1 遗留：裸 base64 字符串，无法区分"密文"还是"明文"
@@ -116,7 +117,7 @@ export class AnQuanMiyaoCang {
   /** 该条目是否为无保护明文（供 UI 提示 / 迁移） */
   isUnprotected(providerId: string): boolean {
     const raw = this.loadRaw()[providerId];
-    if (raw === undefined) return false;
+    if (raw === undefined || raw === null) return false;
     return typeof raw === 'string' || raw.protector === 'plain';
   }
 

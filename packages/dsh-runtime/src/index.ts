@@ -175,6 +175,9 @@ child.on('exit', (code) => {
   process.exit(code ?? 0);
 });
 
+/** R330：dsh 子进程 IPC 断后 send 会异步 EPIPE；消费掉，不让入口进程被打崩。 */
+child.on('error', () => { /* 通道已断：exit 路径会收尾 */ });
+
 /** R258：warmy-memory 插件 ↔ 宿主 RPC 转发（dsh 子进程 → 宿主；宿主回包 → dsh 子进程）。 */
 child.on('message', (m) => {
   if (m && m.type === 'warmy-memory') process.send?.(m);
@@ -186,7 +189,9 @@ process.on('message', (m) => {
     child.kill();
     setTimeout(() => process.exit(0), 100);
   }
-  if (m && m.type === 'warmy-memory-reply') child.send(m);
+  if (m && m.type === 'warmy-memory-reply') {
+    try { if (child.connected) child.send(m); } catch { /* 子进程已退：丢弃回包 */ }
+  }
 });
 
 setInterval(() => {}, 1 << 30);

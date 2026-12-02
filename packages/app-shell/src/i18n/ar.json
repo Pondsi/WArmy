@@ -4121,8 +4121,8 @@
   "ctx.tipDuijie": "اعرض هذه الجلسة المحلية على الأجهزة المقترنة للعمل المشترك بين الأجهزة.",
   "ctx.tipRebirth": "امسح سجل الدردشة وأعد ضبط القواعد مع الاحتفاظ بالذاكرة والإعدادات والأعضاء والمهام ومساحة العمل.",
   "ctx.tipClear": "امسح هذه الجلسة نهائياً بعد التأكيد.",
-  "gate.runtimeTitle": "Built-in runtime policies (read-only status)",
-  "gate.runtimeHint": "Executed and improved by each subsystem owner. This page only shows real status; there is no global stop switch and these policies cannot be deleted.",
+  "gate.runtimeTitle": "سياسات التشغيل المدمجة (قابلة للتبديل)",
+  "gate.runtimeHint": "التأشير = تفعيل. إلغاء التأشير = تجميد المعلمات الحالية وإيقاف التعلم/المراقبة (الوظائف الأساسية دون تغيير). خانة حراس Harness تبدّل الحارس نفسه.",
   "gate.adjustable": "قابل للتعديل",
   "gate.positive": "الاتجاه الإيجابي",
   "mimic.create3dDownloadConfirm": "يتطلب إنشاء 3D خادم TripoSR المحلي (نحو 1.6 غيغابايت) وPython وtorch وتبعيات TripoSR. هل تريد التنزيل والتثبيت؟ الإلغاء لن ينشئ شيئاً ولن يغيّر الشكل.",
@@ -4173,9 +4173,9 @@
   "gate.scanSoftHint": "Scripts found here are registered as soft gates below and can be disabled, edited or deleted. The default directory cannot be deleted; up to 10 directories are allowed.",
   "gate.scriptSection": "Executable soft gates (enable · delete)",
   "gate.scriptSectionHint": "Checked = enabled. Delete = remove from this project’s gate list. Scripts found by auto-discovery are registered here too.",
-  "settings.securityExplain": "The security level controls how much approval is required before a horse can act on this machine. Normal: workspace reads/writes and low-risk commands run directly; actions outside the workspace or high-risk commands ask first. Strict: every command and file change asks first. Full: read-only only; all writes, commands and device actions are denied. Example: creating hello.txt in the workspace is allowed in Normal; deleting a file outside the workspace prompts for authorization; Full denies it. Trusted folders only relax reads, not writes or execution.",
   "usage.cacheFeedback": "Cache feedback coverage: {n}. Turns without feedback are excluded from the hit rate.",
   "usage.cacheFeedbackPartial": "The current hit rate represents reported turns only.",
   "audio.cloneGpuReady": "GPU clone engine configured (external service)",
-  "settings.securityDevices": "My devices"
+  "settings.securityDevices": "My devices",
+  "gate.toggleFail": "تعذر حفظ تبديل هذه السياسة"
 }

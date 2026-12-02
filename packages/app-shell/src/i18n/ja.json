@@ -4121,8 +4121,8 @@
   "ctx.tipDuijie": "ペア端末のグループにこの会話を表示し、端末間で閲覧・協働できます。",
   "ctx.tipRebirth": "履歴を消去しルールをリセットします。記憶・設定・メンバー・タスク・ワークスペースは保持します。",
   "ctx.tipClear": "確認後にこの会話を完全消去します。",
-  "gate.runtimeTitle": "Built-in runtime policies (read-only status)",
-  "gate.runtimeHint": "Executed and improved by each subsystem owner. This page only shows real status; there is no global stop switch and these policies cannot be deleted.",
+  "gate.runtimeTitle": "組み込みランタイムポリシー（切替可）",
+  "gate.runtimeHint": "チェック＝有効。外す＝現在のパラメータを凍結し学習/観察を停止（基本機能は影響なし）。Harness ガードのチェックはガード自体を切替。",
   "gate.adjustable": "調整可能",
   "gate.positive": "正方向",
   "mimic.create3dDownloadConfirm": "3D作成にはローカル生成バックエンド（TripoSR、約1.6GB）とPython、torch、TripoSR依存関係が必要です。ダウンロードしてインストールしますか？キャンセルすると生成も形態変更もされません。",
@@ -4173,9 +4173,9 @@
   "gate.scanSoftHint": "Scripts found here are registered as soft gates below and can be disabled, edited or deleted. The default directory cannot be deleted; up to 10 directories are allowed.",
   "gate.scriptSection": "Executable soft gates (enable · delete)",
   "gate.scriptSectionHint": "Checked = enabled. Delete = remove from this project’s gate list. Scripts found by auto-discovery are registered here too.",
-  "settings.securityExplain": "The security level controls how much approval is required before a horse can act on this machine. Normal: workspace reads/writes and low-risk commands run directly; actions outside the workspace or high-risk commands ask first. Strict: every command and file change asks first. Full: read-only only; all writes, commands and device actions are denied. Example: creating hello.txt in the workspace is allowed in Normal; deleting a file outside the workspace prompts for authorization; Full denies it. Trusted folders only relax reads, not writes or execution.",
   "usage.cacheFeedback": "Cache feedback coverage: {n}. Turns without feedback are excluded from the hit rate.",
   "usage.cacheFeedbackPartial": "The current hit rate represents reported turns only.",
   "audio.cloneGpuReady": "GPU clone engine configured (external service)",
-  "settings.securityDevices": "My devices"
+  "settings.securityDevices": "My devices",
+  "gate.toggleFail": "このポリシーの切替を保存できませんでした"
 }

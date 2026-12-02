@@ -4121,8 +4121,8 @@
   "ctx.tipDuijie": "在对端设备分组显示本机会话，用于跨设备查看与协作。",
   "ctx.tipRebirth": "清空聊天记录并重置规范，保留记忆、配置、成员、任务与工作区。",
   "ctx.tipClear": "永久清除本会话内容，执行前会要求确认。",
-  "gate.runtimeTitle": "内置运行时策略（只读状态）",
-  "gate.runtimeHint": "由各子系统 owner 执行与自改进；这里只展示真实状态，不提供总停止入口，也不可删除。",
+  "gate.runtimeTitle": "内置运行时策略（可启停）",
+  "gate.runtimeHint": "勾选＝启用；取消＝冻结当前参数并停止学习/观察（基础功能不受影响）。Harness 守卫的勾选直接启停守卫本身。",
   "gate.adjustable": "可调整",
   "gate.positive": "正方向",
   "mimic.create3dDownloadConfirm": "创建3D需要本地生成后端（TripoSR，约1.6GB），并需 Python、torch 与 TripoSR 依赖。确认下载并安装吗？取消不会生成或切换形态。",
@@ -4173,9 +4173,9 @@
   "gate.scanSoftHint": "这里扫描到的脚本会登记为下方软门禁，可停用、编辑或删除；默认目录不可删，最多 10 个。",
   "gate.scriptSection": "可执行软门禁（可启停 · 可删除）",
   "gate.scriptSectionHint": "勾选＝启用；删除＝从本项目门禁清单移除。自动发现目录扫描到的脚本也登记在这里。",
-  "settings.securityExplain": "安全档位决定牛马在本机执行操作前要经过多少审批。常规：工作区内读写和低风险命令直接放行，越出工作区或高风险命令再询问；严格：任何命令和文件修改都先问你；完全：只允许只读查看，所有写入/命令/设备操作都拒绝。例：让牛马在工作区新建 hello.txt，常规可直接完成；删除工作区外文件会先弹授权；完全模式下则直接拒绝。信任文件夹只放宽读取，不自动放宽写入和执行。",
   "usage.cacheFeedback": "缓存反馈覆盖：{n}；未反馈轮次不参与命中率。",
   "usage.cacheFeedbackPartial": "当前命中率仅代表已反馈轮次。",
   "audio.cloneGpuReady": "GPU 克隆引擎已配置（外部服务）",
-  "settings.securityDevices": "我的设备"
+  "settings.securityDevices": "我的设备",
+  "gate.toggleFail": "这个策略的启停没保存成功"
 }

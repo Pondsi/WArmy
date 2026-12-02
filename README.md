@@ -49,27 +49,19 @@ Use a local model for work you want to keep on your machine. Add a cloud model w
 
 With **Reply boost** enabled, a ready checklist or form replaces the plain text inside the conversation, so you can tick, type and click without leaving the chat. Select text and right-click for copy, quote, translate, translate-selection and an Open entry. If generation fails, the readable text stays in place and a brief notice disappears on its own. Export buttons, such as an Excel or PDF archive, create real files in the session workspace.
 
-## New in 0.4.70
+## New in 0.4.75
 
-- Creating a workhorse, project, group or contact opens its dialog at once. The rest of the window dims with a creating notice until the record exists.
-- Reply boost follows the same scroll rules as a plain reply: an unfinished answer keeps its first block pinned, a finished one follows the bottom, and the scroll-record and self-evolution switches change neither behavior.
-- Right-clicking the horse head before a final reply regenerates the text or the interactive result reliably, including after the round has ended.
-- Markdown candidates take typing directly: after Ctrl+Space, letters reach the search box without a click, and paging with - = or the arrow keys keeps them there.
-- Markdown formats render inline as you type, with the ** and ## markers hidden. A selection with formats lists its cancel entries first, and cancelling one keeps the other formats and the words before and after the selection intact.
-- The 2D companion turns through layered angle views. Model folders are fixed at two (2D and 3D), each recognized on drop with supported formats on hover, and the default name is `じゅげむ` in every language.
-- Background images cover every WArmy window except the companion. The project and group menus drop the "only speak when @'d" switch, the intermediate-reply color bar is gone, and the lower-left expand menu is compact with the logo behind the label.
-- The fourth-column requirements card no longer carries an "attached every round" badge, and its hint reads: important content that applies only to this conversation. Group chats hide the progress card by default and show a dismissible "@ the agent's name to talk to it" banner at the top; the progress card can still be added by hand.
-- The message button counts every unread item, while important messages only decide whether the button appears. Self-improvement requests are written in plain language, collapsed by default, and no longer expose internal identifiers.
-- Group and project settings split into an identity/invite block on top and members below, with the bottom action row removed and an X in the top-right corner. Right-click menus keep disable/enable visible, drop docking for groups, add regenerate to groups, keep eight fixed contact entries, and stop painting disable in red.
-- The pending queue no longer shows an extra empty frame, and editing a merged message shows the whole message. Updates show time only, "no confirmation" is now "no local confirmation when controlled", host credentials use a wrapping text box that selects and copies on click, and the two built-in relays need no verification and stay enabled.
+- Right-clicking a fetched model opens its settings window reliably: settings-derived IPC replies are sanitized to cloneable plain values, and the quota window reports failures instead of staying silent.
+- The periodic `EPIPE: broken pipe, write` popup is fixed at every child-process source (instance runtime, memory service, dsh entry); pipe-teardown errors go to diagnostics only and no longer raise a user-facing error dialog.
+- Every soft-gate runtime policy row has a real enable checkbox. Harness guards toggle the guard itself; unchecking a parameter policy freezes its current parameters and stops its learning/observation while basic features keep running.
+- The long security-level explanation paragraph in Settings → Security is removed; the level names and their tooltips carry the meaning.
 
 ## New in 0.4.74
 
-- Model right-click settings open reliably after fetching models, and background worker pipe errors no longer surface as repeated `EPIPE` popups.
-- Regenerating text or interactive replies now follows the same model/provider route as the original chat, including local Ollama, whether reply boost is on or off. A2UI transport normalization corrects surface IDs and common field aliases before strict protocol validation.
+- Regenerating text or interactive replies follows the same model/provider route as the original chat, including local Ollama, whether reply boost is on or off. A2UI transport normalization corrects surface IDs and common field aliases before strict protocol validation.
 - Project duty replies stream their reasoning and answer incrementally. The fourth column shows only the current project's members and duty candidates, without duplicate names or raw `idle` labels, and refreshes when you switch sessions.
-- Cache hit rate now excludes turns where the provider did not report cache details and shows feedback coverage, so “unknown” is no longer counted as a miss. Soft gates have real enable/delete controls, auto-discovery directories live inside the soft-gate section, and security levels include plain-language examples.
-- Wake-word mode adds the mimic's current name by default. Message menus can be resized from the top and right edges and remember the size. Help opens as correctly rendered Markdown. Clone engines A and C are side by side with explicit scheme selection. Diwen is updated to 6.30.0.
+- Cache hit rate excludes turns where the provider did not report cache details and shows feedback coverage, so “unknown” is no longer counted as a miss. Executable soft gates have enable/delete controls and auto-discovery directories live inside the soft-gate section.
+- Search shortcut moves from Ctrl+S to Ctrl+F (old defaults migrate). Long-term authorization reads “always allow in this session”. Wake-word mode adds the mimic's current name by default. Message menus can be resized from the top and right edges and remember the size. Help opens as correctly rendered Markdown. Clone engines A and C are side by side with explicit scheme selection. Diwen is updated to 6.30.0.
 
 ## New in 0.4.72
 
@@ -124,7 +116,7 @@ Workhorses can suggest a next step through self-drive, which is enabled per sess
 ## Control and safety
 
 - Choose permissions per session. Normal permission mode asks for approval where required; full permission mode permits more actions automatically. Use it only when you trust the task and its tools.
-- Decision cards can mark a recommended option. With auto-select enabled, the recommendation is chosen only after a visible 23-second countdown; clicking any option (or opening "Other" cancels the automatic choice for that card.
+- Decision cards can mark a recommended option. With auto-select enabled, the recommendation is chosen only after a visible 23-second countdown; clicking any option (or opening "Other") cancels the automatic choice for that card.
 - A group conversation does not automatically gain access to private sessions or their files. Protected application and account paths have additional restrictions.
 - Choose a host or container workspace. Container use requires a working container environment.
 - Control device access separately. Active conversation use takes priority over the desktop companion.
@@ -154,7 +146,7 @@ The conventional local service port is **59599**. Network reachability and remot
 
 Install WArmy, then connect the model endpoint you want to use.
 
-1. Download `WArmy-Setup-0.4.74.exe` from the [latest release](https://github.com/Pondsi/WArmy/releases).
+1. Download `WArmy-Setup-0.4.75.exe` from the [latest release](https://github.com/Pondsi/WArmy/releases).
 2. Run the installer, choose a folder, launch **WArmy / 无限牛马**.
 3. First run: choose a language, create your self-custodied identity, save the 24-word mnemonic, set a PIN; add a model provider and create your first workhorse.
 

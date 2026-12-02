@@ -4121,8 +4121,8 @@
   "ctx.tipDuijie": "페어 기기 그룹에 이 대화를 표시해 기기 간 보기와 협업을 합니다.",
   "ctx.tipRebirth": "기록을 지우고 규칙을 초기화합니다. 기억, 설정, 멤버, 작업, 작업 공간은 유지합니다.",
   "ctx.tipClear": "확인 후 이 대화를 영구 삭제합니다.",
-  "gate.runtimeTitle": "Built-in runtime policies (read-only status)",
-  "gate.runtimeHint": "Executed and improved by each subsystem owner. This page only shows real status; there is no global stop switch and these policies cannot be deleted.",
+  "gate.runtimeTitle": "내장 런타임 정책(전환 가능)",
+  "gate.runtimeHint": "체크=활성. 해제=현재 매개변수 고정 및 학습/관찰 중지(기본 기능 무관). Harness 가드 체크는 가드 자체를 전환.",
   "gate.adjustable": "조정 가능",
   "gate.positive": "긍정 방향",
   "mimic.create3dDownloadConfirm": "3D 생성에는 로컬 TripoSR 백엔드(약 1.6GB), Python, torch 및 TripoSR 의존성이 필요합니다. 다운로드하여 설치할까요? 취소하면 생성하거나 형태를 바꾸지 않습니다.",
@@ -4173,9 +4173,9 @@
   "gate.scanSoftHint": "Scripts found here are registered as soft gates below and can be disabled, edited or deleted. The default directory cannot be deleted; up to 10 directories are allowed.",
   "gate.scriptSection": "Executable soft gates (enable · delete)",
   "gate.scriptSectionHint": "Checked = enabled. Delete = remove from this project’s gate list. Scripts found by auto-discovery are registered here too.",
-  "settings.securityExplain": "The security level controls how much approval is required before a horse can act on this machine. Normal: workspace reads/writes and low-risk commands run directly; actions outside the workspace or high-risk commands ask first. Strict: every command and file change asks first. Full: read-only only; all writes, commands and device actions are denied. Example: creating hello.txt in the workspace is allowed in Normal; deleting a file outside the workspace prompts for authorization; Full denies it. Trusted folders only relax reads, not writes or execution.",
   "usage.cacheFeedback": "Cache feedback coverage: {n}. Turns without feedback are excluded from the hit rate.",
   "usage.cacheFeedbackPartial": "The current hit rate represents reported turns only.",
   "audio.cloneGpuReady": "GPU clone engine configured (external service)",
-  "settings.securityDevices": "My devices"
+  "settings.securityDevices": "My devices",
+  "gate.toggleFail": "이 정책의 전환을 저장하지 못했습니다"
 }

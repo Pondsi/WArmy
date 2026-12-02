@@ -4121,8 +4121,8 @@
   "ctx.tipDuijie": "Mostrar esta sesión local en dispositivos vinculados para ver y colaborar entre dispositivos.",
   "ctx.tipRebirth": "Borrar el historial y restablecer reglas, conservando memoria, ajustes, miembros, tareas y espacio de trabajo.",
   "ctx.tipClear": "Borrar permanentemente esta sesión tras confirmar.",
-  "gate.runtimeTitle": "Built-in runtime policies (read-only status)",
-  "gate.runtimeHint": "Executed and improved by each subsystem owner. This page only shows real status; there is no global stop switch and these policies cannot be deleted.",
+  "gate.runtimeTitle": "Políticas de ejecución integradas (conmutables)",
+  "gate.runtimeHint": "Marcado = activo. Desmarcado = congelar parámetros actuales y detener aprendizaje/observación (funciones básicas sin cambios). La casilla de guardias Harness activa/desactiva el guardia.",
   "gate.adjustable": "Ajustable",
   "gate.positive": "Dirección positiva",
   "mimic.create3dDownloadConfirm": "Crear 3D requiere el backend local TripoSR (aprox. 1,6 GB), Python, torch y las dependencias de TripoSR. ¿Descargar e instalar? Cancelar no genera nada ni cambia la forma.",
@@ -4173,9 +4173,9 @@
   "gate.scanSoftHint": "Scripts found here are registered as soft gates below and can be disabled, edited or deleted. The default directory cannot be deleted; up to 10 directories are allowed.",
   "gate.scriptSection": "Executable soft gates (enable · delete)",
   "gate.scriptSectionHint": "Checked = enabled. Delete = remove from this project’s gate list. Scripts found by auto-discovery are registered here too.",
-  "settings.securityExplain": "The security level controls how much approval is required before a horse can act on this machine. Normal: workspace reads/writes and low-risk commands run directly; actions outside the workspace or high-risk commands ask first. Strict: every command and file change asks first. Full: read-only only; all writes, commands and device actions are denied. Example: creating hello.txt in the workspace is allowed in Normal; deleting a file outside the workspace prompts for authorization; Full denies it. Trusted folders only relax reads, not writes or execution.",
   "usage.cacheFeedback": "Cache feedback coverage: {n}. Turns without feedback are excluded from the hit rate.",
   "usage.cacheFeedbackPartial": "The current hit rate represents reported turns only.",
   "audio.cloneGpuReady": "GPU clone engine configured (external service)",
-  "settings.securityDevices": "My devices"
+  "settings.securityDevices": "My devices",
+  "gate.toggleFail": "No se pudo guardar el cambio de esta política"
 }

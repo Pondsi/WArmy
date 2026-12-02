@@ -510,6 +510,22 @@ export class ShiliGuanliqi extends EventEmitter {
       this.emit('exit', { id: config.id, code, signal });
       this.instances.delete(config.id);
     });
+    /**
+     * R330：子进程 IPC 通道断后 send() 会**异步** emit EPIPE/error；
+     * 没有持久 error 监听者时它会冒泡成主进程 uncaughtException ⇒ 用户看到 periodic「EPIPE: broken pipe」弹窗。
+     * 这里消费掉并如实标记实例状态（与 conversation-host 同一口径）。
+     */
+    Zhi.on('error', (err) => {
+      handle.status = 'dead';
+      this.emit('error', { id: config.id, text: String((err as Error)?.message || err) });
+    });
+    Zhi.on('disconnect', () => {
+      if (handle.status === 'running' || handle.status === 'starting') handle.status = 'dead';
+    });
+    /** stdout 也必须有人读：写满 64KB 会把子进程卡死（与 stderr 同口径，有界上抛）。 */
+    Zhi.stdout?.on('data', (d: Buffer) => {
+      this.emit('stdout', { id: config.id, text: d.toString().slice(-4000) });
+    });
     Zhi.stderr?.on('data', (d: Buffer) => {
       this.emit('stderr', { id: config.id, text: d.toString() });
     });
@@ -523,10 +539,11 @@ export class ShiliGuanliqi extends EventEmitter {
     return publicHandle;
   }
 
-  /** R258：向实例子进程发 IPC 消息（warmy-memory-reply 等）；实例不在/已退 → false。 */
+  /** R258：向实例子进程发 IPC 消息（warmy-memory-reply 等）；实例不在/已退/通道已断 → false。 */
   send(id: string, msg: unknown): boolean {
     const h = this.instances.get(id);
-    if (!h || !h.Zhi || h.Zhi.exitCode !== null) return false;
+    /** R330：connected 必须在 send 前查——exitCode 还是 null 但通道已断的窗口期里 send 会异步 EPIPE。 */
+    if (!h || !h.Zhi || h.Zhi.exitCode !== null || h.Zhi.signalCode !== null || !h.Zhi.connected) return false;
     try { h.Zhi.send(msg as Parameters<ChildProcess['send']>[0]); return true; } catch { return false; }
   }
 

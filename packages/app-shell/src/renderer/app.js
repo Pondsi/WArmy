@@ -18831,7 +18831,7 @@ async function renderDashboard(host) {
              安装/升级入口在「关于」页（DeepSeek Shell 检查与升级按钮）。 -->
         <div class="sheZhiSection sheZhiKa" id="anQuanDangWeiKa" data-sec="safe">
           <h2>${escapeHtml(t('settings.security'))}</h2>
-          <p class="jingYin" style="font-size:12px;line-height:1.7;margin:4px 0 10px">${escapeHtml(tOr('settings.securityExplain', '安全档位决定牛马在本机执行操作前要经过多少审批。常规：工作区内读写和低风险命令直接放行，越出工作区或高风险命令再询问；严格：任何命令和文件修改都先问你；完全：只允许只读查看，所有写入/命令/设备操作都拒绝。例：让牛马在工作区新建 hello.txt，常规可直接完成；删除工作区外文件会先弹授权；完全模式下则直接拒绝。信任文件夹只放宽读取，不自动放宽写入和执行。'))}</p>
+          <!-- R330：产品要求删除安全档位长说明段；档位含义由选项自身与 title 提示承担。 -->
           <div class="secHang">
             <select id="xuanZeSec" title="${escapeHtml(t('settings.securityHint'))}">
               <option value="normal">${escapeHtml(t('settings.securityNormal'))}</option>
@@ -21521,7 +21521,10 @@ async function renderDashboard(host) {
             '<button class="anNiuXiao" id="anNiuGateSaoMiaoBrowse">' + escapeHtml(t('settings.pickFolder')) + '</button>' +
             '<button class="anNiuXiao" id="anNiuGateSaoMiaoTianJia">' + escapeHtml(t('settings.skillsScanAdd')) + '</button></div>' +
             '<div class="jingYin" id="gateSaoMiaoXiaoXi"></div></div>' +
-            (runtime.length ? '<div class="ctgHang"><div class="jingYin" style="font-weight:600">' + escapeHtml(tOr('gate.runtimeTitle', '内置运行时策略（只读状态）')) + '</div><div class="jingYin">' + escapeHtml(tOr('gate.runtimeHint', '由各子系统 owner 执行与自改进；这里只展示真实状态，不提供总停止入口，也不可删除。')) + '</div></div>' + runtime.map((g) => '<div class="ctgHang" data-runtime-gate="' + escapeHtml(g.id) + '"><div class="ctgHangHead"><span class="pfMing">' + escapeHtml(g.ming) + '</span><span class="jingYin" style="margin-left:6px">' + escapeHtml(g.jiaLei) + '</span><span class="jingYin" style="margin-left:6px">' + escapeHtml(g.zhuangTai) + '</span></div><div class="ctgDim">' + escapeHtml(tOr('gate.adjustable', '可调整') + ': ' + g.keDiao.join(' / ')) + '</div><div class="ctgDim">' + escapeHtml(tOr('gate.positive', '正方向') + ': ' + g.fangXiang) + '</div><div class="ctgDim">' + escapeHtml(g.zhengJu) + '</div></div>').join('') : '') +
+            (runtime.length ? '<div class="ctgHang"><div class="jingYin" style="font-weight:600">' + escapeHtml(tOr('gate.runtimeTitle', '内置运行时策略（可启停）')) + '</div><div class="jingYin">' + escapeHtml(tOr('gate.runtimeHint', '勾选＝启用；取消＝冻结当前参数并停止学习/观察（基础功能不受影响）。Harness 守卫的勾选直接启停守卫本身。')) + '</div></div>' + runtime.map((g) => '<div class="ctgHang" data-runtime-gate="' + escapeHtml(g.id) + '"><div class="ctgHangHead"><span class="pfMing">' + escapeHtml(g.ming) + '</span><span class="jingYin" style="margin-left:6px">' + escapeHtml(g.jiaLei) + '</span><span class="jingYin" style="margin-left:6px">' + escapeHtml(g.zhuangTai) + '</span>' +
+              /** R330：产品要求软门禁每一行都有真实的启用勾选框（旧版只有“启用”两个字）。 */
+              '<label class="qiyongGou" style="margin-left:auto;display:inline-flex;align-items:center;gap:4px"><input type="checkbox" data-runtime-on="' + escapeHtml(g.id) + '"' + (g.qiYong !== false ? ' checked' : '') + '/><span class="jingYin">' + escapeHtml(tOr('gongJu.enabled', '启用')) + '</span></label>' +
+              '</div><div class="ctgDim">' + escapeHtml(tOr('gate.adjustable', '可调整') + ': ' + g.keDiao.join(' / ')) + '</div><div class="ctgDim">' + escapeHtml(tOr('gate.positive', '正方向') + ': ' + g.fangXiang) + '</div><div class="ctgDim">' + escapeHtml(g.zhengJu) + '</div></div>').join('') : '') +
             '<div class="ctgHang" style="margin-top:8px"><div class="ctgHangHead"><b>' + escapeHtml(tOr('gate.scriptSection', '可执行软门禁（可启停 · 可删除）')) + '</b><span class="jingYin" style="margin-left:8px">' + escapeHtml(tOr('gate.scriptSectionHint', '勾选＝启用；删除＝从本项目门禁清单移除。自动发现目录扫描到的脚本也登记在这里。')) + '</span></div></div>' +
             (ruanJi().length
               ? ruanJi().map(hangHtml).join('')
@@ -21572,6 +21575,29 @@ async function renderDashboard(host) {
               const sg = ruanJi().find((g) => g.id === ck.dataset.gateOn);
               if (sg) sg.enabled = ck.checked;
               try { window.warmy.settingsSave?.({ gateEnabled: window.__gateEnabled, softGates: ruanJi(), softGatesUserExplicit: true }); } catch { /* noop */ }
+            };
+          });
+          /**
+           * R330：内置运行时策略的启用勾选——真生效：
+           *  · harness:* → 主进程直接启停守卫（guard.enabled，执行点都查它）；
+           *  · 其余 → settings.gateEnabled['rt:'+id]，主进程在学习/观察/提案应用点查闸。
+           */
+          he.querySelectorAll('[data-runtime-on]').forEach((ck) => {
+            ck.onchange = async () => {
+              const id = String(ck.getAttribute('data-runtime-on') || '');
+              const on = ck.checked;
+              if (id.startsWith('harness:')) {
+                try {
+                  const r = await window.warmy.harnessShouWeiKaiGuan?.({ id, on });
+                  if (!r || !r.ok) { ck.checked = !on; showToast(tOr('gate.toggleFail', '这个策略的启停没保存成功')); return; }
+                } catch { ck.checked = !on; return; }
+              } else {
+                const next = { ...qi() };
+                if (on) delete next['rt:' + id]; else next['rt:' + id] = false;
+                window.__gateEnabled = next;
+                try { await window.warmy.settingsSave?.({ gateEnabled: next }); } catch { /* noop */ }
+              }
+              void huaGates();
             };
           });
           /**
@@ -23940,7 +23966,10 @@ async function renderDashboard(host) {
        */
       async function kaiMoXingYuEDu(moXingId) {
         document.querySelectorAll('.moXingYuEDan').forEach((n) => n.remove());
-        const huo = (await window.warmy.modelQuotaGet?.({ modelId: moXingId })) || {};
+        /** R330：IPC 失败不许静默——旧实现 await 抛错后什么都不显示，用户只看到“右键没反应”。 */
+        let huo;
+        try { huo = (await window.warmy.modelQuotaGet?.({ modelId: moXingId })) || {}; }
+        catch (e) { showToast(tOr('model.quotaLoadFail', '读不到这个模型的额度信息') + '：' + String((e && e.message) || e).slice(0, 80)); return; }
         if (!huo || !huo.ok) {
           showToast(tOr('model.quotaLoadFail', '读不到这个模型的额度信息'));
           return;

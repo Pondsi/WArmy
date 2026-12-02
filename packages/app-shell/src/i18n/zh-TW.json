@@ -4121,8 +4121,8 @@
   "ctx.tipDuijie": "在對端裝置分組顯示本機會話，用於跨裝置檢視與協作。",
   "ctx.tipRebirth": "清空聊天記錄並重置規範，保留記憶、設定、成員、任務與工作區。",
   "ctx.tipClear": "永久清除本會話內容，執行前會要求確認。",
-  "gate.runtimeTitle": "內建執行階段策略（唯讀狀態）",
-  "gate.runtimeHint": "由各子系統 owner 執行與自我改進；這裡只展示真實狀態，不提供總停止入口，也不可刪除。",
+  "gate.runtimeTitle": "內建執行階段策略（可啟停）",
+  "gate.runtimeHint": "勾選＝啟用；取消＝凍結目前參數並停止學習/觀察（基礎功能不受影響）。Harness 守衛的勾選直接啟停守衛本身。",
   "gate.adjustable": "可調整",
   "gate.positive": "正方向",
   "mimic.create3dDownloadConfirm": "建立3D需要本機生成後端（TripoSR，約1.6GB），並需 Python、torch 與 TripoSR 依賴。確認下載並安裝嗎？取消不會生成或切換形態。",
@@ -4173,9 +4173,9 @@
   "gate.scanSoftHint": "這裡掃描到的腳本會登記為下方軟門禁，可停用、編輯或刪除；預設目錄不可刪，最多 10 個。",
   "gate.scriptSection": "可執行軟門禁（可啟停 · 可刪除）",
   "gate.scriptSectionHint": "勾選＝啟用；刪除＝從本專案門禁清單移除。自動發現目錄掃描到的腳本也登記在這裡。",
-  "settings.securityExplain": "安全層級決定牛馬在本機執行操作前要經過多少審批。一般：工作區內讀寫與低風險命令直接放行，越出工作區或高風險命令再詢問；嚴格：任何命令與檔案修改都先問你；完全：只允許唯讀檢視，所有寫入/命令/裝置操作都拒絕。例：讓牛馬在工作區新建 hello.txt，一般可直接完成；刪除工作區外檔案會先彈授權；完全模式下則直接拒絕。信任資料夾只放寬讀取，不自動放寬寫入與執行。",
   "usage.cacheFeedback": "快取回報覆蓋：{n}；未回報輪次不參與命中率。",
   "usage.cacheFeedbackPartial": "目前命中率僅代表已回報輪次。",
   "audio.cloneGpuReady": "GPU 克隆引擎已配置（外部服務）",
-  "settings.securityDevices": "我的裝置"
+  "settings.securityDevices": "我的裝置",
+  "gate.toggleFail": "這個策略的啟停沒儲存成功"
 }

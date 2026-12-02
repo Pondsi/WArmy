@@ -125,9 +125,24 @@ export class JiyiCangKeHu implements MemoryStore {
     };
     shouJi(this.Zhi.stdout, 'out');
     shouJi(this.Zhi.stderr, 'err');
-    this.Zhi.on('exit', (code, sig) => {
+    /**
+     * R330：**持久** error 消费。旧实现只有启动竞态里的 once('error')：第一次异步 EPIPE 被它吞掉后
+     * 监听者就没了，后续每一次对死通道的 send 都冒泡成主进程 uncaughtException ⇒ periodic EPIPE 弹窗。
+     * 这里常驻消费：标记不可用＋拒绝全部在途调用（调用方已有降级路径）。
+     */
+    const zhi = this.Zhi;
+    zhi.on('error', (e) => {
+      this.ready = false;
+      this.log(`memory child error: ${String((e as Error)?.message || e).slice(0, 160)}`);
+      for (const p of this.pending.values()) p.reject(new Error('memory child error'));
+      this.pending.clear();
+    });
+    zhi.on('exit', (code, sig) => {
       // 子进程死了 → 立刻标记不可用，避免后续工具调用/重建挂在超时上
       this.ready = false;
+      if (this.Zhi === zhi) this.Zhi = null;
+      for (const p of this.pending.values()) p.reject(new Error('memory child exit'));
+      this.pending.clear();
       this.log(`memory child exit code=${code} sig=${sig}${this.zuiHou.size ? ' 输出尾部: ' + [...this.zuiHou].join(' / ') : ''}`);
     });
     await new Promise<void>((resolve, reject) => {
@@ -147,7 +162,9 @@ export class JiyiCangKeHu implements MemoryStore {
   }
 
   private call(xiaoXi: Record<string, unknown>, timeoutMs = 8000): Promise<any> {
-    if (!this.Zhi) throw new Error('memory service not started');
+    /** R330：死通道不许 send——ready/connected 任一不成立就如实报不可用（调用方走降级）。
+     *  保持异步契约：返回 rejected Promise，不合成同步 throw（调用方多用 .catch）。 */
+    if (!this.Zhi || !this.ready || !this.Zhi.connected) return Promise.reject(new Error('memory service not started'));
     const id = ++this.seq;
     return new Promise((resolve, reject) => {
       const t = setTimeout(() => {
@@ -164,7 +181,12 @@ export class JiyiCangKeHu implements MemoryStore {
           reject(e);
         },
       });
-      this.Zhi!.send({ ...xiaoXi, id });
+      try { this.Zhi!.send({ ...xiaoXi, id }); } catch (e) {
+        clearTimeout(t);
+        this.pending.delete(id);
+        this.ready = false;
+        reject(e instanceof Error ? e : new Error(String(e)));
+      }
     });
   }
 

@@ -4121,8 +4121,8 @@
   "ctx.tipDuijie": "क्रॉस-डिवाइस सहयोग के लिए जुड़े उपकरणों पर यह स्थानीय सत्र दिखाएँ।",
   "ctx.tipRebirth": "चैट इतिहास मिटाएँ और नियम रीसेट करें, मेमोरी, सेटिंग, सदस्य, कार्य और कार्यक्षेत्र रखें।",
   "ctx.tipClear": "पुष्टि के बाद इस सत्र को स्थायी रूप से मिटाएँ।",
-  "gate.runtimeTitle": "Built-in runtime policies (read-only status)",
-  "gate.runtimeHint": "Executed and improved by each subsystem owner. This page only shows real status; there is no global stop switch and these policies cannot be deleted.",
+  "gate.runtimeTitle": "अंतर्निर्मित रनटाइम नीतियाँ (टॉगल योग्य)",
+  "gate.runtimeHint": "चेक = सक्षम। अनचेक = वर्तमान पैरामीटर स्थिर करें और सीखना/अवलोकन रोकें (मूल कार्य अप्रभावित)। Harness गार्ड चेकबॉक्स स्वयं गार्ड को टॉगल करता है।",
   "gate.adjustable": "समायोज्य",
   "gate.positive": "सकारात्मक दिशा",
   "mimic.create3dDownloadConfirm": "3D बनाने के लिए स्थानीय TripoSR बैकएंड (लगभग 1.6GB), Python, torch और TripoSR निर्भरताएँ चाहिए। डाउनलोड और इंस्टॉल करें? रद्द करने पर कुछ नहीं बनेगा और आकार नहीं बदलेगा।",
@@ -4173,9 +4173,9 @@
   "gate.scanSoftHint": "Scripts found here are registered as soft gates below and can be disabled, edited or deleted. The default directory cannot be deleted; up to 10 directories are allowed.",
   "gate.scriptSection": "Executable soft gates (enable · delete)",
   "gate.scriptSectionHint": "Checked = enabled. Delete = remove from this project’s gate list. Scripts found by auto-discovery are registered here too.",
-  "settings.securityExplain": "The security level controls how much approval is required before a horse can act on this machine. Normal: workspace reads/writes and low-risk commands run directly; actions outside the workspace or high-risk commands ask first. Strict: every command and file change asks first. Full: read-only only; all writes, commands and device actions are denied. Example: creating hello.txt in the workspace is allowed in Normal; deleting a file outside the workspace prompts for authorization; Full denies it. Trusted folders only relax reads, not writes or execution.",
   "usage.cacheFeedback": "Cache feedback coverage: {n}. Turns without feedback are excluded from the hit rate.",
   "usage.cacheFeedbackPartial": "The current hit rate represents reported turns only.",
   "audio.cloneGpuReady": "GPU clone engine configured (external service)",
-  "settings.securityDevices": "My devices"
+  "settings.securityDevices": "My devices",
+  "gate.toggleFail": "इस नीति का टॉगल सहेजा नहीं जा सका"
 }

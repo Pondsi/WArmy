@@ -12354,13 +12354,14 @@ process.on('uncaughtException', (err) => {
     fachuKongzhitai({ cat: 'error', code: 'err.uncaught', data: { message: xiJingCuoWu(err) } });
   } catch { /* noop */ }
   /**
-   * **IPC 通道关闭不是用户级错误**（真机事故：窗口/子进程收尾时残留的在途 invoke 会抛
+   * **IPC 通道关闭/管道断不是用户级错误**（真机事故：窗口/子进程收尾时残留的在途 invoke 会抛
    * `Channel closed`，主进程把它记成 lastError ⇒ 渲染层弹「出错了 · 重试」模态框，
    * 遮罩盖住输入区 ⇒ 拖放只到 dragover、点发送没反应，伪装成"功能坏了"）。
-   * 这类 teardown 错误只进诊断流，**不进 lastError**，不打扰用户。
+   * R330：子进程死后残留的管道写会异步 emit `EPIPE: broken pipe, write`——同属 teardown 类，
+   * 只进诊断流，**不进 lastError**，不打扰用户（源头已在 runtime/memory-client/dsh 入口消费）。
    */
   const cuoWen = xiJingCuoWu(err);
-  if (/channel closed|ERR_IPC_CHANNEL_CLOSED|object has been destroyed|Render frame was deleted/i.test(cuoWen)) {
+  if (/channel closed|ERR_IPC_CHANNEL_CLOSED|object has been destroyed|Render frame was deleted|EPIPE|broken pipe|ECONNRESET|ERR_STREAM_WRITE_AFTER_END|write after end/i.test(cuoWen)) {
     // 诊断流里已经有上面那条 `err.uncaught`（原文如实），这里只决定"要不要打扰用户"：不打扰
     return;
   }
@@ -16087,7 +16088,7 @@ async function zhenZhengFaSong(
   try {
     const kaiShiYuCe = Date.now();
       const jieGuo = await zhenZhengFaSongBen(_e, xiaoXi as never);
-      try { const prediction = benLunYuCeJi.get(sid); if (prediction) luYouYuCe.jiLu({ ...prediction, ms: Date.now() - kaiShiYuCe, failed: !jieGuo.ok, preempted: !!jieGuo.stopped }); } catch { /* 反馈持久化失败不能影响回复 */ }
+      try { const prediction = benLunYuCeJi.get(sid); if (prediction && ceLueKai('lu-you-yu-ce')) luYouYuCe.jiLu({ ...prediction, ms: Date.now() - kaiShiYuCe, failed: !jieGuo.ok, preempted: !!jieGuo.stopped }); } catch { /* 反馈持久化失败不能影响回复 */ }
     xuPai = jieGuo?.planPending === true;
     /**
      * 这一轮的正式回复已经落账 ⇒ 半成品作废（第 48 轮）。以前只有渲染层自己发的那一路会清：
@@ -16224,6 +16225,13 @@ chuliIpc('warmy:xiangMuMaoYan', async (_e, p0?: { sessionId?: string }) => {
 });
 /* R294：渲染层查守卫状态（简洁视图等）——只读暴露，裁决仍走总结自我改进 */
 chuliIpc('warmy:harnessShouWei', () => ({ ok: true, guards: harnessZiJinHua.guards, fenJuQi: harnessZiJinHua.fenJuQi }));
+/** R330：设置→门禁里用户亲手启停 Harness 守卫（勾选真生效：守卫执行点都查 enabled）。 */
+chuliIpc('warmy:harnessShouWeiKaiGuan', (_e, p0?: { id?: string; on?: boolean }) => {
+  const id = String(p0?.id || '').replace(/^harness:/, '');
+  if (!id) return { ok: false, error: 'bad-id' };
+  const ok = harnessZiJinHua.shouDongKaiGuan(id, !!p0?.on);
+  return ok ? { ok: true, id, on: !!p0?.on } : { ok: false, error: 'not-found' };
+});
 /* R295 ②：结构化简洁（支持结构化模型可选）——concise-structured 守卫启用才跑；请求 JSON｛title,points｝，
    解析成功⇒结构化视图，失败/超时⇒渲染层回落①抽取式；台账记 save/fail 供总结自我改进（净负自动停用）。 */
 chuliIpc('warmy:jianJieJieGou', async (_e, p0?: { text?: string; sessionId?: string }) => {
@@ -20023,6 +20031,8 @@ etaJiaQuJian.zhuCeIpc(chuliIpc);
 /** R278 项3：总结时自优化夹区间＋提取拆分经验；超硬区间先再判一次，仍必要才申请审批 */
 async function youHuaEtaClampYuChaiFen(sessionId: string): Promise<void> {
   try {
+    /** R330：用户停用 ETA 自优化 ⇒ 夹区间/拆分经验冻结，不再学习。 */
+    if (!ceLueKai('eta-yu-ce')) return;
     const moXing = huiHuaMoXingLianOf(sessionId)[0] || (await lieKeYongMoXing())[0] || '';
     const an = moXing ? await jieMoXingGongYingShang(moXing) : null;
     if (!an) return;
@@ -23283,6 +23293,8 @@ function shouJiQueDingTiaoMu(): Array<{ cun: string; entries: QueDingCunTiaoMu[]
 /** 空闲分批改造：判断→实施→度量→复盘（AIMD）；前台活跃跳过；资源准入由 zongJieYuJing 负责。 */
 async function diwenFenPiGaiZao(ctx: ZongJieRenWu): Promise<{ ok: boolean; processed: number; haoShiMs: number }> {
   const t0 = Date.now();
+  /** R330：用户停用迪文分批改造 ⇒ 整批不跑（冻结 sidecar，不继续改造）。 */
+  if (!ceLueKai('diwen-fen-pi')) return { ok: true, processed: 0, haoShiMs: Date.now() - t0 };
   const sc = duDiwenSidecar();
   const dai: Array<{ cun: string; id: string; text: string }> = [];
   for (const { cun, entries } of shouJiQueDingTiaoMu()) {
@@ -23320,7 +23332,8 @@ async function diwenFenPiGaiZao(ctx: ZongJieRenWu): Promise<{ ok: boolean; proce
     } catch { /* noop */ }
   }
   const haoShiMs = Date.now() - t0;
-  cunGongZuoLiang(fuPanGongZuoLiang(st, { processed, haoShiMs, qianTaiYingXiang: false }));
+  /** R330：工作量 AIMD 复盘写回受用户闸控制；停用 ⇒ cap 冻结在当前值。 */
+  if (ceLueKai('gong-zuo-liang-aimd')) cunGongZuoLiang(fuPanGongZuoLiang(st, { processed, haoShiMs, qianTaiYingXiang: false }));
   /* 治理留痕：工作量判断复盘（耗时越低越好，min 方向） */
   jinHuaJiLu('gong-zuo-liang-aimd', { qian: GZ_MO_REN.yuSuanMs, hou: Math.min(haoShiMs, GZ_MO_REN.yuSuanMs), youXiao: true });
   try { audit?.log('diwen.batch-done', { processed, cap: pan.cap, haoShiMs, dai: dai.length }); } catch { /* noop */ }
@@ -23347,23 +23360,34 @@ const jinHuaZhiLi = chuangJianJinHuaZhiLi({
     try { xiTongXiaoXiMoKuai.jiJinHuaShenPi('提案「' + String(p.tiAn.neiRong || p.tiAn.xiangMuId).slice(0, 120) + '」触及软门禁（' + p.ruan.join('/') + '）。请在系统消息中逐项同意或拒绝；同意后才执行，拒绝即丢弃。'); } catch { /* noop */ }
   },
 });
-/** 设置→门禁的运行时软策略目录：只读真实 owner 状态，不把数值策略伪装成可执行脚本。 */
-function ruanMenJinMuLu(): Array<{ id: string; ming: string; jiaLei: string; zhuangTai: string; keDiao: string[]; fangXiang: string; zhengJu: string }> {
-  const items: Array<{ id: string; ming: string; jiaLei: string; zhuangTai: string; keDiao: string[]; fangXiang: string; zhengJu: string }> = [];
-  const tian = (id: string, ming: string, jiaLei: string, zhuangTai: string, keDiao: string[], fangXiang: string, zhengJu: string) => { items.push({ id, ming, jiaLei, zhuangTai, keDiao, fangXiang, zhengJu }); };
-  for (const g of harnessZiJinHua.guards) tian('harness:' + g.id, g.ming, 'Harness 守卫', g.enabled ? (g.autoDisabled ? '自动停用' : '启用') : '停用', ['启用/停用', '替换动作'], '净收益最大化', `触发${g.stats.fires} 省${g.stats.saves} 败${g.stats.fails} 净${g.netTokens}`);
-  const ly = luYouYuCe.yuCe(); tian('lu-you-yu-ce', '路由预测参数', '预测', '启用', ['难度/紧急/历史/失败权重'], '留出质量提升且成本≤+5%', `v${ly.version} 已评分${Object.keys(ly.historyScores || {}).length}类`);
-  const ec = etaCang().duClamp(); tian('eta-yu-ce', 'ETA 夹区间与拆分', '预测', '启用', ['夹区间', '拆分经验'], '预测误差最小', `${(ec.minMs / 60000).toFixed(3)}–${(ec.maxMs / 60000).toFixed(3)}分钟`);
-  tian('zi-qu-zhi-liang', '自驱质量元素', '质量', '启用', ['元素增删/片段/约束'], '用户反馈奖励提升', `${ziQuZhiLiangMo.yaoSu.length}个元素`);
-  for (const [sid, st] of Object.entries((settingsStore?.load() as { sessionDevelopment?: Record<string, { enabled?: boolean; ruanGuiZe?: Array<{ status?: string }> }> } | undefined)?.sessionDevelopment || {})) if (st.enabled) tian('kai-fa:' + sid, '开发模式软规则', '开发策略', '启用', ['验证顺序/上下文/任务分块'], '验证效率提升且质量不降', `${(st.ruanGuiZe || []).filter((r) => r.status === 'active').length}条生效`);
-  const gz = duGongZuoLiang(); tian('gong-zuo-liang-aimd', '总结工作量判断', '资源策略', '启用', ['每轮cap'], '前台影响最小', `cap=${gz.cap}`);
-  tian('diwen-fen-pi', '迪文确定性内容分批改造', '内容改造', diwenQiYong() ? '启用' : '停用', ['覆盖范围/批量'], '覆盖率提升且原文不丢', `${Object.keys(duDiwenSidecar()).length}类`);
+/**
+ * R330：运行时软策略的用户启停闸（settings.gateEnabled['rt:'+id]，默认启用）。
+ * 取消勾选＝冻结当前参数并停止该策略的学习/观察/提案应用；基础功能不受影响。
+ * Harness 守卫不走这个闸——它的勾选直接启停守卫本身（guard.enabled）。
+ */
+function ceLueKai(id: string): boolean {
+  try {
+    return (settingsStore?.load() as { gateEnabled?: Record<string, boolean> } | undefined)?.gateEnabled?.['rt:' + id] !== false;
+  } catch { return true; }
+}
+/** 设置→门禁的运行时软策略目录：真实 owner 状态＋用户启停闸（R330 勾选真生效）。 */
+function ruanMenJinMuLu(): Array<{ id: string; ming: string; jiaLei: string; zhuangTai: string; qiYong: boolean; keDiao: string[]; fangXiang: string; zhengJu: string }> {
+  const items: Array<{ id: string; ming: string; jiaLei: string; zhuangTai: string; qiYong: boolean; keDiao: string[]; fangXiang: string; zhengJu: string }> = [];
+  const tian = (id: string, ming: string, jiaLei: string, zhuangTai: string, qiYong: boolean, keDiao: string[], fangXiang: string, zhengJu: string) => { items.push({ id, ming, jiaLei, zhuangTai, qiYong, keDiao, fangXiang, zhengJu }); };
+  const zt = (on: boolean, kai: string, guan = '停用') => (on ? kai : guan);
+  for (const g of harnessZiJinHua.guards) tian('harness:' + g.id, g.ming, 'Harness 守卫', g.enabled ? (g.autoDisabled ? '自动停用' : '启用') : '停用', g.enabled, ['启用/停用', '替换动作'], '净收益最大化', `触发${g.stats.fires} 省${g.stats.saves} 败${g.stats.fails} 净${g.netTokens}`);
+  const ly = luYouYuCe.yuCe(); const lyKai = ceLueKai('lu-you-yu-ce'); tian('lu-you-yu-ce', '路由预测参数', '预测', zt(lyKai, '启用'), lyKai, ['难度/紧急/历史/失败权重'], '留出质量提升且成本≤+5%', `v${ly.version} 已评分${Object.keys(ly.historyScores || {}).length}类`);
+  const ec = etaCang().duClamp(); const ecKai = ceLueKai('eta-yu-ce'); tian('eta-yu-ce', 'ETA 夹区间与拆分', '预测', zt(ecKai, '启用'), ecKai, ['夹区间', '拆分经验'], '预测误差最小', `${(ec.minMs / 60000).toFixed(3)}–${(ec.maxMs / 60000).toFixed(3)}分钟`);
+  const zqKai = ceLueKai('zi-qu-zhi-liang'); tian('zi-qu-zhi-liang', '自驱质量元素', '质量', zt(zqKai, '启用'), zqKai, ['元素增删/片段/约束'], '用户反馈奖励提升', `${ziQuZhiLiangMo.yaoSu.length}个元素`);
+  for (const [sid, st] of Object.entries((settingsStore?.load() as { sessionDevelopment?: Record<string, { enabled?: boolean; ruanGuiZe?: Array<{ status?: string }> }> } | undefined)?.sessionDevelopment || {})) if (st.enabled) { const kfKai = ceLueKai('kai-fa:' + sid); tian('kai-fa:' + sid, '开发模式软规则', '开发策略', zt(kfKai, '启用'), kfKai, ['验证顺序/上下文/任务分块'], '验证效率提升且质量不降', `${(st.ruanGuiZe || []).filter((r) => r.status === 'active').length}条生效`); }
+  const gz = duGongZuoLiang(); const gzKai = ceLueKai('gong-zuo-liang-aimd'); tian('gong-zuo-liang-aimd', '总结工作量判断', '资源策略', zt(gzKai, '启用'), gzKai, ['每轮cap'], '前台影响最小', `cap=${gz.cap}`);
+  const dwKai = diwenQiYong() && ceLueKai('diwen-fen-pi'); tian('diwen-fen-pi', '迪文确定性内容分批改造', '内容改造', zt(dwKai, '启用'), dwKai, ['覆盖范围/批量'], '覆盖率提升且原文不丢', `${Object.keys(duDiwenSidecar()).length}类`);
   const yjBen = duYuCeWenJianBen(), yuYinZu = Object.values(yjBen.copyGroups);
-  tian('zhi-neng-yu-yin-yu-ce', '语音整理与感知预测', '语音预测', '启用', ['感知间隔（须批准）', '预测动作≤20', '文案组≤10'], '减少无价值打扰且重要信息不漏', `间隔${yjBen.perceptionIntervalMs}ms 动作${yjBen.nextActions.length} 文案组${yuYinZu.length} 最大${Math.max(0, ...yuYinZu.map((zu) => zu.length))}`);
+  const yyKai = ceLueKai('zhi-neng-yu-yin-yu-ce'); tian('zhi-neng-yu-yin-yu-ce', '语音整理与感知预测', '语音预测', zt(yyKai, '启用'), yyKai, ['感知间隔（须批准）', '预测动作≤20', '文案组≤10'], '减少无价值打扰且重要信息不漏', `间隔${yjBen.perceptionIntervalMs}ms 动作${yjBen.nextActions.length} 文案组${yuYinZu.length} 最大${Math.max(0, ...yuYinZu.map((zu) => zu.length))}`);
   const yj = duYuCeWenJian(), nt = duNiTaiZiGai();
-  tian('ni-tai-zi-gai', '拟态自改进家族', '拟态治理', nt.candidates.some((c) => c.status === 'suggested') ? '待审批' : '启用', ['候选增删/定义/回滚'], '减少无价值打扰且有反馈帮助提升', `v${nt.version} 台账${nt.ledger.length} 候选${nt.candidates.filter((c) => c.status === 'suggested').length}`);
-  tian('ni-tai-yu-ce', '拟态频率/文案/动作/回复策略', '拟态', '启用', ['频率/样式/回复/动作上限'], '打扰减少且有反馈帮助提升', `间隔${yj.perceptionIntervalMs}ms 倍率${nt.active.frequencyScale} 动作≤${niTaiDongZuoXianZhi(nt.active)} ${nt.active.replyStyle}`);
-  for (const domain of ['screen', 'camera', 'mic', 'speaker'] as const) tian('ni-tai-' + domain, '拟态' + ({ screen: '屏幕', camera: '摄像头', mic: '麦克风', speaker: '扬声器' }[domain]) + '使用观察', '拟态', '仅观察/建议', ['使用效果/失败/让出/释放'], '按需使用、用毕释放、失败不增', `${nt.ledger.filter((x) => x.domain === domain).length}条；权限与仲裁不可学习覆盖`);
+  const ntzKai = ceLueKai('ni-tai-zi-gai'); tian('ni-tai-zi-gai', '拟态自改进家族', '拟态治理', ntzKai ? (nt.candidates.some((c) => c.status === 'suggested') ? '待审批' : '启用') : '停用', ntzKai, ['候选增删/定义/回滚'], '减少无价值打扰且有反馈帮助提升', `v${nt.version} 台账${nt.ledger.length} 候选${nt.candidates.filter((c) => c.status === 'suggested').length}`);
+  const ntyKai = ceLueKai('ni-tai-yu-ce'); tian('ni-tai-yu-ce', '拟态频率/文案/动作/回复策略', '拟态', zt(ntyKai, '启用'), ntyKai, ['频率/样式/回复/动作上限'], '打扰减少且有反馈帮助提升', `间隔${yj.perceptionIntervalMs}ms 倍率${nt.active.frequencyScale} 动作≤${niTaiDongZuoXianZhi(nt.active)} ${nt.active.replyStyle}`);
+  for (const domain of ['screen', 'camera', 'mic', 'speaker'] as const) { const dKai = ceLueKai('ni-tai-' + domain); tian('ni-tai-' + domain, '拟态' + ({ screen: '屏幕', camera: '摄像头', mic: '麦克风', speaker: '扬声器' }[domain]) + '使用观察', '拟态', zt(dKai, '仅观察/建议'), dKai, ['使用效果/失败/让出/释放'], '按需使用、用毕释放、失败不增', `${nt.ledger.filter((x) => x.domain === domain).length}条；权限与仲裁不可学习覆盖`); }
   return items;
 }
 chuliIpc('warmy:jinHuaQingDan', () => ({ ok: true, ...jinHuaZhiLi.qingDanCha(), ruanMenJin: ruanMenJinMuLu() }));
@@ -23377,6 +23401,8 @@ chuliIpc('warmy:jinHuaTiAn', (_e, tiAn?: JinHuaTiAn) => {
 chuliIpc('warmy:jinHuaPiZhun', (_e, p0?: { id?: string; agreed?: boolean }) => {
   try {
     if (String(p0?.id || '').startsWith('nitai-')) {
+      /** R330：用户停用拟态策略闸 ⇒ 已挂起的改进提案也不许应用（冻结当前策略）。 */
+      if (!ceLueKai('ni-tai-yu-ce') && !ceLueKai('ni-tai-zi-gai')) return { ok: false, error: 'policy-disabled' };
       const r = yingYongNiTaiGaiJin(duNiTaiZiGai(), String(p0?.id), !!p0?.agreed);
       if (!r.ok || !r.changed) return { ok: false, error: r.error || 'not-pending' };
       cunNiTaiZiGai(r.state);
@@ -23425,7 +23451,7 @@ chuliIpc('warmy:zhiNengPeiZhiTian', (_e, mu?: {
           const resolvedKey = luYouHouXuanJi([mu.moXing])[0]?.key;
           const same = last && jieMoXingMing(last.key) === jieMoXingMing(mu.moXing) && (!mu.moXing.includes(' · ') || resolvedKey === last.key) ? last : undefined;
           const key = same?.key || resolvedKey;
-          if (key) luYouYuCe.jiLu({ ...(same || { nan: 3, ji: 3 }), key, quality: mu.zanCai === 'up' ? 1 : 0 });
+          if (key && ceLueKai('lu-you-yu-ce')) luYouYuCe.jiLu({ ...(same || { nan: 3, ji: 3 }), key, quality: mu.zanCai === 'up' ? 1 : 0 });
         }
     // R206：迪文化落点 user-pref（用户偏好经三态门控）+ I3 置信度信号（赞→升，踩→降）
     try { void luoDianDiwenHua('user-pref', { text: String(mu?.beiZhu || mu?.wenTi || lei) }).catch(() => { /* noop */ }); } catch { /* noop */ }
@@ -24383,6 +24409,9 @@ function cunNiTaiZiGai(st: NiTaiZiGaiZhuangTai): void { yuanZiXieJson(niTaiZiGai
 function niTaiCeLue(): NiTaiZiGaiCeLue { return { ...duNiTaiZiGai().active }; }
 function jiLuNiTai(domain: NiTaiZiGaiShiJian['domain'], kind: NiTaiZiGaiShiJian['kind'], ok: boolean, detail = '', durationMs?: number): void {
   try {
+    /** R330：用户取消勾选该域观察 ⇒ 不再写台账（冻结观察）；reply/style/frequency 归拟态策略闸。 */
+    const zhaId = (domain === 'screen' || domain === 'camera' || domain === 'mic' || domain === 'speaker') ? 'ni-tai-' + domain : 'ni-tai-yu-ce';
+    if (!ceLueKai(zhaId)) return;
     cunNiTaiZiGai(jiLuNiTaiShiJian(duNiTaiZiGai(), { domain, kind, ok, detail, durationMs }));
     /* 只写真实输入台账；候选/策略输出不调用本函数，不会让总结来源自失效。 */
     zongJieXunCha?.bianHua('mimic');
@@ -24409,7 +24438,7 @@ chuliIpc('warmy:zhiNengYuYinGaiJin', (_e, p0?: { feedback?: number; nextActions?
     const merged: YuCeWenJian = { ...cur, nextActions: Array.isArray(p0?.nextActions) ? p0!.nextActions! : cur.nextActions, copyGroups: (p0?.copyGroups && typeof p0.copyGroups === 'object') ? p0!.copyGroups! : cur.copyGroups };
     /* 频率变更必须经系统消息批准；这里只把反馈写入台账并整理文案/预测。 */
     if (Number(p0?.feedback || 0) !== 0) jiLuNiTai('frequency', 'feedback', true, 'perception-feedback:' + Math.max(-1, Math.min(1, Number(p0?.feedback) || 0)));
-    const hou = gaiJinYuCeWenJian(merged, 0, Date.now());
+    const hou = ceLueKai('zhi-neng-yu-yin-yu-ce') ? gaiJinYuCeWenJian(merged, 0, Date.now()) : merged;
     fs.writeFileSync(yuCeWenJianLu(), JSON.stringify(hou, null, 2), 'utf8');
     if (!zongJieYuJing.getStore()) zongJieXunCha?.bianHua('mimic');
     try { audit?.log('mimic.prediction-refined', { intervalMs: hou.perceptionIntervalMs }); } catch { /* noop */ }
@@ -34154,7 +34183,7 @@ const guiDangHuiHuaMo = chuangJianGuiDangHuiHua({
   ziQuZhiLiang: {
     zongJieDuan: () => ziQuZhiLiangMo.zongJieDuan(),
     jieXiCaiJue: (txt) => ziQuZhiLiangMo.jieXiCaiJue(txt),
-    yanHuaYaoSu: (pan) => ziQuZhiLiangMo.yanHuaYaoSu(pan),
+    yanHuaYaoSu: (pan) => (ceLueKai('zi-qu-zhi-liang') ? ziQuZhiLiangMo.yanHuaYaoSu(pan) : { add: 0, remove: 0 }),
     boLiCaiJueKuai: (txt) => ziQuZhiLiangMo.boLiCaiJueKuai(txt),
   },
   TI_SHI_CENG_BAN_BEN,
@@ -34564,7 +34593,7 @@ async function qunXieTiao(_e: unknown, xiaoXi: DutyInput, resume?: XuPaoDian): P
         try { local = cfg.protocol === 'ollama' && ['localhost', '127.0.0.1', '[::1]'].includes(new URL(baseURL).hostname); } catch { /* 不明端点不猜本地 */ }
         return zongJieZiYuan.qianTai({ key: String(cfg.presetId || '') + '|' + baseURL, baseURL, local, model: cfg.model || '', context: 8192 });
       },
-      routingFeedback: (f) => luYouYuCe.jiLu(f),
+      routingFeedback: (f) => { if (ceLueKai('lu-you-yu-ce')) luYouYuCe.jiLu(f); },
       executorConfig: async (instanceId: string, nanYi?: { modelTier?: string; thinkLevel?: string; nan?: number; za?: number; ji?: number }) => {
         try {
           const lie = (settingsStore?.load() as { instances?: Array<{ id?: string; defaultModel?: string; persona?: string; chain?: string[]; chainDisabled?: string[]; smartMode?: boolean }> } | undefined)?.instances || [];
@@ -39501,6 +39530,8 @@ async function kaiFaRuanGuiZeXunCha(sid: string, ctx: ZongJieRenWu): Promise<voi
   const m = huoQuKaiFaMoShi();
   const st = m.zhuangTai(sid);
   if (!st.enabled) return;
+  /** R330：用户在门禁里停用本会话开发软规则 ⇒ 巡查不生成/不验证/不回滚（冻结当前规则）。 */
+  if (!ceLueKai('kai-fa:' + sid)) return;
   const lie = duKaiFaFanKui()[sid] || [];
   /** 生效中规则监测：近期失败率恶化 + 相同缺陷签名再复现 ⇒ 回滚（暂停优化时仍监测） */
   for (const r of st.ruanGuiZe.filter((x) => x.status === 'active')) {
@@ -41066,8 +41097,10 @@ async function shengChengHuiHuaZhaiYao(
     } catch (e) { try { audit?.log('diwen.improve-fail', { error: xiJingCuoWu(e).slice(0, 120) }); } catch { /* noop */ } }
     /** R260 项29：总结时改进拟态预测文件——文案组重排≤10（优的在前）；感知间隔按反馈自改进（总结无感知反馈时保持）。失败不挡总结。 */
     try {
-      const hou = gaiJinYuCeWenJian(duYuCeWenJianBen(), 0, Date.now());
-      fs.writeFileSync(yuCeWenJianLu(), JSON.stringify(hou, null, 2), 'utf8');
+      if (ceLueKai('zhi-neng-yu-yin-yu-ce')) {
+        const hou = gaiJinYuCeWenJian(duYuCeWenJianBen(), 0, Date.now());
+        fs.writeFileSync(yuCeWenJianLu(), JSON.stringify(hou, null, 2), 'utf8');
+      }
     } catch (e) { try { audit?.log('mimic.prediction-refine-fail', { error: xiJingCuoWu(e).slice(0, 120) }); } catch { /* noop */ } }
     /* R278 项3：总结时自优化 once 夹区间＋提取拆分经验（超硬区间走审批） */
     try { jiZongJieYuanBianHua('eta:' + qunId); } catch { /* 登记失败保留原反馈 */ }
@@ -41220,8 +41253,8 @@ const zongJieJianBaoZhai = chuangJianAnQuanGuiDang({
       audit?.log('kb.time-written', { sessionId: sid, eventId: id, jingDu: ssj.fashengJingDu, youFaSheng: !!ssj.fashengTs });
     }
     if (!receipt.learned) {
-      const zq = ziQuZhiLiangMo.jieXiCaiJue(summary); if (zq) ziQuZhiLiangMo.yanHuaYaoSu(zq);
-      luYouYuCe.yingYong(summary);
+      const zq = ziQuZhiLiangMo.jieXiCaiJue(summary); if (zq && ceLueKai('zi-qu-zhi-liang')) ziQuZhiLiangMo.yanHuaYaoSu(zq);
+      if (ceLueKai('lu-you-yu-ce')) luYouYuCe.yingYong(summary);
       { const qian = harnessJingShouYi(); harnessZiJinHua.yingYongCaiJue(harnessZiJinHua.jieXiCaiJue(summary)); jinHuaJiLu('harness-zi-jin-hua', { qian, hou: harnessJingShouYi(), youXiao: true }); }
       const fj = harnessZiJinHua.jieXiFenJuQi(summary); if (fj) harnessZiJinHua.yingYongFenJuQi(fj);
       if (shiFouWoDeNiuMa(sid)) {
@@ -41587,13 +41620,15 @@ zongJieXunCha = chuangJianZongJieXunCha({
     if (id === 'tokens') { if (!ctx.valid()) return { ok: false }; tokenGuiDangChongSuan(); return { ok: true }; }
     if (id === 'mimic') {
       if (!ctx.valid()) return { ok: false };
-      yuanZiXieJson(yuCeWenJianLu(), gaiJinYuCeWenJian(duYuCeWenJianBen(), 0, Date.now()));
-      const r = tiAnNiTaiGaiJin(duNiTaiZiGai()); cunNiTaiZiGai(r.state);
-      if (r.suggested) {
-        const c = r.state.candidates.filter((x) => x.status === 'suggested').at(-1);
-        try { xiTongXiaoXiMoKuai.jiJinHuaShenPi('拟态自改进候选：' + (c?.reason || '根据真实互动台账调整') + ' 调整：' + JSON.stringify(c?.patch || {}) + '。无可靠对照，仅建议不自动执行；设备权限与仲裁不会改变。'); } catch { /* noop */ }
+      if (ceLueKai('zhi-neng-yu-yin-yu-ce')) yuanZiXieJson(yuCeWenJianLu(), gaiJinYuCeWenJian(duYuCeWenJianBen(), 0, Date.now()));
+      if (ceLueKai('ni-tai-zi-gai')) {
+        const r = tiAnNiTaiGaiJin(duNiTaiZiGai()); cunNiTaiZiGai(r.state);
+        if (r.suggested) {
+          const c = r.state.candidates.filter((x) => x.status === 'suggested').at(-1);
+          try { xiTongXiaoXiMoKuai.jiJinHuaShenPi('拟态自改进候选：' + (c?.reason || '根据真实互动台账调整') + ' 调整：' + JSON.stringify(c?.patch || {}) + '。无可靠对照，仅建议不自动执行；设备权限与仲裁不会改变。'); } catch { /* noop */ }
+        }
+        if (r.rolledBack) { try { audit?.log('mimic.policy-rolled-back', { version: r.state.version }); } catch { /* noop */ } }
       }
-      if (r.rolledBack) { try { audit?.log('mimic.policy-rolled-back', { version: r.state.version }); } catch { /* noop */ } }
       ctx.afterCommit?.(); return { ok: true };
     }
     const st = settingsStore?.load() as { archiveChain?: string[]; archiveChainDisabled?: string[]; archiveModel?: string } | undefined;
@@ -41609,7 +41644,7 @@ zongJieXunCha = chuangJianZongJieXunCha({
         const r = await p.chat({ model: jieMoXingMing(mo), maxTokens: 1500, xiaoXiJi: [{ role: 'user', content: '分析以下预测反馈，保持硬边界，只输出有依据的裁决。\n' + prompt }] }, ctx.signal);
         if (!ctx.valid()) return { ok: false };
         const txt = neiRongWenBen(r.choices[0]?.message?.content) || '';
-        const luYouYingYong = luYouYuCe.yingYong(txt); if (luYouYingYong) jinHuaJiLu('lu-you-yu-ce', { qian: 0, hou: 0, youXiao: true }); const zq = ziQuZhiLiangMo.jieXiCaiJue(txt); if (zq) ziQuZhiLiangMo.yanHuaYaoSu(zq);
+        const luYouYingYong = ceLueKai('lu-you-yu-ce') ? luYouYuCe.yingYong(txt) : null; if (luYouYingYong) jinHuaJiLu('lu-you-yu-ce', { qian: 0, hou: 0, youXiao: true }); const zq = ziQuZhiLiangMo.jieXiCaiJue(txt); if (zq && ceLueKai('zi-qu-zhi-liang')) ziQuZhiLiangMo.yanHuaYaoSu(zq);
         { const qian = harnessJingShouYi(); harnessZiJinHua.yingYongCaiJue(harnessZiJinHua.jieXiCaiJue(txt)); jinHuaJiLu('harness-zi-jin-hua', { qian, hou: harnessJingShouYi(), youXiao: true }); }
         ctx.afterCommit?.();
         return { ok: true };

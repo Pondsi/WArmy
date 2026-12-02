@@ -896,8 +896,10 @@ contextBridge.exposeInMainWorld('warmy', {
   huiHuaChongSheng: (p) => ipcRenderer.invoke('warmy:huiHuaChongSheng', p),
   /** R294-5：项目冒烟钩子（workspace/smoke.mjs）——重生/接班即跑，也可手动触发 */
   xiangMuMaoYan: (p) => ipcRenderer.invoke('warmy:xiangMuMaoYan', p),
-  /** R294：守卫状态（简洁视图等）——启用与否由总结自我改进裁决，无手动开关 */
+  /** R294：守卫状态（简洁视图等）；R330 起用户可在设置→门禁亲手启停（harnessShouWeiKaiGuan） */
   harnessShouWei: () => ipcRenderer.invoke('warmy:harnessShouWei'),
+  /** R330：设置→门禁的 Harness 守卫启用勾选（真启停，落盘） */
+  harnessShouWeiKaiGuan: (p) => ipcRenderer.invoke('warmy:harnessShouWeiKaiGuan', p),
   /** R295 ② 结构化简洁（支持结构化模型可选，守卫启用才跑；失败回落抽取式） */
   jianJieJieGou: (p) => ipcRenderer.invoke('warmy:jianJieJieGou', p),
   /** R296 自驱：扫描会话/开关设置/状态查询 */

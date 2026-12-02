@@ -276,8 +276,25 @@ export function chuangJianHarnessZiJinHua(yiLai: HarnessZiJinHuaYiLai) {
     return String(txt || '').replace(/\n?【Harness裁决】\s*\{[\s\S]*?\}\s*(?:\n|$)/, '').trim();
   }
 
+  /**
+   * R330：用户在设置→门禁里亲手启停守卫（与总结裁决同一套语义）。
+   * 启用＝清自动停用标记＋净收益重置≥0（避免历史负值立即再停）；停用＝人为停用（autoDisabled=false）。
+   * 立即落盘；后续总结裁决仍可按净收益继续调整（产品口径：可调整）。
+   */
+  function shouDongKaiGuan(id: string, on: boolean): boolean {
+    duHui();
+    const g = zhao(String(id || ''));
+    if (!g) return false;
+    g.enabled = !!on;
+    g.autoDisabled = false;
+    if (on) g.netTokens = Math.max(g.netTokens, 0);
+    try { yiLai.auditLog(on ? 'harness.guard-user-enabled' : 'harness.guard-user-disabled', { id: g.id }); } catch { /* noop */ }
+    luoPan();
+    return true;
+  }
+
   return {
-    jiLu, zongJieDuan, jieXiCaiJue, yingYongCaiJue, jieXiFenJuQi, yingYongFenJuQi, boLiCaiJueKuai,
+    jiLu, zongJieDuan, jieXiCaiJue, yingYongCaiJue, jieXiFenJuQi, yingYongFenJuQi, boLiCaiJueKuai, shouDongKaiGuan,
     get guards() { duHui(); return guards; },
     get ledger() { duHui(); return ledger; },
     get fenJuQi() { duHui(); return fenJuQi; },

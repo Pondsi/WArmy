@@ -303,4 +303,12 @@ async function chuLi(req) {
 const rl = readline.createInterface({ input: process.stdin });
 rl.on('line', (line) => { try { void chuLi(JSON.parse(line)); } catch { /* 坏行忽略 */ } });
 rl.on('close', () => process.exit(0));
-process.stdout.write(JSON.stringify({ id: 0, ok: true, result: { ready: true, ok: !!dw } }) + '\n');
+/**
+ * R330：diwen 6.30 的 env.cjs 每次导入都解密 data.enc 到**新**临时目录且从不清理——
+ * 每次 worker 启动/重启泄漏一个 ~181MB 目录，真机累计 1700+ 个把 C 盘写满（ENOSPC）。
+ * 这里优雅退出时自清；被强杀时由桥接按 ready 握手报来的 dataDir 兜底清理。
+ */
+process.on('exit', () => {
+  try { const d = String(process.env.DIWEN_DATA_DIR || ''); if (d) fs.rmSync(d, { recursive: true, force: true }); } catch { /* noop */ }
+});
+process.stdout.write(JSON.stringify({ id: 0, ok: true, result: { ready: true, ok: !!dw, dataDir: String(process.env.DIWEN_DATA_DIR || '') } }) + '\n');

@@ -1,13 +1,13 @@
 {
-  "version": "0.4.74",
-  "notes": "WArmy 0.4.74 — reliability, streaming and Diwen 6.30.0. Model right-click settings, EPIPE pipe handling, session-aware regeneration provider routing, project duty streaming, fourth-column member/duty refresh, cache feedback coverage, soft-gate controls, security explanations, mimic wake words, resizable message menus, help rendering and the A/C clone-engine split are fixed or improved. Diwen is updated to 6.30.0 with encrypted data-container support.\\r\\n\\r\\n## Honest boundaries\\r\\n\\r\\n- Cache hit rate is calculated only from turns where the provider actually reported cache details; the UI shows feedback coverage.\\r\\n- Hardware recommendations remain guidance, not a quality guarantee.\\r\\n- External GPU clone services receive the audio you submit; use a service you trust.\\r\\n\\r\\n## Install\\r\\n\\r\\nDownload WArmy-Setup-0.4.74.exe from this release and run it. Existing WArmyData carries over. The installer is unsigned; Windows SmartScreen may ask for confirmation. The installer SHA-256 is listed in the Checksum section below.",
-  "url": "https://github.com/Pondsi/WArmy/releases/download/v0.4.74/WArmy-Setup-0.4.74.exe",
-  "downloadUrl": "https://github.com/Pondsi/WArmy/releases/download/v0.4.74/WArmy-Setup-0.4.74.exe",
-  "blockmapUrl": "https://github.com/Pondsi/WArmy/releases/download/v0.4.74/WArmy-Setup-0.4.74.exe.warmyblocks",
-  "sha256": "fefc7b0b261170541be930021a7d353baf87bf63252ade612f9b7d555f2fbd86",
-  "size": 359554917,
+  "version": "0.4.75",
+  "notes": "WArmy 0.4.75 — fixes the three issues reported after 0.4.74, verified on the real UI path.\\r\\n\\r\\n## Fixed\\r\\n\\r\\n- Periodic \"EPIPE: broken pipe, write\" popup while idle: child-process pipe errors are now consumed at every source (instance runtime, memory service, dsh entry), and pipe-teardown errors no longer raise a user-facing error dialog.\\r\\n- Right-clicking a fetched model did not open its settings window: settings-derived IPC replies contained a lazy-copy Proxy that Electron cannot clone. All IPC replies are now sanitized to cloneable plain values; the quota window also reports failures instead of staying silent.\\r\\n- Soft-gate runtime policies showed only the word \"启用\": every policy row now has a real enable checkbox. Harness guards toggle the guard itself; parameter policies freeze learning/observation when unchecked (basic features keep running).\\r\\n\\r\\n## Changed\\r\\n\\r\\n- Removed the long security-level explanation paragraph from Settings → Security, as requested.\\r\\n- Fixed a disk-space leak: Diwen 6.30 extracted its data container into a new ~181 MB temp directory on every import and never cleaned it up (1700+ directories had accumulated). Workers now clean up on exit, the bridge cleans up after restarts/forced kills, and test harnesses do the same; verified zero new leaks.\\r\\n\\r\\n## Honest boundaries\\r\\n\\r\\n- Unchecking a parameter policy freezes its current parameters and stops its self-improvement; it does not disable the underlying feature.\\r\\n- Harness guards may still be adjusted later by the summary self-improvement loop (net-benefit based), as documented in the gate hint.\\r\\n\\r\\n## Install\\r\\n\\r\\nDownload WArmy-Setup-0.4.75.exe from this release and run it. Existing WArmyData carries over. The installer is unsigned; Windows SmartScreen may ask for confirmation. The installer SHA-256 is listed in the Checksum section below.",
+  "url": "https://github.com/Pondsi/WArmy/releases/download/v0.4.75/WArmy-Setup-0.4.75.exe",
+  "downloadUrl": "https://github.com/Pondsi/WArmy/releases/download/v0.4.75/WArmy-Setup-0.4.75.exe",
+  "blockmapUrl": "https://github.com/Pondsi/WArmy/releases/download/v0.4.75/WArmy-Setup-0.4.75.exe.warmyblocks",
+  "sha256": "c320d867b36afca084bb96db2dd6739d6236d94ee9c10344f8d49611c3c83ead",
+  "size": 359553448,
   "mandatory": false,
-  "publishedAt": "2026-12-01T21:01:05.238Z",
+  "publishedAt": "2026-12-02T07:06:20.543Z",
   "repo": "https://github.com/Pondsi/WArmy",
-  "releasePage": "https://github.com/Pondsi/WArmy/releases/tag/v0.4.74"
+  "releasePage": "https://github.com/Pondsi/WArmy/releases/tag/v0.4.75"
 }

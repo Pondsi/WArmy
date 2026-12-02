@@ -88,6 +88,17 @@ export interface IpcAnQuanZhaYiLai {
 export function chuangJianIpcAnQuanZha(yiLai: IpcAnQuanZhaYiLai) {
   /** 已登记通道（供门禁核对“每个通道都有归属”，不是运行时自动放行名单） */
   const IPC_CHANNELS = new Set<string>();
+  /**
+   * R330：IPC 返回值统一转成**可克隆纯值**。
+   * 真机事故：settingsStore.load() 返回按需复制的 **Proxy**，Electron structured clone 克隆不了 Proxy
+   * ⇒ 「An object could not be cloned」⇒ 模型额度窗/能力表等 IPC 静默失败（右键模型没设置窗）。
+   * 优先原生 structuredClone（保留 undefined/Date/Map 语义）；克隆不了（Proxy/函数）才回落 JSON 往返。
+   */
+  function chunJingHuiZhi(r: unknown): unknown {
+    if (r === null || typeof r !== 'object') return r;
+    try { return structuredClone(r); } catch { /* Proxy 等不可克隆对象走 JSON */ }
+    try { return JSON.parse(JSON.stringify(r)); } catch { return null; }
+  }
   function chuliIpc(channel: string, fn: (event: any, ...args: any[]) => any, extraRenderers: string[] = []): void {
     IPC_CHANNELS.add(channel);
     /**
@@ -152,7 +163,7 @@ export function chuangJianIpcAnQuanZha(yiLai: IpcAnQuanZhaYiLai) {
         if (st?.hasAccount === true && st.unlocked !== true) throw new Error('ipc: login required');
       }
       try {
-        return await fn(event, ...args);
+        return chunJingHuiZhi(await fn(event, ...args));
       } catch (e) {
         console.error('[ipc] ' + channel + ' failed:', e);
         yiLai.fachuKongzhitai({ cat: 'error', code: 'err.ipc', data: { channel, message: yiLai.jingHuaCuoWu(e) } });

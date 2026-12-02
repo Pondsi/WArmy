@@ -54,6 +54,20 @@ let worker: ChildProcessWithoutNullStreams | null = null;
 let workerFailed = false;
 let daiId = 1;
 const pending = new Map<number, { resolve: (v: any) => void; timer: ReturnType<typeof setTimeout> }>();
+/**
+ * R330：迪文数据临时目录登记（env.cjs 每次导入解压 ~181MB 且从不自清）。
+ * 三层清理：worker 优雅退出自清；桥接在 exit/error/重启时清；宿主进程退出时兜底清全部残留。
+ */
+const shuJuOf = new WeakMap<ChildProcessWithoutNullStreams, string>();
+const suoYouShuJu = new Set<string>();
+let exitGuaGou = false;
+function guaExitQingLi(): void {
+  if (exitGuaGou) return;
+  exitGuaGou = true;
+  process.on('exit', () => {
+    for (const d of suoYouShuJu) { try { fs.rmSync(d, { recursive: true, force: true }); } catch { /* noop */ } }
+  });
+}
 
 /** 启用开关（settings.diwenEnabled；首启简/繁中文默认开，换语言不变，手动可改）。 */
 export function sheZhiDiwenQiYong(v: boolean): void { qiYong = !!v; if (v) workerFailed = false; }
@@ -61,7 +75,13 @@ export function diwenQiYong(): boolean { return qiYong; }
 /** R262：迪文更新目录注入＋重启 worker（安装更新后生效）。 */
 export function sheZhiDiwenUpdateDir(d: string): void { updateDir = String(d || ''); }
 export function chongQiDiwenWorker(): void {
-  if (worker) { try { worker.kill(); } catch { /* noop */ } worker = null; }
+  if (worker) {
+    /** R330：强杀后同步清旧 worker 的数据临时目录——父进程可能先于 exit 事件退出，等事件会泄漏。 */
+    const jiu = shuJuOf.get(worker);
+    try { worker.kill(); } catch { /* noop */ }
+    if (jiu) { suoYouShuJu.delete(jiu); try { fs.rmSync(jiu, { recursive: true, force: true }); } catch { /* noop */ } }
+    worker = null;
+  }
   for (const [, p] of pending) { clearTimeout(p.timer); p.resolve(null); }
   pending.clear();
   workerFailed = false;
@@ -102,8 +122,20 @@ function qiWorker(): Promise<ChildProcessWithoutNullStreams | null> {
       windowsHide: true,
     });
     worker = w;
+    /**
+     * R330：worker 的 env.cjs 解压数据到临时目录（DIWEN_DATA_DIR）；优雅退出 worker 自清，
+     * 被强杀/崩溃时这里按 ready 握手报来的 dataDir 兜底清理，否则每次重启泄漏 ~181MB。
+     */
+    let shuJuMuLu = '';
+    const qingLiShuJu = () => {
+      if (!shuJuMuLu) return;
+      suoYouShuJu.delete(shuJuMuLu);
+      try { fs.rmSync(shuJuMuLu, { recursive: true, force: true }); } catch { /* noop */ }
+    };
+    guaExitQingLi();
     /** R329：子进程退出后 stdin.write 会异步 emit EPIPE；必须消费 stream error，否则冒泡成全局错误弹窗。 */
     w.stdin.on('error', () => {
+      qingLiShuJu();
       if (worker !== w) return;
       worker = null;
       workerFailed = true;
@@ -117,7 +149,8 @@ function qiWorker(): Promise<ChildProcessWithoutNullStreams | null> {
     rl.on('line', (line) => {
       try {
         const m = JSON.parse(line);
-        if (!m || typeof m.id !== 'number' || m.id === 0) return; // id 0 = ready 握手
+        if (!m || typeof m.id !== 'number') return;
+        if (m.id === 0) { shuJuMuLu = String(m.result?.dataDir || ''); if (shuJuMuLu) { shuJuOf.set(w, shuJuMuLu); suoYouShuJu.add(shuJuMuLu); } return; } // ready 握手：记下数据临时目录供兜底清理
         const p = pending.get(m.id);
         if (!p) return;
         pending.delete(m.id);
@@ -126,6 +159,7 @@ function qiWorker(): Promise<ChildProcessWithoutNullStreams | null> {
       } catch { /* 坏行忽略 */ }
     });
     w.on('exit', () => {
+      qingLiShuJu();
       /* 被替换的旧 worker 退出不能清掉新世代 worker 和它的待响应 RPC。 */
       if (worker !== w) return;
       worker = null;
@@ -134,7 +168,7 @@ function qiWorker(): Promise<ChildProcessWithoutNullStreams | null> {
       pending.clear();
       if (errBuf) { try { console.error('[diwen-worker]', errBuf.slice(-800)); } catch { /* noop */ } }
     });
-    w.on('error', () => { if (worker === w) { worker = null; workerFailed = true; } });
+    w.on('error', () => { qingLiShuJu(); if (worker === w) { worker = null; workerFailed = true; } });
     return Promise.resolve(w);
   } catch { workerFailed = true; return Promise.resolve(null); }
 }
