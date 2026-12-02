@@ -190,7 +190,7 @@
   "chat.a2uiReplyTip": "Normal yanıt aynı kalır ve tamamlandıktan sonra etkileşimli içerik eklenir. Sonuçlar geçerli sohbetin çalışma alanında saklanır.",
   "chat.artifactPaths": "Çıktı yolları:",
   "chat.askOnExceed": "Yetki yükseltmeye izin ver",
-  "chat.askOnExceed.tiShi": "Bu, \"Yükseltmeye izin ver\"dir. İşaretliyse: bir iş atı çalışma alanının dışına çıktığında bir kart alırsınız. İşaretsizse: bu tür işlemler reddedilir. Tam erişimde etkisi yoktur.",
+  "chat.askOnExceed.tiShi": "Yetersiz izin durumunda yetki kartı oluşturulmasına izin verir; işaret kaldırılırsa izin aşan işlemler doğrudan reddedilir.",
   "chat.attach": "Dosya",
   "chat.attachHint": "Yol",
   "chat.attachTip": "Yerel dosya ekle",
@@ -1364,7 +1364,7 @@
   "gate.scanHint": "Kapı betiklerini bu dizinlerden otomatik keşfeder. Varsayılan dizin kaldırılamaz; en fazla 27.",
   "gate.scanTitle": "Kapı otomatik keşif dizinleri",
   "gate.security": "Güvenlik kapısı: yol kaçışı, kötü amaçlı komutlar, kimlik bilgisi sızıntıları",
-  "gate.softEmpty": "Henüz yumuşak kapı yok. Özellik var — siz kendi betiklerinizi kaydedebilesiniz diye boş olarak geliyor.",
+  "gate.softEmpty": "Yukarıdaki yerleşik çalışma zamanı politikaları uygulamayla gelen soft gate'lerdir. Burada yalnızca otomatik keşif klasörüne koyduğunuz scriptler listelenir; henüz script kayıtlı değil.",
   "gate.softSection": "Yumuşak kapılar (özel · düzenlenebilir · kaldırılabilir)",
   "gate.softSectionHint": "Bu proje için tanımladığınız denetimler; varsayılan olarak hiçbiri — aşağıdan \"Yumuşak kapı ekle\"yi kullanın.",
   "gate.tasks": "Görev defteri: tüm iddialar doğrulandı",
@@ -4177,5 +4177,6 @@
   "usage.cacheFeedbackPartial": "The current hit rate represents reported turns only.",
   "audio.cloneGpuReady": "GPU clone engine configured (external service)",
   "settings.securityDevices": "My devices",
-  "gate.toggleFail": "Bu politikanın geçişi kaydedilemedi"
+  "gate.toggleFail": "Bu politikanın geçişi kaydedilemedi",
+  "audio.cloneNeedInstall": "Bu özelliği kullanmak için önce klon motorunu kurmalısınız"
 }

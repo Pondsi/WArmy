@@ -190,7 +190,7 @@
   "chat.a2uiReplyTip": "La normala respondo restas sama, kaj interaga enhavo estas aldonita post kiam ĝi stabilas. Rezultoj restas en la laborejo de la nuna konversacio.",
   "chat.artifactPaths": "Vojoj de la rezultoj:",
   "chat.askOnExceed": "Permesi privilegian plialtigon",
-  "chat.askOnExceed.tiShi": "Ĉi tio estas «Permesi privilegian altigon». Markita: karto aperos kiam agento eliras la laborspacon. Malmarkita: tiaj operacioj estas rifuzataj. Sen efiko ĉe plenaj rajtigoj.",
+  "chat.askOnExceed.tiShi": "Permesas generi rajtigan karton kiam permesoj ne sufiĉas; se malmarkita, operacioj ekster permesoj estas rekte rifuzitaj.",
   "chat.attach": "Dosiero",
   "chat.attachHint": "Path",
   "chat.attachTip": "Alkroĉi lokan dosieron",
@@ -1364,7 +1364,7 @@
   "gate.scanHint": "Aŭtomate malkovru pordegajn skriptojn el ĉi tiuj dosierujoj. La defaŭlta dosierujo ne forigeblas; maksimume 27.",
   "gate.scanTitle": "Pordegaj aŭtomalkovraj dosierujoj",
   "gate.security": "Sekureca pordego: eskapo el la vojo, malicaj komandoj, likado de akreditaĵoj",
-  "gate.softEmpty": "Ankoraŭ neniuj molaj pordegoj. La funkcio ekzistas; ĝi nur venas malplena.",
+  "gate.softEmpty": "La enkonstruitaj rultempaj politikoj supre estas la kunvenintaj soft gate. Ĉi tie nur skriptoj metitaj en la aŭtomalkovran dosierujon; ankoraŭ neniu registrita.",
   "gate.softSection": "Molaj pordegoj (propraj)",
   "gate.softSectionHint": "Kontroloj de vi mem; defaŭlte neniu — uzu Aldoni molan pordegon.",
   "gate.tasks": "Taskoregistro: ĉiuj asertoj kontrolitaj",
@@ -4177,5 +4177,6 @@
   "usage.cacheFeedbackPartial": "The current hit rate represents reported turns only.",
   "audio.cloneGpuReady": "GPU clone engine configured (external service)",
   "settings.securityDevices": "My devices",
-  "gate.toggleFail": "Ne eblis konservi la ŝalton de ĉi tiu politiko"
+  "gate.toggleFail": "Ne eblis konservi la ŝalton de ĉi tiu politiko",
+  "audio.cloneNeedInstall": "Vi devas unue instali la klonan motoron por uzi ĉi tiun funkcion"
 }

@@ -38,7 +38,9 @@ export function keLongYinQingZhuangTai(userData: string): { installed: boolean; 
   return { installed: missing.length === 0, missing, dir };
 }
 
-/** 下载模型包（不随包）。url 指向含 config.json/se.onnx/converter.onnx/vocoder.onnx 的目录。 */
+/** 下载模型包（不随包）。url 指向含 config.json/se.onnx/converter.onnx/vocoder.onnx 的目录。
+ * R332：改**字节级流式进度**——旧版按文件跳变（25/50/75/100），大文件下载期间进度条不动⇒用户以为「点了没反应」。
+ * 现逐块读响应体，按 content-length 算当前文件分数，进度条连续移动；超时放宽到 300s。 */
 export async function anZhuangKeLongYinQing(userData: string, baseUrl: string, onProgress?: (p: number) => void): Promise<{ ok: boolean; error?: string }> {
   const dir = keLongYinQingMuLu(userData);
   fs.mkdirSync(dir, { recursive: true });
@@ -46,9 +48,27 @@ export async function anZhuangKeLongYinQing(userData: string, baseUrl: string, o
   let done = 0;
   for (const f of WEN_JIAN) {
     try {
-      const r = await fetch(base + '/' + f, { signal: AbortSignal.timeout(120000) });
+      const r = await fetch(base + '/' + f, { signal: AbortSignal.timeout(300000) });
       if (!r.ok) return { ok: false, error: 'clone-pack-http-' + r.status + '（' + f + '）' };
-      const buf = Buffer.from(await r.arrayBuffer());
+      const total = Number(r.headers.get('content-length') || 0);
+      const chunks: Buffer[] = [];
+      let got = 0;
+      const reader = (r.body as ReadableStream<Uint8Array> | null)?.getReader?.();
+      if (reader) {
+        for (;;) {
+          const { done: fin, value } = await reader.read();
+          if (fin) break;
+          if (value && value.length) {
+            chunks.push(Buffer.from(value));
+            got += value.length;
+            const frac = total > 0 ? Math.min(1, got / total) : 0.5;
+            onProgress?.(Math.min(99, Math.round(((done + frac) / WEN_JIAN.length) * 100)));
+          }
+        }
+      } else {
+        chunks.push(Buffer.from(await r.arrayBuffer()));
+      }
+      const buf = Buffer.concat(chunks);
       if (!buf.length) return { ok: false, error: 'clone-pack-empty（' + f + '）' };
       fs.writeFileSync(path.join(dir, f + '.tmp'), buf);
       fs.renameSync(path.join(dir, f + '.tmp'), path.join(dir, f));

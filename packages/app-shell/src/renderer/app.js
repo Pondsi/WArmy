@@ -1466,32 +1466,34 @@
    * 代价几乎为零（静音源不产生可听输出），换的是"第一声也是完整的"。
    */
   let yinPinBaoHuo = null;
-  /** 保活源挂上多久了（用于决定第一次提示音的提前量） */
+  /** 上次出声/唤醒时间（判断设备冷热） */
   let baoHuoAt = 0;
   function baoHuoYinPin(ctx) {
-    if (!ctx || yinPinBaoHuo) return;
+    if (!ctx) return;
+    /**
+     * R332：**按需唤醒，不持续热设备**（产品要求：除非持续语音输出，否则让音响休息）。
+     * 旧版挂一个永久循环噪声源把设备一直热着⇒持续滋滋声。现改：
+     *  · 冷设备（>2s 未出声）才播一段 0.2s **纯零静音（gain 0）**唤醒输出设备，真实声音排在其后（提前量 0.18s）⇒不丢起音；
+     *  · 唤醒源是 one-shot，播完自动断开，设备用完自然休息；无任何可听输出（gain 0）。
+     *  · 持续语音输出（TTS 流）由语音流本身保活，无需常驻源。
+     */
+    const cold = !baoHuoAt || (Date.now() - baoHuoAt > 2000);
+    if (!cold) return;
     try {
-      /**
-       * R331：保活噪声改为**1 秒非周期**极低电平缓冲。
-       * 旧版 4 采样循环在 48kHz 下是 12kHz 重复的**周期 buzz**——即使 -100dBFS，
-       * 人耳对纯音的察觉阈远低于噪声底，好音箱/安静环境仍会听到持续「滋滋滋」。
-       * 1 秒随机缓冲无周期性⇒无可辨纯音，-100dBFS  truly 不可闻；仍非纯零（保活有效）。
-       */
-      const n = Math.max(48000, Math.round(ctx.sampleRate || 48000));
+      const n = Math.max(1, Math.round((ctx.sampleRate || 48000) * 0.2));
       const buf = ctx.createBuffer(1, n, ctx.sampleRate || 48000);
-      const d = buf.getChannelData(0);
-      for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * 0.00001;
+      /* 纯零静音（默认全 0）＋gain 0：无任何可听输出，仅拉起输出设备 */
       const yuan = ctx.createBufferSource();
       yuan.buffer = buf;
-      yuan.loop = true;
       const yin = ctx.createGain();
-      yin.gain.value = 1;
+      yin.gain.value = 0;
       yuan.connect(yin);
       yin.connect(ctx.destination);
       yuan.start(0);
-      yinPinBaoHuo = { yuan, yin };
+      yuan.onended = () => { try { yuan.disconnect(); yin.disconnect(); } catch { /* noop */ } if (yinPinBaoHuo === yuan) yinPinBaoHuo = null; };
+      yinPinBaoHuo = yuan;
       baoHuoAt = Date.now();
-    } catch { /* 保活失败不影响播放（只是可能丢掉第一声的起音） */ }
+    } catch { /* 唤醒失败不影响播放（只是可能丢起音） */ }
   }
   window.__yinPinBaoHuo = () => !!yinPinBaoHuo;
   /**
@@ -1622,17 +1624,18 @@
         const ctx = deDaoShangXiaWen();
         if (ctx) {
           if (ctx.state !== 'running') await ctx.resume().catch(() => {});
+          /* R332：记录冷热再按需唤醒；冷设备留 0.18s 提前量让设备先转起来再出声（不丢起音）。 */
+          const wasCold = !baoHuoAt || (Date.now() - baoHuoAt > 2000);
           baoHuoYinPin(ctx);
           const buf = await jieMaYinPin(u);
           const yinLiang = (state.soundVolume != null ? Number(state.soundVolume) : 0.9);
           if (buf && ctx.state === 'running' && yinLiang > 0) {
-            baoHuoYinPin(ctx);   // 设备保活：第一声也不许丢起音
             const yuanYin = ctx.createBufferSource();
             yuanYin.buffer = buf;
             const zengYi = ctx.createGain();
             yuanYin.connect(zengYi);
             zengYi.connect(ctx.destination);
-            const baoHuoXin = (baoHuoAt && Date.now() - baoHuoAt < 500) ? 0.05 : 0.02;
+            const baoHuoXin = wasCold ? 0.18 : 0.02;
             const qiShi = ctx.currentTime + baoHuoXin;
             // 8ms 淡入：避免硬切起音被设备/采样边界削掉听感「缺头」
             try {
@@ -1642,6 +1645,7 @@
               zengYi.gain.value = yinLiang;
             }
             yuanYin.start(qiShi);
+            baoHuoAt = Date.now();   /* R332：出声后记热，2s 内下一声无需再唤醒 */
             qingDaiBoYinXiao();
             jiYinXiao(Object.assign(jiao, { ok: true, lu: 'audio-context', ctxState: ctx.state, gain: yinLiang, seconds: buf.duration, baoHuo: !!yinPinBaoHuo }));
             return true;
@@ -11987,8 +11991,8 @@ window.__keYiLiaoTian = keYiLiaoTian;
   }
 
   /**
-   * **三个弹层互斥**（产品要求）：上下文预算 / 插入 / 思考级别——
-   * 点开其中一个，另外两个一律关掉，避免同时浮着互相重叠。
+   * **弹层互斥**（产品要求）：上下文预算 / 插入 / 思考级别 / 安全授权 / 更多（三个点）——
+   * 点开其中一个，其余一律关掉（子菜单除外），避免同时浮着互相重叠。
    * 每个开关都先调它一次（在切换自己之前），只有自己会被重新打开。
    */
   function biHeQiYuDanCeng(chuWai) {
@@ -11996,6 +12000,8 @@ window.__keYiLiaoTian = keYiLiaoTian;
       ['shangXiaWenPopover', 'anNiuShangXiaWen'],
       ['jinJiCaiDan', 'jinJiTrigger'],
       ['siKaoCaiDan', 'siKaoTrigger'],
+      ['secCaiDan', 'secTrigger'],
+      ['gengDuoCaiDan', 'gengDuoTrigger'],
     ];
     for (const [popId, btnId] of all) {
       if (popId === chuWai) continue;
@@ -18634,6 +18640,7 @@ async function renderDashboard(host) {
           <div class="shiLiHang" style="align-items:center;gap:10px;margin-top:6px;flex-wrap:wrap">
             <input id="keLongMingCheng" style="min-width:180px" placeholder="${escapeHtml(tOr('audio.cloneNamePh', '音色名称（必填，不可与本地音色同名）'))}"/>
             <button class="anNiuZhuYao" id="anNiuKeLongKaiShi" type="button">${escapeHtml(tOr('audio.cloneStart', '克隆声音'))}</button>
+            <span id="keLongAnZhuangTiShi" style="font-size:11px;color:var(--accent)"></span>
             <span class="jingYin" id="keLongXiaoXi" style="font-size:11px"></span>
           </div>
           <!-- R327⑧/R329：A 内置 WASM 与 C 外部 GPU 是两个并列方案；都常显，按硬件给推荐。 -->
@@ -21527,12 +21534,10 @@ async function renderDashboard(host) {
               /** R330：产品要求软门禁每一行都有真实的启用勾选框（旧版只有“启用”两个字）。 */
               '<label class="qiyongGou" style="margin-left:auto;display:inline-flex;align-items:center;gap:4px"><input type="checkbox" data-runtime-on="' + escapeHtml(g.id) + '"' + (g.qiYong !== false ? ' checked' : '') + '/><span class="jingYin">' + escapeHtml(tOr('gongJu.enabled', '启用')) + '</span></label>' +
               '</div><div class="ctgDim">' + escapeHtml(tOr('gate.adjustable', '可调整') + ': ' + g.keDiao.join(' / ')) + '</div><div class="ctgDim">' + escapeHtml(tOr('gate.positive', '正方向') + ': ' + g.fangXiang) + '</div><div class="ctgDim">' + escapeHtml(g.zhengJu) + '</div></div>').join('') : '') +
-            '<div class="ctgHang" style="margin-top:8px"><div class="ctgHangHead"><b>' + escapeHtml(tOr('gate.scriptSection', '可执行软门禁（可启停 · 可删除）')) + '</b><span class="jingYin" style="margin-left:8px">' + escapeHtml(tOr('gate.scriptSectionHint', '勾选＝启用；删除＝从本项目门禁清单移除。自动发现目录扫描到的脚本也登记在这里。')) + '</span></div></div>' +
+            '<div class="ctgHang" style="margin-top:8px"><div class="ctgHangHead"><b>' + escapeHtml(tOr('gate.scriptSection', '可执行软门禁（可启停 · 可删除）')) + '</b></div></div>' +
             (ruanJi().length
               ? ruanJi().map(hangHtml).join('')
-              : '<div class="ctgHang"><div class="jingYin">' + escapeHtml(tOr('gate.softEmpty', '还没有自定义脚本软门禁。上方运行时软策略由程序内置并持续自我改进。')) + '</div></div>') +
-            '<div class="ctgHang"><div class="ctgHangHead"><button class="anNiuXiao" id="anNiuTianJiaMenJin">+ ' + escapeHtml(tOr('gate.add', '新增软门禁')) + '</button>' +
-            '<span class="jingYin" style="margin-left:8px">' + escapeHtml(tOr('gate.softHint', '软门禁由你自己定义：写一个脚本（.mjs/.js），在这里登记「node 路径 [参数]」即可；硬门禁不可以改。')) + '</span></div></div>' +
+              : '<div class="ctgHang"><div class="jingYin">' + escapeHtml(tOr('gate.softEmpty', '上方「内置运行时策略」就是程序自带的软门禁。这里只列你自己放进自动发现目录的脚本门禁；还没有登记脚本。')) + '</div></div>') +
             '</div></details>' +
             '<details class="menJinZheDie"' + (menJinZheDie.ying ? ' open' : '') + ' style="margin-top:8px">' +
             '<summary>' + escapeHtml(tOr('gate.hardSection', '硬门禁（随产品发布 · 不可改）')) +
@@ -21631,18 +21636,7 @@ async function renderDashboard(host) {
               await cunRuanMenJin(ruanJi());
             };
           });
-          const tianJiaBtn = $('anNiuTianJiaMenJin');
-          if (tianJiaBtn) {
-            tianJiaBtn.onclick = async () => {
-              const nm = await uiPrompt(tOr('gate.addName', '软门禁名称'), tOr('gate.addDefault', '我的门禁'), tOr('gate.add', '新增软门禁'));
-              if (!nm) return;
-              const cmd = await uiPrompt(tOr('gate.addCmd', '运行命令（形如 node tools/my-gate.mjs）'), 'node tools/my-gate.mjs', tOr('gate.add', '新增软门禁'));
-              if (!cmd) return;
-              ruanJi().push({ id: 'soft-' + Date.now().toString(36), name: String(nm), desc: '', cmd: String(cmd) });
-              await cunRuanMenJin(ruanJi());
-              void huaGates();
-            };
-          }
+          /* R332：「＋新增软门禁」按钮已删（产品要求）——用户通过把脚本放进自动发现目录来增加软门禁，无需手动登记。 */
           /* R218：软/硬两区折叠状态记忆（重渲染后仍保持用户的选择） */
           he.querySelectorAll('details.menJinZheDie').forEach((d) => {
             d.addEventListener('toggle', () => {
@@ -22829,6 +22823,9 @@ async function renderDashboard(host) {
           [xuan, lu, ming, kai].forEach((el) => { if (el) el.disabled = !ready; });
           const why = ready ? '' : tOr('audio.cloneDisabledReason', '请先点击左侧「安装克隆引擎」，安装完成后才能选择/录制样本并克隆。');
           if (yinYongYuanYin) yinYongYuanYin.textContent = why;
+          /* R332：克隆声音按钮后的主题色提示——未装引擎显示需先安装，已装不显示。 */
+          const anZhuangTiShi = $('keLongAnZhuangTiShi');
+          if (anZhuangTiShi) anZhuangTiShi.textContent = ready ? '' : tOr('audio.cloneNeedInstall', '需要先安装克隆引擎才能使用该功能');
           for (const el of [xuan, lu, ming, kai]) {
             if (!el) continue;
             if (el.dataset.warmyCloneTitle === undefined) el.dataset.warmyCloneTitle = el.getAttribute('title') || '';
@@ -22840,7 +22837,7 @@ async function renderDashboard(host) {
           anZhuang.disabled = true;
           if (yinQingZt) yinQingZt.textContent = tOr('audio.cloneInstalling', '克隆引擎安装中…');
           if (gui) gui.hidden = false;
-          const off = window.warmy.onKeLongYinQingJinDu?.((d) => { if (tiao) { tiao.style.width = String((d && d.p) || 0) + '%'; } });
+          const off = window.warmy.onKeLongYinQingJinDu?.((d) => { const p = Number((d && d.p) || 0); if (tiao) tiao.style.width = p + '%'; if (yinQingZt) yinQingZt.textContent = tOr('audio.cloneInstalling', '克隆引擎安装中…') + ' ' + p + '%'; });
           const r = await window.warmy.keLongYinQingAnZhuang?.({}).catch(() => null);
           try { off && off(); } catch { /* noop */ }
           if (gui) gui.hidden = true;
@@ -29484,6 +29481,8 @@ async function renderDashboard(host) {
   $('gengDuoTrigger')?.addEventListener('click', (e) => {
     e.stopPropagation();
     const caiDan = $('gengDuoCaiDan');
+    /* R332：菜单互斥——开三个点下拉前收起其余弹层（安全授权/插入/思考/上下文）。 */
+    if (caiDan && caiDan.classList.contains('yinCang')) biHeQiYuDanCeng('gengDuoCaiDan');
     caiDan?.classList.toggle('yinCang');
     if (caiDan && !caiDan.classList.contains('yinCang')) {
       try { xuanranGengduoCaidan(); } catch { /* noop */ }
@@ -30550,6 +30549,8 @@ async function renderDashboard(host) {
 
     trigger.addEventListener('click', (e) => {
       e.stopPropagation();
+      /* R332：菜单互斥——开安全授权下拉前收起其余弹层（三个点/插入/思考/上下文）。 */
+      if (caiDan.classList.contains('yinCang')) biHeQiYuDanCeng('secCaiDan');
       caiDan.classList.toggle('yinCang');
       if (!caiDan.classList.contains('yinCang')) positionMenuFixed(trigger, caiDan);
     });
@@ -31581,16 +31582,23 @@ async function renderDashboard(host) {
 
   function addInstanceFlow() {
     /* R230 项5：默认名从 Overlord 哥布林军团名池随机（当前语言本地译名），与既有牛马去重；
-       名字创建时落盘为字面串 ⇒ 之后切换显示语言不再变化。池尽时随机名+序号兜底。 */
+       名字创建时落盘为字面串 ⇒ 之后切换显示语言不再变化。
+       R332：十三赤帽之一..之十三、牛马军师、牛马将军为**唯一名**——只能存在一个、不可重复也不可加后缀变体；
+       其余预设名优先选未用的，都用尽了才加**数字**后缀。用户手动创建/改名的不受此限。 */
     const suanMing = () => {
-      const pool = Array.from({ length: 26 }, (_, i) => tOr('pool.nm.' + i, '')).filter(Boolean);
+      const poolRaw = Array.from({ length: 26 }, (_, i) => ({ i, n: tOr('pool.nm.' + i, '') })).filter((x) => x.n);
+      const UNIQUE_IDX = new Set([0, 9, 10, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25]);
+      const pool = poolRaw.map((x) => x.n);
+      const keBianTi = poolRaw.filter((x) => !UNIQUE_IDX.has(x.i)).map((x) => x.n);
       const used = new Set((state.instances || []).filter((i) => !shiNiTaiBenTi(i)).map((i) => mingOf(i)));
       const free = pool.filter((x) => !used.has(x));
       if (free.length) return free[Math.floor(Math.random() * free.length)];
-      const base = pool[Math.floor(Math.random() * pool.length)] || t('placeholder.agentName');
+      /* 池尽：只用非唯一名加数字后缀（唯一名绝不加后缀） */
+      const bases = keBianTi.length ? keBianTi : pool;
+      const base = bases[Math.floor(Math.random() * bases.length)] || t('placeholder.agentName');
       let n = 2;
-      let hou = base + '-' + n;
-      while (used.has(hou)) { n += 1; hou = base + '-' + n; }
+      let hou = base + n;
+      while (used.has(hou)) { n += 1; hou = base + n; }
       return hou;
     };
     // R305②：id 预生成供工作目录默认自填。

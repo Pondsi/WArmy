@@ -190,7 +190,7 @@
   "chat.a2uiReplyTip": "La respuesta normal se mantiene igual y el contenido interactivo se añade cuando está lista. Los resultados se guardan en el espacio de trabajo de la conversación actual.",
   "chat.artifactPaths": "Rutas de los resultados:",
   "chat.askOnExceed": "Permitir elevación de privilegios",
-  "chat.askOnExceed.tiShi": "Esto es «Permitir elevación». Marcado: aparecerá una tarjeta cuando un agente salga del espacio de trabajo. Sin marcar: esas operaciones se rechazan. No tiene efecto con permisos totales.",
+  "chat.askOnExceed.tiShi": "Permite generar una tarjeta de autorización cuando los permisos son insuficientes; si se desmarca, las operaciones fuera de permisos se rechazan directamente.",
   "chat.attach": "Archivo",
   "chat.attachHint": "Ruta",
   "chat.attachTip": "Adjuntar un archivo local",
@@ -1364,7 +1364,7 @@
   "gate.scanHint": "Descubre automáticamente los scripts de compuerta de estos directorios. El directorio predeterminado no se puede eliminar; máx. 27.",
   "gate.scanTitle": "Directorios de descubrimiento automático de compuertas",
   "gate.security": "Seguridad: escape de ruta, comandos maliciosos, fuga de credenciales",
-  "gate.softEmpty": "Aún no hay puertas blandas. La función existe; solo viene vacía para que registres tus scripts.",
+  "gate.softEmpty": "Las políticas de ejecución integradas de arriba son las soft gates incluidas. Aquí solo se listan los scripts que coloque en la carpeta de autodescubrimiento; aún no hay scripts registrados.",
   "gate.softSection": "Puertas blandas (personalizables)",
   "gate.softSectionHint": "Comprobaciones que defines tú; por defecto no hay — usa Añadir puerta blanda.",
   "gate.tasks": "Registro de tareas: todas las aserciones verificadas",
@@ -4177,5 +4177,6 @@
   "usage.cacheFeedbackPartial": "The current hit rate represents reported turns only.",
   "audio.cloneGpuReady": "GPU clone engine configured (external service)",
   "settings.securityDevices": "My devices",
-  "gate.toggleFail": "No se pudo guardar el cambio de esta política"
+  "gate.toggleFail": "No se pudo guardar el cambio de esta política",
+  "audio.cloneNeedInstall": "Primero debe instalar el motor de clonación para usar esta función"
 }

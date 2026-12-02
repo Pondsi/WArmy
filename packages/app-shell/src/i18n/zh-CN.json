@@ -190,7 +190,7 @@
   "chat.a2uiReplyTip": "普通回复保持不变，稳定后附加可交互内容；互动产物保存在当前会话工作区。",
   "chat.artifactPaths": "产物路径：",
   "chat.askOnExceed": "允许提权",
-  "chat.askOnExceed.tiShi": "这就是「允许提权」：勾上=牛马越出工作区时会弹卡问你；不勾=越界操作直接拒绝。完全授权下本项无效。",
+  "chat.askOnExceed.tiShi": "允许在权限不足的情况下生成授权卡，如果取消勾选将直接拒绝超出权限的操作。",
   "chat.attach": "文件",
   "chat.attachHint": "路径",
   "chat.attachTip": "添加本地文件作为附件",
@@ -1364,7 +1364,7 @@
   "gate.scanHint": "从这些目录自动发现门禁脚本。默认目录不可删，最多 27 个。",
   "gate.scanTitle": "门禁自动发现目录",
   "gate.security": "安全门禁：路径越权、恶意命令、凭据泄漏",
-  "gate.softEmpty": "还没有软门禁。软门禁不是没有功能 —— 是默认一条都不带，由你登记自己的脚本。",
+  "gate.softEmpty": "上方「内置运行时策略」就是程序自带的软门禁。这里只列你自己放进自动发现目录的脚本门禁；还没有登记脚本。",
   "gate.softSection": "软门禁（可自建 · 可改 · 可删）",
   "gate.softSectionHint": "项目/你自己定的检查；默认没有，需要时点下方「新增软门禁」。",
   "gate.tasks": "任务台账：全部断言校验",
@@ -4177,5 +4177,6 @@
   "usage.cacheFeedbackPartial": "当前命中率仅代表已反馈轮次。",
   "audio.cloneGpuReady": "GPU 克隆引擎已配置（外部服务）",
   "settings.securityDevices": "我的设备",
-  "gate.toggleFail": "这个策略的启停没保存成功"
+  "gate.toggleFail": "这个策略的启停没保存成功",
+  "audio.cloneNeedInstall": "需要先安装克隆引擎才能使用该功能"
 }

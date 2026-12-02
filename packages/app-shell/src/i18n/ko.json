@@ -190,7 +190,7 @@
   "chat.a2uiReplyTip": "일반 답변은 그대로 유지하고 완료된 뒤 인터랙티브 콘텐츠를 추가합니다. 결과물은 현재 대화의 작업 공간에 저장됩니다.",
   "chat.artifactPaths": "산출물 경로:",
   "chat.askOnExceed": "권한 상승 허용",
-  "chat.askOnExceed.tiShi": "이것이 '권한 상승 허용'입니다. 체크: 작업 공간을 벗어나면 확인 카드를 띄웁니다. 해제: 해당 작업을 거부합니다. 완전 권한에서는 무효입니다.",
+  "chat.askOnExceed.tiShi": "권한 부족 시 인증 카드 생성을 허용합니다. 체크를 해제하면 권한 초과 작업은 바로 거부됩니다.",
   "chat.attach": "파일",
   "chat.attachHint": "경로",
   "chat.attachTip": "로컬 파일을 첨부로 추가",
@@ -1364,7 +1364,7 @@
   "gate.scanHint": "이 디렉터리에서 게이트 스크립트를 자동 발견합니다. 기본 디렉터리는 삭제할 수 없으며, 최대 27개입니다.",
   "gate.scanTitle": "게이트 자동 발견 디렉터리",
   "gate.security": "보안 게이트: 경로 탈출, 악성 명령, 자격 증명 유출",
-  "gate.softEmpty": "소프트 게이트가 없습니다. 기능은 있습니다 — 기본이 비어 있을 뿐이며 직접 스크립트를 등록합니다.",
+  "gate.softEmpty": "위의 「내장 런타임 정책」이 앱 기본 소프트 게이트입니다. 여기에는 자동 발견 폴더에 넣은 스크립트 게이트만 표시됩니다. 아직 등록된 스크립트가 없습니다.",
   "gate.softSection": "소프트 게이트(직접 생성·수정·삭제 가능)",
   "gate.softSectionHint": "프로젝트/사용자가 정한 검사. 기본 없음 — 아래 소프트 게이트 추가로 등록.",
   "gate.tasks": "작업 대장: 모든 단언 검증",
@@ -4177,5 +4177,6 @@
   "usage.cacheFeedbackPartial": "The current hit rate represents reported turns only.",
   "audio.cloneGpuReady": "GPU clone engine configured (external service)",
   "settings.securityDevices": "My devices",
-  "gate.toggleFail": "이 정책의 전환을 저장하지 못했습니다"
+  "gate.toggleFail": "이 정책의 전환을 저장하지 못했습니다",
+  "audio.cloneNeedInstall": "이 기능을 사용하려면 먼저 클론 엔진을 설치해야 합니다"
 }

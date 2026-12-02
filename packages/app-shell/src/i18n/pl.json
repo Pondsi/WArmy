@@ -190,7 +190,7 @@
   "chat.a2uiReplyTip": "Zwykła odpowiedź pozostaje bez zmian, a po jej zakończeniu dodawana jest treść interaktywna. Wyniki pozostają w obszarze roboczym bieżącej rozmowy.",
   "chat.artifactPaths": "Ścieżki wyjściowe:",
   "chat.askOnExceed": "Zezwól na eskalację uprawnień",
-  "chat.askOnExceed.tiShi": "To jest „Zezwól na eskalację”. Zaznaczone: dostajesz kartę, gdy koń roboczy wykroczy poza obszar roboczy. Niezaznaczone: takie operacje są odrzucane. Brak efektu przy pełnym dostępie.",
+  "chat.askOnExceed.tiShi": "Zezwala na wygenerowanie karty autoryzacji przy niewystarczających uprawnieniach; po odznaczeniu operacje poza uprawnieniami są odrzucane bezpośrednio.",
   "chat.attach": "Plik",
   "chat.attachHint": "Ścieżka",
   "chat.attachTip": "Dołącz lokalny plik",
@@ -1364,7 +1364,7 @@
   "gate.scanHint": "Automatycznie wykrywaj skrypty bramek z tych katalogów. Katalogu domyślnego nie można usunąć; maks. 27.",
   "gate.scanTitle": "Katalogi autowykrywania bramek",
   "gate.security": "Bramka bezpieczeństwa: ucieczka ze ścieżki, złośliwe polecenia, wycieki danych uwierzytelniających",
-  "gate.softEmpty": "Brak jeszcze miękkich bramek. Funkcja istnieje — jest po prostu dostarczana pusta, abyś mógł zarejestrować własne skrypty.",
+  "gate.softEmpty": "Wbudowane zasady środowiska uruchomieniowego powyżej to dostarczone soft gate. Tu tylko skrypty umieszczone w folderze autowykrywania; brak zarejestrowanych skryptów.",
   "gate.softSection": "Miękkie bramki (niestandardowe · edytowalne · usuwalne)",
   "gate.softSectionHint": "Kontrole zdefiniowane dla tego projektu; domyślnie brak — użyj poniżej opcji Dodaj miękką bramkę.",
   "gate.tasks": "Rejestr zadań: wszystkie asercje zweryfikowane",
@@ -4177,5 +4177,6 @@
   "usage.cacheFeedbackPartial": "The current hit rate represents reported turns only.",
   "audio.cloneGpuReady": "GPU clone engine configured (external service)",
   "settings.securityDevices": "My devices",
-  "gate.toggleFail": "Nie udało się zapisać przełączenia tej zasady"
+  "gate.toggleFail": "Nie udało się zapisać przełączenia tej zasady",
+  "audio.cloneNeedInstall": "Aby użyć tej funkcji, najpierw zainstaluj silnik klonowania"
 }

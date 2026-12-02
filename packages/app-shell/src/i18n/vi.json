@@ -190,7 +190,7 @@
   "chat.a2uiReplyTip": "Câu trả lời thông thường giữ nguyên, sau đó nội dung tương tác được thêm vào khi hoàn tất. Kết quả được lưu trong không gian làm việc của cuộc trò chuyện hiện tại.",
   "chat.artifactPaths": "Đường dẫn đầu ra:",
   "chat.askOnExceed": "Cho phép nâng quyền",
-  "chat.askOnExceed.tiShi": "Đây là \"Cho phép nâng quyền\". Khi chọn: bạn nhận thẻ khi workhorse thao tác ngoài không gian làm việc. Khi bỏ chọn: các thao tác đó bị từ chối. Không có tác dụng ở chế độ Toàn quyền.",
+  "chat.askOnExceed.tiShi": "Cho phép tạo thẻ ủy quyền khi thiếu quyền; nếu bỏ chọn, các thao tác vượt quyền sẽ bị từ chối trực tiếp.",
   "chat.attach": "Tệp",
   "chat.attachHint": "Đường dẫn",
   "chat.attachTip": "Đính kèm tệp cục bộ",
@@ -1364,7 +1364,7 @@
   "gate.scanHint": "Tự động khám phá các script cổng từ các thư mục này. Thư mục mặc định không thể xóa; tối đa 27.",
   "gate.scanTitle": "Thư mục tự động khám phá cổng",
   "gate.security": "Cổng bảo mật: thoát đường dẫn, lệnh độc hại, rò rỉ thông tin xác thực",
-  "gate.softEmpty": "Chưa có cổng mềm nào. Tính năng đã có — chỉ là được phát hành trống để bạn tự đăng ký script của mình.",
+  "gate.softEmpty": "Các chính sách runtime tích hợp ở trên là soft gate đi kèm ứng dụng. Mục này chỉ liệt kê script bạn đặt vào thư mục tự khám phá; chưa có script nào đăng ký.",
   "gate.softSection": "Cổng mềm (tùy chỉnh · có thể chỉnh sửa · có thể xóa)",
   "gate.softSectionHint": "Các kiểm tra bạn định nghĩa cho dự án này; mặc định không có — dùng Thêm cổng mềm bên dưới.",
   "gate.tasks": "Sổ cái tác vụ: tất cả khẳng định đã được xác minh",
@@ -4177,5 +4177,6 @@
   "usage.cacheFeedbackPartial": "The current hit rate represents reported turns only.",
   "audio.cloneGpuReady": "GPU clone engine configured (external service)",
   "settings.securityDevices": "My devices",
-  "gate.toggleFail": "Không lưu được chuyển đổi chính sách này"
+  "gate.toggleFail": "Không lưu được chuyển đổi chính sách này",
+  "audio.cloneNeedInstall": "Bạn cần cài đặt engine nhân bản trước để dùng tính năng này"
 }

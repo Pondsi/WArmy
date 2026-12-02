@@ -190,7 +190,7 @@
   "chat.a2uiReplyTip": "Det almindelige svar forbliver uændret, og interaktivt indhold tilføjes, når det er færdigt. Output gemmes i den aktuelle samtales arbejdsområde.",
   "chat.artifactPaths": "Outputstier:",
   "chat.askOnExceed": "Tillad privilegieopgradering",
-  "chat.askOnExceed.tiShi": "Dette er \"Tillad opgradering\". Markeret: du får et kort, når en arbejdshest bevæger sig uden for arbejdsområdet. Ikke markeret: sådanne handlinger afvises. Ingen effekt under Fuld.",
+  "chat.askOnExceed.tiShi": "Tillader at generere et autorisationskort ved utilstrækkelige rettigheder; uden flueben afvises handlinger ud over rettigheder direkte.",
   "chat.attach": "Fil",
   "chat.attachHint": "Sti",
   "chat.attachTip": "Vedhæft en lokal fil",
@@ -1364,7 +1364,7 @@
   "gate.scanHint": "Automatisk opdagelse af gate-scripts fra disse mapper. Standardmappen kan ikke fjernes; maks. 27.",
   "gate.scanTitle": "Automatisk opdagelse af gate-mapper",
   "gate.security": "Sikkerhedsgate: stiescape, ondsindede kommandoer, læk af legitimationsoplysninger",
-  "gate.softEmpty": "Ingen bløde gates endnu. Funktionen findes — den leveres blot tom, så du kan registrere dine egne scripts.",
+  "gate.softEmpty": "De indbyggede kørselspolitikker ovenfor er de medfølgende soft gates. Her kun scripts du lægger i auto-opdagelsesmappen; ingen scripts registreret endnu.",
   "gate.softSection": "Bløde gates (brugerdefinerede · redigerbare · kan fjernes)",
   "gate.softSectionHint": "Tjek, du definerer for dette projekt; ingen som standard — brug Tilføj blød gate nedenfor.",
   "gate.tasks": "Opgavelog: alle påstande verificeret",
@@ -4177,5 +4177,6 @@
   "usage.cacheFeedbackPartial": "The current hit rate represents reported turns only.",
   "audio.cloneGpuReady": "GPU clone engine configured (external service)",
   "settings.securityDevices": "My devices",
-  "gate.toggleFail": "Kunne ikke gemme skift for denne politik"
+  "gate.toggleFail": "Kunne ikke gemme skift for denne politik",
+  "audio.cloneNeedInstall": "Du skal først installere klonmotoren for at bruge denne funktion"
 }

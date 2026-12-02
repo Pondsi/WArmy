@@ -1,13 +1,13 @@
 {
-  "version": "0.4.76",
-  "notes": "WArmy 0.4.76 — fixes the issues reported after 0.4.75, verified on the real UI path with local Ollama.\\r\\n\\r\\n## Fixed\\r\\n\\r\\n- Continuous faint buzzing/static while running: the audio keep-alive used a 4-sample looped noise buffer (a periodic 12 kHz tone). It now uses a 1-second aperiodic buffer at -100 dBFS — inaudible, still keeps the output device warm.\\r\\n- Intermediate replies no longer show a theme-colored vertical bar (any session/form).\\r\\n- Interactive-option clicks now route through the same send path as typing (evolution flag, dedup, busy queue, round finish). Fixes the reply landing outside the evolution columns, duplicate final replies, and the first click doing nothing.\\r\\n\\r\\n## Added\\r\\n\\r\\n- Session name groups for projects/group chats: built-in names form one group; unused groups are kept at 1–2; summaries generate one new group (matching the user's recent chat style) when below 2; names are consumed group-by-group without duplicates, with letter suffixes when all groups are exhausted; a weekly check refreshes unused groups that no longer match the user's style.\\r\\n\\r\\n## Install\\r\\n\\r\\nDownload WArmy-Setup-0.4.76.exe from this release and run it. Existing WArmyData carries over. The installer is unsigned; Windows SmartScreen may ask for confirmation. The installer SHA-256 is listed in the Checksum section below.",
-  "url": "https://github.com/Pondsi/WArmy/releases/download/v0.4.76/WArmy-Setup-0.4.76.exe",
-  "downloadUrl": "https://github.com/Pondsi/WArmy/releases/download/v0.4.76/WArmy-Setup-0.4.76.exe",
-  "blockmapUrl": "https://github.com/Pondsi/WArmy/releases/download/v0.4.76/WArmy-Setup-0.4.76.exe.warmyblocks",
-  "sha256": "eb73d39bcda7fa4f9add7586807954d5a79c77b7db2bd2049cdb81daa87e33b9",
-  "size": 359556606,
+  "version": "0.4.77",
+  "notes": "WArmy 0.4.77 — audio rests when idle, unique workhorse names, mutually exclusive menus, clearer clone-engine and soft-gate UI.\r\n\r\n## Fixed\r\n\r\n- The output device is no longer kept hot continuously: audio wakes the device on demand (a brief silent warm-up before the first sound) and lets it rest otherwise, eliminating the faint idle buzz while keeping the attack intact.\r\n- Workhorse preset names: the Thirteen Red Caps, Strategist and General are unique (one each, no suffix variants); other preset names prefer unused ones and only add a numeric suffix when all are taken. Manually created/renamed names are unrestricted.\r\n- Menus are mutually exclusive: opening one dropdown closes the others (submenus excepted).\r\n- Clone-engine install now shows continuous byte-level progress (no more apparent freeze).\r\n\r\n## Changed\r\n\r\n- A theme-colored hint after the clone-voice button tells you to install the clone engine first when it is missing.\r\n- The \"allow escalation\" tooltip now reads: allow generating an authorization card when permissions are insufficient; unchecked denies out-of-permission operations directly.\r\n- Soft-gate UI: removed the redundant add-button and hint; the empty state clarifies that the built-in runtime policies are the shipped soft gates.\r\n\r\n## Install\r\n\r\nDownload WArmy-Setup-0.4.77.exe from this release and run it. Existing WArmyData carries over. The installer is unsigned; Windows SmartScreen may ask for confirmation. The installer SHA-256 is listed in the Checksum section below.",
+  "url": "https://github.com/Pondsi/WArmy/releases/download/v0.4.77/WArmy-Setup-0.4.77.exe",
+  "downloadUrl": "https://github.com/Pondsi/WArmy/releases/download/v0.4.77/WArmy-Setup-0.4.77.exe",
+  "blockmapUrl": "https://github.com/Pondsi/WArmy/releases/download/v0.4.77/WArmy-Setup-0.4.77.exe.warmyblocks",
+  "sha256": "63875a90549f8a6af7d6b106797a155654910985999f168193aaaf2d66a58752",
+  "size": 359557399,
   "mandatory": false,
-  "publishedAt": "2026-12-02T09:40:10.864Z",
+  "publishedAt": "2026-12-02T13:56:59.284Z",
   "repo": "https://github.com/Pondsi/WArmy",
-  "releasePage": "https://github.com/Pondsi/WArmy/releases/tag/v0.4.76"
+  "releasePage": "https://github.com/Pondsi/WArmy/releases/tag/v0.4.77"
 }

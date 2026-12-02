@@ -190,7 +190,7 @@
   "chat.a2uiReplyTip": "A szokásos válasz változatlan marad, majd a befejezése után interaktív tartalom kerül hozzá. A kimenetek az aktuális beszélgetés munkaterületén maradnak.",
   "chat.artifactPaths": "Kimeneti elérési utak:",
   "chat.askOnExceed": "Jogosultság-emelés engedélyezése",
-  "chat.askOnExceed.tiShi": "Ez a \"Jogosultság-emelés engedélyezése\". Bejelölve: kártyát kapsz, amikor egy munkaló kilép a munkaterületről. Nincs bejelölve: az ilyen műveletek elutasításra kerülnek. Teljes hozzáférésnél nincs hatása.",
+  "chat.askOnExceed.tiShi": "Engedélyezi a jogosultsági kártya létrehozását elégtelen jogosultság esetén; a jelölés törlésekor a jogosultságon túli műveletek közvetlenül elutasításra kerülnek.",
   "chat.attach": "Fájl",
   "chat.attachHint": "Elérési út",
   "chat.attachTip": "Helyi fájl csatolása",
@@ -1364,7 +1364,7 @@
   "gate.scanHint": "A kapu-szkriptek automatikus felderítése ezekből a mappákból. Az alapértelmezett mappa nem távolítható el; legfeljebb 27.",
   "gate.scanTitle": "Kapu automatikus felderítési mappák",
   "gate.security": "Biztonsági kapu: útvonalkilépés, rosszindulatú parancsok, hitelesítő adatok kiszivárgása",
-  "gate.softEmpty": "Még nincsenek puha kapuk. A funkció létezik — egyszerűen üresen szállítjuk, hogy saját szkripteket regisztrálhasson.",
+  "gate.softEmpty": "A fenti beépített futásidejű házirendek a mellékelt soft gate-ek. Itt csak az automatikus felderítési mappába helyezett szkriptek; még nincs regisztrált szkript.",
   "gate.softSection": "Puha kapuk (egyéni · szerkeszthető · eltávolítható)",
   "gate.softSectionHint": "Az Ön által meghatározott ellenőrzések ehhez a projekthez; alapértelmezés szerint nincs — használja alább a „Puha kapu hozzáadása” lehetőséget.",
   "gate.tasks": "Feladatnapló: minden állítás ellenőrizve",
@@ -4177,5 +4177,6 @@
   "usage.cacheFeedbackPartial": "The current hit rate represents reported turns only.",
   "audio.cloneGpuReady": "GPU clone engine configured (external service)",
   "settings.securityDevices": "My devices",
-  "gate.toggleFail": "Nem sikerült menteni a házirend váltását"
+  "gate.toggleFail": "Nem sikerült menteni a házirend váltását",
+  "audio.cloneNeedInstall": "A funkció használatához előbb telepítse a klónozó motort"
 }

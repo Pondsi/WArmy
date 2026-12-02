@@ -190,7 +190,7 @@
   "chat.a2uiReplyTip": "La réponse habituelle reste inchangée, puis du contenu interactif est ajouté une fois celle-ci terminée. Les résultats restent dans l’espace de travail de la conversation actuelle.",
   "chat.artifactPaths": "Chemins des résultats :",
   "chat.askOnExceed": "Autoriser l'élévation de privilèges",
-  "chat.askOnExceed.tiShi": "C'est le réglage « Autoriser l'élévation ». Coché : une carte apparaît quand un agent sort de l'espace de travail. Décoché : ces opérations sont refusées. Sans effet en droits complets.",
+  "chat.askOnExceed.tiShi": "Autorise la génération d'une carte d'autorisation en cas de permissions insuffisantes ; si décoché, les opérations hors permissions sont refusées directement.",
   "chat.attach": "Fichier",
   "chat.attachHint": "Chemin",
   "chat.attachTip": "Joindre un fichier local",
@@ -1364,7 +1364,7 @@
   "gate.scanHint": "Découverte automatique des scripts de passerelle dans ces répertoires. Le répertoire par défaut ne peut pas être supprimé ; 27 maximum.",
   "gate.scanTitle": "Répertoires de découverte automatique des passerelles",
   "gate.security": "Sécurité : échappement de chemin, commandes malveillantes, fuite d'identifiants",
-  "gate.softEmpty": "Aucun contrôle souple. La fonction existe ; elle est simplement vide au départ.",
+  "gate.softEmpty": "Les politiques d'exécution intégrées ci-dessus sont les soft gates livrés avec l'app. Cette section ne liste que les scripts placés dans le dossier de découverte automatique ; aucun script enregistré.",
   "gate.softSection": "Contrôles souples (personnalisables)",
   "gate.softSectionHint": "Contrôles que vous définissez ; aucun par défaut — utilisez Ajouter un contrôle souple.",
   "gate.tasks": "Registre des tâches : toutes les assertions vérifiées",
@@ -4177,5 +4177,6 @@
   "usage.cacheFeedbackPartial": "The current hit rate represents reported turns only.",
   "audio.cloneGpuReady": "GPU clone engine configured (external service)",
   "settings.securityDevices": "My devices",
-  "gate.toggleFail": "Impossible d'enregistrer le basculement de cette politique"
+  "gate.toggleFail": "Impossible d'enregistrer le basculement de cette politique",
+  "audio.cloneNeedInstall": "Vous devez d'abord installer le moteur de clonage pour utiliser cette fonction"
 }

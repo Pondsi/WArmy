@@ -190,7 +190,7 @@
   "chat.a2uiReplyTip": "一般回覆保持不變，穩定後附加可互動內容；互動產物儲存在目前對話工作區。",
   "chat.artifactPaths": "產物路徑：",
   "chat.askOnExceed": "允許提權",
-  "chat.askOnExceed.tiShi": "這就是「允許提權」：勾上＝牛馬越出工作區時會彈卡問你；不勾＝越界操作直接拒絕。完全授權下本項無效。",
+  "chat.askOnExceed.tiShi": "允許在權限不足的情況下產生授權卡，如果取消勾選將直接拒絕超出權限的操作。",
   "chat.attach": "檔案",
   "chat.attachHint": "路徑",
   "chat.attachTip": "新增本地檔案作為附件",
@@ -1364,7 +1364,7 @@
   "gate.scanHint": "從這些目錄自動發現門禁腳本。預設目錄不可刪，最多 27 個。",
   "gate.scanTitle": "門禁自動發現目錄",
   "gate.security": "安全門禁：路徑越權、惡意命令、憑據洩漏",
-  "gate.softEmpty": "還沒有軟門禁。軟門禁不是沒有功能 —— 是預設一條都不帶，由你登記自己的腳本。",
+  "gate.softEmpty": "上方「內建執行階段策略」就是程式自帶的軟門禁。這裡只列你自己放進自動發現目錄的腳本門禁；還沒有登記腳本。",
   "gate.softSection": "軟門禁（可自建 · 可改 · 可刪）",
   "gate.softSectionHint": "專案/你自己定的檢查；預設沒有，需要時點下方「新增軟門禁」。",
   "gate.tasks": "任務台帳：全部斷言校驗",
@@ -4177,5 +4177,6 @@
   "usage.cacheFeedbackPartial": "目前命中率僅代表已回報輪次。",
   "audio.cloneGpuReady": "GPU 克隆引擎已配置（外部服務）",
   "settings.securityDevices": "我的裝置",
-  "gate.toggleFail": "這個策略的啟停沒儲存成功"
+  "gate.toggleFail": "這個策略的啟停沒儲存成功",
+  "audio.cloneNeedInstall": "需要先安裝克隆引擎才能使用該功能"
 }

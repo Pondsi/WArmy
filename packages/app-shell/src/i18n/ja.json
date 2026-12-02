@@ -190,7 +190,7 @@
   "chat.a2uiReplyTip": "通常の返信はそのまま保持し、完成後にインタラクティブコンテンツを追加します。成果物は現在の会話のワークスペースに保存されます。",
   "chat.artifactPaths": "成果物のパス：",
   "chat.askOnExceed": "権限昇格を許可",
-  "chat.askOnExceed.tiShi": "これが「権限昇格を許可」です。チェックあり：ワークスペース外の操作で確認カードを出します。なし：その操作は拒否します。完全な権限では無効です。",
+  "chat.askOnExceed.tiShi": "権限不足時に認可カードの生成を許可します。チェックを外すと権限を超える操作は直接拒否されます。",
   "chat.attach": "ファイル",
   "chat.attachHint": "パス",
   "chat.attachTip": "ローカルファイルを添付として追加",
@@ -1364,7 +1364,7 @@
   "gate.scanHint": "これらのディレクトリからゲートスクリプトを自動検出します。既定のディレクトリは削除できません。最大 27 個。",
   "gate.scanTitle": "ゲート自動検出ディレクトリ",
   "gate.security": "セキュリティゲート：パス逸脱、悪意のあるコマンド、認証情報漏洩",
-  "gate.softEmpty": "ソフトゲートはまだありません。機能自体はあります — 初期状態では空で、自分でスクリプトを登録します。",
+  "gate.softEmpty": "上の「組み込みランタイムポリシー」がアプリ標準のソフトゲートです。ここには自動発見フォルダに入れたスクリプトゲートのみ表示されます。まだスクリプトは登録されていません。",
   "gate.softSection": "ソフトゲート（自作可・編集可・削除可）",
   "gate.softSectionHint": "プロジェクト/あなた自身が定める検査。既定では無し。下の「ソフトゲート追加」から。",
   "gate.tasks": "タスク台帳：全アサーション検証",
@@ -4177,5 +4177,6 @@
   "usage.cacheFeedbackPartial": "The current hit rate represents reported turns only.",
   "audio.cloneGpuReady": "GPU clone engine configured (external service)",
   "settings.securityDevices": "My devices",
-  "gate.toggleFail": "このポリシーの切替を保存できませんでした"
+  "gate.toggleFail": "このポリシーの切替を保存できませんでした",
+  "audio.cloneNeedInstall": "この機能を使うには先にクローンエンジンのインストールが必要です"
 }

@@ -190,7 +190,7 @@
   "chat.a2uiReplyTip": "A resposta normal permanece igual e o conteúdo interativo é adicionado após sua conclusão. Os resultados ficam na área de trabalho da conversa atual.",
   "chat.artifactPaths": "Caminhos dos resultados:",
   "chat.askOnExceed": "Permitir elevação de privilégios",
-  "chat.askOnExceed.tiShi": "Isto é «Permitir elevação». Marcado: aparece um cartão quando um agente sai do espaço de trabalho. Desmarcado: essas operações são recusadas. Sem efeito em permissões totais.",
+  "chat.askOnExceed.tiShi": "Permite gerar um cartão de autorização quando as permissões são insuficientes; se desmarcado, operações além das permissões são negadas diretamente.",
   "chat.attach": "Arquivo",
   "chat.attachHint": "Caminho",
   "chat.attachTip": "Anexar um ficheiro local",
@@ -1364,7 +1364,7 @@
   "gate.scanHint": "Descobre automaticamente scripts de portão nestes diretórios. O diretório padrão não pode ser removido; máximo de 27.",
   "gate.scanTitle": "Diretórios de autodescoberta de portões",
   "gate.security": "Segurança: escape de caminho, comandos maliciosos, vazamento de credenciais",
-  "gate.softEmpty": "Nenhum portão flexível ainda. O recurso existe; só vem vazio para você registrar scripts.",
+  "gate.softEmpty": "As políticas de execução integradas acima são as soft gates incluídas. Aqui só aparecem os scripts que você colocar na pasta de descoberta automática; nenhum script registrado ainda.",
   "gate.softSection": "Portões flexíveis (personalizáveis)",
   "gate.softSectionHint": "Verificações que você define; nenhuma por padrão — use Adicionar portão flexível.",
   "gate.tasks": "Registro de tarefas: todas as asserções verificadas",
@@ -4177,5 +4177,6 @@
   "usage.cacheFeedbackPartial": "The current hit rate represents reported turns only.",
   "audio.cloneGpuReady": "GPU clone engine configured (external service)",
   "settings.securityDevices": "My devices",
-  "gate.toggleFail": "Não foi possível salvar a alternância desta política"
+  "gate.toggleFail": "Não foi possível salvar a alternância desta política",
+  "audio.cloneNeedInstall": "Você precisa instalar o motor de clonagem primeiro para usar este recurso"
 }

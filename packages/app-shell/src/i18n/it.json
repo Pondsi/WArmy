@@ -190,7 +190,7 @@
   "chat.a2uiReplyTip": "La risposta normale resta invariata; il contenuto interattivo viene aggiunto al termine. I risultati restano nell’area di lavoro della conversazione attuale.",
   "chat.artifactPaths": "Percorsi di output:",
   "chat.askOnExceed": "Consenti escalation dei privilegi",
-  "chat.askOnExceed.tiShi": "Questa è \"Consenti escalation\". Selezionato: ricevi una scheda quando un cavallo da lavoro esce dall'area di lavoro. Deselezionato: tali operazioni vengono rifiutate. Nessun effetto con Accesso completo.",
+  "chat.askOnExceed.tiShi": "Consente di generare una scheda di autorizzazione quando i permessi sono insufficienti; se deselezionato, le operazioni oltre i permessi vengono rifiutate direttamente.",
   "chat.attach": "File",
   "chat.attachHint": "Percorso",
   "chat.attachTip": "Allega un file locale",
@@ -1364,7 +1364,7 @@
   "gate.scanHint": "Scoperta automatica degli script gate da queste directory. La directory predefinita non può essere rimossa; massimo 27.",
   "gate.scanTitle": "Directory di scoperta automatica dei gate",
   "gate.security": "Gate di sicurezza: escape di percorso, comandi malevoli, fughe di credenziali",
-  "gate.softEmpty": "Nessun gate soft per ora. La funzionalità esiste — viene semplicemente distribuita vuota così puoi registrare i tuoi script.",
+  "gate.softEmpty": "Le policy di runtime integrate sopra sono le soft gate incluse. Qui sono elencati solo gli script che metti nella cartella di scoperta automatica; nessuno script registrato.",
   "gate.softSection": "Gate soft (personalizzati · modificabili · rimovibili)",
   "gate.softSectionHint": "Controlli che definisci per questo progetto; nessuno per impostazione predefinita — usa Aggiungi gate soft qui sotto.",
   "gate.tasks": "Registro attività: tutte le asserzioni verificate",
@@ -4177,5 +4177,6 @@
   "usage.cacheFeedbackPartial": "The current hit rate represents reported turns only.",
   "audio.cloneGpuReady": "GPU clone engine configured (external service)",
   "settings.securityDevices": "My devices",
-  "gate.toggleFail": "Impossibile salvare il cambio di questa policy"
+  "gate.toggleFail": "Impossibile salvare il cambio di questa policy",
+  "audio.cloneNeedInstall": "Devi prima installare il motore di clonazione per usare questa funzione"
 }

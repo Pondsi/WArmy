@@ -190,7 +190,7 @@
   "chat.a2uiReplyTip": "Det vanliga svaret förblir oförändrat och interaktivt innehåll läggs till när det är klart. Resultaten sparas i den aktuella konversationens arbetsyta.",
   "chat.artifactPaths": "Utdatavägar:",
   "chat.askOnExceed": "Tillåt behörighetshöjning",
-  "chat.askOnExceed.tiShi": "Det här är \"Tillåt eskalering\". Ikryssat: du får ett kort när en arbetshäst går utanför arbetsytan. Avkryssat: sådana åtgärder nekas. Ingen effekt under Full.",
+  "chat.askOnExceed.tiShi": "Tillåter att generera ett auktoriseringskort vid otillräckliga behörigheter; utan ikryssning nekas åtgärder utöver behörigheter direkt.",
   "chat.attach": "Fil",
   "chat.attachHint": "Sökväg",
   "chat.attachTip": "Bifoga en lokal fil",
@@ -1364,7 +1364,7 @@
   "gate.scanHint": "Upptäck gate-skript automatiskt från dessa kataloger. Standardkatalogen kan inte tas bort; max 27.",
   "gate.scanTitle": "Kataloger för automatisk gate-upptäckt",
   "gate.security": "Säkerhetsgate: sökvägsflykt, skadliga kommandon, läckta autentiseringsuppgifter",
-  "gate.softEmpty": "Inga mjuka gates ännu. Funktionen finns – den levereras bara tom så att du kan registrera dina egna skript.",
+  "gate.softEmpty": "De inbyggda körtidspolicyerna ovan är de medföljande soft gate. Här bara skript du lägger i auto-upptäcktsmappen; inga skript registrerade ännu.",
   "gate.softSection": "Mjuka gates (anpassade · redigerbara · borttagbara)",
   "gate.softSectionHint": "Kontroller som du definierar för det här projektet; inga som standard – använd Lägg till mjuk gate nedan.",
   "gate.tasks": "Uppgiftsbok: alla påståenden verifierade",
@@ -4177,5 +4177,6 @@
   "usage.cacheFeedbackPartial": "The current hit rate represents reported turns only.",
   "audio.cloneGpuReady": "GPU clone engine configured (external service)",
   "settings.securityDevices": "My devices",
-  "gate.toggleFail": "Kunde inte spara växling för denna policy"
+  "gate.toggleFail": "Kunde inte spara växling för denna policy",
+  "audio.cloneNeedInstall": "Du måste först installera klonmotorn för att använda den här funktionen"
 }

@@ -190,7 +190,7 @@
   "chat.a2uiReplyTip": "Die normale Antwort bleibt unverändert. Nach ihrer Fertigstellung werden interaktive Inhalte ergänzt und im Arbeitsbereich der aktuellen Unterhaltung gespeichert.",
   "chat.artifactPaths": "Ausgabepfade:",
   "chat.askOnExceed": "Rechteerweiterung erlauben",
-  "chat.askOnExceed.tiShi": "Dies ist „Rechteerweiterung erlauben“. Aktiviert: Du erhältst eine Karte, wenn ein Workhorse den Arbeitsbereich verlässt. Deaktiviert: Solche Operationen werden abgelehnt. Keine Wirkung bei „Voll“.",
+  "chat.askOnExceed.tiShi": "Erlaubt das Erstellen einer Autorisierungskarte bei unzureichenden Berechtigungen; ohne Haken werden Vorgänge außerhalb der Berechtigungen direkt abgelehnt.",
   "chat.attach": "Datei",
   "chat.attachHint": "Pfad",
   "chat.attachTip": "Lokale Datei anhängen",
@@ -1364,7 +1364,7 @@
   "gate.scanHint": "Gate-Skripte aus diesen Verzeichnissen automatisch erkennen. Standardverzeichnis kann nicht entfernt werden; max. 27.",
   "gate.scanTitle": "Gate-Auto-Erkennungsverzeichnisse",
   "gate.security": "Sicherheits-Gate: Pfadflucht, bösartige Befehle, Zugangsdaten-Lecks",
-  "gate.softEmpty": "Noch keine Soft Gates. Die Funktion existiert – sie wird nur leer ausgeliefert, damit Sie eigene Skripte registrieren können.",
+  "gate.softEmpty": "Die integrierten Laufzeitrichtlinien oben sind die mitgelieferten Soft-Gates. Hier erscheinen nur Skript-Gates, die Sie in den Auto-Discovery-Ordner gelegt haben; noch keine Skripte registriert.",
   "gate.softSection": "Soft Gates (eigen · bearbeitbar · entferntbar)",
   "gate.softSectionHint": "Prüfungen, die Sie für dieses Projekt definieren; standardmäßig keine – nutzen Sie unten „Soft Gate hinzufügen“.",
   "gate.tasks": "Aufgabenbuch: alle Behauptungen geprüft",
@@ -4177,5 +4177,6 @@
   "usage.cacheFeedbackPartial": "The current hit rate represents reported turns only.",
   "audio.cloneGpuReady": "GPU clone engine configured (external service)",
   "settings.securityDevices": "My devices",
-  "gate.toggleFail": "Umschalten dieser Richtlinie konnte nicht gespeichert werden"
+  "gate.toggleFail": "Umschalten dieser Richtlinie konnte nicht gespeichert werden",
+  "audio.cloneNeedInstall": "Sie müssen zuerst die Klon-Engine installieren, um diese Funktion zu nutzen"
 }

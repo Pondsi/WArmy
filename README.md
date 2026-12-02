@@ -49,9 +49,18 @@ Use a local model for work you want to keep on your machine. Add a cloud model w
 
 With **Reply boost** enabled, a ready checklist or form replaces the plain text inside the conversation, so you can tick, type and click without leaving the chat. Select text and right-click for copy, quote, translate, translate-selection and an Open entry. If generation fails, the readable text stays in place and a brief notice disappears on its own. Export buttons, such as an Excel or PDF archive, create real files in the session workspace.
 
+## New in 0.4.77
+
+- Audio no longer keeps the output device hot all the time: it wakes the device on demand with a brief silent warm-up before the first sound, then lets the speaker rest — no faint idle buzz, and the attack of the first sound is preserved.
+- Workhorse preset names: the Thirteen Red Caps, the Strategist and the General are unique (one each, no suffix variants); the other preset names prefer unused ones and only take a numeric suffix once all are used. Names you create or rename yourself are unrestricted.
+- Menus are mutually exclusive: opening one dropdown closes the others (submenus excepted).
+- The clone-voice button shows a theme-colored hint to install the clone engine first when it is missing; installing the engine now shows continuous byte-level progress with a percentage.
+- The "allow escalation" tooltip now explains: allow generating an authorization card when permissions are insufficient; unchecked denies out-of-permission operations directly.
+- Soft-gate settings: removed the redundant add-button and hint (add gates by dropping scripts into the auto-discovery folder); the empty state clarifies that the built-in runtime policies are the shipped soft gates.
+
 ## New in 0.4.76
 
-- The faint continuous buzzing while running is gone: the audio keep-alive now uses a 1-second aperiodic buffer instead of a short looped tone, so it stays inaudible while keeping the output device warm.
+- The faint continuous buzzing while running is gone: the audio keep-alive uses a 1-second aperiodic buffer instead of a short looped tone.
 - Intermediate replies no longer carry a theme-colored vertical bar, in any session or form.
 - Clicking an interactive option now behaves exactly like typing the same request: it follows the evolution routing, dedup and busy queue, so the reply lands in the right column, is not duplicated, and the authorization card appears on the first click.
 - Project and group-chat default names now come from name groups: built-in names form one group, summaries keep one to two unused groups replenished in your recent chat style, names are consumed group-by-group without repeats (letter suffixes when all are used), and a weekly check refreshes groups that no longer match your style.
@@ -154,7 +163,7 @@ The conventional local service port is **59599**. Network reachability and remot
 
 Install WArmy, then connect the model endpoint you want to use.
 
-1. Download `WArmy-Setup-0.4.76.exe` from the [latest release](https://github.com/Pondsi/WArmy/releases).
+1. Download `WArmy-Setup-0.4.77.exe` from the [latest release](https://github.com/Pondsi/WArmy/releases).
 2. Run the installer, choose a folder, launch **WArmy / 无限牛马**.
 3. First run: choose a language, create your self-custodied identity, save the 24-word mnemonic, set a PIN; add a model provider and create your first workhorse.
 

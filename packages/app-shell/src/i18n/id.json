@@ -190,7 +190,7 @@
   "chat.a2uiReplyTip": "Jawaban biasa tetap sama, lalu konten interaktif ditambahkan setelah selesai. Hasil disimpan di ruang kerja percakapan saat ini.",
   "chat.artifactPaths": "Path keluaran:",
   "chat.askOnExceed": "Izinkan eskalasi hak",
-  "chat.askOnExceed.tiShi": "Ini adalah \"Izinkan eskalasi\". Dicentang: Anda mendapat kartu ketika kuda kerja melangkah di luar ruang kerja. Tidak dicentang: operasi semacam itu ditolak. Tidak berpengaruh pada mode Penuh.",
+  "chat.askOnExceed.tiShi": "Mengizinkan pembuatan kartu otorisasi saat izin tidak cukup; jika tidak dicentang, operasi di luar izin langsung ditolak.",
   "chat.attach": "Berkas",
   "chat.attachHint": "Path",
   "chat.attachTip": "Lampirkan berkas lokal",
@@ -1364,7 +1364,7 @@
   "gate.scanHint": "Menemukan otomatis skrip gerbang dari direktori-direktori ini. Direktori default tidak dapat dihapus; maksimal 27.",
   "gate.scanTitle": "Direktori penemuan otomatis gerbang",
   "gate.security": "Gerbang keamanan: pelarian path, perintah berbahaya, kebocoran kredensial",
-  "gate.softEmpty": "Belum ada gerbang lunak. Fitur ini ada — hanya saja dikirim kosong agar Anda dapat mendaftarkan skrip Anda sendiri.",
+  "gate.softEmpty": "Kebijakan runtime bawaan di atas adalah soft gate bawaan aplikasi. Di sini hanya skrip yang Anda taruh di folder penemuan otomatis; belum ada skrip terdaftar.",
   "gate.softSection": "Gerbang lunak (kustom · dapat diedit · dapat dihapus)",
   "gate.softSectionHint": "Pemeriksaan yang Anda tentukan untuk proyek ini; tidak ada secara default — gunakan Tambah gerbang lunak di bawah.",
   "gate.tasks": "Buku besar tugas: semua asersi terverifikasi",
@@ -4177,5 +4177,6 @@
   "usage.cacheFeedbackPartial": "The current hit rate represents reported turns only.",
   "audio.cloneGpuReady": "GPU clone engine configured (external service)",
   "settings.securityDevices": "My devices",
-  "gate.toggleFail": "Tidak dapat menyimpan peralihan kebijakan ini"
+  "gate.toggleFail": "Tidak dapat menyimpan peralihan kebijakan ini",
+  "audio.cloneNeedInstall": "Anda harus memasang mesin klon terlebih dahulu untuk menggunakan fitur ini"
 }

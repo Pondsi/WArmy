@@ -190,7 +190,7 @@
   "chat.a2uiReplyTip": "Keep the regular reply unchanged, then add interactive content after it settles. Outputs stay in the current conversation workspace.",
   "chat.artifactPaths": "Output paths:",
   "chat.askOnExceed": "Allow privilege escalation",
-  "chat.askOnExceed.tiShi": "This is \"Allow escalation\". Checked: you get a card when a workhorse steps outside the workspace. Unchecked: such operations are refused. No effect under Full.",
+  "chat.askOnExceed.tiShi": "Allow generating an authorization card when permissions are insufficient; if unchecked, operations beyond permissions are denied directly.",
   "chat.attach": "File",
   "chat.attachHint": "Path",
   "chat.attachTip": "Attach a local file",
@@ -1364,7 +1364,7 @@
   "gate.scanHint": "Auto-discover gate scripts from these dirs. Default dir cannot be removed; max 27.",
   "gate.scanTitle": "Gate auto-discover dirs",
   "gate.security": "Security gate: path escape, malicious commands, credential leaks",
-  "gate.softEmpty": "No soft gates yet. The feature exists — it simply ships empty so you can register your own scripts.",
+  "gate.softEmpty": "The built-in runtime policies above are the soft gates that ship with the app. This section only lists script gates you placed in the auto-discovery folder; no scripts registered yet.",
   "gate.softSection": "Soft gates (custom · editable · removable)",
   "gate.softSectionHint": "Checks you define for this project; none by default — use Add soft gate below.",
   "gate.tasks": "Task ledger: all assertions verified",
@@ -4177,5 +4177,6 @@
   "usage.cacheFeedbackPartial": "The current hit rate represents reported turns only.",
   "audio.cloneGpuReady": "GPU clone engine configured (external service)",
   "settings.securityDevices": "My devices",
-  "gate.toggleFail": "Could not save the toggle for this policy"
+  "gate.toggleFail": "Could not save the toggle for this policy",
+  "audio.cloneNeedInstall": "You need to install the clone engine first to use this feature"
 }

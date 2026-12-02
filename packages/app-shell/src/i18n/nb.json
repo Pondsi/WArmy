@@ -190,7 +190,7 @@
   "chat.a2uiReplyTip": "Det vanlige svaret forblir uendret, og interaktivt innhold legges til når det er ferdig. Resultatene lagres i arbeidsområdet til den aktuelle samtalen.",
   "chat.artifactPaths": "Utdatastier:",
   "chat.askOnExceed": "Tillat privilegieheving",
-  "chat.askOnExceed.tiShi": "Dette er «Tillat heving». Avmerket: du får et kort når en arbeidshest går utenfor arbeidsområdet. Ikke avmerket: slike operasjoner avvises. Ingen effekt under Full.",
+  "chat.askOnExceed.tiShi": "Tillater å generere et autorisasjonskort ved utilstrekkelige rettigheter; uten avkrysning avvises handlinger utover rettigheter direkte.",
   "chat.attach": "Fil",
   "chat.attachHint": "Sti",
   "chat.attachTip": "Vedlegg en lokal fil",
@@ -1364,7 +1364,7 @@
   "gate.scanHint": "Automatisk oppdagelse av kontrollskript fra disse mappene. Standardmappen kan ikke fjernes; maks 27.",
   "gate.scanTitle": "Mapper for automatisk kontrolloppdagelse",
   "gate.security": "Sikkerhetskontroll: stiunnskapning, skadelige kommandoer, lekkasje av legitimasjon",
-  "gate.softEmpty": "Ingen myke kontroller ennå. Funksjonen finnes – den leveres bare tom slik at du kan registrere dine egne skript.",
+  "gate.softEmpty": "De innebygde kjøretidspolicyene ovenfor er de medfølgende soft gate. Her bare skript du legger i auto-oppdagelsesmappen; ingen skript registrert ennå.",
   "gate.softSection": "Myke kontroller (egendefinerte · redigerbare · fjernbare)",
   "gate.softSectionHint": "Kontroller du definerer for dette prosjektet; ingen som standard – bruk Legg til myk kontroll nedenfor.",
   "gate.tasks": "Oppgaveregnskap: alle påstander verifisert",
@@ -4177,5 +4177,6 @@
   "usage.cacheFeedbackPartial": "The current hit rate represents reported turns only.",
   "audio.cloneGpuReady": "GPU clone engine configured (external service)",
   "settings.securityDevices": "My devices",
-  "gate.toggleFail": "Kunne ikke lagre bytte for denne policyen"
+  "gate.toggleFail": "Kunne ikke lagre bytte for denne policyen",
+  "audio.cloneNeedInstall": "Du må først installere klonmotoren for å bruke denne funksjonen"
 }

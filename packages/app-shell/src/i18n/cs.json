@@ -190,7 +190,7 @@
   "chat.a2uiReplyTip": "Běžná odpověď zůstane stejná a po dokončení se přidá interaktivní obsah. Výstupy zůstanou v pracovním prostoru aktuální konverzace.",
   "chat.artifactPaths": "Cesty výstupů:",
   "chat.askOnExceed": "Povolit eskalaci oprávnění",
-  "chat.askOnExceed.tiShi": "Toto je \"Povolit eskalaci\". Zaškrtnuto: dostanete kartu, když pracant vystoupí z pracovního prostoru. Nezaškrtnuto: takové operace jsou odmítnuty. Pod režimem Plný nemá žádný účinek.",
+  "chat.askOnExceed.tiShi": "Povolí vygenerovat autorizační kartu při nedostatečných oprávněních; při odškrtnutí se operace mimo oprávnění přímo odmítnou.",
   "chat.attach": "Soubor",
   "chat.attachHint": "Cesta",
   "chat.attachTip": "Přiložit místní soubor",
@@ -1364,7 +1364,7 @@
   "gate.scanHint": "Automaticky objevuje bránové skripty z těchto adresářů. Výchozí adresář nelze odebrat; max. 27.",
   "gate.scanTitle": "Adresáře pro automatické objevování bran",
   "gate.security": "Bezpečnostní brána: únik cest, škodlivé příkazy, úniky přihlašovacích údajů",
-  "gate.softEmpty": "Zatím žádné měkké brány. Funkce existuje – je dodávána prázdná, abyste si mohli registrovat vlastní skripty.",
+  "gate.softEmpty": "Vestavěné zásady běhu výše jsou dodávané soft gate. Zde jen skripty vložené do složky automatického objevování; zatím žádné registrované.",
   "gate.softSection": "Měkké brány (vlastní · upravitelné · odstranitelné)",
   "gate.softSectionHint": "Kontroly, které si pro tento projekt definujete; ve výchozím stavu žádné – použijte Přidat měkkou bránu níže.",
   "gate.tasks": "Evidence úkolů: všechna tvrzení ověřena",
@@ -4177,5 +4177,6 @@
   "usage.cacheFeedbackPartial": "The current hit rate represents reported turns only.",
   "audio.cloneGpuReady": "GPU clone engine configured (external service)",
   "settings.securityDevices": "My devices",
-  "gate.toggleFail": "Přepnutí této zásady se nepodařilo uložit"
+  "gate.toggleFail": "Přepnutí této zásady se nepodařilo uložit",
+  "audio.cloneNeedInstall": "Pro použití této funkce nejprve nainstalujte klonovací engine"
 }

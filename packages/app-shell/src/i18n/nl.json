@@ -190,7 +190,7 @@
   "chat.a2uiReplyTip": "Het gewone antwoord blijft ongewijzigd en er wordt interactieve inhoud toegevoegd zodra het klaar is. Resultaten blijven in de werkruimte van het huidige gesprek.",
   "chat.artifactPaths": "Uitvoerpaden:",
   "chat.askOnExceed": "Rechtenverhoging toestaan",
-  "chat.askOnExceed.tiShi": "Dit is \"Escalatie toestaan\". Aangevinkt: je krijgt een kaart wanneer een werkpaard buiten de werkruimte treedt. Niet aangevinkt: dergelijke bewerkingen worden geweigerd. Geen effect bij Volledig.",
+  "chat.askOnExceed.tiShi": "Staat het genereren van een autorisatiekaart toe bij onvoldoende rechten; zonder vinkje worden bewerkingen buiten rechten direct geweigerd.",
   "chat.attach": "Bestand",
   "chat.attachHint": "Pad",
   "chat.attachTip": "Lokaal bestand bijvoegen",
@@ -1364,7 +1364,7 @@
   "gate.scanHint": "Ontdek poortscripts automatisch in deze mappen. Standaardmap kan niet worden verwijderd; maximaal 27.",
   "gate.scanTitle": "Automatisch ontdekte poortmappen",
   "gate.security": "Beveiligingspoort: padescape, kwaadaardige opdrachten, gelekte referenties",
-  "gate.softEmpty": "Nog geen zachte poorten. De functie bestaat — deze wordt alleen leeg meegeleverd zodat je je eigen scripts kunt registreren.",
+  "gate.softEmpty": "De ingebouwde runtimebeleid hierboven zijn de meegeleverde soft gates. Hier alleen scripts die u in de auto-detectiemap plaatst; nog geen scripts geregistreerd.",
   "gate.softSection": "Zachte poorten (aangepast · bewerkbaar · verwijderbaar)",
   "gate.softSectionHint": "Controles die je zelf voor dit project definieert; standaard geen — gebruik Zachte poort toevoegen hieronder.",
   "gate.tasks": "Takenlogboek: alle beweringen geverifieerd",
@@ -4177,5 +4177,6 @@
   "usage.cacheFeedbackPartial": "The current hit rate represents reported turns only.",
   "audio.cloneGpuReady": "GPU clone engine configured (external service)",
   "settings.securityDevices": "My devices",
-  "gate.toggleFail": "Kan schakeling van dit beleid niet opslaan"
+  "gate.toggleFail": "Kan schakeling van dit beleid niet opslaan",
+  "audio.cloneNeedInstall": "Installeer eerst de kloon-engine om deze functie te gebruiken"
 }
