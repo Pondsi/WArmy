@@ -105,6 +105,10 @@ contextBridge.exposeInMainWorld('warmy', {
   /* R327⑧：内置 WASM 克隆引擎状态/安装 */
   keLongYinQingZhuangTai: () => ipcRenderer.invoke('warmy:keLongYinQingZhuangTai'),
   keLongYinQingAnZhuang: (p) => ipcRenderer.invoke('warmy:keLongYinQingAnZhuang', p),
+  /* R333②：内置 GPU 克隆引擎安装（DirectML 子进程，零用户配置） */
+  keLongGpuAnZhuang: () => ipcRenderer.invoke('warmy:keLongGpuAnZhuang'),
+  /* R333⑩：移动端配对——按 IP 区域选仓库（中国大陆 Gitee／其他 GitHub） */
+  yiDongPeiDuiQu: () => ipcRenderer.invoke('warmy:yiDongPeiDuiQu'),
   onKeLongYinQingJinDu: (cb) => ipcRenderer.on('warmy:keLongYinQingJinDu', (_e, d) => { try { cb(d); } catch { /* noop */ } }),
   onBenDiYinSeBianHua: (cb) => ipcRenderer.on('warmy:benDiYinSeBianHua', () => { try { cb(); } catch { /* noop */ } }),
   checkUpdate: () => ipcRenderer.invoke('warmy:jianChaGengXin'),

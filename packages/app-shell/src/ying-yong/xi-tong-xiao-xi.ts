@@ -15,6 +15,10 @@ export interface XiTongXiaoXi {
   title: string;
   body: string;
   read: boolean;
+  /** R333⑧：update 消息的子类——problem＝更新遇到问题（重要，圆圈数字）；缺省＝一般通知 */
+  sub?: 'problem';
+  /** R333⑧：问题对应的应用版本（同版本只提示一次；升级后算新版本可重新提示） */
+  ver?: string;
 }
 
 /** 窄依赖：文件边界可注入（差分/故障测试），广播与错误净化沿用宿主既有实现。 */
@@ -36,7 +40,9 @@ export function chuangJianXiTongXiaoXi(yiLai: XiTongXiaoXiYiLai) {
         .filter((x: Partial<XiTongXiaoXi>) => x && typeof x.id === 'string' && typeof x.ts === 'number')
         .map((x: Partial<XiTongXiaoXi>) => ({
           id: String(x.id), ts: Number(x.ts), kind: (x.kind === 'update' || x.kind === 'remote' || x.kind === 'ssh' || x.kind === 'anti-sycophancy' || x.kind === 'briefing' || x.kind === 'schedule-missed' || x.kind === 'governance-approval' || x.kind === 'capability-audit' ? x.kind : 'system'),
-          title: String(x.title || '').slice(0, 120), body: String(x.body || '').slice(0, x.kind === 'briefing' || x.kind === 'schedule-missed' || x.kind === 'governance-approval' || x.kind === 'capability-audit' ? 4000 : 400), read: !!x.read,
+          title: String(x.title || '').slice(0, 120), body: String(x.body || '').slice(0, x.kind === 'briefing' || x.kind === 'schedule-missed' || x.kind === 'governance-approval' || x.kind === 'capability-audit' || x.sub === 'problem' ? 4000 : 400), read: !!x.read,
+          ...(x.sub === 'problem' ? { sub: 'problem' as const } : {}),
+          ...(typeof x.ver === 'string' && x.ver ? { ver: x.ver.slice(0, 40) } : {}),
         }))
         .slice(-200);
       /* R260 项30：反谄媚系统消息时效清理——早于最新 10 条且超 30 天的删除（按模型观点处理）。 */
@@ -58,11 +64,11 @@ export function chuangJianXiTongXiaoXi(yiLai: XiTongXiaoXiYiLai) {
       }
     } catch { xiTongXiaoXiJi = []; }
   }
-  /** 200 条上限不得淘汰未读错过通知与治理申请（未决业务不靠消息淘汰清除） */
+  /** 200 条上限不得淘汰未读错过通知、治理申请与更新问题（未决业务不靠消息淘汰清除） */
   function youJieQu200(lie: XiTongXiaoXi[]): XiTongXiaoXi[] {
     if (lie.length <= 200) return lie;
     const weiJue = (x: XiTongXiaoXi) => !x.read
-      && (x.kind === 'schedule-missed' || x.kind === 'governance-approval');
+      && (x.kind === 'schedule-missed' || x.kind === 'governance-approval' || (x.kind === 'update' && x.sub === 'problem'));
     const bao = lie.filter(weiJue);
     const qiTa = lie.filter((x) => !weiJue(x));
     return [...qiTa.slice(-Math.max(0, 200 - bao.length)), ...bao];
@@ -143,6 +149,39 @@ export function chuangJianXiTongXiaoXi(yiLai: XiTongXiaoXiYiLai) {
     cunXiTongXiaoXi();
     yiLai.guangBo('warmy:xiTongXiaoXiXin', { count: xiTongXiaoXiJi.filter((x) => !x.read).length });
   }
+  /**
+   * R333⑧：更新问题通知（双更新源都失败才调）。**全局最多一条未读**；
+   * 同一版本同一问题只提示一次（不每次检测每次提示）；多个问题合并成一条；
+   * 应用升级后算新版本，可重新出现提示。ver＝问题发生时的应用版本。
+   */
+  function jiGengXinWenTi(ver: string, body: string): void {
+    try {
+      const wen = String(body || '').trim();
+      if (!wen) return;
+      const v = String(ver || '').slice(0, 40);
+      const jiu = xiTongXiaoXiJi.find((x) => x.kind === 'update' && x.sub === 'problem' && !x.read);
+      if (jiu) {
+        /* 同版本同问题已记过 ⇒ 完全静默（不重复提示） */
+        if (String(jiu.ver || '') === v && jiu.body.includes(wen)) return;
+        if (!jiu.body.includes(wen)) jiu.body = (jiu.body + '\n──\n' + wen).slice(0, 4000);
+        jiu.ver = v || String(jiu.ver || '');
+        jiu.ts = Date.now();
+      } else {
+        xiTongXiaoXiJi.push({ id: 'updprob-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6), ts: Date.now(), kind: 'update', sub: 'problem', ver: v, title: '更新遇到问题', body: wen.slice(0, 4000), read: false });
+      }
+      xiTongXiaoXiJi = youJieQu200(xiTongXiaoXiJi);
+      cunXiTongXiaoXi();
+      yiLai.guangBo('warmy:xiTongXiaoXiXin', { count: xiTongXiaoXiJi.filter((x) => !x.read).length });
+    } catch { /* 通知失败绝不影响业务 */ }
+  }
+  /** R333⑧：更新顺利进行（检查成功/下载校验通过/安装启动）⇒ 未读的更新问题消息自动转已读。 */
+  function gengXinWenTiYiDu(): void {
+    let gai = false;
+    for (const m of xiTongXiaoXiJi) if (m.kind === 'update' && m.sub === 'problem' && !m.read) { m.read = true; gai = true; }
+    if (!gai) return;
+    cunXiTongXiaoXi();
+    yiLai.guangBo('warmy:xiTongXiaoXiXin', { count: xiTongXiaoXiJi.filter((x) => !x.read).length });
+  }
   /** IPC 适配：注册顺序与原实现一致；安全闸仍由宿主 chuliIpc 承担。 */
   function zhuCeIpc(zhuCe: (channel: string, fn: (event: any, ...args: any[]) => any) => void): void {
     zhuCe('warmy:zongJieJianBao', (_e, p0?: { title?: string; body?: string }) => {
@@ -169,5 +208,5 @@ export function chuangJianXiTongXiaoXi(yiLai: XiTongXiaoXiYiLai) {
       return { ok: true, unread: 0 };
     });
   }
-  return { duXiTongXiaoXi, jiXiTongXiaoXi, jiZongJieJianBao, jiDingShiCuoGuo, jiJinHuaShenPi, qingLiJinHuaShenPi, zhuCeIpc };
+  return { duXiTongXiaoXi, jiXiTongXiaoXi, jiZongJieJianBao, jiDingShiCuoGuo, jiJinHuaShenPi, qingLiJinHuaShenPi, jiGengXinWenTi, gengXinWenTiYiDu, zhuCeIpc };
 }

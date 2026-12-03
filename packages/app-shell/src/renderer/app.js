@@ -135,6 +135,9 @@
     shortcuts2: {},
     /** R329：右键菜单用户手动调整后的尺寸（所有消息/会话菜单共用） */
     ctxMenuSize: { w: 0, h: 0 },
+    /** R333⑥：消息抽屉（消息菜单/申请记录/系统消息共用）尺寸记忆；nat＝菜单自然尺寸（拉伸下限） */
+    bzChouTiSize: { w: 0, h: 0 },
+    bzChouTiNat: { w: 0, h: 0 },
     smtp: { host: '', port: 465, secure: true, user: '', pass: '' },
     smtpAccounts: [],
     embedUseGpu: true,
@@ -622,10 +625,10 @@
 
   /** 改名兼容：后端字段是 ming，界面旧代码用 name —— 读写都走这两个别名 */
   const xianShiMing = (o) => (o && (o.name || o.ming || o.id)) || '';
-  /** R309②：联系人头部＝备注＋（对方显示名）；无备注时只显示对方显示名。 */
+  /** R309②：联系人头部＝备注＋（对方显示名）；无备注时只显示对方显示名。R333①：对方显示名带重名数字后缀。 */
   const lianXiRenBiaoTi = (c) => {
     if (!c) return '';
-    const peer = String(c.name || c.ming || c.id || '');
+    const peer = lianXiRenPeerMing(c);
     const bei = String(c.note || '').trim();
     return bei && bei !== peer ? bei + '（' + peer + '）' : peer;
   };
@@ -633,6 +636,29 @@
     if (!o || typeof o !== 'object') return '';
     return String(o.ming ?? o.name ?? '');
   };
+  /** R333①：联系人对方显示名查重——同名的后创建者加数字后缀（从 2 起）。
+   *  按创建顺序（state.chats 数组序）判定，与列表排序无关；备注名不参与后缀（备注本身要求全局不重名）。 */
+  function lianXiRenMingMap() {
+    const map = new Map(); const seen = new Map();
+    for (const c of state.chats || []) {
+      if (!c || c.kind !== 'extdm') continue;
+      const peer = String(c.name || c.ming || c.id || '').trim();
+      const n = (seen.get(peer) || 0) + 1; seen.set(peer, n);
+      map.set(String(c.id || ''), n > 1 ? peer + n : peer);
+    }
+    return map;
+  }
+  /** R333①：联系人对方显示名（含重名后缀）。 */
+  function lianXiRenPeerMing(c) {
+    if (!c) return '';
+    return lianXiRenMingMap().get(String(c.id || '')) || String(c.name || c.ming || c.id || '');
+  }
+  /** R333①：联系人显示名＝备注（若有）否则对方显示名（含后缀）。 */
+  function lianXiRenXianShi(c) {
+    if (!c) return '';
+    const bei = String(c.note || '').trim();
+    return bei || lianXiRenPeerMing(c);
+  }
   /**
    * 第 31 轮 项 5：悬停「谁」要写**具体名称**（牛马-1 / 用户名），不是泛称「牛马」。
    */
@@ -2706,7 +2732,7 @@ async function langDuWenBen(text, btnEl) {
 
   /** R308⑥：统一非阻滞、定时自消的半透明提示窗——「浮光提示 FuGuang Toast」。
    *  所有无需手动点确定、一定时间后自己消失的提示都走这里（含增强回复失败 5s）。 */
-  function fuGuangTiShi(text, ms = 5000) {
+  function fuGuangTiShi(text, ms = 5000, se) {
     try {
       const old = document.getElementById('fuGuangTiShi') || document.getElementById('jianYiToast');
       if (old) old.remove();
@@ -2716,6 +2742,7 @@ async function langDuWenBen(text, btnEl) {
       el.setAttribute('role', 'status');
       el.setAttribute('aria-live', 'polite');
       el.textContent = String(text || '');
+      if (se) el.style.color = se; /* R333①：重名提示等用主题色文字 */
       document.body.appendChild(el);
       requestAnimationFrame(() => { try { el.classList.add('in'); } catch { /* noop */ } });
       setTimeout(() => {
@@ -2725,6 +2752,8 @@ async function langDuWenBen(text, btnEl) {
     } catch { /* noop */ }
   }
   function showToast(text) { fuGuangTiShi(text, 2600); }
+  /** R333①：重名提示统一入口——主题色文字（产品要求：不再用红色）。 */
+  function chongMingTiShi(wen) { fuGuangTiShi(wen, 3200, 'var(--accent)'); }
   window.__showToast = showToast;
   window.__fuGuangTiShi = fuGuangTiShi;
   /* R308 专项探针入口（仅驱动既有 UI 流程，不新增能力）。 */
@@ -4510,14 +4539,15 @@ async function langDuWenBen(text, btnEl) {
     }
 
     if (state.nav === 'externalChat') {
-      const items = sortList(state.chats.filter((c) => c.kind === 'extdm').filter((c) => !q || c.name.toLowerCase().includes(q)));
+      const items = sortList(state.chats.filter((c) => c.kind === 'extdm').filter((c) => !q || lianXiRenXianShi(c).toLowerCase().includes(q) || String(c.name || '').toLowerCase().includes(q)));
       if (!items.length) {
         heZi.innerHTML = `<div class="lieBiaoKong">${escapeHtml(t('list.empty'))}</div>`;
         return;
       }
-      /* R218：联系人按分组渲染（只有默认分组；右键有「同步」） */
+      /* R218：联系人按分组渲染（只有默认分组；右键有「同步」）；R333①：显示备注/带后缀的对方名 */
       xuanRanFenZu('externalChat', items, (c) => {
-        const hangYuanSu = hang(c.name, c.lastPreview || t('list.noReply'), (c.name || '?')[0], () => openChat('extdm', c.id, xianShiMing(c)), state.selectedChat?.id === c.id);
+        const xian = lianXiRenXianShi(c);
+        const hangYuanSu = hang(xian, c.lastPreview || t('list.noReply'), (xian || '?')[0], () => openChat('extdm', c.id, xian), state.selectedChat?.id === c.id);
         bindRowContext(hangYuanSu, () => contactMenu(c));
         if (hasPendingIdChange('extdm', c.id)) attachIdChangeMark(hangYuanSu);
         attachChatMarks(hangYuanSu, c.id);
@@ -4636,7 +4666,19 @@ async function langDuWenBen(text, btnEl) {
         quXiao.type = 'button';
         quXiao.className = 'anNiuXiao';
         quXiao.textContent = tOr('common.cancel', '取消');
+        /* R333①：重名提示（主题色）；重名时保留编辑态不提交（牛马/群聊/项目/联系人备注同一查重池） */
+        const dupTiShi = document.createElement('span');
+        dupTiShi.style.cssText = 'color:var(--accent);font-size:12px';
+        const shuaDup = () => {
+          const v = String(inp.value || '').trim();
+          const chong = !!v && v !== jiuMing && mingYiZhanYong(v, sid);
+          dupTiShi.textContent = chong
+            ? (sel.kind === 'extdm' ? (t('contacts.noteDup') || ('备注名不能重名：' + v)) : (t('instances.nameDup') || ('重名：' + v)))
+            : '';
+          return chong;
+        };
         const wanCheng = async (bao) => {
+          if (bao && shuaDup()) return;
           biaoTiTiao.dataset.editing = '';
           let gaiLe = false;
           if (bao) {
@@ -4656,7 +4698,8 @@ async function langDuWenBen(text, btnEl) {
         baoCun.onclick = () => { void wanCheng(true); };
         quXiao.onclick = () => { void wanCheng(false); };
         inp.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); void wanCheng(true); } if (e.key === 'Escape') { e.preventDefault(); void wanCheng(false); } };
-        hang.append(inp, baoCun, quXiao);
+        inp.addEventListener('input', shuaDup);
+        hang.append(inp, baoCun, quXiao, dupTiShi);
         biaoTiTiao.appendChild(hang);
         inp.focus();
         inp.select();
@@ -10159,12 +10202,79 @@ async function langDuWenBen(text, btnEl) {
     d.classList.add('kai'); d.setAttribute('aria-hidden', 'false');
     var an = bzEl('bangZhuAnNiu'); if (an) an.classList.add('jiHuo'); // R175：附加选中，不动其它导航
     bzCaiDanView(); bzShuaXinHuiZhang();
+    bzChiCunChuShiHua(); // R333⑥：菜单与详情视图同一高宽；拉伸记忆每次打开生效
   }
   function bzGuan() {
     var d = bzEl('bangZhuChouTi');
     if (!d) return;
     d.classList.remove('kai'); d.setAttribute('aria-hidden', 'true');
     var an = bzEl('bangZhuAnNiu'); if (an) an.classList.remove('jiHuo'); // R175：取消附加选中，按钮回正常色
+  }
+  /* R333⑥：消息抽屉与详情视图（申请记录/系统消息及其展开子选项）共用同一高宽。
+   * 自然尺寸＝下限；用户可拖顶边向上拉高、拖右缘向右拉宽（左缘/底边固定，不能比自然更小，
+   * 不超主界面）；拉伸后记住，每次打开都是这个大小。 */
+  function bzYingYongChiCun() {
+    var d = bzEl('bangZhuChouTi'); if (!d) return;
+    var s = state.bzChouTiSize || { w: 0, h: 0 };
+    if (s.w > 0 && s.h > 0) {
+      d.style.maxWidth = 'none'; d.style.maxHeight = 'none';
+      d.style.width = Math.max(176, Math.min(s.w, window.innerWidth - 72)) + 'px';
+      d.style.height = Math.max(120, Math.min(s.h, window.innerHeight - 52)) + 'px';
+    } else { d.style.width = ''; d.style.height = ''; d.style.maxWidth = ''; d.style.maxHeight = ''; }
+  }
+  function bzChiCunChuShiHua() {
+    var d = bzEl('bangZhuChouTi'); if (!d) return;
+    /* R333⑥：每次打开重读持久化尺寸（多窗口/设置同步；拉伸记忆跨重启生效） */
+    try {
+      window.warmy.settingsGet?.().then(function (s) {
+        var sz = s && s.settings && s.settings.helpDrawerSize;
+        if (sz && typeof sz === 'object' && Number(sz.w) > 0 && Number(sz.h) > 0) {
+          state.bzChouTiSize = { w: Number(sz.w), h: Number(sz.h) };
+          bzYingYongChiCun();
+        }
+      }).catch(function () { /* noop */ });
+    } catch (e) { /* noop */ }
+    if (!(state.bzChouTiNat && state.bzChouTiNat.w > 0 && state.bzChouTiNat.h > 0)) {
+      /* 量菜单自然尺寸（拉伸下限）：bzKai 已保证此刻是菜单视图；同步量完即恢复，无闪烁 */
+      d.style.width = ''; d.style.height = ''; d.style.maxWidth = ''; d.style.maxHeight = '';
+      state.bzChouTiNat = { w: d.offsetWidth, h: d.offsetHeight };
+      if (!(state.bzChouTiSize && state.bzChouTiSize.w > 0 && state.bzChouTiSize.h > 0)) {
+        state.bzChouTiSize = { w: state.bzChouTiNat.w, h: state.bzChouTiNat.h };
+      }
+    }
+    bzYingYongChiCun();
+    bzBangLaShen(d);
+  }
+  function bzBangLaShen(d) {
+    if (d.dataset.bzResizeBound === '1') return;
+    d.dataset.bzResizeBound = '1';
+    var top = document.createElement('div'); top.className = 'bzResizeHandle bzResizeTop'; top.title = '向上拖高';
+    var right = document.createElement('div'); right.className = 'bzResizeHandle bzResizeRight'; right.title = '向右拖宽';
+    d.append(top, right);
+    var bind = function (handle, dir) {
+      handle.addEventListener('pointerdown', function (ev) {
+        ev.preventDefault(); ev.stopPropagation();
+        var startX = ev.clientX, startY = ev.clientY, startW = d.offsetWidth, startH = d.offsetHeight;
+        var nat = state.bzChouTiNat || { w: 176, h: 120 };
+        try { handle.setPointerCapture && handle.setPointerCapture(ev.pointerId); } catch (e) { /* 合成事件无活动指针时忽略 */ }
+        var move = function (e) {
+          if (dir === 'x') {
+            var nw = Math.max(nat.w, Math.min(startW + e.clientX - startX, window.innerWidth - 64 - 8));
+            d.style.width = nw + 'px';
+          } else {
+            var nh = Math.max(nat.h, Math.min(startH - (e.clientY - startY), window.innerHeight - 48));
+            d.style.height = nh + 'px';
+          }
+        };
+        var up = function () {
+          document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', up);
+          state.bzChouTiSize = { w: d.offsetWidth, h: d.offsetHeight };
+          try { window.warmy.settingsSave && window.warmy.settingsSave({ helpDrawerSize: state.bzChouTiSize }); } catch (e) { /* noop */ }
+        };
+        document.addEventListener('pointermove', move); document.addEventListener('pointerup', up, { once: true });
+      });
+    };
+    bind(top, 'y'); bind(right, 'x');
   }
   function bzCaiDanView() {
     bzEl('bangZhuChouTi').classList.remove('xiangQing'); // R184：菜单视图隐藏顶栏（去顶部线）
@@ -10305,7 +10415,8 @@ async function langDuWenBen(text, btnEl) {
       var sysN = sysWeiDu.length;
       /* R325②：按钮圆圈数字＝全部未读（申请＋所有未读系统消息）；重要消息只决定按钮是否出现。 */
       var ZHONG_YAO = { system: 1, 'schedule-missed': 1, 'governance-approval': 1, remote: 1, ssh: 1, 'anti-sycophancy': 1 };
-      var sysImportantN = sysWeiDu.filter(function (i) { return ZHONG_YAO[i.kind]; }).length;
+      /* R333⑧：更新问题（双源失败）也是重要消息，亮圆圈数字 */
+      var sysImportantN = sysWeiDu.filter(function (i) { return ZHONG_YAO[i.kind] || (i.kind === 'update' && i.sub === 'problem'); }).length;
       var chuFa = reqN + sysImportantN;
       var tot = reqN + sysN;
       var h = bzEl('bangZhuHuiZhang');
@@ -10319,7 +10430,7 @@ async function langDuWenBen(text, btnEl) {
     return m[zt] || zt;
   }
   function bzLeiWen(lei0) {
-    var m = { contact: tOr('help.kindContact', '联系人'), project: tOr('help.kindProject', '项目'), group: tOr('help.kindGroup', '群聊'), rc: tOr('rc.kindRc', '远程控制') };
+    var m = { contact: tOr('help.kindContact', '联系人'), project: tOr('help.kindProject', '项目'), group: tOr('help.kindGroup', '群聊'), rc: tOr('rc.kindRc', '远程控制'), mobile: tOr('help.kindMobile', '移动端') };
     return m[lei0] || lei0 || '';
   }
   async function bzXuanRanRequests() {
@@ -16613,7 +16724,7 @@ async function renderDashboard(host) {
         if (!jingGao) {
           jingGao = document.createElement('div');
           jingGao.id = 'iMingChongMing';
-          jingGao.style.cssText = 'display:none;color:var(--danger,#e5534b);font-size:12px;margin-top:4px';
+          jingGao.style.cssText = 'display:none;color:var(--accent);font-size:12px;margin-top:4px';
           mingEl.insertAdjacentElement('afterend', jingGao);
         }
         const chongMing = (v) => mingYiZhanYong(String(v || '').trim(), inst.id);
@@ -16624,7 +16735,7 @@ async function renderDashboard(host) {
             jingGao.style.display = chong ? 'block' : 'none';
             jingGao.textContent = chong ? tOr('instances.nameDupExists', '这个名字已经存在，不能用') : '';
           }
-          mingEl.style.color = chong ? 'var(--danger,#e5534b)' : '';
+          mingEl.style.color = chong ? 'var(--accent)' : '';
           return !chong;
         };
         mingEl.oninput = () => { shuaTiShi(); };
@@ -16639,7 +16750,7 @@ async function renderDashboard(host) {
             /** 没改成唯一名称 ⇒ 回退到之前的名字 */
             mingEl.value = shangCiHaoMing;
             shuaTiShi();
-            if (v && chongMing(v)) showToast(tOr('instances.nameReverted', '重名：已回退到之前的名称'));
+            if (v && chongMing(v)) chongMingTiShi(tOr('instances.nameReverted', '重名：已回退到之前的名称'));
             return;
           }
           if (v !== mingOf(inst)) { shangCiHaoMing = v; doSave(); renderList(); }
@@ -18619,43 +18730,39 @@ async function renderDashboard(host) {
           <div class="shiLiHang" style="align-items:center;gap:10px;margin-top:8px;flex-wrap:wrap">
             <span class="jingYin" style="min-width:160px;display:inline-flex;align-items:center;gap:4px">${escapeHtml(tOr('audio.timbre', '音色'))}<button type="button" class="ddWen" title="${escapeHtml(tOr('audio.timbreHint', '定制语音的音色。本地音色仅在安装 sherpa-onnx 后出现（离线、不烧 token）；云端音色从统一链配置的说话模型拉取（供应商支持列表时实时拉，否则协议预设）。未配置时不显示假选项。点「试听」用当前音色合成一句。'))}"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.6 2.2c-.8.4-1.1.9-1.1 1.8"/><circle cx="12" cy="17" r="0.8" fill="currentColor" stroke="none"/></svg></button></span>
             <select id="yinSeXuanZe" style="min-width:200px"></select>
-            <!-- R326②：选「本地音色」时右侧出现本地音色下拉＋文件夹图标 -->
-            <select id="benDiYinSeXuanZe" style="min-width:180px;display:none"></select>
-            <button class="anNiuXiao" id="anNiuBenDiYinSeWenJianJia" type="button" style="display:none" title="${escapeHtml(tOr('audio.localFolderTip', '把音色文件放入这个文件夹就会自动识别到左侧下拉框。支持 wav / mp3 / flac / m4a / ogg / webm。点击打开文件夹。'))}" aria-label="${escapeHtml(tOr('audio.localFolderOpen', '打开本地音色文件夹'))}">
+            <!-- R333③：本地音色直接并入第一个下拉（每次点开重新拉取）；文件夹按钮永远显示在试听左边，带文件夹图标 -->
+            <button class="anNiuXiao" id="anNiuBenDiYinSeWenJianJia" type="button" title="${escapeHtml(tOr('audio.localFolderTip', '把音色文件放入这个文件夹就会自动识别到左侧下拉框。支持 wav / mp3 / flac / m4a / ogg / webm。点击打开文件夹。'))}" aria-label="${escapeHtml(tOr('audio.localFolderOpen', '打开本地音色文件夹'))}">
               <svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg>
             </button>
             <button class="anNiuXiao" id="anNiuYinSeShiTing" type="button">${escapeHtml(tOr('audio.timbrePreview', '试听'))}</button>
             <span class="jingYin" id="yinSeShiTingXiaoXi"></span>
           </div>
-          <!-- R326③：克隆音色（选文件/录制 → 名称必填 → 克隆 → 成功才清空） -->
+          <!-- R326③/R333②：克隆音色——一行：名称/选文件(录制)/引擎下拉/开始克隆（灰显＋主题色原因）；下行：GPU/CPU 两安装按钮 -->
           <div class="shiLiHang" style="align-items:center;gap:10px;margin-top:10px;flex-wrap:wrap">
             <span class="jingYin" style="min-width:160px;display:inline-flex;align-items:center;gap:4px">${escapeHtml(tOr('audio.cloneTitle', '克隆音色'))}</span>
+            <input id="keLongMingCheng" style="min-width:160px" placeholder="${escapeHtml(tOr('audio.cloneNamePh', '音色名称（必填，不可与本地音色同名）'))}"/>
             <button class="anNiuXiao" id="anNiuKeLongXuanWenJian" type="button" title="${escapeHtml(tOr('audio.clonePickTip', '选择一个音频文件作为克隆样本（wav/mp3/flac/m4a/ogg/webm）'))}">
               <svg class="ico" viewBox="0 0 24 24" style="width:14px;height:14px;flex:none" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 19h16"/></svg>
               ${escapeHtml(tOr('audio.clonePick', '选择音频文件'))}
             </button>
             <button class="anNiuXiao" id="anNiuKeLongLuZhi" type="button">${escapeHtml(tOr('audio.cloneRecord', '录制'))}</button>
-            <span class="jingYin" id="keLongYiXuanWenJian" style="font-size:11px"></span>
-          </div>
-          <div class="shiLiHang" style="align-items:center;gap:10px;margin-top:6px;flex-wrap:wrap">
-            <input id="keLongMingCheng" style="min-width:180px" placeholder="${escapeHtml(tOr('audio.cloneNamePh', '音色名称（必填，不可与本地音色同名）'))}"/>
-            <button class="anNiuZhuYao" id="anNiuKeLongKaiShi" type="button">${escapeHtml(tOr('audio.cloneStart', '克隆声音'))}</button>
+            <select id="keLongYinQingXuanZe" style="min-width:150px" title="${escapeHtml(tOr('audio.cloneEngineSelTip', 'GPU＝本机显卡加速（DirectML，支持 NVIDIA/AMD/Intel）；CPU＝内置离线引擎（含中文）。两者都无需配置服务地址。'))}">
+              <option value="gpu">${escapeHtml(tOr('audio.cloneEngineGpu', 'GPU声音克隆'))}</option>
+              <option value="cpu">${escapeHtml(tOr('audio.cloneEngineCpu', 'CPU声音克隆'))}</option>
+            </select>
+            <button class="anNiuZhuYao" id="anNiuKeLongKaiShi" type="button">${escapeHtml(tOr('audio.cloneStart', '开始克隆'))}</button>
             <span id="keLongAnZhuangTiShi" style="font-size:11px;color:var(--accent)"></span>
+            <span class="jingYin" id="keLongYiXuanWenJian" style="font-size:11px"></span>
             <span class="jingYin" id="keLongXiaoXi" style="font-size:11px"></span>
           </div>
-          <!-- R327⑧/R329：A 内置 WASM 与 C 外部 GPU 是两个并列方案；都常显，按硬件给推荐。 -->
           <div class="shiLiHang" style="align-items:center;gap:10px;margin-top:6px;flex-wrap:wrap">
-            <button class="anNiuXiao" id="anNiuKeLongAnZhuang" type="button">${escapeHtml(tOr('audio.cloneInstall', '安装克隆引擎'))}</button>
-            <button class="anNiuXiao" id="anNiuKeLongWaiBu" type="button">${escapeHtml(tOr('audio.cloneExternal', '安装GPU克隆引擎'))}</button>
+            <button class="anNiuXiao" id="anNiuKeLongAnZhuangGpu" type="button">${escapeHtml(tOr('audio.cloneGpuInstall', '安装GPU声音克隆'))}</button>
+            <button class="anNiuXiao" id="anNiuKeLongAnZhuangCpu" type="button">${escapeHtml(tOr('audio.cloneCpuInstall', '安装CPU声音克隆'))}</button>
             <span class="jingYin" id="keLongYinQingZhuangTai" style="font-size:11px"></span>
           </div>
-          <div class="jingYin" id="keLongFangAnShuoMing" style="font-size:11px;margin-top:4px">${escapeHtml(tOr('audio.cloneSchemeHint', '安装克隆引擎＝内置 A（CPU、离线、含中文，默认推荐）；安装GPU克隆引擎＝C（外部 GPU 服务，音质/多语更好，需要你自行部署或提供可信服务地址）。'))}</div>
-          <div class="jingYin" id="keLongJinYongYuanYin" style="font-size:11px;margin-top:4px"></div>
-          <!-- R328：按硬件推荐 A/B，有 GPU 引导 C（外部服务） -->
+          <div class="jingYin" id="keLongFangAnShuoMing" style="font-size:11px;margin-top:4px">${escapeHtml(tOr('audio.cloneSchemeHint2', '两个引擎都内置在本机、无需配置服务地址：GPU＝显卡加速（DirectML，任意 DX12 显卡）；CPU＝离线推理（含中文）。安装后选样本、填名称、点开始克隆即可。'))}</div>
           <div class="shiLiHang" style="align-items:center;gap:10px;margin-top:6px;flex-wrap:wrap">
             <span class="jingYin" id="keLongTuiJian" style="font-size:11px"></span>
-            <input id="keLongWaiBuUrl" style="display:none;min-width:220px" placeholder="${escapeHtml(tOr('audio.cloneExternalPh', '外部零样本服务地址（http://…）'))}"/>
-            <button class="anNiuXiao" id="anNiuKeLongWaiBuCun" type="button" style="display:none">${escapeHtml(tOr('common.save', '保存'))}</button>
           </div>
           <div class="jinDu" id="keLongJinDuGui" hidden><div class="jinDuTiao" id="keLongJinDuTiao" role="progressbar" aria-label="${escapeHtml(tOr('audio.cloneProgress', '克隆进度'))}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" style="width:0%"></div></div>
           <!-- 第 31 轮 项 1：旧的「本地语音识别」说明区已删除，功能并入下方「本地语音与文字互转」 -->
@@ -21534,7 +21641,6 @@ async function renderDashboard(host) {
               /** R330：产品要求软门禁每一行都有真实的启用勾选框（旧版只有“启用”两个字）。 */
               '<label class="qiyongGou" style="margin-left:auto;display:inline-flex;align-items:center;gap:4px"><input type="checkbox" data-runtime-on="' + escapeHtml(g.id) + '"' + (g.qiYong !== false ? ' checked' : '') + '/><span class="jingYin">' + escapeHtml(tOr('gongJu.enabled', '启用')) + '</span></label>' +
               '</div><div class="ctgDim">' + escapeHtml(tOr('gate.adjustable', '可调整') + ': ' + g.keDiao.join(' / ')) + '</div><div class="ctgDim">' + escapeHtml(tOr('gate.positive', '正方向') + ': ' + g.fangXiang) + '</div><div class="ctgDim">' + escapeHtml(g.zhengJu) + '</div></div>').join('') : '') +
-            '<div class="ctgHang" style="margin-top:8px"><div class="ctgHangHead"><b>' + escapeHtml(tOr('gate.scriptSection', '可执行软门禁（可启停 · 可删除）')) + '</b></div></div>' +
             (ruanJi().length
               ? ruanJi().map(hangHtml).join('')
               : '<div class="ctgHang"><div class="jingYin">' + escapeHtml(tOr('gate.softEmpty', '上方「内置运行时策略」就是程序自带的软门禁。这里只列你自己放进自动发现目录的脚本门禁；还没有登记脚本。')) + '</div></div>') +
@@ -22724,10 +22830,10 @@ async function renderDashboard(host) {
           };
         }
       })();
-      // R254/R263/R326②：音色定制——写入 specialModels.ttsVoice；云端音色显示「音色名（模型 · 供应商）」；
-      // 最后一项「本地音色」→ 右侧本地音色下拉（内置 speaker＋文件夹自动识别）＋文件夹图标。
+      // R254/R263/R326②/R333③：音色定制——写入 specialModels.ttsVoice；云端音色显示「音色名（模型 · 供应商）」；
+      // 本地音色（内置 speaker＋文件夹自动识别）直接并入第一个下拉的本地分组；每次点开下拉重新拉取刷新。
       (function bindYinSe() {
-        const sel = $('yinSeXuanZe'); const benDi = $('benDiYinSeXuanZe'); const wenJianJia = $('anNiuBenDiYinSeWenJianJia'); const btn = $('anNiuYinSeShiTing'); const xx = $('yinSeShiTingXiaoXi');
+        const sel = $('yinSeXuanZe'); const wenJianJia = $('anNiuBenDiYinSeWenJianJia'); const btn = $('anNiuYinSeShiTing'); const xx = $('yinSeShiTingXiaoXi');
         if (!sel) return;
         let YUN_DUAN = []; let YUN_MO = ''; let YUN_GONG = ''; let BEN_DI_SPEAKERS = 0; let BEN_DI_WENJIAN = [];
         const duDangQian = async () => { try { const s = await window.warmy.settingsGet(); return String((((s && s.settings) || {}).specialModels || {}).ttsVoice || ''); } catch { return ''; } };
@@ -22736,14 +22842,10 @@ async function renderDashboard(host) {
         const gongYingShangOf = (mo) => { const p = (state.providers || []).find((x) => (x.models || []).some((m) => String(typeof m === 'string' ? m : (m.id || m.name || '')) === mo)); return p ? String(p.biaoQian || p.id) : ''; };
         const moGongBiaoQian = (mo) => { const g = gongYingShangOf(mo); return g ? mo + ' · ' + g : mo; };
         window.__moGongBiaoQian = moGongBiaoQian;
+        /* R333③：拉取本地音色（文件夹文件）；内置 speaker 数由 yinSeLieBiao 给。 */
         const huaBenDi = async () => {
           const r = await window.warmy.benDiYinSeLieBiao?.().catch(() => null);
           BEN_DI_WENJIAN = (r && Array.isArray(r.files)) ? r.files : [];
-          let html = '';
-          if (BEN_DI_SPEAKERS > 0) html += Array.from({ length: BEN_DI_SPEAKERS }, (_, i) => '<option value="' + i + '">' + escapeHtml(tOr('audio.timbreN', '音色')) + ' ' + (i + 1) + '</option>').join('');
-          html += BEN_DI_WENJIAN.map((f) => '<option value="file:' + escapeHtml(f.name) + '">' + escapeHtml(f.name) + '</option>').join('');
-          if (!html) html = '<option value="" disabled>' + escapeHtml(tOr('audio.localEmpty', '暂无本地音色：安装本地语音或把音色文件放入文件夹')) + '</option>';
-          if (benDi) benDi.innerHTML = html;
         };
         const huaXuanXiang = async () => {
           const r = await window.warmy.yinSeLieBiao?.().catch(() => null);
@@ -22752,36 +22854,31 @@ async function renderDashboard(host) {
           BEN_DI_SPEAKERS = local.available ? (Number(local.speakers) || 5) : 0;
           YUN_DUAN = Array.isArray(cloud.voices) ? cloud.voices : [];
           YUN_MO = String(cloud.model || ''); YUN_GONG = gongYingShangOf(YUN_MO);
+          await huaBenDi();
           let html = '';
           if (YUN_DUAN.length) {
             const hou = YUN_MO ? '（' + escapeHtml(YUN_MO + (YUN_GONG ? ' · ' + YUN_GONG : '')) + '）' : '';
             html += '<optgroup label="' + escapeHtml(tOr('audio.timbreCloud', '云端音色')) + hou + '">'
               + YUN_DUAN.map((v) => '<option value="' + escapeHtml(v) + '">' + escapeHtml(v + (YUN_MO ? '（' + YUN_MO + (YUN_GONG ? ' · ' + YUN_GONG : '') + '）' : '')) + '</option>').join('') + '</optgroup>';
           }
-          html += '<option value="__local__">' + escapeHtml(tOr('audio.timbreLocalOption', '本地音色')) + '</option>';
+          /* R333③：本地音色分组直接列出所有本地音色（内置 speaker＋文件夹文件） */
+          let benDiHtml = '';
+          if (BEN_DI_SPEAKERS > 0) benDiHtml += Array.from({ length: BEN_DI_SPEAKERS }, (_, i) => '<option value="' + i + '">' + escapeHtml(tOr('audio.timbreN', '音色')) + ' ' + (i + 1) + '</option>').join('');
+          benDiHtml += BEN_DI_WENJIAN.map((f) => '<option value="file:' + escapeHtml(f.name) + '">' + escapeHtml(f.name) + '</option>').join('');
+          if (benDiHtml) html += '<optgroup label="' + escapeHtml(tOr('audio.timbreLocalOption', '本地音色')) + '">' + benDiHtml + '</optgroup>';
+          else html += '<option value="" disabled>' + escapeHtml(tOr('audio.localEmpty', '暂无本地音色：安装本地语音或把音色文件放入文件夹')) + '</option>';
           sel.innerHTML = html;
-          await huaBenDi();
           const v = await duDangQian();
-          const shiBenDi = /^file:/.test(v) || /^\d+$/.test(v);
-          if (shiBenDi) { sel.value = '__local__'; if (benDi) { benDi.value = v; if (benDi.value !== v) benDi.selectedIndex = 0; } }
-          else { sel.value = (v && YUN_DUAN.includes(v)) ? v : (YUN_DUAN[0] || '__local__'); }
-          const xian = sel.value === '__local__';
-          if (benDi) benDi.style.display = xian ? '' : 'none';
-          if (wenJianJia) wenJianJia.style.display = xian ? '' : 'none';
+          sel.value = v;
+          if (sel.value !== v) sel.selectedIndex = 0;
         };
-        window.__shuaXinBenDiYinSe = () => { void huaBenDi(); };
+        window.__shuaXinBenDiYinSe = () => { void huaXuanXiang(); };
         void huaXuanXiang();
+        /* R333③：每次点击下拉都重新拉取/刷新本地音色（以防文件夹有更改） */
         sel.addEventListener('pointerdown', () => { void huaXuanXiang(); });
-        sel.onchange = () => {
-          const xian = sel.value === '__local__';
-          if (benDi) benDi.style.display = xian ? '' : 'none';
-          if (wenJianJia) wenJianJia.style.display = xian ? '' : 'none';
-          if (xian) { void huaBenDi().then(() => { if (benDi && benDi.value) void cun(benDi.value); }); return; }
-          void cun(sel.value);
-        };
-        if (benDi) { benDi.onchange = () => { if (benDi.value) void cun(benDi.value); }; benDi.addEventListener('pointerdown', () => { void huaBenDi(); }); }
-        if (wenJianJia) wenJianJia.onclick = () => { void window.warmy.benDiYinSeDaKai?.().then(() => huaBenDi()); };
-        try { window.warmy.onBenDiYinSeBianHua?.(() => { void huaBenDi(); }); } catch { /* noop */ }
+        sel.onchange = () => { if (sel.value) void cun(sel.value); };
+        if (wenJianJia) wenJianJia.onclick = () => { void window.warmy.benDiYinSeDaKai?.().then(() => huaXuanXiang()); };
+        try { window.warmy.onBenDiYinSeBianHua?.(() => { void huaXuanXiang(); }); } catch { /* noop */ }
         if (btn) btn.onclick = async () => {
           if (xx) xx.textContent = tOr('audio.timbrePreviewing', '合成中…');
           btn.disabled = true;
@@ -22795,95 +22892,92 @@ async function renderDashboard(host) {
               a.onended = () => sheBeiFang('speaker');
               a.onerror = () => sheBeiFang('speaker');
               void a.play();
-              if (xx) xx.textContent = tOr('audio.timbreUsed', '已用音色：') + String(r.voice || (sel.value === '__local__' ? (benDi ? benDi.value : '') : sel.value));
+              if (xx) xx.textContent = tOr('audio.timbreUsed', '已用音色：') + String(r.voice || sel.value);
             } else if (xx) xx.textContent = String((r && r.error) || t('common.error'));
           } catch (e) { if (xx) xx.textContent = String((e && e.message) || e); }
           finally { btn.disabled = false; }
         };
       })();
-      /* R326③：克隆音色——选文件/录制（独立录制窗）→ 名称必填且不重名 → 进度动画 → 成功才清空。 */
+      /* R326③/R333②：克隆音色——一行：名称/选文件(录制)/引擎下拉/开始克隆（灰显＋主题色原因）；
+         下行：GPU/CPU 两安装按钮（装后变重新安装）。两引擎都内置自闭环，零服务地址配置。 */
       (function bindKeLong() {
         const xuan = $('anNiuKeLongXuanWenJian'); const lu = $('anNiuKeLongLuZhi'); const yiXuan = $('keLongYiXuanWenJian');
         const ming = $('keLongMingCheng'); const kai = $('anNiuKeLongKaiShi'); const xx = $('keLongXiaoXi');
         const gui = $('keLongJinDuGui'); const tiao = $('keLongJinDuTiao');
+        const yinQingSel = $('keLongYinQingXuanZe');
+        const anGpu = $('anNiuKeLongAnZhuangGpu'); const anCpu = $('anNiuKeLongAnZhuangCpu');
+        const yinQingZt = $('keLongYinQingZhuangTai'); const anZhuangTiShi = $('keLongAnZhuangTiShi');
+        const tuiJian = $('keLongTuiJian');
         if (!xuan || !kai) return;
-        /* R327⑧：引擎安装按钮＋状态机。未装⇒其他克隆功能禁用、安装按钮可点；已装⇒显示重新安装。 */
-        const anZhuang = $('anNiuKeLongAnZhuang'); const yinQingZt = $('keLongYinQingZhuangTai');
-        const yinYongYuanYin = $('keLongJinYongYuanYin');
+        let yuanLu = ''; let gpuOk = false; let cpuOk = false;
+        /* R333②：开始按钮可用性＝引擎已装＋已选样本＋名称合法；不满足时灰显不可点，原因主题色写在按钮后 */
+        const shuaKaiGuan = () => {
+          const engine = yinQingSel ? String(yinQingSel.value || 'cpu') : 'cpu';
+          const engineOk = engine === 'gpu' ? gpuOk : cpuOk;
+          const name = String((ming && ming.value) || '').trim();
+          let why = '';
+          if (!engineOk) why = engine === 'gpu' ? tOr('audio.cloneNeedInstallGpu', '需要先安装GPU声音克隆才能使用该功能') : tOr('audio.cloneNeedInstallCpu', '需要先安装CPU声音克隆才能使用该功能');
+          else if (!yuanLu) why = tOr('audio.cloneNeedFile', '请先选择音频文件或录制一段声音。');
+          else if (!name) why = tOr('audio.cloneNeedName', '音色名称必填。');
+          else if (/[\\/:*?"<>|]/.test(name)) why = tOr('audio.cloneNameBad', '名称不能包含 \\ / : * ? " < > |');
+          kai.disabled = !!why;
+          kai.style.opacity = why ? '0.45' : '';
+          kai.title = why || '';
+          if (anZhuangTiShi) anZhuangTiShi.textContent = why;
+        };
+        const setYuan = (p) => { yuanLu = String(p || ''); if (yiXuan) yiXuan.textContent = yuanLu ? (tOr('audio.cloneSelected', '已选：') + yuanLu.split(/[\\/]/).pop()) : ''; shuaKaiGuan(); };
         const shuaYinQing = async () => {
           const r = await window.warmy.keLongYinQingZhuangTai?.().catch(() => null);
-          const installed = !!(r && r.installed);
-          let vc = {};
-          try { const s = await window.warmy.settingsGet?.(); vc = (s && s.settings && s.settings.voiceCloneEngine) || {}; } catch { /* noop */ }
-          const external = !!String(vc.url || '').trim();
-          const useExternal = external && (vc.prefer === 'external' || !installed);
-          const ready = installed || useExternal;
-          if (anZhuang) { anZhuang.textContent = installed ? tOr('audio.cloneReinstall', '重新安装克隆引擎') : tOr('audio.cloneInstall', '安装克隆引擎'); anZhuang.disabled = false; }
-          if (yinQingZt) yinQingZt.textContent = useExternal ? tOr('audio.cloneGpuReady', 'GPU 克隆引擎已配置（外部服务）') : installed ? tOr('audio.cloneEngineReady', '克隆引擎已就绪') : (tOr('audio.cloneEngineMissing', '未安装克隆引擎：') + ((r && r.missing) || []).join('、'));
-          [xuan, lu, ming, kai].forEach((el) => { if (el) el.disabled = !ready; });
-          const why = ready ? '' : tOr('audio.cloneDisabledReason', '请先点击左侧「安装克隆引擎」，安装完成后才能选择/录制样本并克隆。');
-          if (yinYongYuanYin) yinYongYuanYin.textContent = why;
-          /* R332：克隆声音按钮后的主题色提示——未装引擎显示需先安装，已装不显示。 */
-          const anZhuangTiShi = $('keLongAnZhuangTiShi');
-          if (anZhuangTiShi) anZhuangTiShi.textContent = ready ? '' : tOr('audio.cloneNeedInstall', '需要先安装克隆引擎才能使用该功能');
-          for (const el of [xuan, lu, ming, kai]) {
-            if (!el) continue;
-            if (el.dataset.warmyCloneTitle === undefined) el.dataset.warmyCloneTitle = el.getAttribute('title') || '';
-            el.title = ready ? el.dataset.warmyCloneTitle : why;
+          cpuOk = !!(r && r.installed);
+          gpuOk = !!(r && r.gpu && r.gpu.installed);
+          if (anGpu) { anGpu.textContent = gpuOk ? tOr('audio.cloneGpuReinstall', '重新安装GPU声音克隆') : tOr('audio.cloneGpuInstall', '安装GPU声音克隆'); anGpu.disabled = false; }
+          if (anCpu) { anCpu.textContent = cpuOk ? tOr('audio.cloneCpuReinstall', '重新安装CPU声音克隆') : tOr('audio.cloneCpuInstall', '安装CPU声音克隆'); anCpu.disabled = false; }
+          if (yinQingZt) {
+            const ztWen = [gpuOk ? tOr('audio.cloneGpuReady', 'GPU声音克隆已就绪') : '', cpuOk ? tOr('audio.cloneCpuReady', 'CPU声音克隆已就绪') : ''].filter(Boolean).join(' · ');
+            yinQingZt.textContent = ztWen || tOr('audio.cloneEngineMissing2', '两个克隆引擎都还未安装');
           }
-          return ready;
+          shuaKaiGuan();
         };
-        if (anZhuang) anZhuang.onclick = async () => {
-          anZhuang.disabled = true;
-          if (yinQingZt) yinQingZt.textContent = tOr('audio.cloneInstalling', '克隆引擎安装中…');
+        /* R333②：安装流（GPU/CPU 共用）：字节级进度→成功后记住引擎偏好并切下拉→刷新状态 */
+        const anZhuangLiu = async (an, shiGpu) => {
+          an.disabled = true;
+          const zhuangWen = shiGpu ? tOr('audio.cloneInstallingGpu', 'GPU声音克隆安装中…') : tOr('audio.cloneInstallingCpu', 'CPU声音克隆安装中…');
+          if (yinQingZt) yinQingZt.textContent = zhuangWen;
           if (gui) gui.hidden = false;
-          const off = window.warmy.onKeLongYinQingJinDu?.((d) => { const p = Number((d && d.p) || 0); if (tiao) tiao.style.width = p + '%'; if (yinQingZt) yinQingZt.textContent = tOr('audio.cloneInstalling', '克隆引擎安装中…') + ' ' + p + '%'; });
-          const r = await window.warmy.keLongYinQingAnZhuang?.({}).catch(() => null);
+          const off = window.warmy.onKeLongYinQingJinDu?.((d) => { const p = Number((d && d.p) || 0); if (tiao) { tiao.style.width = p + '%'; tiao.setAttribute('aria-valuenow', String(p)); } if (yinQingZt) yinQingZt.textContent = zhuangWen + ' ' + p + '%'; });
+          const r = shiGpu ? await window.warmy.keLongGpuAnZhuang?.().catch(() => null) : await window.warmy.keLongYinQingAnZhuang?.({}).catch(() => null);
           try { off && off(); } catch { /* noop */ }
-          if (gui) gui.hidden = true;
+          if (gui) gui.hidden = true; if (tiao) tiao.style.width = '0%';
           if (r && r.ok) {
-            if (yinQingZt) yinQingZt.textContent = tOr('audio.cloneEngineReady', '克隆引擎已就绪');
-            try { const s = await window.warmy.settingsGet?.(); const old = (s && s.settings && s.settings.voiceCloneEngine) || {}; await window.warmy.settingsSave?.({ voiceCloneEngine: { ...old, prefer: 'wasm' } }); } catch { /* noop */ }
-          }
-          else if (yinQingZt) yinQingZt.textContent = String((r && r.error) || t('common.error'));
+            try { const s = await window.warmy.settingsGet?.(); const old = (s && s.settings && s.settings.voiceCloneEngine) || {}; await window.warmy.settingsSave?.({ voiceCloneEngine: { ...old, prefer: shiGpu ? 'gpu' : 'wasm' } }); } catch { /* noop */ }
+            if (yinQingSel) yinQingSel.value = shiGpu ? 'gpu' : 'cpu';
+          } else if (yinQingZt) yinQingZt.textContent = String((r && r.error) || t('common.error'));
           await shuaYinQing();
         };
-        void shuaYinQing();
-        /* R328：按硬件推荐 A/B，有 GPU 引导 C。A=内置 OpenVoice v2（默认）；B=Pocket TTS（英语/大内存）；C=外部 GPU 服务。
-           注：navigator.deviceMemory 被 Chromium 钉在最高 8（≥8GB 都报 8），故「内存充足」用 mem>=8 这一最高档判定，不能用 >=12（恒假）。 */
-        const tuiJian = $('keLongTuiJian'); const waiBu = $('anNiuKeLongWaiBu'); const waiUrl = $('keLongWaiBuUrl'); const waiCun = $('anNiuKeLongWaiBuCun');
-        const yingJian = () => {
-          const cores = Number(navigator.hardwareConcurrency) || 2;
-          const mem = Number(navigator.deviceMemory) || 8;
+        if (anGpu) anGpu.onclick = () => { void anZhuangLiu(anGpu, true); };
+        if (anCpu) anCpu.onclick = () => { void anZhuangLiu(anCpu, false); };
+        /* R333②：硬件检测——有独显/核显（非软件渲染）默认 GPU，否则默认 CPU；用户手选记住 */
+        const youGpu = () => {
           let gpu = '';
           try { const cv = document.createElement('canvas'); const gl = cv.getContext('webgl'); const ext = gl && gl.getExtension('WEBGL_debug_renderer_info'); gpu = ext ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)) : ''; } catch { /* noop */ }
-          const youGpu = /NVIDIA|GeForce|RTX|GTX|AMD|Radeon|Apple M|Iris|Arc/i.test(gpu) && !/SwiftShader|llvmpipe|Software|Microsoft Basic/i.test(gpu);
-          const en = String(state.yuYan || '').startsWith('en');
-          if (youGpu) return { opt: 'C', cores, mem, gpu };
-          if (!youGpu && mem >= 8 && en) return { opt: 'B', cores, mem, gpu };
-          return { opt: 'A', cores, mem, gpu };
+          return /NVIDIA|GeForce|RTX|GTX|AMD|Radeon|Apple M|Iris|Arc/i.test(gpu) && !/SwiftShader|llvmpipe|Software|Microsoft Basic/i.test(gpu);
         };
-        const huaTuiJian = () => {
-          const y = yingJian();
-          if (tuiJian) {
-            if (y.opt === 'C') tuiJian.textContent = tOr('audio.cloneRecC', '检测到独立 GPU：推荐 C（外部 GPU 服务，音质/多语最佳）；内置 A 仍可用。');
-            else if (y.opt === 'B') tuiJian.textContent = tOr('audio.cloneRecB', '无 GPU、内存充足且英语：可选 B（Pocket TTS，更自然英语）；默认内置 A（含中文）。');
-            else tuiJian.textContent = tOr('audio.cloneRecA', '按你的硬件（' + y.cores + ' 核/' + y.mem + 'GB）推荐内置 A（OpenVoice v2，CPU/离线/含中文）。');
-          }
-          if (waiBu) waiBu.style.display = '';
-          return y;
+        const chuShiYinQing = async () => {
+          let prefer = '';
+          try { const s = await window.warmy.settingsGet?.(); prefer = String((((s && s.settings) || {}).voiceCloneEngine || {}).prefer || ''); } catch { /* noop */ }
+          const gpu = youGpu();
+          if (yinQingSel) yinQingSel.value = prefer === 'gpu' ? 'gpu' : prefer === 'wasm' ? 'cpu' : (gpu ? 'gpu' : 'cpu');
+          if (tuiJian) tuiJian.textContent = gpu
+            ? tOr('audio.cloneRecGpu', '检测到显卡：默认选 GPU声音克隆（DirectML 本机加速）；也可切换 CPU。')
+            : tOr('audio.cloneRecCpu', '未检测到可用显卡：默认选 CPU声音克隆（内置离线、含中文）。');
         };
-        if (waiBu) waiBu.onclick = () => { if (waiUrl) waiUrl.style.display = ''; if (waiCun) waiCun.style.display = ''; };
-        if (waiCun) waiCun.onclick = async () => {
-          const u = String((waiUrl && waiUrl.value) || '').trim();
-          if (!u) return;
-          try { const s = await window.warmy.settingsGet?.(); const old = (s && s.settings && s.settings.voiceCloneEngine) || {}; await window.warmy.settingsSave?.({ voiceCloneEngine: { ...old, url: u, prefer: 'external' } }); } catch { await window.warmy.settingsSave?.({ voiceCloneEngine: { url: u, prefer: 'external' } }); }
-          if (waiUrl) waiUrl.style.display = 'none'; if (waiCun) waiCun.style.display = 'none';
-          await shuaYinQing();
+        if (yinQingSel) yinQingSel.onchange = () => {
+          const v = String(yinQingSel.value || 'cpu');
+          try { void window.warmy.settingsGet?.().then((s) => { const old = (s && s.settings && s.settings.voiceCloneEngine) || {}; return window.warmy.settingsSave?.({ voiceCloneEngine: { ...old, prefer: v === 'gpu' ? 'gpu' : 'wasm' } }); }).catch(() => {}); } catch { /* noop */ }
+          shuaKaiGuan();
         };
-        huaTuiJian();
-        let yuanLu = '';
-        const setYuan = (p) => { yuanLu = String(p || ''); if (yiXuan) yiXuan.textContent = yuanLu ? (tOr('audio.cloneSelected', '已选：') + yuanLu.split(/[\\/]/).pop()) : ''; };
+        if (ming) ming.addEventListener('input', shuaKaiGuan);
+        void chuShiYinQing().then(() => shuaYinQing());
         xuan.onclick = async () => {
           const r = await window.warmy.xuanZeYinPin?.().catch(() => null);
           if (r && r.ok && r.path) setYuan(r.path);
@@ -22944,6 +23038,7 @@ async function renderDashboard(host) {
         };
         kai.onclick = async () => {
           const name = String((ming && ming.value) || '').trim();
+          if (kai.disabled) return;
           if (!yuanLu) { if (xx) xx.textContent = tOr('audio.cloneNeedFile', '请先选择音频文件或录制一段声音。'); return; }
           if (!name) { if (xx) xx.textContent = tOr('audio.cloneNeedName', '音色名称必填。'); return; }
           if (/[\\/:*?"<>|]/.test(name)) { if (xx) xx.textContent = tOr('audio.cloneNameBad', '名称不能包含 \\ / : * ? " < > |'); return; }
@@ -22953,7 +23048,7 @@ async function renderDashboard(host) {
           const zou = setInterval(() => { jdu = Math.min(90, jdu + 7); if (tiao) { tiao.style.width = jdu + '%'; tiao.setAttribute('aria-valuenow', String(jdu)); } }, 300);
           if (xx) xx.textContent = tOr('audio.cloneRunning', '克隆中…');
           try {
-            const r = await window.warmy.yinSeKeLong?.({ sourcePath: yuanLu, name }).catch(() => null);
+            const r = await window.warmy.yinSeKeLong?.({ sourcePath: yuanLu, name, engine: yinQingSel ? String(yinQingSel.value || 'cpu') : 'cpu' }).catch(() => null);
             clearInterval(zou);
             if (r && r.ok) {
               if (tiao) { tiao.style.width = '100%'; tiao.setAttribute('aria-valuenow', '100'); }
@@ -22965,7 +23060,7 @@ async function renderDashboard(host) {
               if (xx) xx.textContent = String((r && r.error) || t('common.error'));
             }
           } catch (e) { clearInterval(zou); if (xx) xx.textContent = String((e && e.message) || e); }
-          finally { kai.disabled = false; setTimeout(() => { if (gui) gui.hidden = true; if (tiao) tiao.style.width = '0%'; }, 1200); }
+          finally { kai.disabled = false; shuaKaiGuan(); setTimeout(() => { if (gui) gui.hidden = true; if (tiao) tiao.style.width = '0%'; }, 1200); }
         };
       })();
       // 第 63 轮项 27 / 第 100 轮：nm 查看器打开项目内文件（插件可安装/卸载/重装）
@@ -31312,10 +31407,17 @@ async function renderDashboard(host) {
     const createBtn = $('erHeYiCreateBtn');
     const createMsg = $('erHeYiCreateMsg');
     const syncCreate = () => {
-      const ok = !!String(nameInput?.value || '').trim() && (!isProject || !!devEnv);
+      const ming = String(nameInput?.value || '').trim();
+      /* R333①：群聊/项目创建查重（与牛马/联系人/备注同一池）；重名提示主题色 */
+      const dup = !!ming && mingYiZhanYong(ming);
+      const ok = !!ming && !dup && (!isProject || !!devEnv);
       if (createBtn) {
         createBtn.disabled = !ok;
         createBtn.style.opacity = ok ? '' : '0.45';
+      }
+      if (createMsg) {
+        createMsg.textContent = dup ? (t('instances.nameDup') || ('重名：' + ming)) : '';
+        createMsg.style.color = dup ? 'var(--accent)' : '';
       }
     };
     nameInput?.addEventListener('input', syncCreate);
@@ -31335,6 +31437,7 @@ async function renderDashboard(host) {
       createBtn.onclick = async () => {
         const ming = String(nameInput?.value || '').trim();
         if (!ming || (isProject && !devEnv)) return;
+        if (mingYiZhanYong(ming)) { syncCreate(); return; }
         createBtn.disabled = true;
         if (createMsg) createMsg.textContent = '';
         const id = pendingGid;
@@ -31390,6 +31493,8 @@ async function renderDashboard(host) {
   async function createContactWithCard(ming) {
     const mingCheng = String(ming || '').trim();
     if (!mingCheng) return false;
+    /* R333①：手动添加的联系人名称也进全局查重池；重名主题色提示 */
+    if (mingYiZhanYong(mingCheng)) { chongMingTiShi(t('instances.nameDup') || ('重名：' + mingCheng)); return false; }
     const ka = await myCard();
     const go = await shareCardConfirm(ka, 'contact.add');
     if (!go) return false;
@@ -31399,11 +31504,19 @@ async function renderDashboard(host) {
     return true;
   }
 
-  /** 牛马名称是否已被占用（我的牛马 + 牛马管理局都走这里） */
+  /** 名称是否已被占用。R333①：所有会话同一查重池——牛马＋群聊/项目＋联系人显示名（含重名后缀）＋用户备注。 */
   function mingYiZhanYong(ming, skipId) {
     const n = String(ming || '').trim();
     if (!n) return false;
-    return (state.instances || []).some((i) => i && i.id !== skipId && !shiNiTaiBenTi(i) && mingOf(i) === n);
+    if ((state.instances || []).some((i) => i && i.id !== skipId && !shiNiTaiBenTi(i) && mingOf(i) === n)) return true;
+    if ((state.groups || []).some((g) => g && g.id !== skipId && xianShiMing(g) === n)) return true;
+    const map = lianXiRenMingMap();
+    for (const c of state.chats || []) {
+      if (!c || c.kind !== 'extdm' || c.id === skipId) continue;
+      if (map.get(String(c.id || '')) === n) return true;
+      if (String(c.note || '').trim() === n) return true;
+    }
+    return false;
   }
 
   /** 主进程实例列表与本地合并：绝不整表覆盖（否则会把第一个牛马顶掉） */
@@ -31518,7 +31631,7 @@ async function renderDashboard(host) {
         rongQiXiaLaXuanXiang() +
         '</select>' +
         '<div class="jingYin" style="margin-top:8px">' + escapeHtml(tOr('instances.devEnvHint', '默认本机。选容器需要先在 设置 → 功能 → 容器 里装好并启动容器；创建后会记住这个选择。')) + '</div>' +
-        '<div class="jingYin" id="nmErr" style="color:var(--danger,#c33);margin-top:6px;display:none"></div>';
+        '<div class="jingYin" id="nmErr" style="color:var(--accent);margin-top:6px;display:none"></div>';
       ti.appendChild(wrap);
       const inp = $('nmMing');
       inp.value = String(defaultMing || '');
@@ -33505,7 +33618,10 @@ async function renderDashboard(host) {
         inp.select();
         const wanCheng = async () => {
           const ming = String(inp.value || '').trim();
-          if (ming && ming !== old) {
+          /* R333①：群聊/项目设置框改名查重——主题色提示，不提交 */
+          if (ming && ming !== old && mingYiZhanYong(ming, g.id)) {
+            chongMingTiShi(t('instances.nameDup') || ('重名：' + ming));
+          } else if (ming && ming !== old) {
             /** 改名落盘 groups.json（用户要求：名称点击后能改且重启不回退） */
             const r = await window.warmy.qunGaiMing?.({ groupId: g.id, ming }).catch(() => null);
             if (r && r.ok === true) {
@@ -40817,6 +40933,59 @@ try {
     return false;
   }
 
+  /* R333⑩：顶部「移动」按钮——配对弹窗：二维码＋链接。
+   * 二维码内容＝项目仓库 URL（按 IP 区域：中国大陆 Gitee／其他 GitHub）＋ warmyPair 参数（组网身份 node/port/tok）。
+   * 浏览器扫码→打开仓库页；手机 WArmy 扫码→识别 warmyPair 经网络模式发起配对，
+   * 配对申请进「消息 → 申请记录」（重要、圆圈数字），桌面同意后手机可控制本机并同步接收消息。 */
+  (function bindYiDongAnNiu() {
+    const an = $('anNiuTongBu');
+    if (!an) return;
+    an.onclick = async () => {
+      const zhe = document.createElement('div'); zhe.className = 'shouDongMoXingZhe';
+      const tan = document.createElement('div'); tan.className = 'shouDongMoXingTan';
+      tan.innerHTML = '<div class="mqBiao">' + escapeHtml(tOr('mobile.pairTitle', '移动端配对')) + '</div>'
+        + '<div class="jingYin" style="margin:6px 0;font-size:12px">' + escapeHtml(tOr('mobile.pairHint', '用手机 WArmy 扫码配对（经网络模式连接本机）；用浏览器扫码则打开项目仓库。配对申请会出现在「消息 → 申请记录」，同意后手机即可控制本机并同步接收消息。')) + '</div>'
+        + '<div id="yiDongQrKuai" style="display:flex;justify-content:center;margin:10px 0"></div>'
+        + '<div class="ownLinkHang"><span class="ownLinkWenBen" id="yiDongPairLink" style="word-break:break-all;font-size:11px"></span><button type="button" class="anNiuXiao" id="yiDongPairCopy">' + escapeHtml(tOr('contact.mineCopy', '复制')) + '</button></div>'
+        + '<div class="jingYin" id="yiDongPairXiaoXi" style="font-size:11px;margin-top:6px"></div>'
+        + '<div style="display:flex;justify-content:flex-end;margin-top:10px"><button class="anNiuXiao" id="yiDongPairGuan">' + escapeHtml(tOr('common.close', '关闭')) + '</button></div>';
+      document.body.appendChild(zhe); document.body.appendChild(tan);
+      const close = () => { try { zhe.remove(); tan.remove(); } catch { /* noop */ } };
+      tan.querySelector('#yiDongPairGuan').onclick = close;
+      zhe.onclick = close;
+      const xx = tan.querySelector('#yiDongPairXiaoXi');
+      /* 即时反馈：先显默认仓库链接＋加载提示，区域查询（最长 6s）返回后再更新。 */
+      const lk0 = tan.querySelector('#yiDongPairLink');
+      if (lk0) lk0.textContent = 'https://github.com/Pondsi/WArmy';
+      if (xx) xx.textContent = tOr('mobile.loading', '正在按网络区域选择仓库…');
+      const [ziji, qu] = await Promise.all([
+        ownInviteLink().catch(() => ({ ok: false, link: '' })),
+        window.warmy.yiDongPeiDuiQu?.().catch(() => null),
+      ]);
+      const repo = String((qu && qu.repo) || 'https://github.com/Pondsi/WArmy');
+      let pairUrl = repo;
+      if (ziji && ziji.ok && ziji.link) {
+        try { const u = new URL(repo); u.searchParams.set('warmyPair', ziji.link); pairUrl = u.toString(); } catch { pairUrl = repo; }
+      }
+      const lk = tan.querySelector('#yiDongPairLink');
+      if (lk) lk.textContent = pairUrl;
+      tan.querySelector('#yiDongPairCopy').onclick = async () => {
+        try { await navigator.clipboard.writeText(pairUrl); if (xx) xx.textContent = tOr('join.copied', '已复制'); }
+        catch { if (xx) xx.textContent = tOr('qr.copyFail', '复制失败'); }
+      };
+      const kuai = tan.querySelector('#yiDongQrKuai');
+      if (kuai) {
+        if (ziji && ziji.ok) { fillOwnQr(kuai, pairUrl, 200); }
+        else {
+          kuai.classList.add('ownqrKong');
+          kuai.textContent = tOr('mobile.noMesh', '组网身份不可用：请先在 设置 → 网络 启用组网后再配对。');
+        }
+      }
+      if (xx && !(ziji && ziji.ok)) xx.textContent = tOr('mobile.noMesh', '组网身份不可用：请先在 设置 → 网络 启用组网后再配对。');
+      else if (xx) xx.textContent = (qu && qu.region === 'CN') ? tOr('mobile.regionCn', '已按你的网络区域选择 Gitee 仓库（中国大陆）。') : tOr('mobile.regionOther', '已按你的网络区域选择 GitHub 仓库。');
+    };
+  })();
+
   $('anNiuJiaRuqr')?.addEventListener('click', async () => {
     const root = $('duiHuaKuangGen');
     // 联系人页的「添加联系人」：左列我的链接/二维码 + 右列添加对方。
@@ -41963,6 +42132,10 @@ try {
         // R329：右键菜单尺寸记忆
         if (s.settings.contextMenuSize && typeof s.settings.contextMenuSize === 'object') {
           state.ctxMenuSize = { w: Math.max(0, Number(s.settings.contextMenuSize.w) || 0), h: Math.max(0, Number(s.settings.contextMenuSize.h) || 0) };
+        }
+        // R333⑥：消息抽屉尺寸记忆（菜单/申请记录/系统消息同一高宽）
+        if (s.settings.helpDrawerSize && typeof s.settings.helpDrawerSize === 'object') {
+          state.bzChouTiSize = { w: Math.max(0, Number(s.settings.helpDrawerSize.w) || 0), h: Math.max(0, Number(s.settings.helpDrawerSize.h) || 0) };
         }
         // R310⑤：Markdown 候选导航键（两组可设单键）
         if (s.settings.mdNavKeys && typeof s.settings.mdNavKeys === 'object') {

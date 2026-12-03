@@ -49,7 +49,7 @@ Use a local model for work you want to keep on your machine. Add a cloud model w
 
 With **Reply boost** enabled, a ready checklist or form replaces the plain text inside the conversation, so you can tick, type and click without leaving the chat. Select text and right-click for copy, quote, translate, translate-selection and an Open entry. If generation fails, the readable text stays in place and a brief notice disappears on its own. Export buttons, such as an Excel or PDF archive, create real files in the session workspace.
 
-## New in 0.4.77
+## New in 0.4.78
 
 - Audio no longer keeps the output device hot all the time: it wakes the device on demand with a brief silent warm-up before the first sound, then lets the speaker rest — no faint idle buzz, and the attack of the first sound is preserved.
 - Workhorse preset names: the Thirteen Red Caps, the Strategist and the General are unique (one each, no suffix variants); the other preset names prefer unused ones and only take a numeric suffix once all are used. Names you create or rename yourself are unrestricted.
@@ -163,7 +163,7 @@ The conventional local service port is **59599**. Network reachability and remot
 
 Install WArmy, then connect the model endpoint you want to use.
 
-1. Download `WArmy-Setup-0.4.77.exe` from the [latest release](https://github.com/Pondsi/WArmy/releases).
+1. Download `WArmy-Setup-0.4.78.exe` from the [latest release](https://github.com/Pondsi/WArmy/releases).
 2. Run the installer, choose a folder, launch **WArmy / 无限牛马**.
 3. First run: choose a language, create your self-custodied identity, save the 24-word mnemonic, set a PIN; add a model provider and create your first workhorse.
 

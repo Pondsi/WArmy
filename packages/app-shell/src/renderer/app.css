@@ -5563,6 +5563,12 @@ html { font-weight: var(--fw-ui, 400); }
   visibility: visible; pointer-events: auto;
   transition: clip-path .26s cubic-bezier(.22,.9,.3,1), visibility 0s;
 }
+/* R333⑥：消息抽屉拉伸手柄——顶边向上拖高/右缘向右拖宽（左缘/底边固定）；
+   菜单与详情视图（申请记录/系统消息）共用同一高宽，拉伸后记住。 */
+.bzResizeHandle { position: absolute; z-index: 6; }
+.bzResizeTop { top: -4px; left: 10px; right: 10px; height: 8px; cursor: ns-resize; border-radius: 4px; }
+.bzResizeRight { top: 10px; bottom: 10px; right: -4px; width: 8px; cursor: ew-resize; border-radius: 4px; }
+.bzResizeHandle:hover { background: color-mix(in srgb, var(--accent, #A87654) 30%, transparent); }
 .bz-tou {
   display: flex; align-items: center; gap: 8px; padding: 12px 14px;
   border-bottom: 1px solid var(--line, #e5e5e5); flex: 0 0 auto;

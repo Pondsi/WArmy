@@ -1,8 +1,11 @@
 /**
- * R327⑧：内置 WASM 零样本克隆引擎（不随包下载）。
- * 模型包（config.json + se.onnx + converter.onnx + vocoder.onnx）由安装按钮按需下载到
+ * R327⑧/R333②：内置零样本克隆引擎（不随包下载）。
+ * 模型包（config.json + se.onnx + converter.onnx）由安装按钮按需下载到
  * userData/voice-clone-models；推理走 onnxruntime-web（WASM，零原生模块）。
- * 未安装/缺包时如实报 missing，不假成功。预处理参数以包内 config.json 为准（保证与模型匹配）。
+ * R333：原第三方 HF 包源已失效，改用自托管 release（权重 MIT：OpenVoice/MyShell，
+ * 导出 MIT：santiquiroz/port-openvoice-onnx）；管线改为 OpenVoice 原生口径：
+ * 线性幅度谱（周期 Hann＋反射填充）→ se 提取音色 → converter(spec, lengths, g_src, g_tgt, noise, tau) 直出音频。
+ * 未安装/缺包时如实报 missing，不假成功。预处理参数以包内 config.json 为准。
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -19,12 +22,13 @@ function ortModule(): { ok: boolean; ort?: any } {
 }
 
 export interface KeLongYinQingPeiZhi {
-  sampleRate: number; nFft: number; hop: number; win: number; nMels: number; fmin: number; fmax: number;
+  sampleRate: number; nFft: number; hop: number; win: number; nMels: number; fmin: number; fmax: number; tau?: number;
 }
-const MO_REN_PEI: KeLongYinQingPeiZhi = { sampleRate: 22050, nFft: 1024, hop: 256, win: 1024, nMels: 80, fmin: 0, fmax: 8000 };
-const WEN_JIAN = ['config.json', 'se.onnx', 'converter.onnx', 'vocoder.onnx'];
-/** R328：内置 A（OpenVoice v2 ONNX）默认模型包源（HF 镜像，不随包）；可被 voiceClonePackUrl 覆盖。 */
-const MO_REN_KE_LONG_BAO_URL = 'https://hf-mirror.com/AaryanAKAanthu1/OpenVoice-onnx/resolve/main';
+const MO_REN_PEI: KeLongYinQingPeiZhi = { sampleRate: 22050, nFft: 1024, hop: 256, win: 1024, nMels: 80, fmin: 0, fmax: 8000, tau: 0.3 };
+const WEN_JIAN = ['config.json', 'se.onnx', 'converter.onnx'];
+/** R333②：自托管模型包源（Pondsi/WArmy release voice-models-v1，MIT 权重重组）；旧 HF 源作回落。 */
+const MO_REN_KE_LONG_BAO_URL = 'https://github.com/Pondsi/WArmy/releases/download/voice-models-v1';
+const HUI_LUO_BAO_URL = 'https://hf-mirror.com/AaryanAKAanthu1/OpenVoice-onnx/resolve/main';
 
 export function keLongYinQingMuLu(userData: string): string { return path.join(userData, 'voice-clone-models'); }
 
@@ -44,36 +48,44 @@ export function keLongYinQingZhuangTai(userData: string): { installed: boolean; 
 export async function anZhuangKeLongYinQing(userData: string, baseUrl: string, onProgress?: (p: number) => void): Promise<{ ok: boolean; error?: string }> {
   const dir = keLongYinQingMuLu(userData);
   fs.mkdirSync(dir, { recursive: true });
-  const base = String(baseUrl || '').replace(/\/+$/, '') || MO_REN_KE_LONG_BAO_URL;
+  const youXian = String(baseUrl || '').replace(/\/+$/, '');
+  const houXuan = [youXian, MO_REN_KE_LONG_BAO_URL, HUI_LUO_BAO_URL].filter((v, i, a) => !!v && a.indexOf(v) === i);
   let done = 0;
   for (const f of WEN_JIAN) {
-    try {
-      const r = await fetch(base + '/' + f, { signal: AbortSignal.timeout(300000) });
-      if (!r.ok) return { ok: false, error: 'clone-pack-http-' + r.status + '（' + f + '）' };
-      const total = Number(r.headers.get('content-length') || 0);
-      const chunks: Buffer[] = [];
-      let got = 0;
-      const reader = (r.body as ReadableStream<Uint8Array> | null)?.getReader?.();
-      if (reader) {
-        for (;;) {
-          const { done: fin, value } = await reader.read();
-          if (fin) break;
-          if (value && value.length) {
-            chunks.push(Buffer.from(value));
-            got += value.length;
-            const frac = total > 0 ? Math.min(1, got / total) : 0.5;
-            onProgress?.(Math.min(99, Math.round(((done + frac) / WEN_JIAN.length) * 100)));
+    let buf: Buffer | null = null;
+    let zuiHouCuo = '';
+    for (const base of houXuan) {
+      try {
+        const r = await fetch(base + '/' + f, { signal: AbortSignal.timeout(300000) });
+        if (!r.ok) { zuiHouCuo = 'clone-pack-http-' + r.status + '（' + f + '）'; continue; }
+        const total = Number(r.headers.get('content-length') || 0);
+        const chunks: Buffer[] = [];
+        let got = 0;
+        const reader = (r.body as ReadableStream<Uint8Array> | null)?.getReader?.();
+        if (reader) {
+          for (;;) {
+            const { done: fin, value } = await reader.read();
+            if (fin) break;
+            if (value && value.length) {
+              chunks.push(Buffer.from(value));
+              got += value.length;
+              const frac = total > 0 ? Math.min(1, got / total) : 0.5;
+              onProgress?.(Math.min(99, Math.round(((done + frac) / WEN_JIAN.length) * 100)));
+            }
           }
+        } else {
+          chunks.push(Buffer.from(await r.arrayBuffer()));
         }
-      } else {
-        chunks.push(Buffer.from(await r.arrayBuffer()));
-      }
-      const buf = Buffer.concat(chunks);
-      if (!buf.length) return { ok: false, error: 'clone-pack-empty（' + f + '）' };
-      fs.writeFileSync(path.join(dir, f + '.tmp'), buf);
-      fs.renameSync(path.join(dir, f + '.tmp'), path.join(dir, f));
-      done++; onProgress?.(Math.round((done / WEN_JIAN.length) * 100));
-    } catch (e) { return { ok: false, error: 'clone-pack-download-failed（' + f + '）：' + String((e as Error)?.message || e) }; }
+        const he = Buffer.concat(chunks);
+        if (!he.length) { zuiHouCuo = 'clone-pack-empty（' + f + '）'; continue; }
+        buf = he;
+        break;
+      } catch (e) { zuiHouCuo = 'clone-pack-download-failed（' + f + '）：' + String((e as Error)?.message || e); }
+    }
+    if (!buf) return { ok: false, error: zuiHouCuo || 'clone-pack-download-failed（' + f + '）' };
+    fs.writeFileSync(path.join(dir, f + '.tmp'), buf);
+    fs.renameSync(path.join(dir, f + '.tmp'), path.join(dir, f));
+    done++; onProgress?.(Math.round((done / WEN_JIAN.length) * 100));
   }
   return { ok: true };
 }
@@ -96,37 +108,40 @@ function duWav(buf: Buffer): { yang: Float32Array; rate: number } {
   return { yang, rate };
 }
 
-/** mel 谱（幅度→mel 滤波），参数以 config 为准。返回 [nMels, T] 行主序。 */
-function melPu(yang: Float32Array, p: KeLongYinQingPeiZhi): { mel: Float32Array; T: number } {
-  const T = Math.max(1, Math.floor((yang.length - p.win) / p.hop) + 1);
+/** R333②：OpenVoice 原生线性幅度谱（周期 Hann＋反射填充＋sqrt(re²+im²+1e-6)），[bins, T] 行主序。
+ * 口径与 santiquiroz/port-openvoice-onnx driver/spectrogram.py 逐点对齐（模型训练口径，不可改）。 */
+function puPu(yang: Float32Array, p: KeLongYinQingPeiZhi): { spec: Float32Array; T: number } {
+  const kuan = Math.floor((p.nFft - p.hop) / 2);
+  const dian = new Float32Array(yang.length + 2 * kuan);
+  for (let i = 0; i < kuan; i++) dian[i] = yang[kuan - i] ?? 0;
+  for (let j = 0; j < kuan; j++) dian[kuan + yang.length + j] = yang[yang.length - 2 - j] ?? 0;
+  dian.set(yang, kuan);
+  const T = Math.max(1, 1 + Math.floor((dian.length - p.nFft) / p.hop));
   const bins = p.nFft / 2 + 1;
-  const melOf = (f: number) => 2595 * Math.log10(1 + f / 700);
-  const invMel = (m: number) => 700 * (Math.pow(10, m / 2595) - 1);
-  const m0 = melOf(p.fmin), m1 = melOf(p.fmax);
-  const pts: number[] = []; for (let i = 0; i < p.nMels + 2; i++) pts.push(invMel(m0 + ((m1 - m0) * i) / (p.nMels + 1)));
-  const binOf = (f: number) => Math.floor((f * p.nFft) / p.sampleRate);
-  const filters: Float32Array[] = [];
-  for (let m = 0; m < p.nMels; m++) {
-    const a = binOf(pts[m]!), b = binOf(pts[m + 1]!), c = binOf(pts[m + 2]!);
-    const w = new Float32Array(bins);
-    for (let k = a; k < b && k < bins; k++) w[k] = b > a ? (k - a) / (b - a) : 0;
-    for (let k = b; k < c && k < bins; k++) w[k] = c > b ? (c - k) / (c - b) : 0;
-    filters.push(w);
-  }
-  const mel = new Float32Array(p.nMels * T);
-  const win = new Float32Array(p.win); for (let i = 0; i < p.win; i++) win[i] = 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / (p.win - 1));
+  const win = new Float32Array(p.win);
+  for (let i = 0; i < p.win; i++) win[i] = 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / p.win);
+  const spec = new Float32Array(bins * T);
   const re = new Float32Array(p.nFft), im = new Float32Array(p.nFft);
   for (let t = 0; t < T; t++) {
     const s = t * p.hop;
-    for (let i = 0; i < p.nFft; i++) { re[i] = i < p.win && s + i < yang.length ? yang[s + i]! * win[i]! : 0; im[i] = 0; }
+    for (let i = 0; i < p.nFft; i++) { re[i] = (dian[s + i] ?? 0) * (win[i] ?? 0); im[i] = 0; }
     fft(re, im);
-    for (let m = 0; m < p.nMels; m++) {
-      let e = 0; const w = filters[m]!;
-      for (let k = 0; k < bins; k++) { const mag = Math.sqrt(re[k]! * re[k]! + im[k]! * im[k]!); e += w[k]! * mag * mag; }
-      mel[m * T + t] = Math.log(Math.max(e, 1e-10));
-    }
+    for (let k = 0; k < bins; k++) spec[k * T + t] = Math.sqrt(re[k]! * re[k]! + im[k]! * im[k]! + 1e-6);
   }
-  return { mel, T };
+  return { spec, T };
+}
+/** R333②：确定性标准正态噪声 [192, T]（mulberry32＋Box-Muller；同种子同噪声，可复现）。 */
+function zaoSheng(T: number, zhong: number): Float32Array {
+  let s = zhong >>> 0;
+  const sui = () => { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const out = new Float32Array(192 * T);
+  for (let i = 0; i < out.length; i += 2) {
+    const u1 = Math.max(1e-12, sui()); const u2 = sui();
+    const r = Math.sqrt(-2 * Math.log(u1));
+    out[i] = r * Math.cos(2 * Math.PI * u2);
+    if (i + 1 < out.length) out[i + 1] = r * Math.sin(2 * Math.PI * u2);
+  }
+  return out;
 }
 function fft(re: Float32Array, im: Float32Array): void {
   const n = re.length;
@@ -146,7 +161,7 @@ function fft(re: Float32Array, im: Float32Array): void {
   }
 }
 
-/** 零样本克隆：base 音频 mel + 参考 se → converter → vocoder → wav。 */
+/** 零样本克隆（R333② OpenVoice 原生口径）：base/ref 各自谱 → se 提取音色 → converter 直出音频。 */
 export async function keLongHeChengWasm(userData: string, baseWav: Buffer, refWav: Buffer): Promise<{ ok: boolean; wav?: Buffer; error?: string }> {
   const st = keLongYinQingZhuangTai(userData);
   if (!st.installed) return { ok: false, error: 'clone-engine-not-installed（请先点「安装克隆引擎」）' };
@@ -158,20 +173,26 @@ export async function keLongHeChengWasm(userData: string, baseWav: Buffer, refWa
     const dir = st.dir; const p = duPeiZhi(dir);
     const seSess = await ort.InferenceSession.create(path.join(dir, 'se.onnx'));
     const cvSess = await ort.InferenceSession.create(path.join(dir, 'converter.onnx'));
-    const voSess = await ort.InferenceSession.create(path.join(dir, 'vocoder.onnx'));
-    const ref = duWav(refWav);
-    const seIn = new Float32Array(ref.yang.length); seIn.set(ref.yang);
-    const seOut = await seSess.run({ [seSess.inputNames[0]!]: new ort.Tensor('float32', seIn, [1, seIn.length]) });
-    const se = seOut[seSess.outputNames[0]!];
-    const base = duWav(baseWav);
-    const { mel, T } = melPu(base.yang, p);
+    const base = duWav(baseWav); const ref = duWav(refWav);
+    const zuiDuan = Math.max(Math.floor((p.nFft - p.hop) / 2) + 1, p.nFft - 2 * Math.floor((p.nFft - p.hop) / 2));
+    if (base.yang.length < zuiDuan || ref.yang.length < zuiDuan) return { ok: false, error: 'clone-audio-too-short（音频太短，至少约 0.02 秒）' };
+    const b = puPu(base.yang, p); const r = puPu(ref.yang, p);
+    const bins = p.nFft / 2 + 1;
+    const tiQu = async (spec: Float32Array, T: number) => {
+      const o = await seSess.run({ spec: new ort.Tensor('float32', spec, [1, bins, T]) });
+      return o[seSess.outputNames[0]!];
+    };
+    const gSrc = await tiQu(b.spec, b.T);
+    const gTgt = await tiQu(r.spec, r.T);
     const cvOut = await cvSess.run({
-      [cvSess.inputNames[0]!]: new ort.Tensor('float32', mel, [1, p.nMels, T]),
-      [cvSess.inputNames[1]!]: se,
+      spec: new ort.Tensor('float32', b.spec, [1, bins, b.T]),
+      spec_lengths: new ort.Tensor('int64', BigInt64Array.from([BigInt(b.T)]), [1]),
+      g_src: gSrc,
+      g_tgt: gTgt,
+      noise: new ort.Tensor('float32', zaoSheng(b.T, 20261202), [1, 192, b.T]),
+      tau: new ort.Tensor('float32', Float32Array.of(Number(p.tau ?? 0.3)), []),
     });
-    const cvMel = cvOut[cvSess.outputNames[0]!];
-    const voOut = await voSess.run({ [voSess.inputNames[0]!]: cvMel });
-    const pcm = voOut[voSess.outputNames[0]!]!.data as Float32Array;
+    const pcm = cvOut[cvSess.outputNames[0]!]!.data as Float32Array;
     return { ok: true, wav: f32DaoWav(pcm, p.sampleRate) };
   } catch (e) { return { ok: false, error: 'clone-wasm-failed：' + String((e as Error)?.message || e) }; }
 }

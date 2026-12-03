@@ -395,8 +395,27 @@ function jieMaWenBen(buf: Buffer): string {
     }
     return huan.toString('utf16le');
   }
-  const s = buf.toString('utf8');
-  return s.charCodeAt(0) === 0xfeff ? s.slice(1) : s;
+  /* R333：多编码识别——utf8 BOM 先剥；无 BOM 时严格试 utf8，出现替换符 U+FFFD 说明不是 utf8，
+   * 回退 GB18030（兼容 GBK/GB2312，中文 Windows 常见）；再不行试无 BOM 的 UTF16（null 字节 pattern）。 */
+  if (buf.length >= 3 && buf[0] === 0xef && buf[1] === 0xbb && buf[2] === 0xbf) return buf.subarray(3).toString('utf8');
+  const utf8 = buf.toString('utf8');
+  const clean = utf8.charCodeAt(0) === 0xfeff ? utf8.slice(1) : utf8;
+  if (!clean.includes('\ufffd')) return clean;
+  try {
+    const gb = new TextDecoder('gb18030').decode(buf);
+    if (!gb.includes('\ufffd')) return gb;
+  } catch { /* ICU 不支持则跳过 */ }
+  /* 无 BOM UTF16LE：偶数位大量 null（ASCII 字符的 UTF16 表示） */
+  if (buf.length >= 4) {
+    let nullEven = 0, nullOdd = 0, pairs = Math.min(Math.floor(buf.length / 2), 200);
+    for (let i = 0; i < pairs; i++) { if (buf[i * 2 + 1] === 0) nullEven++; if (buf[i * 2] === 0) nullOdd++; }
+    if (nullEven > pairs * 0.6 && nullOdd < pairs * 0.2) return buf.toString('utf16le');
+    if (nullOdd > pairs * 0.6 && nullEven < pairs * 0.2) {
+      const sw = Buffer.from(buf); for (let i = 0; i + 1 < sw.length; i += 2) { const t = sw[i] ?? 0; sw[i] = sw[i + 1] ?? 0; sw[i + 1] = t; }
+      return sw.toString('utf16le');
+    }
+  }
+  return clean;
 }
 
 /** 十六进制预览（认不出的二进制也得让用户看见"它是什么"，而不是一片空白） */

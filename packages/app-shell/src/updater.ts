@@ -107,6 +107,10 @@ export interface GengXinJianChaJieGuo {
   i18nKey: string;
   checkedAt: number;
   durationMs: number;
+  /** R333⑧：所有更新源都失败（GitHub＋Gitee 双源）才为 true；宿主据此发系统消息（每版本一次） */
+  allSourcesFailed?: boolean;
+  /** R333⑧：各源尝试结果（失败原因列表，供系统消息合并展示） */
+  sourcesTried?: Array<{ url: string; status: UpdateStatus; reason?: string }>;
 }
 
 export interface GengXinXiaZaiJieGuo {
@@ -223,6 +227,10 @@ const DEFAULT_MESSAGE: Record<UpdateStatus, string> = {
 const DEFAULT_MAX_BYTES = 512 * 1024 * 1024;
 const DEFAULT_TIMEOUT_MS = 12_000;
 const DEFAULT_DOWNLOAD_TIMEOUT_MS = 15 * 60_000;
+/** R333⑧：内置双更新源——GitHub Releases API＋Gitee 镜像 raw feed（仓库树逐 blob 镜像，feed/latest.json 恒在）。
+ * 任一源成功即算成功（另一源失败静默）；双源都失败才报 allSourcesFailed。 */
+const NEI_ZHI_GITHUB_FEED = 'https://api.github.com/repos/Pondsi/WArmy/releases/latest';
+const NEI_ZHI_GITEE_FEED = 'https://gitee.com/pondsi/WArmy/raw/main/feed/latest.json';
 /** 清单最大读取量（超了直接判非法，避免被大响应拖死） */
 const MANIFEST_MAX_BYTES = 1024 * 1024;
 
@@ -602,6 +610,8 @@ export class Gengxinqi {
   private readonly baseDirs: string[];
   private readonly disableDelta: boolean;
   private readonly log: (xiaoXi: string) => void;
+  /** R333⑧：当前正在查的源（result() 展示用；check() 逐源设置） */
+  private linShiYuan: string | null = null;
 
   constructor(opts: GengxinqiXuanxiang) {
     this.currentVersion = opts.currentVersion || '0.0.0';
@@ -642,6 +652,20 @@ export class Gengxinqi {
       return { url: v.url, origin: 'env', channel: '' };
     }
     return { url: null, origin: 'none', channel: '' };
+  }
+
+  /** R333⑧：双更新源清单。用户自定义源单独用；内置/默认 GitHub 源自动附 Gitee 镜像备源。
+   * 显式配置但非法（如 file://）⇒ 空清单＋invalid，check() 判 not-configured（尊重用户配置，不静默覆盖）。 */
+  resolveSources(): { sources: Array<{ url: string; origin: 'settings' | 'env' | 'builtin' }>; invalid?: string } {
+    const s = this.resolveSource();
+    if (s.url) {
+      const laiYuan: 'settings' | 'env' = s.origin === 'env' ? 'env' : 'settings';
+      const guiYi = s.url.replace(/\/+$/, '');
+      if (guiYi === NEI_ZHI_GITHUB_FEED) return { sources: [{ url: s.url, origin: laiYuan }, { url: NEI_ZHI_GITEE_FEED, origin: 'builtin' }] };
+      return { sources: [{ url: s.url, origin: laiYuan }] };
+    }
+    if (s.error) return { sources: [], invalid: s.error };
+    return { sources: [{ url: NEI_ZHI_GITHUB_FEED, origin: 'builtin' }, { url: NEI_ZHI_GITEE_FEED, origin: 'builtin' }] };
   }
 
   getSourceInfo(): GengXinYuanXinXi {
@@ -689,7 +713,7 @@ export class Gengxinqi {
       checkedAt: Date.now(),
       durationMs: 0,
       sourceOrigin: src.origin,
-      ...(src.url ? { source: xianshiUrl(src.url) } : {}),
+      ...(this.linShiYuan ? { source: xianshiUrl(this.linShiYuan) } : src.url ? { source: xianshiUrl(src.url) } : {}),
       ...(src.channel ? { channel: src.channel } : {}),
       ...extra,
     };
@@ -743,23 +767,46 @@ export class Gengxinqi {
   }
 
   async check(): Promise<GengXinJianChaJieGuo> {
-    const started = Date.now();
-    const src = this.resolveSource();
-    if (!src.url) {
+    /* R333⑧：逐源尝试——任一源结论明确（有更新/已是最新）即返回，另一源失败静默；
+     * 全部失败才标 allSourcesFailed（宿主据此发重要系统消息，每版本一次、多问题合并）；
+     * 保留末源的可读 reason/status（不覆盖成笼统原因）。 */
+    const { sources, invalid } = this.resolveSources();
+    if (!sources.length) {
       const r = this.result('not-configured', {
-        durationMs: Date.now() - started,
-        reason: src.error ? 'invalid-feed-url' : 'no-feed-url',
-        ...(src.error ? { message: `update feed url is not usable: ${src.error}` } : {}),
+        reason: invalid ? 'invalid-feed-url' : 'no-feed-url',
+        ...(invalid ? { message: `update feed url is not usable: ${invalid}` } : {}),
       });
       this.persistCheck(r);
       return r;
     }
+    const shiBai: Array<{ url: string; status: UpdateStatus; reason?: string }> = [];
+    let zuiHou: GengXinJianChaJieGuo | null = null;
+    for (const s of sources) {
+      this.linShiYuan = s.url;
+      let r: GengXinJianChaJieGuo;
+      try { r = await this.checkOne(s.url); } finally { this.linShiYuan = null; }
+      if (r.ok) return r;
+      shiBai.push({ url: xianshiUrl(s.url), status: r.status, ...(r.reason ? { reason: r.reason } : {}) });
+      zuiHou = r;
+    }
+    const chu = zuiHou || this.result('network-error', {});
+    const out: GengXinJianChaJieGuo = {
+      ...chu,
+      allSourcesFailed: true,
+      sourcesTried: shiBai,
+    };
+    this.persistCheck(out);
+    return out;
+  }
+
+  private async checkOne(url: string): Promise<GengXinJianChaJieGuo> {
+    const started = Date.now();
 
     let res: Response;
     const ac = new AbortController();
     const jiShiQi = setTimeout(() => ac.abort(), this.timeoutMs);
     try {
-      res = await this.anQuanFetch(src.url, {
+      res = await this.anQuanFetch(url, {
         method: 'GET',
         headers: { accept: 'application/json, text/plain;q=0.9, */*;q=0.5', 'user-agent': this.userAgent },
         signal: ac.signal,

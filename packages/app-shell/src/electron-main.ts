@@ -88,6 +88,8 @@ import { zaoXinFeng, yanZheng, shouXin, xinZhuangTai, jiaoHuanRenZhiYinXiang } f
 import { EtaZhangBen, EtaLinShi, shuoShiChang, renWuQianMing, jiaEtaMiao, xingWeiGui, XING_WEI_MOREN, CHAO_SHI_LIAN_XU_XIAN, PAN_MO_XING_SHANG_XIAN, jieXiKaPanDuan, shiLiaoTianMoXing, type EtaYuCe, type XingWei } from './eta-forecast.js';
 import { JianChaDianCang } from './checkpoint.js';
 import { keLongYinQingZhuangTai, anZhuangKeLongYinQing, keLongHeChengWasm } from './voice-clone-wasm.js';
+/* R333②：内置 GPU 克隆引擎（onnxruntime-node DirectML 子进程，零用户配置） */
+import { keLongGpuZhuangTai, anZhuangKeLongGpu, keLongHeChengGpu } from './voice-clone-gpu.js';
 import { yaoQiuDengDaiMiaoShu, yuanWenDengDaiCiShu } from './shi-chang.js';
 import { MODEL_GUIGE, chaMoXingGuiGe, danWeiBeiShu, zhanShiDanWei, panZeZhanShi } from './mo-xing-gui-ge.js';
 /** token 单一计量口径（保守上界 + 供应商回读校准）：预算、看板、窗口闸都必须走这里，不许再各写一份系数 */
@@ -28718,28 +28720,41 @@ chuliIpc('warmy:keLongLuZhiBaoCun', (_e, p0?: { dataUrl?: string }) => {
     return { ok: true, path: lu };
   } catch (e) { return { ok: false, error: xiJingCuoWu(e) }; }
 });
-chuliIpc('warmy:yinSeKeLong', async (_e, p0?: { sourcePath?: string; name?: string }) => {
+chuliIpc('warmy:yinSeKeLong', async (_e, p0?: { sourcePath?: string; name?: string; engine?: string }) => {
   const name = String(p0?.name || '').trim(); const src = String(p0?.sourcePath || '');
   if (!name || !src) return { ok: false, error: 'bad-payload' };
   if (/[\\/:*?"<>|]/.test(name)) return { ok: false, error: 'clone-name-bad' };
   const mu = benDiYinSeMuLu(); fs.mkdirSync(mu, { recursive: true });
   if (fs.readdirSync(mu).some((n) => path.parse(n).name === name)) return { ok: false, error: 'clone-name-dup（不可与本地音色文件夹中的文件同名）' };
   if (!fs.existsSync(src)) return { ok: false, error: 'clone-source-missing' };
-  /* R329：A/C 方案由 voiceCloneEngine.prefer 明确选择；C 保存后即使 A 已装也走外部服务。 */
+  /* R329/R333②：引擎选择——界面下拉显式 engine 优先；其次 voiceCloneEngine.prefer；
+   * GPU＝内置 DirectML 子进程（零配置）；wasm＝内置 CPU；external＝旧外部服务（兼容保留）。 */
   let he: { ok: boolean; wav?: Buffer; error?: string };
   const zt = keLongYinQingZhuangTai(app.getPath('userData'));
+  const gpuZt = keLongGpuZhuangTai(app.getPath('userData'));
   const vc = (settingsStore?.load() as { voiceCloneEngine?: { url?: string; prefer?: string } } | undefined)?.voiceCloneEngine;
   const waiBuUrl = keLongYinQingUrl();
-  if (vc?.prefer === 'external' && waiBuUrl) {
+  const xuan = String(p0?.engine || vc?.prefer || '');
+  const gpuLu = async (): Promise<{ ok: boolean; wav?: Buffer; error?: string }> => {
+    const base = await benDiHeCheng('你好，这是一段音色克隆样本。', 0, 1);
+    if (!base.ok || !base.wav?.length) return { ok: false, error: 'clone-base-tts-failed（本地语音未就绪）' };
+    return keLongHeChengGpu(app.getPath('userData'), base.wav, fs.readFileSync(src));
+  };
+  if (xuan === 'gpu') {
+    if (!gpuZt.installed) return { ok: false, error: 'clone-gpu-not-installed（请先安装GPU声音克隆）' };
+    he = await gpuLu();
+  } else if (xuan === 'external' && waiBuUrl) {
     he = await keLongHeCheng(src, '你好，这是一段音色克隆样本。');
   } else if (zt.installed) {
     const base = await benDiHeCheng('你好，这是一段音色克隆样本。', 0, 1);
     if (!base.ok || !base.wav?.length) return { ok: false, error: 'clone-base-tts-failed（本地语音未就绪）' };
     he = await keLongHeChengWasm(app.getPath('userData'), base.wav, fs.readFileSync(src));
+  } else if (gpuZt.installed) {
+    he = await gpuLu();
   } else if (waiBuUrl) {
     he = await keLongHeCheng(src, '你好，这是一段音色克隆样本。');
   } else {
-    return { ok: false, error: 'clone-engine-missing（请先安装克隆引擎或配置 GPU 克隆引擎）' };
+    return { ok: false, error: 'clone-engine-missing（请先安装GPU声音克隆或CPU声音克隆）' };
   }
   if (!he.ok || !he.wav?.length) return { ok: false, error: he.error || 'clone-failed' };
   const out = path.join(mu, name + '.wav');
@@ -28749,7 +28764,13 @@ chuliIpc('warmy:yinSeKeLong', async (_e, p0?: { sourcePath?: string; name?: stri
   return { ok: true, path: out };
 });
 chuliIpc('warmy:keLongYinQingZhuangTai', () => {
-  try { return { ok: true, ...keLongYinQingZhuangTai(app.getPath('userData')) }; } catch (e) { return { ok: false, error: xiJingCuoWu(e) }; }
+  try { return { ok: true, ...keLongYinQingZhuangTai(app.getPath('userData')), gpu: keLongGpuZhuangTai(app.getPath('userData')) }; } catch (e) { return { ok: false, error: xiJingCuoWu(e) }; }
+});
+/* R333②：安装内置 GPU 克隆引擎（onnxruntime-node DirectML，零用户配置） */
+chuliIpc('warmy:keLongGpuAnZhuang', async () => {
+  const r = await anZhuangKeLongGpu(app.getPath('userData'), (p) => { try { broadcastToWindows('warmy:keLongYinQingJinDu', { p }); } catch { /* noop */ } });
+  try { audit?.log('voice.clone-gpu-install', { ok: r.ok, error: String(r.error || '').slice(0, 120) }); } catch { /* noop */ }
+  return r;
 });
 chuliIpc('warmy:keLongYinQingAnZhuang', async (_e, p0?: { url?: string }) => {
   const url = String(p0?.url || (settingsStore?.load() as { voiceClonePackUrl?: string } | undefined)?.voiceClonePackUrl || '');
@@ -32128,11 +32149,15 @@ async function jianChaQuanBuGengXin(): Promise<{ checkedAt: number; items: Array
   const push = (kind: string, id: string, name: string, current: string | null, latest: string | null, err?: string) => {
     items.push({ kind, id, name, current, latest, hasUpdate: !!(current && latest && current !== latest), error: err || undefined });
   };
-  /* 应用本体 */
+  /* 应用本体（R333⑧：双源 GitHub+Gitee；单源失败静默，双源失败⇒重要系统消息每版本一次） */
   try {
-    const r = await fetch('https://api.github.com/repos/Pondsi/WArmy/releases/latest', { signal: AbortSignal.timeout(20000), headers: { Accept: 'application/vnd.github+json' } });
-    const j = (await r.json()) as { tag_name?: string };
-    push('app', 'warmy', 'WArmy', app.getVersion(), String(j?.tag_name || '').replace(/^v/, '') || null);
+    const r = updater ? await updater.check() : null;
+    if (r) {
+      push('app', 'warmy', 'WArmy', app.getVersion(), r.latestVersion || null, r.ok ? undefined : String(r.reason || r.message || '').slice(0, 120));
+      gengXinJianChaTongZhi(r);
+    } else {
+      push('app', 'warmy', 'WArmy', app.getVersion(), null, 'updater-unavailable');
+    }
   } catch (e) { push('app', 'warmy', 'WArmy', app.getVersion(), null, xiJingCuoWu(e).slice(0, 120)); }
   /* dsh 本体 */
   try {
@@ -36267,6 +36292,18 @@ chuliIpc('warmy:daoChuHuiHua', (_e, payload: { biaoTi?: string; title?: string; 
 });
 
 // ── L. 自动更新（真实查询 + 真实下载校验 + 真实安装） ──
+/** R333⑧：更新检查通知策略——单源失败静默；双源都失败⇒重要系统消息（每版本一次、多问题合并）；
+ * 检查成功（更新顺利进行）⇒未读的更新问题消息自动转已读。 */
+function gengXinJianChaTongZhi(r: GengXinJianChaJieGuo | null | undefined): void {
+  try {
+    if (!r) return;
+    if (r.ok) { xiTongXiaoXiMoKuai.gengXinWenTiYiDu(); return; }
+    if (r.allSourcesFailed) {
+      const yuan = (r.sourcesTried || []).map((s) => s.url + '（' + (s.reason || s.status) + '）').join('；');
+      xiTongXiaoXiMoKuai.jiGengXinWenTi(yingyongBanben(), '检查更新失败：GitHub 与 Gitee 两个更新源都无法访问' + (yuan ? '：' + yuan : '') + '。网络恢复后会自动重试，也可在 设置 → 关于 手动检查更新。');
+    }
+  } catch { /* 通知失败不影响更新流程 */ }
+}
 chuliIpc('warmy:ziDongGengXinJianCha', async () => {
   const r = await anQuanChuLiYiBu<GengXinJianChaJieGuo>(
     async () => (updater ? await updater.check() : gengXinqiBuKeYongJianCha(yingyongBanben())),
@@ -36274,16 +36311,20 @@ chuliIpc('warmy:ziDongGengXinJianCha', async () => {
   );
   try {
     const st = (r as { status?: string } | null)?.status;
-    if (st === 'update-available') jiXiTongXiaoXi('update', '系统更新', '发现新版本 ' + String((r as { version?: string } | null)?.version || '') + '，可在「设置 → 关于」下载更新。');
+    if (st === 'update-available') jiXiTongXiaoXi('update', '系统更新', '发现新版本 ' + String((r as { latestVersion?: string; version?: string } | null)?.latestVersion || (r as { version?: string } | null)?.version || '') + '，可在「设置 → 关于」下载更新。');
   } catch { /* noop */ }
+  gengXinJianChaTongZhi(r as GengXinJianChaJieGuo);
   return r;
 });
-chuliIpc('warmy:ziDongGengXinXiaZai', async () =>
-  anQuanChuLiYiBu<GengXinXiaZaiJieGuo>(
+chuliIpc('warmy:ziDongGengXinXiaZai', async () => {
+  const r = await anQuanChuLiYiBu<GengXinXiaZaiJieGuo>(
     async () => (updater ? await updater.download() : gengXinqiBuKeYongXiaZai(yingyongBanben())),
     gengXinqiBuKeYongXiaZai(yingyongBanben())
-  )
-);
+  );
+  /* R333⑧：下载校验通过＝更新顺利进行⇒更新问题消息转已读 */
+  try { if ((r as GengXinXiaZaiJieGuo | null)?.ok) xiTongXiaoXiMoKuai.gengXinWenTiYiDu(); } catch { /* noop */ }
+  return r;
+});
 /**
  * **安装更新**（本轮补齐）：`updater.install()` 只在**重新校验哈希通过**后才回 ok，
  * 这里才真的把安装包交给系统，然后退出应用让它接手。
@@ -36295,6 +36336,7 @@ chuliIpc('warmy:ziDongGengXinAnZhuang', async () => anQuanChuLiYiBu(async () => 
   if (!updater) return { ok: false, status: 'unavailable', i18nKey: 'update.install.unavailable', message: 'updater not ready' };
   const r = await updater.install();
   try { audit?.log('update.install', { ok: r.ok, status: r.status, version: r.version || '', file: r.filePath || '' }); } catch { /* noop */ }
+  try { if (r.ok) xiTongXiaoXiMoKuai.gengXinWenTiYiDu(); } catch { /* noop */ } /* R333⑧：安装启动＝更新顺利进行 */
   try { jiXiTongXiaoXi('update', '系统更新', r.ok ? ('更新已准备安装：' + String(r.version || '')) : ('更新安装失败：' + String(r.status || ''))); } catch { /* noop */ }
   if (!r.ok) return r;
   /**
@@ -36354,6 +36396,22 @@ chuliIpc('warmy:gengXinLaiYuanSheZhi', (_e, payload: { url?: string; channel?: s
   }
 });
 
+
+// ── R333⑩：移动端配对——按 IP 区域选仓库（中国大陆 Gitee／其他 GitHub） ──
+/** 区域查询只取 country_code，不存任何 IP/位置数据；失败回落 GitHub，不挡配对。 */
+chuliIpc('warmy:yiDongPeiDuiQu', async () => {
+  let repo = 'https://github.com/Pondsi/WArmy';
+  let region = '';
+  try {
+    const r = await fetch('https://ipapi.co/json/', { signal: AbortSignal.timeout(6000), headers: { accept: 'application/json' } });
+    if (r.ok) {
+      const j = (await r.json()) as { country_code?: string };
+      region = String(j?.country_code || '').toUpperCase();
+      if (region === 'CN') repo = 'https://gitee.com/pondsi/WArmy';
+    }
+  } catch { /* 区域查不到就用 GitHub */ }
+  return { ok: true, repo, region };
+});
 
 // ── M. 群成员管理（真实持久化：userData/groups.json） ──
 /**

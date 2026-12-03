@@ -42,6 +42,8 @@ copyFileSync(path.join(src, 'diwen-worker.mjs'), path.join(dist, 'diwen-worker.m
 copyFileSync(path.join(src, 'dsh-warmy-memory.mjs'), path.join(dist, 'dsh-warmy-memory.mjs'));
 /** R259：DuckDB 子进程 worker（native 只在子进程） */
 copyFileSync(path.join(src, 'duckdb-worker.mjs'), path.join(dist, 'duckdb-worker.mjs'));
+/** R333②：内置 GPU 克隆运行器（纯 CJS；ELECTRON_RUN_AS_NODE 子进程跑 onnxruntime-node DirectML） */
+copyFileSync(path.join(src, 'voice-clone-gpu-runner.cjs'), path.join(dist, 'voice-clone-gpu-runner.cjs'));
 copyDir(path.join(src, 'renderer'), path.join(dist, 'renderer'));
 copyDir(path.join(src, 'i18n'), path.join(dist, 'i18n'));
 // pptx 模板（make_pptx 用；打包后也要在，否则只能如实报 template-missing）
