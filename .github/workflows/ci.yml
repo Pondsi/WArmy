@@ -23,7 +23,7 @@ jobs:
     steps:
       # 动作版本：用声明 Node 24 运行时的新主版本，
       # 避免 GitHub 的 "Node.js 20 is deprecated" 警告（老版本动作仍在 node20 上跑）。
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
           fetch-tags: true
