@@ -1,0 +1,489 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<title>WArmy 移动端</title>
+<style>
+:root{--bg:#f6f7f9;--fg:#1c1f23;--sub:#6b7480;--card:#fff;--line:#e3e7ec;--acc:#2f6fed;--accfg:#fff;--warn:#b3261e;--ok:#1a7f37}
+@media (prefers-color-scheme:dark){:root{--bg:#14171a;--fg:#e8eaed;--sub:#9aa3ad;--card:#1d2126;--line:#2c3238;--acc:#6ea0ff;--accfg:#0b1220;--warn:#ff8a80;--ok:#6fcf8f}}
+*{box-sizing:border-box}
+[hidden]{display:none !important}
+html,body{margin:0;height:100%}
+body{font:16px/1.55 system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--fg);display:flex;flex-direction:column}
+header{padding:10px 12px calc(10px + env(safe-area-inset-top));background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+.tou{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ming{font-weight:600}
+.deng{width:9px;height:9px;border-radius:50%;background:var(--sub);flex:none}
+.deng.ok{background:var(--ok)}.deng.bad{background:var(--warn)}
+.sub{color:var(--sub);font-size:12.5px;margin-top:4px;word-break:break-all}
+main{flex:1;overflow:auto;padding:10px 12px calc(12px + env(safe-area-inset-bottom))}
+.kai{display:flex;gap:8px;margin-bottom:10px}
+.kai button{flex:1}
+button,input,select,textarea{font:inherit;color:inherit}
+button{padding:10px 12px;border-radius:9px;border:1px solid var(--line);background:var(--card);cursor:pointer}
+button.zhu{background:var(--acc);color:var(--accfg);border-color:transparent}
+button:disabled{opacity:.5;cursor:not-allowed}
+.msg{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:8px 0}
+.msg.user{background:transparent}
+.msg .jiao{font-size:12px;color:var(--sub);margin-bottom:4px}
+.msg .wen{white-space:pre-wrap;word-break:break-word}
+.msg.sys{border-style:dashed}
+.ka{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--acc);border-radius:12px;padding:10px 12px;margin:8px 0}
+.ka .t{font-weight:600}
+.ka .d{color:var(--sub);font-size:13.5px;white-space:pre-wrap;word-break:break-word;margin:4px 0 8px}
+.ka .o{display:flex;gap:8px;flex-wrap:wrap}
+.ka.done{opacity:.65;border-left-color:var(--sub)}
+.kong{color:var(--sub);text-align:center;padding:28px 8px}
+footer{padding:8px 12px calc(8px + env(safe-area-inset-bottom));background:var(--card);border-top:1px solid var(--line);display:flex;gap:8px}
+footer textarea{flex:1;min-height:40px;max-height:120px;resize:vertical;padding:9px 10px;border-radius:9px;border:1px solid var(--line);background:var(--bg)}
+.pian{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin:8px 0}
+.pian label{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-bottom:1px dashed var(--line)}
+.pian label:last-child{border-bottom:0}
+.pian input,.pian select{padding:7px 9px;border-radius:8px;border:1px solid var(--line);background:var(--bg);min-width:8em}
+.pian input.pairMa{width:100%;max-width:18em;min-width:12em;letter-spacing:.12em;font-family:ui-monospace,Menlo,Consolas,monospace}
+.ts{background:var(--card);border:1px solid var(--warn);color:var(--warn);border-radius:10px;padding:8px 10px;margin:8px 0;font-size:13.5px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.grow{flex:1}
+</style>
+</head>
+<body>
+<header>
+  <div class="tou">
+    <span class="deng" id="deng"></span>
+    <span class="ming" id="biaoTi">WArmy 移动端</span>
+    <span class="grow"></span>
+    <button id="btnSheZhi" style="padding:6px 10px">设置</button>
+  </div>
+  <div class="sub" id="zhuangTai">正在连接桌面端…</div>
+</header>
+<main id="zhu"></main>
+<footer id="di" hidden>
+  <textarea id="shuRu" rows="1" placeholder="发消息给桌面端…"></textarea>
+  <button class="zhu" id="btnFa">发送</button>
+</footer>
+<script>
+/* ════════════════════════════════════════════════════════════════════
+ * WArmy 手机外壳（静态托管；由桌面端 /m 引导页写入当前页运行）
+ *
+ * 口径：
+ *  · 三通道（局域网 > 公网直连 > 中继）**一开始并发全部探测**，当前通道中断自动切下一个；
+ *  · 消息按 seq 补拉，断线/切通道后不丢不重（SSE 续传 + since 游标）；
+ *  · 只渲染**用户可见结果**（消息 / 授权卡 / 选择卡 / 系统消息），不请求任何过程数据；
+ *  · token 与通道解耦：换通道后用同一个 token（存 localStorage，走 Bearer 头）。
+ * ════════════════════════════════════════════════════════════════════ */
+(function () {
+  'use strict';
+  var BOOT = window.__WARMY_BOOT__ || {};
+  var LS_TOKEN = 'warmy.m.token';
+  var LS_SEQ = 'warmy.m.seq';
+  var LS_CHAN = 'warmy.m.chan';
+  var PRIORITY = ['lan', 'public', 'relay'];
+  var LABEL = { lan: '局域网', public: '公网直连', relay: '中继', origin: '当前连接' };
+  var $ = function (id) { return document.getElementById(id); };
+  var zhu = $('zhu'), di = $('di'), deng = $('deng'), zhuangTai = $('zhuangTai'), biaoTi = $('biaoTi');
+
+  var token = '';
+  try { token = localStorage.getItem(LS_TOKEN) || ''; } catch (e) { token = ''; }
+  var lastSeq = 0;
+  try { lastSeq = Number(localStorage.getItem(LS_SEQ) || 0) || 0; } catch (e) { lastSeq = 0; }
+
+  /** 候选通道：base 为空串 = 当前页面同源（已证明可达） */
+  var chans = {};
+  var originChan = 'origin';
+  (function () {
+    var c = BOOT.channels || {};
+    var here = location.origin;
+    PRIORITY.forEach(function (k) {
+      if (!c[k]) return;
+      var base = String(c[k]).replace(/\/+$/, '');
+      if (base === here) { originChan = k; return; }
+      chans[k] = base;
+    });
+  })();
+
+  var avail = {};
+  var cur = null;
+  var es = null;
+  var hbTimer = null;
+  var sessions = [];
+  var msgs = new Map();
+  var curSession = '';
+  var view = 'chat';
+  var settings = {};
+  var pairing = null;
+
+  function say(t, bad) {
+    zhuangTai.textContent = t || '';
+    deng.className = 'deng' + (bad ? ' bad' : (t ? ' ok' : ''));
+  }
+  function base() { return cur && chans[cur] !== undefined ? chans[cur] : ''; }
+  function saveToken(v) { token = v || ''; try { if (v) localStorage.setItem(LS_TOKEN, v); else localStorage.removeItem(LS_TOKEN); } catch (e) { /* 隐私模式下可能不可写 */ } }
+  function saveSeq(n) { lastSeq = n; try { localStorage.setItem(LS_SEQ, String(n)); } catch (e) { /* noop */ } }
+
+  function api(path, opt) {
+    opt = opt || {};
+    var h = opt.headers || {};
+    if (token) h.authorization = 'Bearer ' + token;
+    if (opt.body && !h['content-type']) h['content-type'] = 'application/json';
+    return fetch(base() + path, { method: opt.method || 'GET', headers: h, body: opt.body, cache: 'no-store', signal: opt.signal })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { status: r.status, j: j }; }); });
+  }
+  function withTimeout(ms) {
+    if (typeof AbortController === 'undefined') return { signal: undefined, done: function () {} };
+    var ac = new AbortController();
+    var t = setTimeout(function () { ac.abort(); }, ms);
+    return { signal: ac.signal, done: function () { clearTimeout(t); } };
+  }
+
+  /* ── 通道探测：一个通道可用 = identify 无鉴权回 200 ── */
+  function probe(k) {
+    var b = chans[k] === undefined ? '' : chans[k];
+    var t = withTimeout(3000);
+    return fetch(b + '/api/expand/identify', { cache: 'no-store', signal: t.signal })
+      .then(function (r) { t.done(); return r.ok; })
+      .catch(function () { t.done(); return false; });
+  }
+  function usable() { return PRIORITY.concat(['origin']).filter(function (k) { return avail[k] === true; }); }
+  function pick() {
+    var u = usable();
+    if (!u.length) return null;
+    var saved = null;
+    try { saved = localStorage.getItem(LS_CHAN); } catch (e) { saved = null; }
+    if (saved && u.indexOf(saved) >= 0) return saved;
+    return u[0];
+  }
+  function nextChan(from) {
+    var u = usable();
+    if (!u.length) return null;
+    var order = PRIORITY.concat(['origin']);
+    var i = order.indexOf(from);
+    for (var n = 1; n <= order.length; n++) {
+      var k = order[(i + n) % order.length];
+      if (u.indexOf(k) >= 0 && k !== from) return k;
+    }
+    return null;
+  }
+
+  /* ── 消息与卡片 ── */
+  function putMsg(m) {
+    if (!m || typeof m.seq !== 'number') return;
+    if (msgs.has(m.seq)) return;
+    msgs.set(m.seq, m);
+    if (m.seq > lastSeq) saveSeq(m.seq);
+  }
+  function pull() {
+    return api('/api/messages?sessionId=' + encodeURIComponent(curSession || '') + '&since=' + lastSeq + '&limit=200')
+      .then(function (r) {
+        if (r.status === 401) { onUnauth(); return false; }
+        if (!r.j.ok) return false;
+        (r.j.items || []).forEach(putMsg);
+        if (r.j.maxSeq > lastSeq) saveSeq(r.j.maxSeq);
+        return true;
+      })
+      .catch(function () { return false; });
+  }
+  function openStream() {
+    closeStream();
+    if (typeof EventSource === 'undefined') return;
+    try {
+      es = new EventSource(base() + '/api/stream?since=' + lastSeq + (token ? '&_t=' + encodeURIComponent(token) : ''));
+    } catch (e) { es = null; return; }
+    ['message', 'auth', 'choice', 'system', 'session', 'ready'].forEach(function (ev) {
+      es.addEventListener(ev, function (e) {
+        var d = null;
+        try { d = JSON.parse(e.data); } catch (x) { d = null; }
+        if (!d) return;
+        if (d.type === 'session') { loadSessions(); return; }
+        if (d.seq) { putMsg(d.data && d.data.seq ? d.data : d); }
+        if (d.data && d.data.card && !d.data.seq) { putMsg({ seq: d.seq || Date.now(), role: 'them', kind: d.data.card.kind, text: d.data.card.title, at: Date.now(), card: d.data.card }); }
+        render();
+      });
+    });
+    es.onerror = function () { onDrop(); };
+  }
+  function closeStream() { if (es) { try { es.close(); } catch (e) { /* noop */ } es = null; } }
+
+  function onDrop() {
+    closeStream();
+    var nx = nextChan(cur);
+    if (nx) {
+      say('「' + LABEL[cur] + '」中断，已自动切到「' + LABEL[nx] + '」', false);
+      cur = nx;
+      try { localStorage.setItem(LS_CHAN, cur); } catch (e) { /* noop */ }
+      connect(true);
+    } else {
+      say('连接中断，正在重试…', true);
+      setTimeout(function () { probeAll().then(function () { connect(true); }); }, 2000);
+    }
+  }
+  function onUnauth() {
+    saveToken('');
+    closeStream();
+    curSession = '';
+    sessions = [];
+    msgs = new Map();
+    renderPair('配对已失效（闲置超过 72 小时或被桌面端撤销），请重新配对。');
+  }
+
+  /* ── 建连：并发探测全部通道 → 选通道 → 补拉 → 开 SSE ── */
+  function probeAll() {
+    var keys = PRIORITY.concat(['origin']).filter(function (k, i, a) { return a.indexOf(k) === i && (k === 'origin' || chans[k] !== undefined); });
+    return Promise.all(keys.map(function (k) {
+      if (k === 'origin') { avail.origin = true; return Promise.resolve(true); }
+      return probe(k).then(function (ok) { avail[k] = ok; return ok; });
+    }));
+  }
+  function connect(isRetry) {
+    if (!cur) cur = pick();
+    if (!cur) { say('三条通道都连不上桌面端，请确认手机与电脑在同一网络，或桌面端已开启手机访问。', true); renderPair('连不上桌面端。'); return; }
+    try { localStorage.setItem(LS_CHAN, cur); } catch (e) { /* noop */ }
+    say('已连接 · ' + LABEL[cur] + (BOOT.version ? ' · 外壳 ' + BOOT.version : ''));
+    return pull().then(function (ok) {
+      if (!ok && token) { onUnauth(); return; }
+      if (!token) { renderPair(''); return; }
+      return loadSessions().then(function () { openStream(); render(); startHeartbeat(); });
+    });
+  }
+  function startHeartbeat() {
+    if (hbTimer) clearInterval(hbTimer);
+    hbTimer = setInterval(function () {
+      var t = withTimeout(4000);
+      fetch(base() + '/api/expand/identify', { cache: 'no-store', signal: t.signal })
+        .then(function (r) { t.done(); if (!r.ok) onDrop(); })
+        .catch(function () { t.done(); onDrop(); });
+      PRIORITY.forEach(function (k) { if (chans[k] !== undefined) probe(k).then(function (ok) { avail[k] = ok; }); });
+    }, 20000);
+  }
+
+  /* ── 数据 ── */
+  function loadSessions() {
+    return api('/api/state').then(function (r) {
+      if (r.status === 401) { onUnauth(); return; }
+      if (!r.j.ok) return;
+      sessions = r.j.sessions || [];
+      if (!curSession && sessions.length) curSession = sessions[0].id;
+      if (r.j.channels) {
+        PRIORITY.forEach(function (k) {
+          var b = r.j.channels[k];
+          if (!b || chans[k]) return;
+          b = String(b).replace(/\/+$/, '');
+          /* 与当前页面同源的通道不重复入列（否则掉线时会在它与「当前连接」之间来回切） */
+          if (b === location.origin) return;
+          chans[k] = b;
+        });
+      }
+      render();
+    });
+  }
+
+  /* ── 渲染 ── */
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined && text !== null) e.textContent = String(text);
+    return e;
+  }
+  function fmtTime(at) {
+    if (!at) return '';
+    var d = new Date(Number(at) || 0);
+    if (isNaN(d.getTime()) || d.getTime() <= 0) return '';
+    var p = function (n) { return (n < 10 ? '0' : '') + n; };
+    return p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+  }
+
+  function renderPair(msg) {
+    di.hidden = true;
+    zhu.textContent = '';
+    var p = el('div', 'pian');
+    p.appendChild(el('div', 'ming', '配对桌面端'));
+    p.appendChild(el('div', 'sub', '在电脑端「设置 → 手机访问」里点「刷新配对码」，把 8 位配对码填到下面（或直接扫电脑上的二维码），然后到电脑端「消息 → 申请记录」点同意。'));
+    if (msg) p.appendChild(el('div', 'ts', msg));
+    var row = el('div', 'row');
+    row.style.marginTop = '10px';
+    var inp = el('input');
+    inp.className = 'pairMa';
+    inp.type = 'text'; inp.autocapitalize = 'characters'; inp.autocomplete = 'off'; inp.spellcheck = false;
+    inp.maxLength = 16;
+    inp.value = BOOT.code || '';
+    inp.placeholder = '8 位配对码';
+    var btn = el('button', 'zhu', '提交');
+    row.appendChild(inp); row.appendChild(btn);
+    p.appendChild(row);
+    var st = el('div', 'sub');
+    st.style.marginTop = '10px';
+    p.appendChild(st);
+    zhu.appendChild(p);
+
+    btn.onclick = function () {
+      var code = (inp.value || '').trim();
+      if (!code) { st.textContent = '请先填配对码。'; return; }
+      btn.disabled = true;
+      st.textContent = '已提交，等待电脑端同意…';
+      api('/api/pair', { method: 'POST', body: JSON.stringify({ code: code, device: navigator.userAgent.slice(0, 80) }) })
+        .then(function (r) {
+          if (!r.j.ok) { btn.disabled = false; st.textContent = '提交失败：' + (r.j.error || '配对码无效或已过期'); return; }
+          if (pairing) clearInterval(pairing);
+          pairing = setInterval(function () {
+            api('/api/pair/status?code=' + encodeURIComponent(code)).then(function (s) {
+              if (s.j.approved && s.j.token) {
+                clearInterval(pairing); pairing = null;
+                saveToken(s.j.token);
+                st.textContent = '配对成功，正在进入…';
+                probeAll().then(function () { connect(true); });
+              }
+            });
+          }, 2000);
+        })
+        .catch(function () { btn.disabled = false; st.textContent = '网络错误，请重试。'; });
+    };
+    if (BOOT.code) btn.click();
+  }
+
+  function renderChat() {
+    di.hidden = false;
+    zhu.textContent = '';
+    var bar = el('div', 'kai');
+    sessions.forEach(function (s) {
+      var b = el('button', s.id === curSession ? 'zhu' : '', (s.unread ? '(' + s.unread + ') ' : '') + (s.name || '会话'));
+      b.onclick = function () { curSession = s.id; pull().then(render); };
+      bar.appendChild(b);
+    });
+    if (sessions.length) zhu.appendChild(bar);
+
+    var list = [];
+    msgs.forEach(function (m) { if (!curSession || !m.sessionId || m.sessionId === curSession) list.push(m); });
+    list.sort(function (a, b) { return a.seq - b.seq; });
+    if (!list.length) { zhu.appendChild(el('div', 'kong', '还没有消息。桌面端里牛马说的话会出现在这里。')); return; }
+    list.forEach(function (m) {
+      if (m.card) { zhu.appendChild(renderCard(m)); return; }
+      var box = el('div', 'msg ' + (m.role === 'user' ? 'user' : (m.kind === 'system' ? 'sys' : 'them')));
+      box.appendChild(el('div', 'jiao', (m.role === 'user' ? '我' : (m.kind === 'system' ? '系统' : '牛马')) + (fmtTime(m.at) ? ' · ' + fmtTime(m.at) : '')));
+      box.appendChild(el('div', 'wen', m.text || ''));
+      zhu.appendChild(box);
+    });
+    zhu.scrollTop = zhu.scrollHeight;
+  }
+
+  function renderCard(m) {
+    var c = m.card;
+    var box = el('div', 'ka' + (c.status && c.status !== 'pending' ? ' done' : ''));
+    box.appendChild(el('div', 't', (c.kind === 'auth' ? '需要授权：' : '请选择：') + (c.title || '')));
+    if (c.detail) box.appendChild(el('div', 'd', c.detail));
+    var o = el('div', 'o');
+    if (c.status && c.status !== 'pending') {
+      o.appendChild(el('span', 'sub', c.status === 'approved' ? '已同意' : (c.status === 'rejected' ? '已拒绝' : '已过期')));
+    } else {
+      (c.options || []).forEach(function (opt) {
+        var b = el('button', opt.id === 'approve' ? 'zhu' : '', opt.label || opt.id);
+        b.onclick = function () {
+          b.disabled = true;
+          api('/api/act', { method: 'POST', body: JSON.stringify({ kind: c.kind, id: c.id, value: opt.id }) })
+            .then(function (r) {
+              if (!r.j.ok) { b.disabled = false; say('操作失败：' + (r.j.error || '已被电脑端拒绝'), true); return; }
+              c.status = opt.id === 'approve' ? 'approved' : (opt.id === 'reject' ? 'rejected' : 'approved');
+              render();
+            })
+            .catch(function () { b.disabled = false; say('网络错误，请重试。', true); });
+        };
+        o.appendChild(b);
+      });
+    }
+    box.appendChild(o);
+    return box;
+  }
+
+  function renderSettings() {
+    di.hidden = true;
+    zhu.textContent = '';
+    var p = el('div', 'pian');
+    p.appendChild(el('div', 'ming', '桌面端设置（可在手机上改的项）'));
+    p.appendChild(el('div', 'sub', '密钥、供应商凭据、网络配置不在这里；那些只能在电脑端改。'));
+    var keys = Object.keys(settings || {});
+    if (!keys.length) { p.appendChild(el('div', 'kong', '桌面端没有开放可在手机上改的设置。')); zhu.appendChild(p); return; }
+    var inputs = {};
+    keys.forEach(function (k) {
+      var lab = el('label');
+      lab.appendChild(el('span', '', k));
+      var v = settings[k];
+      var inp = el('input');
+      if (typeof v === 'boolean') { inp.type = 'checkbox'; inp.checked = v; }
+      else if (typeof v === 'number') { inp.type = 'number'; inp.step = 'any'; inp.value = String(v); }
+      else { inp.type = 'text'; inp.value = String(v); }
+      inputs[k] = inp;
+      lab.appendChild(inp);
+      p.appendChild(lab);
+    });
+    var row = el('div', 'row');
+    row.style.marginTop = '10px';
+    var save = el('button', 'zhu', '保存');
+    var back = el('button', '', '返回会话');
+    var st = el('div', 'sub');
+    save.onclick = function () {
+      var patch = {};
+      keys.forEach(function (k) {
+        var inp = inputs[k];
+        patch[k] = inp.type === 'checkbox' ? inp.checked : (inp.type === 'number' ? Number(inp.value) : inp.value);
+      });
+      save.disabled = true;
+      api('/api/settings', { method: 'POST', body: JSON.stringify({ patch: patch }) }).then(function (r) {
+        save.disabled = false;
+        if (!r.j.ok) { st.textContent = '未保存：' + (r.j.error || '被电脑端拒绝') + ((r.j.rejected || []).length ? '（不允许的项：' + r.j.rejected.join('、') + '）' : ''); return; }
+        /* 本地合并即可：不要重拉+重画，否则会把这条提示同毫秒清掉 */
+        Object.keys(patch).forEach(function (k) { settings[k] = patch[k]; });
+        st.textContent = '已保存。';
+      }).catch(function () { save.disabled = false; st.textContent = '网络错误。'; });
+    };
+    back.onclick = function () { view = 'chat'; render(); };
+    row.appendChild(save); row.appendChild(back);
+    p.appendChild(row);
+    p.appendChild(st);
+    zhu.appendChild(p);
+  }
+  function loadSettings() {
+    return api('/api/settings').then(function (r) { if (r.j.ok) settings = r.j.settings || {}; render(); });
+  }
+
+  function render() {
+    biaoTi.textContent = 'WArmy 移动端' + (sessions.length ? ' · ' + sessions.length + ' 个会话' : '');
+    if (view === 'settings') { renderSettings(); return; }
+    if (!token) { renderPair(''); return; }
+    renderChat();
+  }
+
+  $('btnSheZhi').onclick = function () {
+    if (view === 'settings') { view = 'chat'; render(); return; }
+    view = 'settings';
+    if (token) loadSettings(); else render();
+  };
+  $('btnFa').onclick = function () {
+    var t = ($('shuRu').value || '').trim();
+    if (!t) return;
+    var btn = $('btnFa');
+    btn.disabled = true;
+    api('/api/send', { method: 'POST', body: JSON.stringify({ sessionId: curSession, text: t }) })
+      .then(function (r) {
+        btn.disabled = false;
+        if (!r.j.ok) { say('发送失败：' + (r.j.error || '被电脑端拒绝'), true); return; }
+        $('shuRu').value = '';
+        pull().then(render);
+      })
+      .catch(function () { btn.disabled = false; say('网络错误，消息未发出。', true); });
+  };
+  $('shuRu').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('btnFa').click(); }
+  });
+
+  /* ── 启动：先把三条通道都探测一遍（并发），再选最快的 ── */
+  say('正在同时连接三条通道…');
+  probeAll().then(function () {
+    var u = usable();
+    if (!u.length) { say('连不上桌面端。', true); renderPair('连不上桌面端，请确认电脑端已开启手机访问。'); return; }
+    say('可用通道：' + u.map(function (k) { return LABEL[k]; }).join('、'));
+    connect(false);
+  });
+})();
+</script>
+</body>
+</html>
