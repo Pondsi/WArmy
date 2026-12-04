@@ -93,37 +93,49 @@ export function chuangJianBeiJingTu(yiLai: BeiJingTuYiLai) {
   }
 
   function cssFor(url: string, cfg: BeiJingTuPeiZhi, kind: 'main' | 'nm' | 'other'): string {
-    const size = cfg.mode === 'cover' ? 'background-size:cover;background-repeat:no-repeat;'
-      : cfg.mode === 'contain' ? 'background-size:contain;background-repeat:no-repeat;'
-      : cfg.mode === 'stretch' ? 'background-size:100% 100%;background-repeat:no-repeat;'
-      : `background-size:${cfg.tileSize}px auto;background-repeat:repeat;`;
-    /* R343①：背景图重设计（口径依 Apple HIG《Materials》的 within-window blending 与 Material 的 scrim 实践）：
-       · **窗口合成恒不透明**：不透明底色留在 html（propagate 到 canvas），主窗口从不 transparent，
-         所以任何透明度都只在本窗口内部混合，绝不会透出桌面或其他窗口的内容；
-       · 滑块语义 = **背景图不透明度**（body::before 的 opacity）：0% = 纯色界面，100% = 图最清晰；
-       · 图要真看得见：R338 之前 #zhuLan / .pageBuJu / #ceLan / #lieBiaoLan / #biaoTiLan 整块不透明，
-         把 z-index:-1 的图层完全盖住（真机取证：主界面任何位置都看不到图）。这里把它们改为
-         透明（内容画布）或半透明（结构chrome），半透明表面透出的只是**本窗口内的背景图**；
-       · 卡片不透明度不再跟滑块：固定 88%（--bjt-ka-tou-ming）， worst-case 图片下正文对比度仍 ≥5。 */
-    const tuMing = (cfg.opacity / 100).toFixed(2);
-    const ban = (v: string, pct: number) => `color-mix(in srgb, ${v} ${pct}%, transparent)`;
+    /* R346③：整窗一张图——每个表面自己携带「同一张图的对应切片」。
+       做法：四层背景栈（自上而下）＝[表面色 tint] → [底色遮罩 fade=1-滑块] → [图] → [不透明底色]，
+       全部 `background-attachment: fixed` ⇒ 定位区＝视口，Chromium 按元素在整窗的位置自动取图的对应块，
+       卡片/输入框/第一列/第四列不再挡住图，而是「图在卡片上、文字在图上」，整窗看起来是一张连续背景。
+       · 窗口合成恒不透明（最底层是不透明底色，主窗口从不 transparent）⇒ 不会透出桌面/其他窗口；
+       · 滑块＝图强度：fade 层把图向底色混（0%＝纯色界面，100%＝图最清晰）；
+       · tint 固定（chrome 84 / 卡片 88 / 输入与气泡 92），worst-case 图片下正文对比度仍 ≥5。 */
+    const a = Math.max(0, Math.min(100, cfg.opacity)) / 100;
+    const fadePct = Math.round((1 - a) * 100);
+    const imgSize = cfg.mode === 'cover' ? 'cover'
+      : cfg.mode === 'contain' ? 'contain'
+        : cfg.mode === 'stretch' ? '100% 100%'
+          : `${cfg.tileSize}px auto`;
+    const imgPos = cfg.mode === 'tile' ? '0 0' : 'center center';
+    const imgRep = cfg.mode === 'tile' ? 'repeat' : 'no-repeat';
     const diSe = kind === 'main' ? 'var(--chat-bg, #f5f5f5)'
       : kind === 'nm' ? 'var(--panel-bg, #ffffff)'
         : 'var(--chat-bg, var(--panel-bg, #ffffff))';
-    let guiZe = `html{background:${diSe};--bjt-ka-tou-ming:0.88;}body{background:transparent !important;}`
-      + `body::before{content:'';position:fixed;inset:0;z-index:-1;pointer-events:none;background-image:url("${url}");background-position:center center;opacity:${tuMing};${size}}`;
+    const ping = (se: string) => `linear-gradient(${se},${se})`;
+    /** 背景栈：tintPct=0 表示画布（无表面色层）。 */
+    const zhan = (tintPct: number, tintBase: string): string => {
+      const tu: string[] = []; const fu: string[] = []; const chi: string[] = []; const wei: string[] = []; const chong: string[] = [];
+      const tui = (tuXiang: string, fuX: string, chiX: string, weiX: string, chongX: string) => { tu.push(tuXiang); fu.push(fuX); chi.push(chiX); wei.push(weiX); chong.push(chongX); };
+      if (tintPct > 0) tui(ping(`color-mix(in srgb, ${tintBase} ${tintPct}%, transparent)`), 'fixed', 'auto', '0 0', 'repeat');
+      tui(ping(`color-mix(in srgb, ${diSe} ${fadePct}%, transparent)`), 'fixed', 'auto', '0 0', 'repeat');
+      tui('var(--bjt-tu)', 'fixed', imgSize, imgPos, imgRep);
+      tui(ping(diSe), 'fixed', 'auto', '0 0', 'repeat');
+      return `background-color:transparent !important;background-image:${tu.join(',')} !important;background-attachment:${fu.join(',')} !important;background-size:${chi.join(',')} !important;background-position:${wei.join(',')} !important;background-repeat:${chong.join(',')} !important;`;
+    };
+    /* R346：data URL 只存一份 CSS 变量（重复内联会把插入样式表撑到截断，后半规则全丢）。 */
+    let guiZe = `html{--bjt-tu:url("${url}");--bjt-ka-tou-ming:0.88;}html,body{${zhan(0, diSe)}}`;
     if (kind === 'nm') {
-      guiZe += `#wenBen,#yuLanLie,#meiTiLie{background:${ban('var(--panel-bg, #ffffff)', 88)} !important;}`
-        + `#gongJuLan{background:${ban('var(--panel-bg, #ffffff)', 84)} !important;}`;
+      guiZe += `#wenBen,#yuLanLie,#meiTiLie{${zhan(88, 'var(--panel-bg, #ffffff)')}}`
+        + `#gongJuLan{${zhan(84, 'var(--panel-bg, #ffffff)')}}`;
     } else {
-      guiZe += `#zhuLan{background:transparent !important;}`
-        + `.pageBuJu{background:transparent !important;}`
-        + `#ceLan{background:${ban('var(--rail-bg, #ebebeb)', 84)} !important;}`
-        + `#lieBiaoLan{background:${ban('var(--list-bg, #f7f7f7)', 84)} !important;}`
-        + `#biaoTiLan{background:${ban('var(--list-bg, #f7f7f7)', 84)} !important;}`
-        + `.liaoTianHead{background:${ban('var(--list-bg, #f7f7f7)', 84)} !important;}`
-        + `#mianBanLan{background:${ban('var(--panel-bg, #f5f5f5)', 84)} !important;}`
-        + `.peiZhiDaoHang{background:${ban('var(--card-ji, #ffffff)', 88)} !important;}`;
+      guiZe += `#app,#appTi,#zhuLan,#liaoTianLan,#liaoTianBuJu,.xiaoXiJi,#xiaoXiJi,#kongTai,.pageBuJu,#pageTi,.peiZhiBuJu,.peiZhiNeiRong,#shiLiXiangQing{${zhan(0, diSe)}}`
+        + `#ceLan{${zhan(84, 'var(--rail-bg, #ebebeb)')}}`
+        + `#lieBiaoLan,#biaoTiLan,.liaoTianHead{${zhan(84, 'var(--list-bg, #f7f7f7)')}}`
+        + `#mianBanLan{${zhan(84, 'var(--panel-bg, #f5f5f5)')}}`
+        + `.sheZhiKa,.lieBiaoKa,.hwKa,.shiLiKa,.dashKa,.provKa,.cpTiaoMu,.bz-xiaoXi,.bz-jhDetails,.peiZhiDaoHang,.jinengSaoMiaoKuai{${zhan(88, 'var(--card-ji, #ffffff)')}}`
+        + `.shuRuQuZhu{${zhan(92, 'var(--input-bg, #ffffff)')}}`
+        + `.xiaoXi:not(.wo) .bubble{${zhan(92, 'var(--them-bubble, #ffffff)')}}`
+        + `.xiaoXi.wo .bubble{${zhan(92, 'var(--me-bubble, #A87654)')}}`;
     }
     return guiZe;
   }

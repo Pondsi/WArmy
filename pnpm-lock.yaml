@@ -60,8 +60,8 @@ importers:
         specifier: workspace:*
         version: link:../sync-protocol
       diwen:
-        specifier: https://registry.npmjs.org/diwen/-/diwen-8.0.0.tgz
-        version: https://registry.npmjs.org/diwen/-/diwen-8.0.0.tgz
+        specifier: https://registry.npmjs.org/diwen/-/diwen-8.19.0.tgz
+        version: https://registry.npmjs.org/diwen/-/diwen-8.19.0.tgz
       franc-all:
         specifier: 7.2.0
         version: 7.2.0
@@ -988,9 +988,9 @@ packages:
   dir-compare@4.2.0:
     resolution: {integrity: sha512-2xMCmOoMrdQIPHdsTawECdNPwlVFB9zGcz3kuhmBO6U3oU+UQjsue0i8ayLKpgBcm+hcXPMVSGUN9d+pvJ6+VQ==}
 
-  diwen@https://registry.npmjs.org/diwen/-/diwen-8.0.0.tgz:
-    resolution: {integrity: sha512-50c5W1SubSssPS02+pvthC1lUPCW/+qoWkosEX1m0EfegFzO1Yev4mWcvhQr7+6ywM1J0u1/zPlaGj9/KCXiNw==, tarball: https://registry.npmjs.org/diwen/-/diwen-8.0.0.tgz}
-    version: 8.0.0
+  diwen@https://registry.npmjs.org/diwen/-/diwen-8.19.0.tgz:
+    resolution: {integrity: sha512-UGDBvoqkEtV1L8Ji1RTtDEy6mKGSBFzlWCOTB1aEdTzX2nhYcOqiKI9oIYGZnDzMOpahQQ4DR9/KTiV1lkT9ww==, tarball: https://registry.npmjs.org/diwen/-/diwen-8.19.0.tgz}
+    version: 8.19.0
 
   dmg-builder@25.1.8:
     resolution: {integrity: sha512-NoXo6Liy2heSklTI5OIZbCgXC1RzrDQsZkeEwXhdOro3FT1VBOvbubvscdPnjVuQ4AMwwv61oaH96AbiYg9EnQ==}
@@ -2675,7 +2675,7 @@ snapshots:
       minimatch: 3.1.5
       p-limit: 3.1.0
 
-  diwen@https://registry.npmjs.org/diwen/-/diwen-8.0.0.tgz:
+  diwen@https://registry.npmjs.org/diwen/-/diwen-8.19.0.tgz:
     dependencies:
       '@node-rs/jieba': 2.0.4
 

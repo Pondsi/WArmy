@@ -1,13 +1,13 @@
 {
-  "version": "0.4.85",
-  "notes": "WArmy 0.4.85 — complete and error email notices are wired to the same sender × recipient fan-out as request notices.\r\n\r\n## Fixed\r\n\r\n- The complete / error switches under Settings → Notifications → Email previously only saved their state; they now enqueue real notifications at the same once-per-round trigger points as the completion / failure sounds. Subjects: \"WArmy complete <session id>\" and \"WArmy error <session id>\"; body is a short plain-text description (error notices include the failure reason when available).\r\n- The checkbox tooltip no longer claims the email feature is \"in development\"; it states the real rule in 27 languages: the switches choose which events notify, the master switch decides whether anything is sent, recipients come from the Receiving mailbox list.\r\n\r\n## Install\r\n\r\nDownload WArmy-Setup-0.4.85.exe from this release and run it. Existing WArmyData carries over. The installer is unsigned; Windows SmartScreen may ask for confirmation. The installer SHA-256 is listed in the Checksum section below.",
-  "url": "https://github.com/Pondsi/WArmy/releases/download/v0.4.85/WArmy-Setup-0.4.85.exe",
-  "downloadUrl": "https://github.com/Pondsi/WArmy/releases/download/v0.4.85/WArmy-Setup-0.4.85.exe",
-  "blockmapUrl": "https://github.com/Pondsi/WArmy/releases/download/v0.4.85/WArmy-Setup-0.4.85.exe.warmyblocks",
-  "sha256": "0fbc6a47fd4b7eddeac08c19a738c621e6f1604203a8e057dba42a8d4c8c4557",
-  "size": 379950472,
+  "version": "0.4.86",
+  "notes": "WArmy 0.4.86 — Diwen 8.19.0 bundled, and the background picture now reads as one continuous image across the whole window.\r\n\r\n## Changed\r\n\r\n- Diwen upgraded 8.0.0 → 8.19.0 (npm tarball, sha512-verified). Export surface and record schema are byte-identical to 8.0.0, so all existing integrations (mapping contract, canonical render, private lexicon/packages, KB, jieba segmentation, idle batch sidecar) keep working; the gain is the curated 218k-concept inventory and the upstream matcher fixes. Real-chain gates re-run green.\r\n- Background picture: every surface (cards, input box, first/fourth columns, title bar, panels) now carries its own slice of the same picture via a fixed-attachment background stack, so the whole window reads as one continuous image with text on top. The slider still controls picture strength (0% = plain theme, 100% = full picture); the window composite stays opaque and never reveals the desktop or other windows.\r\n- README no longer carries per-version \"New in x.y.z\" sections.\r\n\r\n## Install\r\n\r\nDownload WArmy-Setup-0.4.86.exe from this release and run it. Existing WArmyData carries over. The installer is unsigned; Windows SmartScreen may ask for confirmation. The installer SHA-256 is listed in the Checksum section below.",
+  "url": "https://github.com/Pondsi/WArmy/releases/download/v0.4.86/WArmy-Setup-0.4.86.exe",
+  "downloadUrl": "https://github.com/Pondsi/WArmy/releases/download/v0.4.86/WArmy-Setup-0.4.86.exe",
+  "blockmapUrl": "https://github.com/Pondsi/WArmy/releases/download/v0.4.86/WArmy-Setup-0.4.86.exe.warmyblocks",
+  "sha256": "f37579c135b01fc203bab5e2fe4e437ac5e3e2fa5bd988c1cf3560f81dbb5b4d",
+  "size": 387001542,
   "mandatory": false,
-  "publishedAt": "2026-12-04T08:05:50.694Z",
+  "publishedAt": "2026-12-04T08:46:17.691Z",
   "repo": "https://github.com/Pondsi/WArmy",
-  "releasePage": "https://github.com/Pondsi/WArmy/releases/tag/v0.4.85"
+  "releasePage": "https://github.com/Pondsi/WArmy/releases/tag/v0.4.86"
 }
