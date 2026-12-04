@@ -3195,3 +3195,12 @@ html { font-weight: var(--fw-ui, 400); }
 /* 方向性图标/箭头镜像（圆点、竖线、时钟等不镜像） */
 [dir="rtl"] .mianBanKaiGuan .jianTou { transform: scaleX(-1); }
 [dir="rtl"] .mianBanKaiGuan.daKai .jianTou { transform: scaleX(-1) rotate(90deg); }
+
+/* R353⑧：值班未处理＝用户头像右下角主题色等待徽标（呼吸动态）；旧牛马 logo 跳跃已删 */
+.touXiangWrapDuty { position: relative; display: inline-flex; flex: none; }
+.dutyDengDaiJiao {
+  position: absolute; right: -3px; bottom: -3px; width: 12px; height: 12px; border-radius: 50%;
+  background: var(--accent, #A87654); box-shadow: 0 0 0 2px var(--chat-bg, #f5f5f5);
+  animation: dutyJiaoHuXi 1.2s ease-in-out infinite; pointer-events: auto;
+}
+@keyframes dutyJiaoHuXi { 0%, 100% { transform: scale(.78); opacity: .55; } 50% { transform: scale(1.12); opacity: 1; } }

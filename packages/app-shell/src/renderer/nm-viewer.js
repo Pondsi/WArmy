@@ -4782,6 +4782,20 @@ hui();
       zhuangTaiWen(kai ? '吸附已开：靠近其它 nm 窗口会贴边' : '吸附已关');
     }
   });
+  /* R353②：开窗时顶栏吸附/置顶按钮必须反映**真实状态**（吸附默认开）。
+     以前按钮恒为未按下字色：点一下变主题色但状态没变，再点才真关⇒观感＝状态错乱。 */
+  (async () => {
+    try {
+      const r = await window.warmy.nmLieBiao?.();
+      const zi = ((r && r.chuangKou) || []).find((x) => Number(x.id) === Number(chuangKouId));
+      const xf = zi ? zi.xiFu !== false : true;
+      const zd = zi ? zi.zongShiDing === true : false;
+      el('anNiuXiFu').setAttribute('aria-pressed', xf ? 'true' : 'false');
+      el('anNiuXiFu').classList.toggle('kai', xf);
+      el('anNiuZongShiDing').setAttribute('aria-pressed', zd ? 'true' : 'false');
+      el('anNiuZongShiDing').classList.toggle('kai', zd);
+    } catch { /* 读不到按默认开 */ }
+  })();
   el('anNiuZuiXiao').addEventListener('click', () => { void window.warmy.winMinimize?.(); });
   el('anNiuZuiDa').addEventListener('click', () => { void window.warmy.winMaximize?.(); });
   el('anNiuGuanBi').addEventListener('click', qingQiuGuanBi);
@@ -4799,34 +4813,7 @@ hui();
   el('anNiuBuBaoCunGuanBi').addEventListener('click', () => { zt.zang = false; guanBiQueRen(); });
   el('anNiuQuXiaoGuanBi').addEventListener('click', () => xianShiGuanBi(false));
 
-  /* R224 项7：预览全屏改 body 类方案 —— 祖先 contain:layout/paint 会把 fixed 兜底关在内容区，
-     Fullscreen API 在无边框子窗也不可靠；body 类临时解除 contain + fixed 铺满视口，确定性生效。 */
-  function qieHuanYuLanQuanPing() {
-    const lie = el('yuLanLie');
-    if (!lie) return;
-    const kai = document.body.classList.contains('yuLanQuanPing');
-    if (kai) {
-      document.body.classList.remove('yuLanQuanPing');
-      lie.classList.remove('quanPing');
-      zt.quanPingEl = null;
-    } else {
-      if (zt.quanPingEl) { zt.quanPingEl.classList.remove('quanPing'); zt.quanPingEl = null; }
-      document.body.classList.add('yuLanQuanPing');
-      lie.classList.add('quanPing');
-      zt.quanPingEl = lie;
-    }
-    const an = el('anNiuYuLanQuanPing');
-    if (an) { an.textContent = kai ? '全屏' : '恢复'; an.title = kai ? '全屏 / 恢复（也可以双击预览）' : '恢复窗口（Esc）'; }
-  }
-  el('anNiuYuLanQuanPing').addEventListener('click', () => qieHuanYuLanQuanPing());
-  el('yuLanBiao').addEventListener('dblclick', (e) => {
-    if (e.target && e.target.closest && e.target.closest('button')) return;
-    qieHuanYuLanQuanPing();
-  });
-  el('yuLanLie').addEventListener('dblclick', (e) => {
-    if (e.target && (e.target.tagName === 'IFRAME' || (e.target.closest && e.target.closest('button')))) return;
-    qieHuanYuLanQuanPing();
-  });
+  /* R353④：预览全屏功能整体删除（按钮/双击/Esc 都不再提供）；视频播放器全屏是另一功能，保留。 */
   el('kuaiLie').addEventListener('dblclick', (e) => {
     if (e.target && e.target.closest && e.target.closest('a.luJing')) return;
     const ye = e.target && e.target.closest ? e.target.closest('.docYe,.pptYe,.kuai') : null;
@@ -5291,7 +5278,6 @@ setInterval(hui,1000);hui();
       if (e.key === '-' || e.key === 'Subtract') { e.preventDefault(); wangYeSuoFang(wangYeBiLi() - 0.1); return; }
       if (e.key === '0') { e.preventDefault(); wangYeSuoFang(1); return; }
     }
-    if (e.key === 'Escape' && document.body.classList.contains('yuLanQuanPing')) { e.preventDefault(); qieHuanYuLanQuanPing(); return; } /* R224 项7 */
     if (e.key === 'Escape' && !el('guanBiZheZhao').hidden) { xianShiGuanBi(false); return; }
     if (ctrl && !e.shiftKey && (e.key === 's' || e.key === 'S')) {
       e.preventDefault();

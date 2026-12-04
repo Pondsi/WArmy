@@ -1,13 +1,13 @@
 {
-  "version": "0.4.89",
+  "version": "0.4.90",
   "notes": "WArmy 0.4.86 — Diwen 8.19.0 bundled, and the background picture now reads as one continuous image across the whole window.\r\n\r\n## Changed\r\n\r\n- Diwen upgraded 8.0.0 → 8.19.0 (npm tarball, sha512-verified). Export surface and record schema are byte-identical to 8.0.0, so all existing integrations (mapping contract, canonical render, private lexicon/packages, KB, jieba segmentation, idle batch sidecar) keep working; the gain is the curated 218k-concept inventory and the upstream matcher fixes. Real-chain gates re-run green.\r\n- Background picture: every surface (cards, input box, first/fourth columns, title bar, panels) now carries its own slice of the same picture via a fixed-attachment background stack, so the whole window reads as one continuous image with text on top. The slider still controls picture strength (0% = plain theme, 100% = full picture); the window composite stays opaque and never reveals the desktop or other windows.\r\n- README no longer carries per-version \"New in x.y.z\" sections.\r\n\r\n## Install\r\n\r\nDownload WArmy-Setup-0.4.86.exe from this release and run it. Existing WArmyData carries over. The installer is unsigned; Windows SmartScreen may ask for confirmation. The installer SHA-256 is listed in the Checksum section below.",
-  "url": "https://github.com/Pondsi/WArmy/releases/download/v0.4.89/WArmy-Setup-0.4.89.exe",
-  "downloadUrl": "https://github.com/Pondsi/WArmy/releases/download/v0.4.89/WArmy-Setup-0.4.89.exe",
-  "blockmapUrl": "https://github.com/Pondsi/WArmy/releases/download/v0.4.89/WArmy-Setup-0.4.89.exe.warmyblocks",
-  "sha256": "b98194fea2f5a21b3da83e690e08f4ea5d2f6acb4fe7468916ab5b8b9e557c31",
-  "size": 387022774,
+  "url": "https://github.com/Pondsi/WArmy/releases/download/v0.4.90/WArmy-Setup-0.4.90.exe",
+  "downloadUrl": "https://github.com/Pondsi/WArmy/releases/download/v0.4.90/WArmy-Setup-0.4.90.exe",
+  "blockmapUrl": "https://github.com/Pondsi/WArmy/releases/download/v0.4.90/WArmy-Setup-0.4.90.exe.warmyblocks",
+  "sha256": "3d0593eeb6737984a39504a618582838c77adc97734a25794bf41aa30edede39",
+  "size": 387026953,
   "mandatory": false,
-  "publishedAt": "2026-12-04T18:13:53.223Z",
+  "publishedAt": "2026-12-04T19:57:40.954Z",
   "repo": "https://github.com/Pondsi/WArmy",
-  "releasePage": "https://github.com/Pondsi/WArmy/releases/tag/v0.4.89"
+  "releasePage": "https://github.com/Pondsi/WArmy/releases/tag/v0.4.90"
 }

@@ -11,7 +11,13 @@ export type BeiJingTuMoShi = 'cover' | 'tile' | 'stretch' | 'contain';
 export interface BeiJingTuPeiZhi { src: string; opacity: number; mode: BeiJingTuMoShi; tileSize: number }
 export interface BeiJingTuJiLu { name: string; ming: string; ts: number }
 
-export const BJT_MO_REN: BeiJingTuPeiZhi = { src: '', opacity: 80, mode: 'cover', tileSize: 160 };
+export const BJT_MO_REN: BeiJingTuPeiZhi = { src: '', opacity: 50, mode: 'cover', tileSize: 160 };
+/** R353⑤：滑块→有效强度映射。旧线性刻度下 80% 很淡、60% 几乎看不见；
+ *  现把「旧 85% 的观感」钉在滑块 50%，两端 0/100 不变（分段线性：0→0、50→85、100→100）。 */
+export const bjtHuaRu = (v: number): number => {
+  const n = Math.max(0, Math.min(100, Number(v) || 0));
+  return n <= 50 ? (n * 85) / 50 : 85 + ((n - 50) * 15) / 50;
+};
 /** R350③：预设＝首启候选池的 5 幕**动画场景**（金殿/天关/云桥/潮汐/花野），
  *  以 live iframe 渲染（真动图），不再用静态 PNG 预设。本地上传仍支持静态＋动图。 */
 export const BJT_CHANG_JING: ReadonlyArray<{ n: number; ming: string }> = [
@@ -55,7 +61,7 @@ export function chuangJianBeiJingTu(yiLai: BeiJingTuYiLai) {
     const src = shiChangJingSrc(srcRaw) || srcRaw.startsWith('local:') ? srcRaw : '';
     return {
       src,
-      opacity: clampN(p.opacity ?? 80, 0, 100, 80),
+      opacity: clampN(p.opacity ?? 50, 0, 100, 50),
       mode: MO_SHI.includes(p.mode as BeiJingTuMoShi) ? (p.mode as BeiJingTuMoShi) : 'cover',
       tileSize: clampN(p.tileSize ?? 160, 40, 480, 160),
     };
@@ -138,7 +144,7 @@ export function chuangJianBeiJingTu(yiLai: BeiJingTuYiLai) {
   const FU_CENG_XUAN = '.provXiaLaPan,.duiHuaKuangKa,.shouDongMoXingTan,.cjmb-dialog,.cjmb-card,.shangXiaWenCaiDan,.ctxTipQiPao,.startGuide,.startGuidePill,.gengDuoCaiDanMianBan,.yuYinCaiDan,.jinJiCaiDan,.jianYiToast,.w11ColorKa';
   /** 表单控件（设置页大量 input/select/textarea 与自定义下拉按钮）也要带图，否则一块块纯白挡图。 */
   const ZI_DUAN_XUAN = 'input:where(:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):not([type="button"]):not([type="submit"]):not([type="hidden"])),select,textarea:where(:not(#shuRu)),.provXiaLaBtn';
-  const KA_XUAN = '.sheZhiKa,.lieBiaoKa,.hwKa,.shiLiKa,.dashKa,.provKa,.cpTiaoMu,.bz-xiaoXi,.bz-jhDetails,.peiZhiDaoHang,.jinengSaoMiaoKuai';
+  const KA_XUAN = '.sheZhiKa,.lieBiaoKa,.hwKa,.shiLiKa,.dashKa,.provKa,.cpTiaoMu,.bz-xiaoXi,.bz-jhDetails,.peiZhiDaoHang,.jinengSaoMiaoKuai,.mianBanKuai,.chengYuanHang,.siKaoKuai,.zhongJianKa,.guoChengLie,.siKaoDuanKuai';
 
   function cssFor(url: string, cfg: BeiJingTuPeiZhi, kind: 'main' | 'nm' | 'other'): string {
     /* R346③：整窗一张图——每个表面自己携带「同一张图的对应切片」。
@@ -153,7 +159,7 @@ export function chuangJianBeiJingTu(yiLai: BeiJingTuYiLai) {
        R348①：浮层改**真透明**——半透明表面色＋backdrop-filter 霜化，透出的是**背后真实界面**（模糊后），
          不再是「只融合裁剪图」的假透明；不支持 backdrop-filter 的环境退回不透明裁剪图栈（@supports）。
        R348①：悬停元信息（模型/时间/操作）＝霜面信息条＋两圈光晕描边（地图标注 text-halo 口径）。 */
-    const a = Math.max(0, Math.min(100, cfg.opacity)) / 100;
+    const a = bjtHuaRu(cfg.opacity) / 100;
     const fadePct = Math.round((1 - a) * 100);
     const changJing = shiChangJingSrc(cfg.src);
     const imgSize = cfg.mode === 'cover' ? 'cover'
@@ -215,6 +221,8 @@ export function chuangJianBeiJingTu(yiLai: BeiJingTuYiLai) {
     const ZU_NM: BiaoMianZu[] = [
       { xuan: '#wenBen,#yuLanLie,#meiTiLie', ji: 'var(--panel-bg, #ffffff)', liangJi: 245, anJi: 37, liangMu: 212, anMu: 46, xia: .14, shang: .9 },
       { xuan: '#gongJuLan', ji: 'var(--panel-bg, #ffffff)', liangJi: 245, anJi: 37, liangMu: 206, anMu: 42, xia: .10, shang: .9 },
+      /* R353⑥：nm 查看器其余界面也带图——浏览器模式工具条/标签/网址行/查找行、预览头、markdown 块列。 */
+      { xuan: '#wangYeGongJu,#wangYeTabLie,#wangYeUrlZu,#wangYeSouHang,#yuLanBiao,#kuaiLie', ji: 'var(--panel-bg, #ffffff)', liangJi: 245, anJi: 37, liangMu: 206, anMu: 42, xia: .10, shang: .9 },
     ];
     const ZU_ZHU: BiaoMianZu[] = [
       { xuan: '#ceLan', ji: 'var(--rail-bg, #ebebeb)', liangJi: 235, anJi: 30, liangMu: 206, anMu: 42, xia: .10, shang: .9 },
@@ -230,6 +238,9 @@ export function chuangJianBeiJingTu(yiLai: BeiJingTuYiLai) {
     /* 画布容器本身不涂表面色（否则它们自带的底色会把图整块挡掉）。 */
     if (kind !== 'nm') {
       guiZe += `#app,#appTi,#zhuLan,#liaoTianLan,#liaoTianBuJu,.xiaoXiJi,#xiaoXiJi,#kongTai,.pageBuJu,#pageTi,.peiZhiBuJu,.peiZhiNeiRong,#shiLiXiangQing{${zhan(0, diSe)}}`;
+    } else {
+      /* R353⑥：nm 的内容画布（正文/互动回复框盒/markdown 块内层）同样不涂底，让图透上来。 */
+      guiZe += `#zhengWen,#a2uiKuangHe,#kuaiNei{${zhan(0, diSe)}}`;
     }
     const zu = kind === 'nm' ? ZU_NM : kind === 'main' ? ZU_ZHU : [];
     for (const shen of [false, true]) for (const g of zu) guiZe += zuGuiZe(g, shen);
@@ -286,7 +297,7 @@ export function chuangJianBeiJingTu(yiLai: BeiJingTuYiLai) {
       const sceneSrc = changJing
         ? pathToFileURL(path.join(yiLai.neiZhiMuLu, '..', '..', 'firstrun-scenes', 'index.html')).href + '?scenes=' + cfg.src.slice(6)
         : '';
-      try { void win.webContents.executeJavaScript(changJingKuangJs(sceneSrc, Math.max(0, Math.min(100, cfg.opacity)) / 100)).catch(() => {}); } catch { /* noop */ }
+      try { void win.webContents.executeJavaScript(changJingKuangJs(sceneSrc, bjtHuaRu(cfg.opacity) / 100)).catch(() => {}); } catch { /* noop */ }
       if (!url && !changJing) return;
       const u = win.webContents.getURL();
       /* R324⑭：拟态相关窗口（本体/独立菜单/桌面动画）不铺背景图——拟态必须保持透明；

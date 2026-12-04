@@ -2909,8 +2909,24 @@ async function langDuWenBen(text, btnEl) {
     const r = await window.warmy.listInstances();
     heBingShiLiJi(Array.isArray(r) ? r : []);
     renderList();
+    try { tianChengYuanHouXuan(); } catch { /* 面板未开不影响 */ }
     return (state.instances || []).map((i) => i.id);
   };
+  /** R353③：群成员「拉入牛马」候选下拉——实例目录一变就重填，不等 15s 巡检。 */
+  function tianChengYuanHouXuan() {
+    const pick = document.getElementById('chengYuanXuanZe');
+    const sel = state.selectedChat;
+    if (!pick || !sel || !['internal', 'extgroup', 'externalGroup'].includes(sel.kind)) return;
+    const g = (state.groups || []).find((x) => x.id === String(sel.id));
+    const ms = (g && g.members) || [];
+    const inGroup = new Set(ms.flatMap((x) => [x.instanceId, x.id]).filter(Boolean));
+    const hou = (state.instances || []).filter((i) => !inGroup.has(i.id) && !shiNiTaiBenTi(i));
+    const html = hou.length
+      ? hou.map((i) => '<option value="' + escapeHtml(i.id) + '">' + escapeHtml(i.ming || i.name || i.id || '—') + '</option>').join('')
+      : '<option value="">' + escapeHtml(t('group.memberEmpty')) + '</option>';
+    if (pick.innerHTML !== html) pick.innerHTML = html;
+  }
+  window.__tianChengYuanHouXuan = tianChengYuanHouXuan;
   window.__r309ListSnapshot = () => ({
     nav: state.nav,
     rows: [...document.querySelectorAll('#lieBiaoTi .lieBiaoTiaoMu')].map((r) => String(r.querySelector('.ming')?.textContent || r.textContent || '').trim().slice(0, 40)),
@@ -5580,7 +5596,14 @@ async function langDuWenBen(text, btnEl) {
   }
   window.__xiaoDuSvg = xiaoDuSvg;
   function mdHtml(text) {
-    const esc = escapeHtml(String(text || ''));
+    /* R353⑨：显示边界消毒——主进程已拦截/转执行；此处兜底旧数据与旁路，markup 绝不原样上屏。 */
+    let yuan = String(text || '');
+    const gjKai = '<' + 'tool_call' + '>', gjBi = '<' + '/tool_call' + '>', gjFn = '<' + 'function=';
+    if (yuan.indexOf(gjKai) >= 0 || yuan.indexOf(gjFn) >= 0) {
+      yuan = yuan.replace(new RegExp(gjKai + '[\\s\\S]*?(' + gjBi + '|$)', 'g'), '').replace(new RegExp(gjFn + '[\\s\\S]*$'), '').trim();
+      if (!yuan) yuan = '（模型返回了工具调用格式文本，宿主已拦截：未执行任何操作。请重试或更换模型。）';
+    }
+    const esc = escapeHtml(yuan);
     const kuai = [];
     // 1) 先抠出代码块（占位，避免里面的符号被 Markdown）
     let s0 = esc.replace(/```([a-zA-Z0-9_+-]*)\n([\s\S]*?)```/g, (_m, lang, code) => {
@@ -6212,20 +6235,23 @@ async function langDuWenBen(text, btnEl) {
       if (idx >= 0) yiYong.add(idx);
       const row = idx >= 0 ? rows[idx] : null;
       const key = String(p.pendingId || p.ts);
-      if (row && !row.querySelector('.dutyDengDai[data-pending="' + key + '"]')) {
-        const tu = document.createElement('span'); tu.className = 'dutyDengDai'; tu.setAttribute('data-pending', key); tu.setAttribute('data-ts', String(p.ts));
-        /* R318：单个马头 logo，挂在值班回复应在的一侧（用户行 row-reverse⇒append 在左），不再 4 马头 prepend 错侧。 */
-        tu.title = tOr('group.dutyWaiting', '值班者未接·等待回复');
-        /* R319：改用牛马 logo 单个上下跳跃（随机相位/频率），不再用斑马马头横走 */
-        tu.innerHTML = '<img class="dutyNiuMaLogo" src="icons/logo-tight.png" alt=""/>';
-        tu.style.setProperty('--dutyJumpDur', (0.72 + Math.random() * 0.9).toFixed(2) + 's');
-        tu.style.setProperty('--dutyJumpDelay', (-Math.random() * 1.2).toFixed(2) + 's');
-        row.appendChild(tu);
+      if (row && !row.querySelector('.dutyDengDaiJiao[data-pending="' + key + '"]')) {
+        /* R353⑧：删除牛马 logo 跳跃特效；改为用户头像右下角主题色等待徽标（简易呼吸动态）。 */
+        const tu = row.querySelector('img.touXiangTuPian');
+        if (tu) {
+          let wrap = tu.parentElement && tu.parentElement.classList.contains('touXiangWrapDuty') ? tu.parentElement : null;
+          if (!wrap) { wrap = document.createElement('span'); wrap.className = 'touXiangWrapDuty'; tu.parentNode.insertBefore(wrap, tu); wrap.appendChild(tu); }
+          const jiao = document.createElement('span'); jiao.className = 'dutyDengDaiJiao'; jiao.setAttribute('data-pending', key);
+          jiao.title = tOr('group.dutyWaiting', '值班者未接·等待回复');
+          wrap.appendChild(jiao);
+        }
       }
     }
-    for (const tu of [...he.querySelectorAll('.dutyDengDai')]) {
+    for (const tu of [...he.querySelectorAll('.dutyDengDaiJiao')]) {
       if (!pend.some((p) => String(p.pendingId || p.ts) === tu.getAttribute('data-pending'))) tu.remove();
     }
+    /* R353⑧：旧 logo 跳跃残留一律清掉 */
+    for (const tu of [...he.querySelectorAll('.dutyDengDai')]) tu.remove();
   } catch { /* noop */ } }, 1000);
 
   /** 完整时间（24 小时制）：YYYY-MM-DD HH:mm:ss —— 悬停在气泡上显示；按用户选定时区换算 */
@@ -39875,14 +39901,7 @@ try {
       };
     });
     // 身份按 instanceId / id 排除，不按可能重名的显示名称。
-    const pick = $('chengYuanXuanZe');
-    if (pick) {
-      const inGroup = new Set(ms.flatMap((x) => [x.instanceId, x.id]).filter(Boolean));
-      const houXuan = (state.instances || []).filter((i) => !inGroup.has(i.id) && !shiNiTaiBenTi(i));
-      pick.innerHTML = houXuan.length
-        ? houXuan.map((i) => '<option value="' + escapeHtml(i.id) + '">' + escapeHtml(i.ming || i.name || i.id || '—') + '</option>').join('')
-        : '<option value="">' + escapeHtml(t('group.memberEmpty')) + '</option>';
-    }
+    tianChengYuanHouXuan();
     void renderMembershipCerts(sid, ms, current);
   }
 

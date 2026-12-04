@@ -1,0 +1,56 @@
+/** R353⑨：模型把工具调用以**文本 markup** 形式吐回（而非结构化 tool_calls）时的识别与拦截。
+ *  真事故：最终回复原样显示工具调用 XML 给用户；程序侧此前既无文本解析也无消毒⇒原文上屏。
+ *  本模块只做两件事：① 把可识别的文本调用转成结构化调用（交既有工具循环执行）；
+ *  ② 识别不了/解析不出时，显示边界用诚实提示替代原文，绝不把 markup 原样给用户。 */
+
+export interface WenBenGongJu { id: string; name: string; arguments: string }
+
+/** 常见别名归一到本仓工具名（模型常吐 Shell/Write/Read 这类短名）。 */
+const BIE_MING: Record<string, string> = {
+  shell: 'run_shell', bash: 'run_shell', terminal: 'run_shell', powershell: 'run_shell', cmd: 'run_shell',
+  write: 'write_file', read: 'read_file', edit: 'edit_file', list: 'list_dir', search: 'grep',
+};
+
+const KAI = '<' + 'tool_call' + '>';
+const BI = '<' + '/tool_call' + '>';
+const CAN_KAI = '<' + 'parameter=';
+const CAN_BI = '<' + '/parameter' + '>';
+const TOOL_RE = new RegExp(KAI + '([\\s\\S]*?)' + BI, 'g');
+const FN_RE = new RegExp('<' + 'function=([^>' + ']+)>' );
+const CAN_RE = new RegExp(CAN_KAI + '([^>' + ']+)>([\\s\\S]*?)' + CAN_BI, 'g');
+
+/** 解析文本工具调用；clean＝去掉 markup 后的剩余正文；had＝是否出现过 markup（含未闭合残段）。 */
+export function jieXiWenBenGongJu(text: string): { calls: WenBenGongJu[]; clean: string; had: boolean } {
+  const s = String(text || '');
+  const calls: WenBenGongJu[] = [];
+  let had = false;
+  let clean = s.replace(TOOL_RE, (_m, inner: string) => {
+    had = true;
+    const fn = FN_RE.exec(String(inner || ''));
+    if (!fn) return '';
+    const rawName = String(fn[1] || '').trim();
+    const name = BIE_MING[rawName.toLowerCase()] || rawName;
+    const args: Record<string, string> = {};
+    let m: RegExpExecArray | null;
+    CAN_RE.lastIndex = 0;
+    while ((m = CAN_RE.exec(String(inner || '')))) args[String(m[1] || '').trim()] = String(m[2] || '');
+    calls.push({ id: 'txt-' + calls.length + '-' + Date.now(), name, arguments: JSON.stringify(args) });
+    return '';
+  });
+  /* 未闭合残段（流式被掐/模型截断）：从第一个开标签到结尾整段去掉，绝不原文上屏。 */
+  const canDuan = clean.indexOf(KAI);
+  if (canDuan >= 0) { had = true; clean = clean.slice(0, canDuan); }
+  const fnDuan = clean.indexOf('<' + 'function=');
+  if (fnDuan >= 0) { had = true; clean = clean.slice(0, fnDuan); }
+  return { calls, clean: clean.trim(), had };
+}
+
+/** 显示边界消毒：有 markup 但解析不出可执行调用时，用诚实提示替代原文（不冒充已执行）。 */
+export function qingChuGongJuWenBen(text: string): string {
+  const s = String(text || '');
+  if (s.indexOf(KAI) < 0 && s.indexOf('<' + 'function=') < 0) return s;
+  const { clean, had } = jieXiWenBenGongJu(s);
+  if (!had) return s;
+  if (clean) return clean;
+  return '（模型返回了工具调用格式文本，宿主已拦截：未执行任何操作。请重试或更换模型。）';
+}

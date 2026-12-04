@@ -83,7 +83,12 @@ export interface DhtLianXi extends DhtDiZhi {
   verified?: boolean;
   /** 对端身份指纹（若宣告过） */
   zhiWen?: string;
+  /** R353（R177n §2.3）：首次入表时刻——未验证条目到期清除的计算基准 */
+  addedAt?: number;
 }
+
+/** R353（R177n §2.3）：未验证联系人 TTL＝10 分钟；必须 ≤ 记录 TTL（门禁机械不变式）。 */
+export const WEI_YAN_ZHENG_LIAN_XI_TTL_MS = 10 * 60_000;
 
 /* ────────────────────────────── 键空间 ────────────────────────────── */
 
@@ -130,7 +135,9 @@ export class LuyouBiao {
 
   constructor(
     private readonly selfId: Buffer,
-    private readonly k: number = DEFAULT_K
+    private readonly k: number = DEFAULT_K,
+    /* R353：入表时刻时钟（可注入假时钟供 GC 断言） */
+    private readonly now: () => number = () => Date.now()
   ) {}
 
   get size(): number {
@@ -154,8 +161,12 @@ export class LuyouBiao {
     }
     const cunzai = tong.find((c) => c.id.equals(contact.id));
     if (cunzai) {
-      cunzai.host = contact.host;
-      cunzai.port = contact.port;
+      /* R353（R177n §2.1 安全守卫）：已验证条目的地址**只能由直接观察（verified）更新**；
+         第三方转述（verified=false）不得改写已验证条目的 host/port，否则被劫持条目仍享可信外观。 */
+      if (contact.verified || !cunzai.verified) {
+        cunzai.host = contact.host;
+        cunzai.port = contact.port;
+      }
       /* R350④：验证态只升不降；未验证不得把已验证条目的 lastSeen 冲成 0/旧值。 */
       if (contact.verified) {
         cunzai.verified = true;
@@ -168,9 +179,13 @@ export class LuyouBiao {
     }
     if (tong.length >= this.k) {
       tong.sort((a, b) => a.lastSeen - b.lastSeen);
+      /* R353（R177n §2.2）：满桶全为已验证时，未验证新条目**不得挤掉活节点**；
+         已验证新条目仍正常走 LRU 淘汰（正向功能保留）。 */
+      const shou = tong[0];
+      if (shou && (shou.lastSeen || 0) > 0 && (contact.lastSeen || 0) === 0) return;
       tong.shift();
     }
-    tong.push({ ...contact });
+    tong.push({ ...contact, addedAt: contact.addedAt || this.now() });
   }
 
   remove(id: Buffer): void {
@@ -536,7 +551,7 @@ export class DhtJieDian {
     this.now = opts.now ?? (() => Date.now());
     this.tcpPort = opts.tcpPort ?? 0;
     this.id = opts.id ?? Buffer.alloc(DHT_ID_LENGTH);
-    this.table = new LuyouBiao(this.id, this.k);
+    this.table = new LuyouBiao(this.id, this.k, this.now);
     this.ready = this.init();
     this.ready.catch(() => {});
   }
@@ -546,7 +561,7 @@ export class DhtJieDian {
     if (this.opts.id && this.opts.id.length !== DHT_ID_LENGTH) throw new Error('DhtNode.id 必须 32 字节');
     const tuidaoId = this.opts.id ?? youZhiWenQuDhtId(this.identity.zhiWen);
     this.id = tuidaoId;
-    this.table = new LuyouBiao(tuidaoId, this.k);
+    this.table = new LuyouBiao(tuidaoId, this.k, this.now);
   }
 
   get zhiWen(): string {
@@ -753,7 +768,7 @@ export class DhtJieDian {
     const jiu = this.table.get(contact.id);
     const verified = zhiJie || !!(jiu && jiu.verified);
     const lastSeen = zhiJie ? this.now() : (verified && jiu ? jiu.lastSeen : (contact.lastSeen || 0));
-    this.table.add({ ...contact, host, port, verified, lastSeen });
+    this.table.add({ ...contact, host, port, verified, lastSeen, addedAt: (jiu && jiu.addedAt) || this.now() });
     if (this.table.size > before) this.stats.nodesLearned += 1;
   }
 
@@ -1013,7 +1028,8 @@ export class DhtJieDian {
     if (this.storeBytes < 0) this.storeBytes = 0;
   }
 
-  /** R337：5 分钟 GC —— 删 TTL 过期记录 + 存储超限淘汰。 */
+  /** R337：5 分钟 GC —— 删 TTL 过期记录 + 存储超限淘汰。
+   *  R353（R177n §2.3）：同时清**未验证联系人**（入表超 10 分钟）；已验证不受此限。 */
   private gc(): void {
     const now = this.now();
     for (const [k, env] of [...this.store.entries()]) {
@@ -1022,6 +1038,10 @@ export class DhtJieDian {
         this.storeBytes -= this.envBytes(env);
         this.stats.storeEvicted += 1;
       }
+    }
+    for (const c of this.table.LieBiao()) {
+      if (c.verified || (c.lastSeen || 0) > 0) continue;
+      if (now - (c.addedAt || now) > WEI_YAN_ZHENG_LIAN_XI_TTL_MS) this.table.remove(c.id);
     }
     this.trimStore();
   }

@@ -233,7 +233,9 @@ export async function yunxingDuanCunhuoZhixingqi(
     if (renwu.heiBan && (ming === 'heiban_write' || ming === 'heiban_read')) return String(await renwu.heiBan.zhiXing(call));
     const jieGuo = String(await renwu.runTool!(call, ctx));
     /* R326⑮：工具使用过程随结果带回，群/项目渲染与单聊同口径。 */
-    zhongJianDuan.push({ ts: Date.now(), text: '[' + ming + '] ' + jieGuo.replace(/\s+/g, ' ').slice(0, 160), moXing: cfg.model });
+    /* R353⑨：不再硬截 160 字——真事故：write_file 结果里的「原样引用绝对路径」指令被拦腰截断，
+       值班者拿不到路径⇒最终回复缺路径。全文带回（下游落盘/展示另有 20000 字上限）。 */
+    zhongJianDuan.push({ ts: Date.now(), text: '[' + ming + '] ' + jieGuo.replace(/\s+/g, ' '), moXing: cfg.model });
     if (ming === 'write_file' || ming === 'edit_file') {
       try {
         const can = JSON.parse(call.function.arguments || '{}') as { path?: unknown; file?: unknown };
