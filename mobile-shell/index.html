@@ -92,6 +92,16 @@ footer textarea{flex:1;min-height:40px;max-height:120px;resize:vertical;padding:
   /** 候选通道：base 为空串 = 当前页面同源（已证明可达） */
   var chans = {};
   var originChan = 'origin';
+  /* R350②：中继引导页（wss 隧道的正确入口）；有就给出可点按钮，不假装 relay 能 HTTP 直连。 */
+  var relayBoot = (window.__WARMY_BOOT__ || {}).relayBoot || null;
+  var relayBtn = document.createElement('button');
+  relayBtn.type = 'button';
+  relayBtn.textContent = '中继引导页 ↗';
+  relayBtn.title = '局域网/公网都不通时，经 FWArmy 中继隧道连接桌面端';
+  relayBtn.style.cssText = 'font:inherit;font-size:12px;padding:4px 10px;border-radius:8px;border:1px solid #c6ccd4;background:#fff;margin:0 0 8px;';
+  relayBtn.hidden = !relayBoot;
+  relayBtn.onclick = function () { if (relayBoot) location.href = relayBoot; };
+  if (zhu && zhu.parentNode) zhu.parentNode.insertBefore(relayBtn, zhu);
   (function () {
     var c = BOOT.channels || {};
     var here = location.origin;
@@ -229,7 +239,8 @@ footer textarea{flex:1;min-height:40px;max-height:120px;resize:vertical;padding:
 
   /* ── 建连：并发探测全部通道 → 选通道 → 补拉 → 开 SSE ── */
   function probeAll() {
-    var keys = PRIORITY.concat(['origin']).filter(function (k, i, a) { return a.indexOf(k) === i && (k === 'origin' || chans[k] !== undefined); });
+    /* R350②：relay 是 wss 隧道，**不能当 HTTP 通道探测**；它经 relayBoot 引导页走，不参与 probe。 */
+    var keys = PRIORITY.concat(['origin']).filter(function (k, i, a) { return a.indexOf(k) === i && k !== 'relay' && (k === 'origin' || chans[k] !== undefined); });
     return Promise.all(keys.map(function (k) {
       if (k === 'origin') { avail.origin = true; return Promise.resolve(true); }
       return probe(k).then(function (ok) { avail[k] = ok; return ok; });
@@ -253,7 +264,7 @@ footer textarea{flex:1;min-height:40px;max-height:120px;resize:vertical;padding:
       fetch(base() + '/api/expand/identify', { cache: 'no-store', signal: t.signal })
         .then(function (r) { t.done(); if (!r.ok) onDrop(); })
         .catch(function () { t.done(); onDrop(); });
-      PRIORITY.forEach(function (k) { if (chans[k] !== undefined) probe(k).then(function (ok) { avail[k] = ok; }); });
+      PRIORITY.forEach(function (k) { if (k !== 'relay' && chans[k] !== undefined) probe(k).then(function (ok) { avail[k] = ok; }); });
     }, 20000);
   }
 
@@ -274,6 +285,7 @@ footer textarea{flex:1;min-height:40px;max-height:120px;resize:vertical;padding:
           chans[k] = b;
         });
       }
+      if (r.j.relayBoot) { relayBoot = r.j.relayBoot; relayBtn.hidden = false; }
       render();
     });
   }
