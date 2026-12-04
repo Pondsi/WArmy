@@ -23,6 +23,9 @@
 
 import * as http from 'node:http';
 
+/** 密钥类型不依赖 DOM lib（CI typecheck 无 DOM）：从 subtle.importKey 推 */
+export type MiYao = Awaited<ReturnType<typeof crypto.subtle.importKey>>;
+
 export const FW_MAX_FRAME = 16384;
 /** 留头部余量：密文块上限（头部 JSON 约 60B） */
 export const FW_CHUNK = 16000;
@@ -54,12 +57,12 @@ const unb64 = (s: string): Uint8Array => {
 };
 
 /** 密钥派生：配对码 + tid（都经带外通道给双方；帧泵看不到配对码） */
-export async function suiDaoKey(code: string, tid: string): Promise<CryptoKey> {
+export async function suiDaoKey(code: string, tid: string): Promise<MiYao> {
   const dig = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${code}|${tid}`));
   return crypto.subtle.importKey('raw', dig, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);
 }
 
-export async function jiaMi(key: CryptoKey, plain: Uint8Array): Promise<Uint8Array> {
+export async function jiaMi(key: MiYao, plain: Uint8Array): Promise<Uint8Array> {
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new Uint8Array(plain)));
   const out = new Uint8Array(12 + ct.length);
@@ -68,7 +71,7 @@ export async function jiaMi(key: CryptoKey, plain: Uint8Array): Promise<Uint8Arr
   return out;
 }
 
-export async function jieMi(key: CryptoKey, blob: Uint8Array): Promise<Uint8Array> {
+export async function jieMi(key: MiYao, blob: Uint8Array): Promise<Uint8Array> {
   const iv = blob.subarray(0, 12);
   const ct = blob.subarray(12);
   return new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: new Uint8Array(iv) }, key, new Uint8Array(ct)));
@@ -263,7 +266,7 @@ export async function kaiFwTunnelAgent(o: FwAgentXuanXiang): Promise<FwAgent> {
   const ws: WsLike = zaiNode ? await nodeWs(wsUrl) : new WebSocket(wsUrl);
   ws.binaryType = 'arraybuffer';
   const zu = chongZuQi();
-  let key: CryptoKey | null = null;
+  let key: MiYao | null = null;
   let guan = false;
   const fa = (blob: Uint8Array) => { if (ws.readyState === WebSocket.OPEN) ws.send(blob); };
   ws.addEventListener('message', (ev: { data?: ArrayBuffer }) => {
@@ -328,7 +331,7 @@ export async function kaiFwTunnelAgent(o: FwAgentXuanXiang): Promise<FwAgent> {
 }
 
 /** 供 boot/门禁：把配对码+tid 换成密钥后加密一条请求（peer 侧同逻辑内联在 boot.html） */
-export async function peerQingQiu(key: CryptoKey, id: string, path: string, body: Uint8Array): Promise<Uint8Array[]> {
+export async function peerQingQiu(key: MiYao, id: string, path: string, body: Uint8Array): Promise<Uint8Array[]> {
   const ming = new TextEncoder().encode(JSON.stringify({ t: 'req', id, path, body: b64(body) }));
   return qiePian(await jiaMi(key, ming), 'req-' + id);
 }
