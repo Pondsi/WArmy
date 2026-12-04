@@ -10543,17 +10543,19 @@ async function langDuWenBen(text, btnEl) {
       cao = '<div class="bz-jhCao"><button class="anNiuZhuYao" data-bz-jinhua-id="' + jhId + '" data-bz-jinhua-yes="1">' + escapeHtml(tOr('chat.jinHuaAgree', '同意')) + '</button><button class="anNiuXiao" data-bz-jinhua-id="' + jhId + '" data-bz-jinhua-yes="0">' + escapeHtml(tOr('chat.jinHuaDecline', '拒绝')) + '</button></div>';
     } else {
       var shiTongYi = yiJue.jueCe === 'agreed' || yiJue.status === 'applied';
-      var tongYiKuan = 'padding:6px 12px;border-radius:6px;border:1px solid var(--line);background:var(--accent);color:#fff;cursor:default;opacity:1';
-      var weiXuanKuan = 'padding:6px 12px;border-radius:6px;border:1px solid var(--line);background:transparent;color:var(--sub);cursor:default;opacity:.45;text-decoration:line-through';
+      /* R343⑧：完成选择后**两个按钮都灰**（与未选同款），已选的那个**不加删除线**（靠 ✓ 与灰底区分）；
+         未选的那个保留删除线。不再用主题色高亮已选按钮。 */
+      var huiKuan = 'padding:6px 12px;border-radius:6px;border:1px solid var(--line);background:transparent;color:var(--muted,#888);cursor:default;opacity:.45';
+      var weiXuanKuan = huiKuan + ';text-decoration:line-through';
       cao = '<div class="bz-jhCao">'
-        + '<button type="button" disabled style="' + (shiTongYi ? tongYiKuan : weiXuanKuan) + '">' + escapeHtml(tOr('chat.jinHuaAgree', '同意')) + (shiTongYi ? ' ✓' : '') + '</button>'
-        + '<button type="button" disabled style="' + (shiTongYi ? weiXuanKuan : tongYiKuan) + '">' + escapeHtml(tOr('chat.jinHuaDecline', '拒绝')) + (shiTongYi ? '' : ' ✓') + '</button>'
+        + '<button type="button" disabled style="' + (shiTongYi ? huiKuan : weiXuanKuan) + '">' + escapeHtml(tOr('chat.jinHuaAgree', '同意')) + (shiTongYi ? ' ✓' : '') + '</button>'
+        + '<button type="button" disabled style="' + (shiTongYi ? weiXuanKuan : huiKuan) + '">' + escapeHtml(tOr('chat.jinHuaDecline', '拒绝')) + (shiTongYi ? '' : ' ✓') + '</button>'
         + '<span class="jingYin" style="align-self:center;margin-left:4px">' + escapeHtml(tOr('jh.decided', '你已选择：') + (shiTongYi ? tOr('chat.jinHuaAgree', '同意') : tOr('chat.jinHuaDecline', '拒绝'))) + '</span>'
         + (yiJue.keFanHui ? '<button class="anNiuXiao" data-bz-jinhua-fanhui="' + jhId + '" style="margin-left:auto">' + escapeHtml(tOr('jh.revert', '反悔')) + '</button>' : '<span class="jingYin" style="margin-left:auto">' + escapeHtml(tOr('jh.reverted', '已反悔过，不可再改')) + '</span>')
         + '</div>';
     }
     return '<details class="bz-jhDetails" data-bz-jinhua-details="' + jhId + '">'
-      + '<summary class="bz-jhSummary"><span class="bz-jhTitle">' + escapeHtml(biaoTi) + '</span><span class="bz-jhHint">' + escapeHtml(tOr('jh.clickExpand', '点击展开全文')) + '</span></summary>'
+      + '<summary class="bz-jhSummary"><span class="bz-jhTitle">' + escapeHtml(biaoTi) + '</span></summary>'
       + '<div class="bz-jhBody">'
       + '<div class="bz-jhKuai"><div class="bz-jhBiao">' + escapeHtml(tOr('jh.what.title', '要改什么')) + '</div><div class="bz-jhWen">' + escapeHtml(gai) + '</div></div>'
       + '<div class="bz-jhKuai"><div class="bz-jhBiao">' + escapeHtml(tOr('jh.do.title', '具体会做什么')) + '</div><div class="bz-jhWen">' + hui.map(function (s) { return '· ' + escapeHtml(s); }).join('<br>') + '</div></div>'
@@ -18709,8 +18711,8 @@ async function renderDashboard(host) {
           </div>
           <div class="shiLiHang" style="margin-top:10px;gap:16px;flex-wrap:wrap;align-items:flex-end">
             <div class="field" style="flex:1;min-width:160px;max-width:280px">
-              <label>${escapeHtml(tOr('settings.bgCardOpacity', '卡片不透明度'))} <span class="jingYin" id="bjtTouMingShu"></span></label>
-              <input type="range" id="bjtTouMing" min="0" max="100" step="5" style="width:100%" title="${escapeHtml(tOr('settings.bgCardOpacityHint', '调低后卡片会透出背景图；100% = 卡片完全不透明（文字最清晰）'))}"/>
+              <label>${escapeHtml(tOr('settings.bgImageOpacity', '背景图不透明度'))} <span class="jingYin" id="bjtTouMingShu"></span></label>
+              <input type="range" id="bjtTouMing" min="0" max="100" step="5" style="width:100%" title="${escapeHtml(tOr('settings.bgImageOpacityHint', '控制背景图看起来的透明程度：0% = 纯色界面，100% = 背景图最清晰。窗口始终不透明，不会透出桌面或其他窗口。'))}"/>
             </div>
             <div class="field" style="min-width:140px">
               <label>${escapeHtml(tOr('settings.bgMode', '铺法'))}</label>
@@ -18940,7 +18942,7 @@ async function renderDashboard(host) {
             </select>
             <button class="anNiuZhuYao" id="anNiuKeLongKaiShi" type="button">${escapeHtml(tOr('audio.cloneStart', '开始克隆'))}</button>
             <span id="keLongAnZhuangTiShi" style="font-size:11px;color:var(--accent)"></span>
-            <span class="jingYin" id="keLongYiXuanWenJian" style="font-size:11px"></span>
+            <span id="keLongYiXuanWenJian" style="font-size:11px;color:var(--accent)"></span>
             <span class="jingYin" id="keLongXiaoXi" style="font-size:11px"></span>
           </div>
           <div class="shiLiHang" style="align-items:center;gap:10px;margin-top:6px;flex-wrap:wrap">
@@ -18948,10 +18950,7 @@ async function renderDashboard(host) {
             <button class="anNiuXiao" id="anNiuKeLongAnZhuangCpu" type="button">${escapeHtml(tOr('audio.cloneCpuInstall', '安装CPU声音克隆'))}</button>
             <span class="jingYin" id="keLongYinQingZhuangTai" style="font-size:11px"></span>
           </div>
-          <div class="jingYin" id="keLongFangAnShuoMing" style="font-size:11px;margin-top:4px">${escapeHtml(tOr('audio.cloneSchemeHint2', '两个引擎都内置在本机、无需配置服务地址：GPU＝显卡加速（DirectML，任意 DX12 显卡）；CPU＝离线推理（含中文）。安装后选样本、填名称、点开始克隆即可。'))}</div>
-          <div class="shiLiHang" style="align-items:center;gap:10px;margin-top:6px;flex-wrap:wrap">
-            <span class="jingYin" id="keLongTuiJian" style="font-size:11px"></span>
-          </div>
+          <!-- R343②：两引擎说明段与「检测到显卡…」推荐行已按产品要求删除；引擎状态仍由上方安装按钮行回显。 -->
           <div class="jinDu" id="keLongJinDuGui" hidden><div class="jinDuTiao" id="keLongJinDuTiao" role="progressbar" aria-label="${escapeHtml(tOr('audio.cloneProgress', '克隆进度'))}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" style="width:0%"></div></div>
           <!-- 第 31 轮 项 1：旧的「本地语音识别」说明区已删除，功能并入下方「本地语音与文字互转」 -->
         </div>
@@ -19390,27 +19389,7 @@ async function renderDashboard(host) {
               </div>
               <div class="wangLuoHostIpWarn" id="wangLuoHostIpWarn" role="alert"></div>
               <!-- R337 项13：「主机地址（最多 10 条）」区域已删除（不再需要）；端口改由上方输入框配置。 -->
-              <!-- R337 项4/21：手机浏览器访问（移动 Web 服务；二维码固定占位，不因加载改变布局） -->
-                          <div class="sheZhiSection" id="yiDongWebKa" style="margin-top:12px">
-                            <h3 style="margin:0 0 6px;font-size:14px">${escapeHtml(tOr('mobile.web.title', '手机浏览器访问'))}</h3>
-                            <div class="jingYin" style="margin-bottom:6px">${escapeHtml(tOr('mobile.web.hint', '手机与电脑在同一 Wi-Fi 时，用手机浏览器扫码或打开下面的地址即可。配对申请会出现在「消息 → 申请记录」（重要消息 + 圆圈数字，不弹窗），同意后手机可看会话消息、批授权卡、改设置。'))}</div>
-                            <div class="wangLuoHostEnableHang">
-                              <label class="wangLuoHostEnable">
-                                <input type="checkbox" id="yiDongWebKaiQi"/>
-                                <span>${escapeHtml(tOr('mobile.web.enable', '启用手机浏览器访问'))}</span>
-                              </label>
-                              <button type="button" class="anNiuXiao" id="yiDongWebShuaXin">${escapeHtml(tOr('mobile.web.refresh', '刷新配对码'))}</button>
-                              <span class="jingYin" id="yiDongWebMsg" role="status" aria-live="polite"></span>
-                            </div>
-                            <div style="display:flex;gap:14px;align-items:flex-start;margin-top:8px;flex-wrap:wrap">
-                              <div id="yiDongWebQr" style="width:180px;height:180px;flex:none;position:relative;display:flex;align-items:center;justify-content:center;overflow:hidden;border:1px solid var(--line);border-radius:8px"></div>
-                              <div style="flex:1;min-width:200px">
-                                <div id="yiDongWebDaoJi" class="jingYin" style="min-height:18px"></div>
-                                <div id="yiDongWebDiZhi" style="font-size:12px;word-break:break-all;margin-top:4px"></div>
-                                <div id="yiDongWebSheBei" class="jingYin" style="margin-top:6px"></div>
-                              </div>
-                            </div>
-                          </div>
+              <!-- R343⑤：设置里的「手机浏览器访问」区域已删除——入口统一在顶部「移动」按钮弹窗。 -->
             </div>
           </details>
 
@@ -23144,7 +23123,6 @@ async function renderDashboard(host) {
         const yinQingSel = $('keLongYinQingXuanZe');
         const anGpu = $('anNiuKeLongAnZhuangGpu'); const anCpu = $('anNiuKeLongAnZhuangCpu');
         const yinQingZt = $('keLongYinQingZhuangTai'); const anZhuangTiShi = $('keLongAnZhuangTiShi');
-        const tuiJian = $('keLongTuiJian');
         if (!xuan || !kai) return;
         let yuanLu = ''; let gpuOk = false; let cpuOk = false;
         /* R333②：开始按钮可用性＝引擎已装＋已选样本＋名称合法；不满足时灰显不可点，原因主题色写在按钮后 */
@@ -23204,9 +23182,6 @@ async function renderDashboard(host) {
           try { const s = await window.warmy.settingsGet?.(); prefer = String((((s && s.settings) || {}).voiceCloneEngine || {}).prefer || ''); } catch { /* noop */ }
           const gpu = youGpu();
           if (yinQingSel) yinQingSel.value = prefer === 'gpu' ? 'gpu' : prefer === 'wasm' ? 'cpu' : (gpu ? 'gpu' : 'cpu');
-          if (tuiJian) tuiJian.textContent = gpu
-            ? tOr('audio.cloneRecGpu', '检测到显卡：默认选 GPU声音克隆（DirectML 本机加速）；也可切换 CPU。')
-            : tOr('audio.cloneRecCpu', '未检测到可用显卡：默认选 CPU声音克隆（内置离线、含中文）。');
         };
         if (yinQingSel) yinQingSel.onchange = () => {
           const v = String(yinQingSel.value || 'cpu');
@@ -41289,11 +41264,24 @@ try {
         + '<div id="yiDongQrKuai" style="display:flex;justify-content:center;align-items:center;margin:10px auto;width:200px;height:200px;flex:none;overflow:hidden"></div>'
         + '<div class="ownLinkHang" style="min-height:34px"><span class="ownLinkWenBen" id="yiDongPairLink" style="word-break:break-all;font-size:11px"></span><button type="button" class="anNiuXiao" id="yiDongPairCopy">' + escapeHtml(tOr('contact.mineCopy', '复制')) + '</button></div>'
         + '<div class="jingYin" id="yiDongPairXiaoXi" style="font-size:11px;margin-top:6px;min-height:16px"></div>'
+        /* R343⑤：手机浏览器访问从设置搬到这里（顶部手机图标＝唯一入口）。 */
+        + '<div id="yiDongWebKa" style="margin-top:12px;border-top:1px solid var(--line);padding-top:10px">'
+        + '<h3 style="margin:0 0 6px;font-size:14px">' + escapeHtml(tOr('mobile.web.title', '手机浏览器访问')) + '</h3>'
+        + '<div class="jingYin" style="margin-bottom:6px;font-size:11px">' + escapeHtml(tOr('mobile.web.hint', '手机与电脑在同一 Wi-Fi 时，用手机浏览器扫码或打开下面的地址即可。配对申请会出现在「消息 → 申请记录」（重要消息 + 圆圈数字，不弹窗），同意后手机可看会话消息、批授权卡、改设置。')) + '</div>'
+        + '<div class="wangLuoHostEnableHang"><label class="wangLuoHostEnable"><input type="checkbox" id="yiDongWebKaiQi"/><span>' + escapeHtml(tOr('mobile.web.enable', '启用手机浏览器访问')) + '</span></label>'
+        + '<button type="button" class="anNiuXiao" id="yiDongWebShuaXin">' + escapeHtml(tOr('mobile.web.refresh', '刷新配对码')) + '</button>'
+        + '<span class="jingYin" id="yiDongWebMsg" role="status" aria-live="polite"></span></div>'
+        + '<div style="display:flex;gap:14px;align-items:flex-start;margin-top:8px;flex-wrap:wrap">'
+        + '<div id="yiDongWebQr" style="width:180px;height:180px;flex:none;position:relative;display:flex;align-items:center;justify-content:center;overflow:hidden;border:1px solid var(--line);border-radius:8px"></div>'
+        + '<div style="flex:1;min-width:200px"><div id="yiDongWebDaoJi" class="jingYin" style="min-height:18px"></div>'
+        + '<div id="yiDongWebDiZhi" style="font-size:12px;word-break:break-all;margin-top:4px"></div>'
+        + '<div id="yiDongWebSheBei" class="jingYin" style="margin-top:6px"></div></div></div></div>'
         + '<div style="display:flex;justify-content:flex-end;margin-top:10px"><button class="anNiuXiao" id="yiDongPairGuan">' + escapeHtml(tOr('common.close', '关闭')) + '</button></div>';
       document.body.appendChild(zhe); document.body.appendChild(tan);
+      const stopWeb = bindYiDongWebMianBan(tan);
       /* R337 项20：打开期间手机按钮变主题色；关闭即恢复字体色（再次点击同一个按钮 = 关闭）。 */
       an.style.color = 'var(--accent)';
-      const close = () => { try { zhe.remove(); tan.remove(); } catch { /* noop */ } an.style.color = ''; yiDongTanGuanBi = null; };
+      const close = () => { try { stopWeb(); } catch { /* noop */ } try { zhe.remove(); tan.remove(); } catch { /* noop */ } an.style.color = ''; yiDongTanGuanBi = null; };
       yiDongTanGuanBi = close;
       tan.querySelector('#yiDongPairGuan').onclick = close;
       zhe.onclick = close;
@@ -41330,13 +41318,15 @@ try {
     };
   })();
 
-  /* ══ R337 项4/21：手机浏览器访问（设置 → 网络） ══
-     二维码**固定占位**（不因加载改变布局）；配对码 5 分钟有效：倒计时 → 过期后灰色遮罩 + 只能刷新。 */
-  (function bindYiDongWeb() {
-    const kai = $('yiDongWebKaiQi');
-    if (!kai) return;
-    const shua = $('yiDongWebShuaXin'), msg = $('yiDongWebMsg');
-    const qr = $('yiDongWebQr'), daoJi = $('yiDongWebDaoJi'), diZhi = $('yiDongWebDiZhi'), sheBei = $('yiDongWebSheBei');
+  /* ══ R343⑤：手机浏览器访问 —— 入口统一在顶部「移动」按钮弹窗（设置里的区域已删）。
+     二维码**固定占位**（不因加载改变布局）；配对码 5 分钟有效：倒计时 → 过期后灰色遮罩 + 只能刷新。
+     传入弹窗根节点；返回 stop() 供弹窗关闭时清倒计时。 ══ */
+  function bindYiDongWebMianBan(tan) {
+    const q = (id) => tan.querySelector('#' + id);
+    const kai = q('yiDongWebKaiQi');
+    if (!kai) return () => {};
+    const shua = q('yiDongWebShuaXin'), msg = q('yiDongWebMsg');
+    const qr = q('yiDongWebQr'), daoJi = q('yiDongWebDaoJi'), diZhi = q('yiDongWebDiZhi'), sheBei = q('yiDongWebSheBei');
     let timer = null;
     let expAt = 0;
     let url = '';
@@ -41443,7 +41433,8 @@ try {
     };
     if (shua) shua.onclick = () => { if (kai.checked) shuaXin(); else msg.textContent = tOr('mobile.web.needEnable', '请先勾选启用'); };
     void duZhuangTai();
-  })();
+    return () => { if (timer) { clearInterval(timer); timer = null; } };
+  }
 
   /* ══ R338⑪：中继收信 → 走**既有**会话推送链路（主进程不自己写日志，避免第二条事实源） ══
      载荷格式与发信侧一致：{ kind:'chat', sessionId, text, ts }。
@@ -41605,6 +41596,13 @@ try {
             + '<button type="button" class="anNiuXiao" data-hs-shan="' + escapeHtml(String(x.id || '')) + '">' + escapeHtml(tOr('sec.recyclePurge', '删除')) + '</button>'
             + '</div>').join('')
         : '<div class="jingYin">' + escapeHtml(tOr('sec.recycleEmpty', '（回收站是空的）')) + '</div>';
+      /* R343⑦：限高＝最多 10 条。行高实测（含折叠后的外边距），不写死像素，字号缩放后仍准。 */
+      const hang = host.querySelectorAll('.secHang');
+      if (hang.length > 10) {
+        const g0 = getComputedStyle(hang[0]);
+        const ju = Math.max(parseFloat(g0.marginTop) || 0, parseFloat(g0.marginBottom) || 0);
+        host.style.maxHeight = Math.ceil(hang[0].getBoundingClientRect().height * 10 + ju * 10) + 'px';
+      } else { host.style.maxHeight = ''; }
     };
     /** 按类型真正恢复；失败如实给原因，不假装成功 */
     const huiFu = async (item) => {

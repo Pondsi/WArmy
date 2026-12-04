@@ -49,8 +49,15 @@ Use a local model for work you want to keep on your machine. Add a cloud model w
 
 With **Reply boost** enabled, a ready checklist or form replaces the plain text inside the conversation, so you can tick, type and click without leaving the chat. Select text and right-click for copy, quote, translate, translate-selection and an Open entry. If generation fails, the readable text stays in place and a brief notice disappears on its own. Export buttons, such as an Excel or PDF archive, create real files in the session workspace.
 
-## New in 0.4.82
+## New in 0.4.83
 
+- **Your background picture is actually visible now.** The slider controls how strong the picture looks: 0% is the plain theme colour, 100% is the full picture. Cards and panels stay readable on top of it, and the window never turns see-through to your desktop or other apps.
+- **The plugin market opens with sources already in it.** A bundled offline catalogue, live npm search for cordis plugins, and the official MCP registry (browse it and copy a bridge config; MCP servers are not installed as cordis plugins). Add your own index URL, or restore the built-in ones from Manage sources.
+- **Phone browser access lives in one place.** The duplicate block under Settings → Network → Host mode is gone. The phone button at the top opens pairing plus the browser address, QR code and countdown.
+- **The recycle bin stops stretching the page.** Ten rows stay visible; anything older scrolls inside the list.
+- **System message titles read normally in a narrow drawer.** The title takes its own line, the "click to expand" caption is gone, and after you decide both buttons grey out while the chosen one keeps no strikethrough.
+- **Mail icon colours match their meaning.** Enabled uses the text colour; disabled uses the theme colour with a slash.
+- **The voice clone panel is quieter.** The two-engine explainer and the hardware recommendation line are removed; the picked sample name shows in the theme colour.
 - **The chat mic no longer starts listening by itself.** In smart voice mode, interruption only triggers while audio is playing (or just after); idle room noise no longer turns the mic into dictation. In always mode the idle threshold is higher and needs longer sustained speech.
 - **The send button no longer spins forever.** Every exit path of the send routine (including the group/project early return and invalidated-generation return) now resets the button in a finally block.
 - **Cross-network phone access now works over the FWArmy tunnel.** The tiny immutable bootstrap page lives on static hosting; the real shell travels desktop-to-phone as end-to-end ciphertext (application-layer chunks, each an independent masked FIN=1 frame), with the shell hash carried out-of-band in the QR fragment. LAN and public direct remain manual fallbacks.

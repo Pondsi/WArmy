@@ -1,13 +1,13 @@
 {
-  "version": "0.4.82",
-  "notes": "WArmy 0.4.82 — release round.",
-  "url": "https://github.com/Pondsi/WArmy/releases/download/v0.4.82/WArmy-Setup-0.4.82.exe",
-  "downloadUrl": "https://github.com/Pondsi/WArmy/releases/download/v0.4.82/WArmy-Setup-0.4.82.exe",
-  "blockmapUrl": "https://github.com/Pondsi/WArmy/releases/download/v0.4.82/WArmy-Setup-0.4.82.exe.warmyblocks",
-  "sha256": "19fdb5d4f6fd629479f76f73505da346abde5a4c7ccc8a70547eabbd0038ff9b",
-  "size": 379932466,
+  "version": "0.4.83",
+  "notes": "WArmy 0.4.83 — background picture you can actually see, a plugin market that opens with sources, one place for phone browser access, and nine fixes from real use.\r\n\r\n## Fixed\r\n\r\n- Background picture: the slider now controls how strong the picture looks (0% plain theme colour, 100% full picture). The picture was previously hidden behind fully opaque panels; content canvases are now transparent and structural chrome is lightly translucent, so the picture shows while text stays readable. The window composite stays opaque — it never reveals your desktop or other windows.\r\n- Voice clone panel: removed the two-engine explainer paragraph and the \"graphics card detected\" recommendation line; the selected sample name now uses the theme colour.\r\n- Mail notification icon: enabled uses the text colour, disabled uses the theme colour with a slash (previously reversed).\r\n- Settings → Network → Host mode: removed the duplicate \"phone browser access\" block; the feature lives in the top phone button dialog (enable, refresh pairing code, fixed-size QR, countdown, paired devices).\r\n- Recycle bin: capped at ten visible rows with an internal scrollbar; row height is measured so font scaling stays correct.\r\n- System messages in a narrow drawer: titles wrap horizontally on their own line instead of one character per row; the \"click to expand\" caption is removed; after a decision both buttons grey out and the chosen one has no strikethrough.\r\n\r\n## Added\r\n\r\n- Plugin market built-in index sources, seeded on first run: a bundled offline catalogue (real npm snapshot shipped with the app), live npm registry search for keyword cordis-plugin, and the official MCP Registry as a browse-only directory with a copy-config action. Sources can be removed, added, or restored; MCP entries are never installed as cordis plugins.\r\n\r\n## Changed\r\n\r\n- Tunnel plaintext chunk headers now carry a random message id (no semantics), per the FWArmy R177g review; the liandiao script accepts both credential key spellings.\r\n\r\n## Install\r\n\r\nDownload WArmy-Setup-0.4.83.exe from this release and run it. Existing WArmyData carries over. The installer is unsigned; Windows SmartScreen may ask for confirmation. The installer SHA-256 is listed in the Checksum section below.",
+  "url": "https://github.com/Pondsi/WArmy/releases/download/v0.4.83/WArmy-Setup-0.4.83.exe",
+  "downloadUrl": "https://github.com/Pondsi/WArmy/releases/download/v0.4.83/WArmy-Setup-0.4.83.exe",
+  "blockmapUrl": "https://github.com/Pondsi/WArmy/releases/download/v0.4.83/WArmy-Setup-0.4.83.exe.warmyblocks",
+  "sha256": "946088e61c6498ab492e41791ba5d02218e0e88a475e77620b56b65683dd8d1f",
+  "size": 379946896,
   "mandatory": false,
-  "publishedAt": "2026-12-04T05:53:16.124Z",
+  "publishedAt": "2026-12-04T07:07:25.968Z",
   "repo": "https://github.com/Pondsi/WArmy",
-  "releasePage": "https://github.com/Pondsi/WArmy/releases/tag/v0.4.82"
+  "releasePage": "https://github.com/Pondsi/WArmy/releases/tag/v0.4.83"
 }

@@ -334,6 +334,7 @@ import { ChaJianYunXingShi, type ChaJianMoKuai } from './plugin-runtime.js';
 import { VmAdapterManager } from './vm-adapter.js';
 import { scanChaJianMuLu, installViaPnpm, chaJianRuKou, installFromMarket } from './plugin-installer.js';
 import { validateIndex, validateIndexUrl, searchPlugins, sortPlugins, recommendedVersion, detectUpdate, pickLocalized, resolveIcon, versionCompatible, type SuoYin, type SuoYinBanBen } from './plugin-market.js';
+import { MO_REN_SOU_YIN, isNeiZhiSuoYinUrl, isNpmSuoYinUrl, isMcpSuoYinUrl, npmSuoYinShiPei, mcpSuoYinShiPei } from './plugin-index-yuan.js';
 import { ConversationHost, vmSuiDaoBaoZhuang, type ForkedChild } from './conversation-host.js';
 import { chuangJianRenWuZhiXin, chuangJianJueCeCeLue, jueCeLiuChuDuiZhao, jueCeGaiJinHeGe, jueCeYouTuiHua, yiJuMingXianXuanXiang, xuYaoRenWuChengQing, heFaChengQingFen, yanJueCeCeLue, MO_REN_JUE_CE, type JueCeLiuChuYangBen, type JueCeRuanCeLue, KbConfidenceModel } from './kb-confidence.js';
 import { tiQuWenDang } from './doc-extract.js';
@@ -30182,15 +30183,26 @@ chuliIpc('warmy:chaJianJiaZai', async (_e, mu?: { module?: ChaJianMoKuai; config
 interface ChaJianZhuangTai {
   config: Record<string, Record<string, unknown>>;
   enabled: Record<string, boolean>;
-  indexSources: Array<{ url: string; addedAt: number }>;
+  indexSources: Array<{ url: string; addedAt: number; ming?: string }>;
+  /** R343⑥：内置源是否已播种过（用户删光后不回填） */
+  indexSourcesSeeded?: boolean;
   installed: Record<string, { version: string; dir: string; name: string }>;
 }
 function chaJianZhuangTaiLu(): string { return path.join(app.getPath('userData'), 'plugin-state.json'); }
 function duChaJianZhuangTai(): ChaJianZhuangTai {
   try {
     const j = JSON.parse(fs.readFileSync(chaJianZhuangTaiLu(), 'utf8')) as Partial<ChaJianZhuangTai>;
-    return { config: j.config || {}, enabled: j.enabled || {}, indexSources: Array.isArray(j.indexSources) ? j.indexSources : [], installed: j.installed || {} };
-  } catch { return { config: {}, enabled: {}, indexSources: [], installed: {} }; }
+    const st: ChaJianZhuangTai = { config: j.config || {}, enabled: j.enabled || {}, indexSources: Array.isArray(j.indexSources) ? j.indexSources : [], installed: j.installed || {}, indexSourcesSeeded: j.indexSourcesSeeded === true };
+    /* R343⑥：首启自动播种三条内置索引源（离线精选 / npm cordis / 官方 MCP 目录）。 */
+    if (!st.indexSourcesSeeded) {
+      for (const y of MO_REN_SOU_YIN) if (!st.indexSources.some((s) => s.url === y.url)) st.indexSources.push({ url: y.url, addedAt: Date.now(), ming: y.ming });
+      st.indexSourcesSeeded = true;
+      cunChaJianZhuangTai(st);
+    }
+    return st;
+  } catch {
+    return { config: {}, enabled: {}, indexSources: MO_REN_SOU_YIN.map((y) => ({ url: y.url, addedAt: Date.now(), ming: y.ming })), installed: {}, indexSourcesSeeded: true };
+  }
 }
 function cunChaJianZhuangTai(st: ChaJianZhuangTai): void {
   try { fs.mkdirSync(path.dirname(chaJianZhuangTaiLu()), { recursive: true }); fs.writeFileSync(chaJianZhuangTaiLu(), JSON.stringify(st, null, 2)); } catch { /* noop */ }
@@ -30209,6 +30221,22 @@ function huanCunChaJianSuoYin(url: string, index: SuoYin): void {
 }
 /** 取索引：URL 合法性 + 网络门控 + 2xx 不重定向 + 流式字节封顶≤128MiB（超限 abort，不全量缓冲） + 格式校验（5min LRU 缓存）。 */
 async function quChaJianSuoYin(url: string): Promise<{ ok: boolean; index?: SuoYin; errors?: Array<{ path: string; reason: string }>; error?: string }> {
+  /* R343⑥：内置离线索引＝随包 npm 快照，不走网络门控（断网/网络 off 也有内容）。 */
+  if (isNeiZhiSuoYinUrl(url)) {
+    const huan0 = chaJianSuoYinHuanCun.get(url);
+    if (huan0 && Date.now() - huan0.at < 300000) return { ok: true, index: huan0.index };
+    try {
+      const lu = path.join(__dirname, 'renderer', 'plugin-index', 'npm-cordis-snapshot.json');
+      const idx = npmSuoYinShiPei(JSON.parse(fs.readFileSync(lu, 'utf8')));
+      if (!idx) return { ok: false, error: 'builtin-index-missing（随包索引快照缺失）' };
+      idx.title = { en: 'WArmy curated (offline)', zh: 'WArmy 精选（随包离线）' };
+      idx.description = { en: 'Offline snapshot of the npm cordis-plugin search shipped with the app.', zh: '随包 npm cordis-plugin 搜索快照，离线可用；联网源见另外两条内置索引。' };
+      const v0 = validateIndex(idx);
+      if (!v0.ok || !v0.index) return { ok: false, errors: v0.errors };
+      huanCunChaJianSuoYin(url, v0.index);
+      return { ok: true, index: v0.index };
+    } catch (e) { return { ok: false, error: xiJingCuoWu(e) }; }
+  }
   const u = validateIndexUrl(url);
   if (!u.ok) return { ok: false, error: 'bad-index-url:' + u.reason };
   const wl = wangLuoMoShiQu();
@@ -30235,7 +30263,9 @@ async function quChaJianSuoYin(url: string): Promise<{ ok: boolean; index?: SuoY
       txt += dec.decode();
     } else { txt = await res.text(); if (txt.length > SUO_YIN_ZUI_DA) return { ok: false, error: 'index-too-large（>128MiB）' }; }
     let json: unknown; try { json = JSON.parse(txt); } catch { return { ok: false, error: 'index-not-json' }; }
-    const v = validateIndex(json);
+    /* R343⑥：主流市场适配——npm search / 官方 MCP Registry 的自有 JSON 转成 format=1 索引。 */
+    const shiPei = isNpmSuoYinUrl(url) ? npmSuoYinShiPei(json) : isMcpSuoYinUrl(url) ? mcpSuoYinShiPei(json) : null;
+    const v = validateIndex(shiPei || json);
     if (!v.ok || !v.index) return { ok: false, errors: v.errors };
     huanCunChaJianSuoYin(url, v.index);
     return { ok: true, index: v.index };
@@ -30328,12 +30358,18 @@ chuliIpc('warmy:chaJianSuoYinYuan', (_e, mu?: { action?: string; url?: string })
     const st = duChaJianZhuangTai();
     const act = String(mu?.action || 'list');
     if (act === 'list') return { ok: true, sources: st.indexSources };
+    if (act === 'reset') {
+      /* R343⑥：恢复内置源（只补不删，用户自加的源保留）。 */
+      for (const y of MO_REN_SOU_YIN) if (!st.indexSources.some((s) => s.url === y.url)) st.indexSources.push({ url: y.url, addedAt: Date.now(), ming: y.ming });
+      st.indexSourcesSeeded = true; cunChaJianZhuangTai(st);
+      return { ok: true, sources: st.indexSources };
+    }
     if (act === 'add') {
       const url = String(mu?.url || '').trim();
       const v = validateIndexUrl(url); if (!v.ok) return { ok: false, error: 'bad-index-url:' + v.reason };
       if (st.indexSources.some((s) => s.url === url)) return { ok: true, sources: st.indexSources, duplicate: true };
       if (st.indexSources.length >= 20) return { ok: false, error: 'too-many-sources（最多 20）' };
-      st.indexSources.push({ url, addedAt: Date.now() }); cunChaJianZhuangTai(st);
+      st.indexSources.push({ url, addedAt: Date.now(), ming: MO_REN_SOU_YIN.find((y) => y.url === url)?.ming }); cunChaJianZhuangTai(st);
       try { audit?.log('plugin.index-source-add', { url }); } catch { /* noop */ }
       return { ok: true, sources: st.indexSources };
     }
@@ -30375,6 +30411,8 @@ chuliIpc('warmy:chaJianShiChang', async (_e, mu?: { url?: string; query?: string
         category: p.metadata?.category || null, labels: p.metadata?.labels || [],
         recommended: rec ? { version: rec.version, source: rec.source, engines: rec.engines || null } : null,
         installed: !!inst, installedVersion: inst?.version || null, hasUpdate: upd.hasUpdate,
+        /* R343⑥：MCP 目录条目仅浏览/复制配置，不当 cordis 插件安装。 */
+        browseOnly: isMcpSuoYinUrl(url) || (p.metadata?.labels || []).includes('mcp'),
         versions: p.versions.map((v) => ({ version: v.version, publishTimestamp: v.publishTimestamp, source: v.source, engines: v.engines || null, compatible: versionCompatible(v, hv, 'warmy') })),
       };
     });
@@ -30390,6 +30428,7 @@ chuliIpc('warmy:chaJianShiChangAnZhuang', async (_e, mu?: { name?: string; versi
     if (!fr.ok || !fr.index) return { ok: false, error: fr.error || 'index-unavailable' };
     const p = fr.index.plugins.find((x) => x.name === name);
     if (!p) return { ok: false, error: 'plugin-not-in-index' };
+    if (isMcpSuoYinUrl(url) || (p.metadata?.labels || []).includes('mcp')) return { ok: false, error: 'mcp-browse-only（MCP 服务器请在 MCP 桥接里配置，不能当 cordis 插件安装）' };
     const v = p.versions.find((x) => x.version === ver);
     if (!v) return { ok: false, error: 'version-not-in-index' };
     const prof = path.join(app.getPath('userData'), 'plugin-profile');

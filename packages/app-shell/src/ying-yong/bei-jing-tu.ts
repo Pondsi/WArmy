@@ -97,16 +97,35 @@ export function chuangJianBeiJingTu(yiLai: BeiJingTuYiLai) {
       : cfg.mode === 'contain' ? 'background-size:contain;background-repeat:no-repeat;'
       : cfg.mode === 'stretch' ? 'background-size:100% 100%;background-repeat:no-repeat;'
       : `background-size:${cfg.tileSize}px auto;background-repeat:repeat;`;
-    /* R338：背景层**垫在所有内容下面**（原来 z-index 最高，盖在图标/文字上面导致看不清）。
-       做法：body 透明 + 底色移到 html，伪元素 z-index:-1 ⇒ 画在 html 底色之上、body 内容之下。
-       不改任何定位上下文（不用 body{position:relative} / body>*{z-index:1}），避免影响现有布局。
-       R338②：滑块从「背景图透明度」改为**卡片不透明度**（`--bjt-ka-tou-ming` 驱动 `--card`）；
-       背景图本身固定不透明（opacity:1），否则背景图被调淡后卡片透出来也看不见。 */
+    /* R343①：背景图重设计（口径依 Apple HIG《Materials》的 within-window blending 与 Material 的 scrim 实践）：
+       · **窗口合成恒不透明**：不透明底色留在 html（propagate 到 canvas），主窗口从不 transparent，
+         所以任何透明度都只在本窗口内部混合，绝不会透出桌面或其他窗口的内容；
+       · 滑块语义 = **背景图不透明度**（body::before 的 opacity）：0% = 纯色界面，100% = 图最清晰；
+       · 图要真看得见：R338 之前 #zhuLan / .pageBuJu / #ceLan / #lieBiaoLan / #biaoTiLan 整块不透明，
+         把 z-index:-1 的图层完全盖住（真机取证：主界面任何位置都看不到图）。这里把它们改为
+         透明（内容画布）或半透明（结构chrome），半透明表面透出的只是**本窗口内的背景图**；
+       · 卡片不透明度不再跟滑块：固定 88%（--bjt-ka-tou-ming）， worst-case 图片下正文对比度仍 ≥5。 */
+    const tuMing = (cfg.opacity / 100).toFixed(2);
+    const ban = (v: string, pct: number) => `color-mix(in srgb, ${v} ${pct}%, transparent)`;
     const diSe = kind === 'main' ? 'var(--chat-bg, #f5f5f5)'
       : kind === 'nm' ? 'var(--panel-bg, #ffffff)'
         : 'var(--chat-bg, var(--panel-bg, #ffffff))';
-    return `html{background:${diSe};--bjt-ka-tou-ming:${(cfg.opacity / 100).toFixed(2)};}body{background:transparent !important;}`
-      + `body::before{content:'';position:fixed;inset:0;z-index:-1;pointer-events:none;background-image:url("${url}");background-position:center center;opacity:1;${size}}`;
+    let guiZe = `html{background:${diSe};--bjt-ka-tou-ming:0.88;}body{background:transparent !important;}`
+      + `body::before{content:'';position:fixed;inset:0;z-index:-1;pointer-events:none;background-image:url("${url}");background-position:center center;opacity:${tuMing};${size}}`;
+    if (kind === 'nm') {
+      guiZe += `#wenBen,#yuLanLie,#meiTiLie{background:${ban('var(--panel-bg, #ffffff)', 88)} !important;}`
+        + `#gongJuLan{background:${ban('var(--panel-bg, #ffffff)', 84)} !important;}`;
+    } else {
+      guiZe += `#zhuLan{background:transparent !important;}`
+        + `.pageBuJu{background:transparent !important;}`
+        + `#ceLan{background:${ban('var(--rail-bg, #ebebeb)', 84)} !important;}`
+        + `#lieBiaoLan{background:${ban('var(--list-bg, #f7f7f7)', 84)} !important;}`
+        + `#biaoTiLan{background:${ban('var(--list-bg, #f7f7f7)', 84)} !important;}`
+        + `.liaoTianHead{background:${ban('var(--list-bg, #f7f7f7)', 84)} !important;}`
+        + `#mianBanLan{background:${ban('var(--panel-bg, #f5f5f5)', 84)} !important;}`
+        + `.peiZhiDaoHang{background:${ban('var(--card-ji, #ffffff)', 88)} !important;}`;
+    }
+    return guiZe;
   }
 
   const chaCao = new Map<BrowserWindow, string>();

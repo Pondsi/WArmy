@@ -193,10 +193,11 @@
   function renderMarketShell() {
     bodyEl.innerHTML = `
       <div class="cjmb-bar">
-        <select data-mk="src">${sources.length ? sources.map((s) => `<option value="${esc(s.url)}"${s.url === activeUrl ? ' selected' : ''}>${esc(s.url)}</option>`).join('') : `<option value="">${esc(T('plugin.noSource', '无索引源——先添加'))}</option>`}</select>
+        <select data-mk="src">${sources.length ? sources.map((s) => `<option value="${esc(s.url)}" title="${esc(s.url)}"${s.url === activeUrl ? ' selected' : ''}>${esc(s.ming || s.url)}</option>`).join('') : `<option value="">${esc(T('plugin.noSource', '无索引源——先添加'))}</option>`}</select>
         <button class="cjmb-btn" data-act="addsrc">${esc(T('plugin.addSource', '添加索引源'))}</button>
         <button class="cjmb-btn" data-act="mgrsrc">${esc(T('plugin.manageSources', '管理源'))}</button>
       </div>
+      <div class="cjmb-meta" style="margin:0 0 6px">${esc(T('plugin.marketsNote', '内置源：WArmy 精选（随包离线）／npm·cordis 插件／官方 MCP Registry（仅浏览）。其他主流目录（Smithery、Glama、mcp.so、PulseMCP、Docker MCP Catalog、GitHub MCP Registry）多为网页或自有 API，无 format=1 索引，可自行添加适配后的索引 URL。'))}</div>
       <div data-mk="srcerr"></div>
       <div class="cjmb-bar">
         <input type="search" data-mk="q" placeholder="${esc(T('plugin.searchPh', '搜索名称/作者/关键词/标题…'))}">
@@ -205,7 +206,7 @@
         <select data-mk="sort"><option value="">${esc(T('plugin.bestMatch', '最佳匹配'))}</option><option value="publishTimestamp">${esc(T('plugin.newest', '最新发布'))}</option></select>
         <button class="cjmb-btn pri" data-act="browse">${esc(T('plugin.browse', '浏览'))}</button>
       </div>
-      <div data-mk="cards"><div class="cjmb-empty">${esc(T('plugin.browseHint', '添加索引源后点「浏览」。索引是第三方内容，安装前请核对来源。'))}</div></div>`;
+      <div data-mk="cards"><div class="cjmb-empty">${esc(T('plugin.browseHint', '内置索引源已就绪：选源后点「浏览」。索引是第三方内容，安装前请核对来源。'))}</div></div>`;
     const q = bodyEl.querySelector('[data-mk="q"]');
     q.addEventListener('keydown', (e) => { if (e.key === 'Enter') browse(); });
     bodyEl.querySelector('[data-mk="src"]').addEventListener('change', (e) => { activeUrl = e.target.value; browse(); });
@@ -243,12 +244,17 @@
     const ico = c.icon ? `<img class="cjmb-ico" src="${esc(c.icon)}" alt="" onerror="this.outerHTML='<div class=cjmb-ico>${esc((c.title || c.name || '?')[0].toUpperCase())}</div>'">` : `<div class="cjmb-ico">${esc((c.title || c.name || '?')[0].toUpperCase())}</div>`;
     const status = c.installed ? (c.hasUpdate ? `<span class="cjmb-badge-up">${esc(T('plugin.hasUpdate', '有新版本'))}</span>` : `<span class="cjmb-badge-ok">${esc(T('plugin.installed', '已安装'))}</span>`) : '';
     const rec = c.recommended ? `<span class="cjmb-ver">v${esc(c.recommended.version)}</span>` : `<span class="cjmb-meta">${esc(T('plugin.incompatible', '无兼容版本'))}</span>`;
+    /* R343⑥：MCP 目录条目仅浏览——安装钮禁用并如实说明去向。 */
+    const browse = !!c.browseOnly;
+    const zhuang = browse
+      ? `<button class="cjmb-btn" disabled title="${esc(T('plugin.mcpBrowseOnly', 'MCP 服务器：点开详情复制 MCP 桥接配置，不能当 cordis 插件安装'))}">${esc(T('plugin.browseOnly', '仅浏览'))}</button>`
+      : `<button class="cjmb-btn pri" data-act="install" data-mi="${i}"${c.recommended ? '' : ' disabled'}>${esc(c.installed && !c.hasUpdate ? T('plugin.reinstall', '重装') : T('plugin.install', '安装'))}</button>`;
     return `<div class="cjmb-card" data-mi="${i}" style="cursor:pointer">
       <div class="cjmb-card-top">${ico}<div style="flex:1"><div class="cjmb-name">${esc(c.title || c.name)} ${status}</div><div class="cjmb-meta">${esc(c.name)}${c.author ? ' · ' + esc(c.author) : ''}</div></div></div>
       ${c.description ? `<div class="cjmb-desc">${esc(c.description)}</div>` : ''}
       <div class="cjmb-actions" style="justify-content:space-between">
         ${rec}
-        <button class="cjmb-btn pri" data-act="install" data-mi="${i}"${c.recommended ? '' : ' disabled'}>${esc(c.installed && !c.hasUpdate ? T('plugin.reinstall', '重装') : T('plugin.install', '安装'))}</button>
+        ${zhuang}
       </div></div>`;
   }
   function openDetail(i) {
@@ -259,10 +265,18 @@
       <button class="cjmb-btn" data-act="installver" data-name="${esc(c.name)}" data-ver="${esc(v.version)}"${v.compatible ? '' : ' disabled'}>${esc(T('plugin.install', '安装'))}</button></div>`).join('');
     confirmBox(c.title || c.name, `${c.description ? `<div class="cjmb-desc">${esc(c.description)}</div>` : ''}
       ${c.homepage ? `<div class="cjmb-meta"><a href="${esc(c.homepage)}" target="_blank" rel="noreferrer">${esc(T('plugin.homepage', '主页'))}</a></div>` : ''}
+      ${c.browseOnly ? `<div style="margin-top:8px"><button class="cjmb-btn" data-act="copymcp">${esc(T('plugin.copyMcpCfg', '复制 MCP 桥接配置'))}</button><div class="cjmb-meta">${esc(T('plugin.mcpHow', '粘贴到 mcp-servers.json 的 servers 里，勾选启用后经监管网关使用。'))}</div></div>` : ''}
       <div style="margin-top:10px;font-weight:600;font-size:13px">${esc(T('plugin.versions', '版本'))}</div>${rows}`, async () => {}, T('common.close', '关闭'));
     // 详情框里的逐版本安装
     const w = document.querySelector('.cjmb-confirm:last-of-type');
     if (w) w.querySelectorAll('[data-act="installver"]').forEach((b) => { b.onclick = () => { w.remove(); doInstall(c.name, b.getAttribute('data-ver')); }; });
+    if (w) w.querySelectorAll('[data-act="copymcp"]').forEach((b) => {
+      b.onclick = async () => {
+        const v0 = (c.versions || [])[0] || {};
+        const pian = JSON.stringify({ servers: { [String(c.name).split('/').pop() || c.name]: { command: 'npx', args: ['-y', c.name + '@' + (v0.version || '')], enabled: false } } }, null, 2);
+        try { await navigator.clipboard.writeText(pian); toast(T('plugin.mcpCopied', 'MCP 配置片段已复制')); } catch { toast(T('qr.copyFail', '复制失败'), 'err'); }
+      };
+    });
   }
   function doInstall(name, version) {
     const c = market && market.cards.find((x) => x.name === name);
@@ -288,10 +302,11 @@
       }, T('common.add', '添加'));
   }
   function manageSources() {
-    const rows = sources.length ? sources.map((s) => `<div class="cjmb-src"><span class="u">${esc(s.url)}</span><button class="cjmb-btn danger" data-del="${esc(s.url)}">${esc(T('common.remove', '删除'))}</button></div>`).join('') : `<div class="cjmb-empty">${esc(T('plugin.noSource', '无索引源'))}</div>`;
-    confirmBox(T('plugin.manageSources', '管理索引源'), rows, async () => {}, T('common.close', '关闭'));
+    const rows = sources.length ? sources.map((s) => `<div class="cjmb-src"><span class="u" title="${esc(s.url)}">${esc(s.ming || s.url)}<br><span class="cjmb-meta">${esc(s.url)}</span></span><button class="cjmb-btn danger" data-del="${esc(s.url)}">${esc(T('common.remove', '删除'))}</button></div>`).join('') : `<div class="cjmb-empty">${esc(T('plugin.noSource', '无索引源'))}</div>`;
+    confirmBox(T('plugin.manageSources', '管理索引源'), rows + `<div style="margin-top:8px"><button class="cjmb-btn" data-act="resetsrc">${esc(T('plugin.resetSources', '恢复内置源'))}</button></div>`, async () => {}, T('common.close', '关闭'));
     const w = document.querySelector('.cjmb-confirm:last-of-type');
     if (w) w.querySelectorAll('[data-del]').forEach((b) => { b.onclick = async () => { await warmy.chaJianSuoYinYuan({ action: 'remove', url: b.getAttribute('data-del') }); await loadSources(); if (activeUrl === b.getAttribute('data-del')) activeUrl = sources[0] ? sources[0].url : ''; w.remove(); manageSources(); }; });
+    if (w) w.querySelectorAll('[data-act="resetsrc"]').forEach((b) => { b.onclick = async () => { await warmy.chaJianSuoYinYuan({ action: 'reset' }); await loadSources(); if (!activeUrl && sources.length) activeUrl = sources[0].url; w.remove(); manageSources(); if (tab === 'market') { renderMarketShell(); browse(); } }; });
   }
 
   // ── 模态骨架 ──

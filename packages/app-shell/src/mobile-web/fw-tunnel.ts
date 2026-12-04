@@ -77,6 +77,12 @@ export async function jieMi(key: MiYao, blob: Uint8Array): Promise<Uint8Array> {
   return new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: new Uint8Array(iv) }, key, new Uint8Array(ct)));
 }
 
+/** R343④（回应 R177g §3）：明文头 mid 用**随机数**，不承载语义（帧泵能看到头字节）。 */
+export function suiJiMid(): string {
+  const a = crypto.getRandomValues(new Uint8Array(8));
+  return Array.from(a, (x) => x.toString(16).padStart(2, '0')).join('');
+}
+
 /** 应用层分片：密文切成 ≤FW_CHUNK 的块，每块一条独立 FIN=1 消息（头明文只含 mid/i/n） */
 export function qiePian(miWen: Uint8Array, mid: string): Uint8Array[] {
   const chu: Uint8Array[] = [];
@@ -281,14 +287,14 @@ export async function kaiFwTunnelAgent(o: FwAgentXuanXiang): Promise<FwAgent> {
       try { xiao = JSON.parse(new TextDecoder().decode(ming)); } catch { return; }
       if (xiao.t === 'ping') {
         const hui = await jiaMi(key, new TextEncoder().encode(JSON.stringify({ t: 'pong', id: xiao.id })));
-        for (const p of qiePian(hui, 'pong-' + String(xiao.id || ''))) fa(p);
+        for (const p of qiePian(hui, suiJiMid())) fa(p);
         return;
       }
       if (xiao.t !== 'req' || !xiao.id) return;
       const body = xiao.body ? unb64(xiao.body) : new Uint8Array(0);
       const r = await o.onReq(String(xiao.path || ''), body).catch(() => ({ status: 500, body: new Uint8Array(0) }));
       const hui = await jiaMi(key, new TextEncoder().encode(JSON.stringify({ t: 'res', id: xiao.id, status: r.status, body: b64(r.body) })));
-      for (const p of qiePian(hui, 'res-' + xiao.id)) fa(p);
+      for (const p of qiePian(hui, suiJiMid())) fa(p);
     })();
   });
   ws.addEventListener('close', (ev: { code?: number }) => {
@@ -309,7 +315,7 @@ export async function kaiFwTunnelAgent(o: FwAgentXuanXiang): Promise<FwAgent> {
     void (async () => {
       if (!key || ws.readyState !== WebSocket.OPEN) return;
       const m = await jiaMi(key, new TextEncoder().encode(JSON.stringify({ t: 'ping', id: 'hb' })));
-      for (const p of qiePian(m, 'hb')) fa(p);
+      for (const p of qiePian(m, suiJiMid())) fa(p);
     })();
   }, 30_000);
   return {
@@ -333,7 +339,7 @@ export async function kaiFwTunnelAgent(o: FwAgentXuanXiang): Promise<FwAgent> {
 /** 供 boot/门禁：把配对码+tid 换成密钥后加密一条请求（peer 侧同逻辑内联在 boot.html） */
 export async function peerQingQiu(key: MiYao, id: string, path: string, body: Uint8Array): Promise<Uint8Array[]> {
   const ming = new TextEncoder().encode(JSON.stringify({ t: 'req', id, path, body: b64(body) }));
-  return qiePian(await jiaMi(key, ming), 'req-' + id);
+  return qiePian(await jiaMi(key, ming), suiJiMid());
 }
 
 export const FW_UTIL = { b64, unb64 };

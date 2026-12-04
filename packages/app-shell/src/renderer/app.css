@@ -227,10 +227,11 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   transform: translate(-50%, -50%) rotate(-45deg);
   pointer-events: none;
 }
-/* R338：邮件通知图标 —— 默认**禁止**：图标保持文字色 + 斜线（斜线也用文字色，不用主题色）；
-   点击启用后：无斜线、图标线条变主题色。与设置→通知→邮件通知的「启用」勾选项联动。 */
+/* R343③：邮件通知图标 —— **启用＝文字色**（无斜线）；**禁用＝主题色**＋斜线（斜线同色）。
+   与设置→通知→邮件通知的「启用」勾选项联动，两处永远是同一个值。 */
 .biaoTiLanZhongJian button.youJianTuBiao .biaoTiLansvg { fill: currentColor; stroke: none; }
-.biaoTiLanZhongJian button.youJianQiYong { color: var(--accent); }
+.biaoTiLanZhongJian button.youJianQiYong { color: var(--ink); }
+.biaoTiLanZhongJian button.youJianJinZhi { color: var(--accent); }
 .biaoTiLanZhongJian button.youJianJinZhi::after {
   content: '';
   position: absolute;
@@ -2091,6 +2092,10 @@ table.chaJianJi th, table.chaJianJi td { text-align: start; padding: 8px; border
 
 /* ── 安全模式说明 ── */
 .secHang { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+/* R343⑦：回收站列表限高＝最多 10 条（行高由渲染层实测后写 max-height），超出走内部滚动条。 */
+#huiShouZhanLieBiao { overflow-y: auto; scrollbar-gutter: stable; }
+#huiShouZhanLieBiao::-webkit-scrollbar { width: 10px; }
+#huiShouZhanLieBiao::-webkit-scrollbar-thumb { background: var(--scroll); border-radius: 6px; }
 .secMiaoShu { font-size: var(--fs-sm); color: var(--muted); }
 
 /* ── SKILL 扫描路径提示 ── */
@@ -5668,13 +5673,13 @@ html { font-weight: var(--fw-ui, 400); }
 /* R325①：自我改进申请 —— 默认只显标题（折叠），点标题展开全文，再点收起 */
 .bz-jhList { margin-top: 6px; display: flex; flex-direction: column; gap: 6px; }
 .bz-jhDetails { border: 1px solid var(--line, #e5e5e5); border-radius: 10px; padding: 0 10px; background: color-mix(in srgb, var(--card, #fff) 60%, var(--hover, #ececec)); }
-.bz-jhSummary { display: flex; align-items: center; gap: 8px; padding: 9px 0; cursor: pointer; list-style: none; }
+.bz-jhSummary { display: block; padding: 9px 0; cursor: pointer; list-style: none; }
 .bz-jhSummary::-webkit-details-marker { display: none; }
-.bz-jhSummary::before { content: '▸'; flex: 0 0 auto; font-size: 11px; color: var(--muted, #888); transition: transform .12s; }
+/* R343⑧：标题**横排独占整行**（窄抽屉里也不再被挤成一字一行）；右侧「点击展开全文」文字已删除，
+   展开态只靠 ▸ 旋转表达。 */
+.bz-jhSummary::before { content: '▸'; display: inline-block; margin-right: 6px; font-size: 11px; color: var(--muted, #888); transition: transform .12s; }
 .bz-jhDetails[open] > .bz-jhSummary::before { transform: rotate(90deg); }
-.bz-jhTitle { flex: 1; min-width: 0; font-weight: 600; font-size: var(--fs-base, 13px); color: var(--ink, #191919); }
-.bz-jhHint { flex: 0 0 auto; font-size: 11px; color: var(--muted, #888); }
-.bz-jhDetails[open] > .bz-jhSummary .bz-jhHint { display: none; }
+.bz-jhTitle { display: inline; min-width: 0; font-weight: 600; font-size: var(--fs-base, 13px); color: var(--ink, #191919); white-space: normal; word-break: break-word; }
 .bz-jhBody { padding: 0 0 10px; display: flex; flex-direction: column; gap: 8px; }
 .bz-jhKuai { border-top: 1px dashed var(--line, #e5e5e5); padding-top: 7px; }
 .bz-jhBiao { font-size: 12px; font-weight: 650; color: var(--ink, #191919); margin-bottom: 3px; }

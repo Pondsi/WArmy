@@ -1,0 +1,1676 @@
+{
+ "fetchedAt": "2026-12-04T06:32:41.237Z",
+ "source": "https://registry.npmjs.org/-/v1/search?text=keywords:cordis-plugin&size=60",
+ "total": 2658,
+ "objects": [
+  {
+   "package": {
+    "name": "dsh-mobile-plugin",
+    "version": "0.5.159",
+    "description": "Mobile API (/api/mobile/v1) and relay client for the DSH mobile app — desktop profile build (dsh 0.2.x, peers resolved by the host)",
+    "date": "2026-12-04T05:33:03.236Z",
+    "keywords": [
+     "dsh",
+     "dsh-plugin",
+     "deepseek-harness",
+     "deepseek-harness-plugin",
+     "cordis-plugin",
+     "plugin",
+     "mobile",
+     "remote-control",
+     "headless",
+     "relay",
+     "tunnel",
+     "lan"
+    ],
+    "links": {
+     "npm": "https://www.npmjs.com/package/dsh-mobile-plugin",
+     "homepage": "https://github.com/WNLUO/dsh-mobile-plugin#readme",
+     "repository": "git+https://github.com/WNLUO/dsh-mobile-plugin.git"
+    },
+    "publisher": {
+     "username": "GitHub Actions"
+    }
+   }
+  },
+  {
+   "package": {
+    "name": "dsh-prime-memory",
+    "version": "0.29.11",
+    "description": "L0~L3 分层蒸馏记忆插件 for DeepSeek Harness：自动捕获对话（L0）、抽取原子记忆（L1）、整合场景块（L2）、蒸馏核心画像/团队方法论（L3），并在模型步骤前自动召回注入。移植自 MemoryCore (TencentDB Agent Memory) 的管线设计。",
+    "date": "2026-12-03T06:36:23.568Z",
+    "keywords": [
+     "dsh",
+     "deepseek-harness",
+     "memory",
+     "agent-memory",
+     "cordis-plugin"
+    ],
+    "links": {
+     "npm": "https://www.npmjs.com/package/dsh-prime-memory",
+     "homepage": "https://github.com/drscrewdriver/dsh-prime-memory#readme",
+     "repository": "git+https://github.com/drscrewdriver/dsh-prime-memory.git"
+    },
+    "publisher": {
+     "username": "drscrewdriver"
+    }
+   }
+  },
+  {
+   "package": {
+    "name": "dsh-fireworks",
+    "version": "0.0.1",
+    "description": "Fireworks AI provider bridge for the DeepSeek Harness - name reserved; first release in development.",
+    "date": "2026-08-19T07:40:50.638Z",
+    "keywords": [
+     "dsh",
+     "dsh-plugin",
+     "deepseek-harness",
+     "cordis-plugin",
+     "fireworks"
+    ],
+    "links": {
+     "npm": "https://www.npmjs.com/package/dsh-fireworks",
+     "homepage": "https://github.com/dushaobindoudou/dsh-fireworks#readme",
+     "repository": "git+https://github.com/dushaobindoudou/dsh-fireworks.git"
+    },
+    "publisher": {
+     "username": "dushaobindoudou"
+    }
+   }
+  },
+  {
+   "package": {
+    "name": "@bushizhanghan/dsh-publish-gate",
+    "version": "0.50.0",
+    "description": "Pre-publish gate for DSH plugins: manifest, dependencies, artifact, runtime, browser half, traceability and market readiness — plus an input fuzzer that drives every declared parameter with the wrong type. 发布前的七层门禁 + 入参模糊测试。",
+    "date": "2026-11-17T13:35:50.906Z",
+    "keywords": [
+     "dsh",
+     "dsh-plugin",
+     "deepseek-harness",
+     "cordis",
+     "cordis-plugin",
+     "publish",
+     "preflight",
+     "npm",
+     "market",
+     "agent-tools"
+    ],
+    "links": {
+     "npm": "https://www.npmjs.com/package/@bushizhanghan/dsh-publish-gate",
+     "homepage": "https://github.com/bushizhanghan/dsh-publish-gate#readme",
+     "repository": "git+https://github.com/bushizhanghan/dsh-publish-gate.git"
+    },
+    "publisher": {
+     "username": "bushizhanghan"
+    }
+   }
+  },
+  {
+   "package": {
+    "name": "dsh-loci",
+    "version": "7.2.1",
+    "description": "Layered long-term memory for DeepSeek Harness: the prompt sees only a stable index, full text is one lookup away. Bi-temporal facts, strict scope isolation, verified-only injection.",
+    "date": "2026-11-18T05:03:23.802Z",
+    "keywords": [
+     "dsh",
+     "dsh-plugin",
+     "deepseek-harness",
+     "cordis-plugin",
+     "memory",
+     "long-term-memory",
+     "sqlite",
+     "fts5",
+     "bi-temporal"
+    ],
+    "links": {
+     "npm": "https://www.npmjs.com/package/dsh-loci",
+     "homepage": "https://github.com/Awenforever/dsh-loci#readme",
+     "repository": "git+https://github.com/Awenforever/dsh-loci.git"
+    },
+    "publisher": {
+     "username": "GitHub Actions"
+    }
+   }
+  },
+  {
+   "package": {
+    "name": "dsh-immune-system",
+    "version": "4.1.0",
+    "description": "Self-evolving pitfall immunity engine, Pre-Flight Blast-Radius Guard, Declarative Vaccine Lockfile, Swarm Federation, MCP server, and Node.js/TypeScript SDK for coding agents (Claude Code, Cursor, Codex, Windsurf, Cline, Zed, Copilot, Continue, Goose, Roo",
+    "date": "2026-11-21T09:47:24.044Z",
+    "keywords": [
+     "ai-agent",
+     "coding-agent",
+     "coding-agents",
+     "mcp",
+     "mcp-server",
+     "model-context-protocol",
+     "claude-code",
+     "claude-plugin",
+     "cursor",
+     "codex",
+     "windsurf",
+     "cline"
+    ],
+    "links": {
+     "npm": "https://www.npmjs.com/package/dsh-immune-system",
+     "homepage": "https://github.com/meat-daemon-404/agent-immune",
+     "repository": "git+https://github.com/meat-daemon-404/agent-immune.git"
+    },
+    "publisher": {
+     "username": "meat-daemon-404"
+    }
+   }
+  },
+  {
+   "package": {
+    "name": "dsh-plugin-rea",
+    "version": "2.0.18",
+    "description": "One-plugin bundle: provisions Node/REA/JDK/Ghidra for you, then registers the upstream REA MCP server as mcp__rea__* tools. · 一体包：自动准备 Node/REA/JDK/Ghidra，并把上游 REA 的 MCP 服务接入 DeepSeek Harness。",
+    "date": "2026-11-13T12:42:06.136Z",
+    "keywords": [
+     "deepseek",
+     "deepseek-harness",
+     "dsh",
+     "dsh-plugin",
+     "cordis",
+     "cordis-plugin",
+     "bundle",
+     "mcp",
+     "rea",
+     "reverse-engineering",
+     "ghidra",
+     "binary-analysis"
+    ],
+    "links": {
+     "npm": "https://www.npmjs.com/package/dsh-plugin-rea",
+     "homepage": "https://github.com/czcdr/dsh-plugin-rea",
+     "repository": "git+https://github.com/czcdr/dsh-plugin-rea.git"
+    },
+    "publisher": {
+     "username": "GitHub Actions"
+    }
+   }
+  },
+  {
+   "package": {
+    "name": "@zaclinley/dsh-mailharbor",
+    "version": "0.30.1",
+    "description": "MailHarbor: a multi-account IMAP/SMTP mail workspace for DeepSeek Harness with local backup, AI search and compose, CalDAV tasks and reports.",
+    "date": "2026-11-16T17:24:28.737Z",
+    "keywords": [
+     "dsh",
+     "dsh-plugin",
+     "deepseek-harness",
+     "cordis-plugin",
+     "email",
+     "imap",
+     "smtp",
+     "mail",
+     "backup",
+     "caldav"
+    ],
+    "links": {
+     "npm": "https://www.npmjs.com/package/@zaclinley/dsh-mailharbor",
+     "homepage": "https://github.com/Zac-Linley/dsh-plugin-mailharbor#readme",
+     "repository": "git+https://github.com/Zac-Linley/dsh-plugin-mailharbor.git"
+    },
+    "publisher": {
+     "username": "GitHub Actions"
+    }
+   }
+  },
+  {
+   "package": {
+    "name": "dsh-deepseek-web-login",
+    "version": "2.4.1",
+    "description": "Unofficial DSH plugin: use chat.deepseek.com web models as a DSH LLM provider (browser login capture + PoW solving + SSE streaming + prompting-based tool calls), provider route deepseek-web",
+    "date": "2026-11-15T09:07:46.101Z",
+    "keywords": [
+     "dsh",
+     "deepseek-harness",
+     "cordis-plugin",
+     "deepseek",
+     "llm",
+     "provider"
+    ],
+    "links": {
+     "npm": "https://www.npmjs.com/package/dsh-deepseek-web-login",
+     "homepage": "https://github.com/cv-superding/dsh-deepseek-web-login#readme",
+     "repository": "git+https://github.com/cv-superding/dsh-deepseek-web-login.git"
+    },
+    "publisher": {
+     "username": "GitHub Actions"
+    }
+   }
+  },
+  {
+   "package": {
+    "name": "dsh-deepseek-web-free",
+    "version": "1.0.46",
+    "description": "仅通过悬浮球与侧边栏打开官方 chat.deepseek.com 网页面板（在 DSH 中直接选 DeepSeek Web 模型对话的功能自 1.0.44 起已移除）。Open the official chat.deepseek.com web panel via a floating ball and the sidebar (in-DSH chat with a DeepSeek Web model was removed in 1.0.44).",
+    "date": "2026-11-26T18:58:18.314Z",
+    "keywords": [
+     "dsh",
+     "dsh-plugin",
+     "deepseek-harness",
+     "cordis-plugin",
+     "deepseek-web",
+     "webview",
+     "sidebar-panel"
+    ],
+    "links": {
+     "npm": "https://www.npmjs.com/package/dsh-deepseek-web-free",
+     "homepage": "https://github.com/loyalchiiina/dsh-deepseek-web-free",
+     "repository": "git+https://github.com/loyalchiiina/dsh-deepseek-web-free.git"
+    },
+    "publisher": {
+     "username": "loyalchiiina"
+    }
+   }
+  },
+  {
+   "package": {
+    "name": "dsh-plugin-sessiongraph-service",
+    "version": "0.3.3",
+    "description": "Service definition for the DeepSeek Harness session-graph seam (ctx.sessiongraph) — a store-provider and indexer-provider registry over local conversation history, plus the normalized query vocabulary the model-facing tool speaks",
+    "date": "2026-11-11T03:37:39.582Z",
+    "keywords": [
+     "dsh",
+     "dsh-plugin",
+     "deepseek-harness",
+     "cordis",
+     "cordis-plugin",
+     "session",
+     "session-history",
+     "search",
+     "fts",
+     "conversation",
+     "ai-agent"
+    ],
+    "links": {
+     "npm": "https://www.npmjs.com/package/dsh-plugin-sessiongraph-service",
+     "homepage": "https://github.com/CC19990113/dsh-plugin-sessiongraph#readme",
+     "repository": "git+https://github.com/CC19990113/dsh-plugin-sessiongraph.git"
+    },
+    "publisher": {
+     "username": "cczhao990113"
+    }
+   }
+  },
+  {
+   "package": {
+    "name": "@opencode2dsh/dsh-plugin",
+    "version": "0.3.14",
+    "description": "Free OpenCode Zen models for DeepSeek Harness (DSH): native dsh-llm adapter plugin, no API key.",
+    "date": "2026-10-20T11:41:33.651Z",
+    "keywords": [
+     "dsh",
+     "dsh-plugin",
+     "deepseek-harness",
+     "opencode",
+     "opencode-zen",
+     "cordis",
+     "cordis-plugin",
+     "llm-adapter",
+     "llm-provider",
+     "free-models",
+     "free-llm",
+     "llm"
+    ],
+    "links": {
+     "npm": "https://www.npmjs.com/package/@opencode2dsh/dsh-plugin",
+     "homepage": "https://github.com/FishBottle7/opencode2dsh#readme",
+     "repository": "git+https://github.com/FishBottle7/opencode2dsh.git"
+    },
+    "publisher": {
+     "username": "fishbottle"
+    }
+   }
+  },
+  {
+   "package": {
+    "name": "dsh-plugin-message-edit",
+    "version": "1.7.0",
+    "description": "ChatGPT-style message editing for DeepSeek Harness: edit a past prompt to rewind and branch the conversation, switch versions with a counter under the bubble, and browse branches in a tree.",
+    "date": "2026-12-01T22:31:19.268Z",
+    "keywords": [
+     "dsh",
+     "dsh-plugin",
+     "deepseek-harness",
+     "cordis-plugin",
+     "message-edit",
+     "edit",
+     "branch",
+     "version-tree"
+    ],
+    "links": {
+     "npm": "https://www.npmjs.com/package/dsh-plugin-message-edit",
+     "homepage": "https://github.com/SpookySandwich/dsh-plugin-message-edit#readme",
+     "repository": "git+https://github.com/SpookySandwich/dsh-plugin-message-edit.git"
+    },
+    "publisher": {
+     "username": "GitHub Actions"
+    }
+   }
+  },
+  {
+   "package": {
+    "name": "dsh-checkpoint-rewind",
+    "version": "0.6.38",
+    "description": "Unified DSH checkpoints: session + workspace + config three-state snapshots with one-shot rollback — /checkpoint and /rewind commands, a checkpoint tool, automatic interval snapshots, a Settings page timeline with pairwise diffs, and seed-replay session r",
+    "date": "2026-11-23T05:11:24.682Z",
+    "keywords": [
+     "deepseek-harness",
+     "dsh",
+     "dsh-plugin",
+     "rewind",
+     "checkpoint",
+     "snapshot",
+     "session-replay",
+     "session-fork",
+     "config-restore",
+     "workspace-safety",
+     "undo",
+     "cordis-plugin"
+    ],
+    "links": {
+     "npm": "https://www.npmjs.com/package/dsh-checkpoint-rewind",
+     "homepage": "https://github.com/PerryLink/dsh-checkpoint-rewind#readme",
+     "repository": "git+https://github.com/PerryLink/dsh-checkpoint-rewind.git"
+    },
+    "publisher": {
+     "username": "GitHub Actions"
+    }
+   }
+  },
+  {
+   "package": {
+    "name": "dsh-plugin-sessiongraph-sqlite",
+    "version": "0.3.3",
+    "description": "Read-only SQLite store for the DeepSeek Harness session-graph seam — answers search/session/event/trace/timeline/workspaces/status from the on-disk index at <indexRoot>/index.db (and, for raw events, the session source log) without ever writing to it",
+    "date": "2026-11-11T03:36:21.912Z",
+    "keywords": [
+     "dsh",
+     "dsh-plugin",
+     "deepseek-harness",
+     "cordis",
+     "cordis-plugin",
+     "session",
+     "session-history",
+     "search",
+     "fts",
+     "bigram",
+     "sqlite",
+     "ai-agent"
+    ],
+    "links": {
+     "npm": "https://www.npmjs.com/package/dsh-plugin-sessiongraph-sqlite",
+     "homepage": "https://github.com/CC19990113/dsh-plugin-sessiongraph#readme",
+     "repository": "git+https://github.com/CC19990113/dsh-plugin-sessiongraph.git"
+    },
+    "publisher": {
+     "username": "cczhao990113"
+    }
+   }
+  },
+  {
+   "package": {
+    "name": "skill-mcp-manager",
+    "version": "1.3.1",
+    "description": "Skills and MCP servers for ACRYL Blends apps: a Settings page that lists, adds, switches and tests them, and MCP servers loaded only when the agent needs them. A port of alone-tree/dsh-skill-mcp-manager 1.2.2 (MIT).",
+    "date": "2026-11-18T15:30:59.968Z",
+    "keywords": [
+     "cordis",
+     "cordis-plugin",
+     "acrylblends",
+     "dsh",
+     "mcp",
+     "skill",
+     "settings"
+    ],
+    "links": {
+     "npm": "https://www.npmjs.com/package/skill-mcp-manager",
+     "homepage": "https://github.com/cordisplugins/skill-mcp-manager",
+     "repository": "git+https://github.com/cordisplugins/skill-mcp-manager.git"
+    },
+    "publisher": {
+     "username": "webboxescom"
+    }
+   }
+  },
+  {
+   "package": {
+    "name": "dsh-free-model",
+    "version": "3.3.3",
+    "description": "dsh 插件（DeepSeek Harness / cordis bundle）· 模型接入 —— 把 CodeArts、CodeBuddy / WorkBuddy、LobsterAI、Qoder / Qoder CN、TRAE、Cline、Loomy、Raccoon、MiniMax Code、ZCode、Gemini、OfficeAce、Accio Work 十五个账号渠道接进 dsh 的模型选择器，并保留数据看板、运行日志与本地网关（含局域网中继）。上游 2.1.0 的匿名免费车道、EAC 协付车道、",
+    "date": "2026-12-03T02:27:11.879Z",
+    "keywords": [
+     "dsh",
+     "dsh-plugin",
+     "deepseek-harness",
+     "cordis",
+     "cordis-plugin",
+     "model-access",
+     "account-channels",
+     "llm-provider"
+    ],
+    "links": {
+     "npm": "https://www.npmjs.com/package/dsh-free-model",
+     "homepage": "https://github.com/YpipaQ/dsh-free-model#readme",
+     "repository": "git+https://github.com/YpipaQ/dsh-free-model.git"
+    },
+    "publisher": {
+     "username": "ypipaq"
+    }
+   }
+  },
+  {
+   "package": {
+    "name": "deepseek-usage",
+    "version": "1.0.4",
+    "description": "DSH 里的 DeepSeek 用量与预算面板：官方模式读取宿主已登录账号的余额、账单、每日用量与费用；本地模式读取 DSH 全部 Provider 的会话日志，按可编辑的逐模型费率估算 Token、费用和 API 次数，支持用量日历、趋势、模型排行、会话排行与官方/本地对账。支持主题切换，以及侧边栏 Token、消费、API 次数指标的开关、改名、换图标和拖动排序；可设置每日 Token／CNY 限额，达到上限后熔断所有后续模型调用，在状态栏显示红色告警并在对应会话返回失败原因，北京时间次日自动恢复；顶",
+    "date": "2026-11-30T09:44:57.955Z",
+    "keywords": [
+     "deepseek",
+     "deepseek-api",
+     "deepseek-balance",
+     "deepseek-usage",
+     "token-usage",
+     "llm-cost-tracking",
+     "usage-dashboard",
+     "budget",
+     "circuit-breaker",
+     "dsh-plugin",
+     "cordis-plugin"
+    ],
+    "links": {
+     "npm": "https://www.npmjs.com/package/deepseek-usage",
+     "homepage": "https://github.com/sdiwenchen-lang/DeepSeek-Usage#readme",
+     "repository": "git+https://github.com/sdiwenchen-lang/DeepSeek-Usage.git"
+    },
+    "publisher": {
+     "username": "sdiwen.chen"
+    }
+   }
+  },
+  {
+   "package": {
+    "name": "dsh-magpie-connect",
+    "version": "0.9.2",
+    "description": "Magpie gateway models for DeepSeek Harness (DSH): native dsh-llm adapter plugin with image + responses + thinking levels.",
+    "date": "2026-12-01T14:21:31.234Z",
+    "keywords": [
+     "dsh",
+     "dsh-plugin",
+     "deepseek-harness",
+     "magpie",
+     "lan-gateway",
+     "cordis",
+     "cordis-plugin",
+     "llm-adapter",
+     "llm-provider",
+     "llm",
+     "ai-models",
+     "typescript"
+    ],
+    "links": {
+     "npm": "https://www.npmjs.com/package/dsh-magpie-connect",
+     "homepage": "https://github.com/bitxeno/dsh-magpie-connect#readme",
+     "repository": "git+https://github.com/bitxeno/dsh-magpie-connect.git"
+    },
+    "publisher": {
+     "username": "bitxeno"
+    }
+   }
+  },
+  {
+   "package": {
+    "name": "dsh-plugin-smooth-stream",
+    "version": "1.6.8",
+    "description": "DeepSeek Harness plugin: paragraph-batched streaming reveals with 8 designed animations, smooth scroll-follow and a settings panel.",
+    "date": "2026-12-02T00:02:17.109Z",
+    "keywords": [
+     "dsh",
+     "dsh-plugin",
+     "deepseek-harness",
+     "cordis-plugin"
+    ],
+    "links": {
+     "npm": "https://www.npmjs.com/package/dsh-plugin-smooth-stream",
+     "homepage": "https://github.com/SpookySandwich/dsh-plugin-smooth-stream#readme",
+     "repository": "git+https://github.com/SpookySandwich/dsh-plugin-smooth-stream.git"
+    },
+    "publisher": {
+     "username": "GitHub Actions"
+    }
+   }
+  },
+  {
+   "package": {
+    "name": "@iroha1145/dsh-modern-ui",
+    "version": "0.1.25",
+    "description": "Modern UI browser extension for the unmodified official DSH release",
+    "date": "2026-11-26T07:47:27.173Z",
+    "keywords": [
+     "dsh-plugin",
+     "deepseek-harness",
+     "cordis-plugin",
+     "dsh",
+     "ui"
+    ],
+    "links": {
+     "npm": "https://www.npmjs.com/package/@iroha1145/dsh-modern-ui",
+     "homepage": "https://github.com/iroha1145/DSH-Modern-UI#readme",
+     "repository": "git+https://github.com/iroha1145/DSH-Modern-UI.git"
+    },
+    "publisher": {
+     "username": "iroha1145"
+    }
+   }
+  },
+  {
+   "package": {
+    "name": "dsh-mobile-connector",
+    "version": "0.1.33",
+    "description": "DSH 插件:手机端远程通道的电脑侧桥接",
+    "date": "2026-12-03T09:08:40.142Z",
+    "keywords": [
+     "dsh",
+     "dsh-plugin",
+     "deepseek",
+     "deepseek-harness",
+     "deepseek-harness-plugin",
+     "cordis",
+     "cordis-plugin",
+     "remote",
+     "mobile",
+     "pairing",
+     "remote-control",
+     "websocket"
+    ],
+    "links": {
+     "npm": "https://www.npmjs.com/package/dsh-mobile-connector",
+     "homepage": "https://github.com/Imzl-zl/deepseek-harness-mobile/tree/main/connector",
+     "repository": "git+https://github.com/Imzl-zl/deepseek-harness-mobile.git"
+    },
+    "publisher": {
+     "username": "GitHub Actions"
+    }
+   }
+  },
+  {
+   "package": {
+    "name": "dsh-privacy-gateway",
+    "version": "0.6.3",
+    "description": "Process-wide undici redaction gateway for DSH: masks matched, non-exempt secrets in model request bodies; replies keep placeholders by default, with optional restoration before the session log is written.",
+    "date": "2026-12-02T16:41:43.040Z",
+    "keywords": [
+     "dsh",
+     "dsh-plugin",
+     "deepseek-harness",
+     "cordis-plugin",
+     "redaction",
+     "privacy",
+     "secrets",
+     "undici"
+    ],
+    "links": {
+     "npm": "https://www.npmjs.com/package/dsh-privacy-gateway",
+     "homepage": "https://github.com/xbzbing/dsh-privacy-gateway#readme",
+     "repository": "git+https://github.com/xbzbing/dsh-privacy-gateway.git"
+    },
+    "publisher": {
+     "username": "GitHub Actions"
+    }
+   }
+  },
+  {
+   "package": {
+    "name": "dsh-plugin-codegraph-sqlite",
+    "version": "0.6.5",
+    "description": "Read-only SQLite store for the DeepSeek Harness code-graph seam — serves structural queries from the schema-v4 graph at .codegraph/codegraph.db, the same on-disk format the codegraph CLI writes",
+    "date": "2026-11-09T06:36:37.320Z",
+    "keywords": [
+     "dsh",
+     "dsh-plugin",
+     "deepseek-harness",
+     "cordis",
+     "cordis-plugin",
+     "codegraph",
+     "code-graph",
+     "sqlite",
+     "code-intelligence",
+     "ai-agent"
+    ],
+    "links": {
+     "npm": "https://www.npmjs.com/package/dsh-plugin-codegraph-sqlite",
+     "homepage": "https://github.com/CC19990113/dsh-plugin-codegraph#readme",
+     "repository": "git+https://github.com/CC19990113/dsh-plugin-codegraph.git"
+    },
+    "publisher": {
+     "username": "cczhao990113"
+    }
+   }
+  },
+  {
+   "package": {
+    "name": "dsh-claude-desktop-theme",
+    "version": "0.11.0",
+    "description": "Claude Code Desktop-style theme for DeepSeek Harness (DSH) Desktop on macOS and Windows, with light/dark themes, model/effort pickers and an interactive pixel whale",
+    "date": "2026-11-30T08:40:31.995Z",
+    "keywords": [
+     "dsh",
+     "dsh-plugin",
+     "dsh-desktop",
+     "deepseek",
+     "deepseek-harness",
+     "claude",
+     "claude-code",
+     "claude-desktop",
+     "claude-code-desktop",
+     "dsh-theme",
+     "desktop-theme",
+     "ui-theme"
+    ],
+    "links": {
+     "npm": "https://www.npmjs.com/package/dsh-claude-desktop-theme",
+     "homepage": "https://github.com/zkforge/dsh-claude-desktop-theme#readme",
+     "repository": "git+https://github.com/zkforge/dsh-claude-desktop-theme.git"
+    },
+    "publisher": {
+     "username": "zoukai"
+    }
+   }
+  },
+  {
+   "package": {
+    "name": "dsh-thesis",
+    "version": "2.2.2",
+    "description": "论文与答辩全流程助手（DeepSeek Harness 插件）：材料摄取 → 逐题追问 → 文献检索 → 逐章写作与评审 → 原创性自查与合规 → Word/答辩幻灯生产，全流程留痕，并跨会话记住学校规范与导师要求。",
+    "date": "2026-11-20T15:30:39.185Z",
+    "keywords": [
+     "dsh",
+     "dsh-plugin",
+     "deepseek-harness",
+     "cordis-plugin",
+     "thesis",
+     "graduation",
+     "毕业设计",
+     "论文",
+     "答辩",
+     "GB/T 7714",
+     "原创性自查",
+     "代码演练"
+    ],
+    "links": {
+     "npm": "https://www.npmjs.com/package/dsh-thesis",
+     "homepage": "https://github.com/booondenz/dsh-thesis#readme",
+     "repository": "git+https://github.com/booondenz/dsh-thesis.git"
+    },
+    "publisher": {
+     "username": "GitHub Actions"
+    }
+   }
+  },
+  {
+   "package": {
+    "name": "minecraft-dev",
+    "version": "0.15.1",
+    "description": "Minecraft development for DeepSeek Harness: Paper/Spigot plugins and Fabric/Forge/NeoForge mods across MC 1.7.10-26.3, offline API signature indexes, the mc_scaffold/mc_gradle tools, and a deterministic sharded pipeline (mc_arbitrate) with 21 audit rules.",
+    "date": "2026-12-01T17:26:26.528Z",
+    "keywords": [
+     "deepseek-harness",
+     "dsh",
+     "dsh-plugin",
+     "cordis-plugin",
+     "minecraft",
+     "minecraft-plugin",
+     "minecraft-mod",
+     "paper",
+     "spigot",
+     "fabric",
+     "forge",
+     "neoforge"
+    ],
+    "links": {
+     "npm": "https://www.npmjs.com/package/minecraft-dev",
+     "homepage": "https://github.com/sikadi233-hub/minecraft-dev",
+     "repository": "git+https://github.com/sikadi233-hub/minecraft-dev.git"
+    },
+    "publisher": {
+     "username": "sikadi233"
+    }
+   }
+  },
+  {
+   "package": {
+    "name": "dsh-plugin-sessiongraph-sessions",
+    "version": "0.3.3",
+    "description": "Session-log indexer for DeepSeek Harness — scans ~/.dsh/sessions and OpenAI Codex's ~/.codex rollout logs, decompresses the zstd JSONL logs and writes the sessiongraph SQLite index the store reads",
+    "date": "2026-11-11T03:36:20.553Z",
+    "keywords": [
+     "dsh",
+     "dsh-plugin",
+     "deepseek-harness",
+     "cordis",
+     "cordis-plugin",
+     "sessiongraph",
+     "session",
+     "session-history",
+     "indexer",
+     "zstd",
+     "sqlite",
+     "ai-agent"
+    ],
+    "links": {
+     "npm": "https://www.npmjs.com/package/dsh-plugin-sessiongraph-sessions",
+     "homepage": "https://github.com/CC19990113/dsh-plugin-sessiongraph#readme",
+     "repository": "git+https://github.com/CC19990113/dsh-plugin-sessiongraph.git"
+    },
+    "publisher": {
+     "username": "cczhao990113"
+    }
+   }
+  },
+  {
+   "package": {
+    "name": "dsh-as-mcp",
+    "version": "0.61.1",
+    "description": "Expose this DeepSeek Harness as an MCP server: create workspaces and sessions, isolate sessions in Git worktrees, drive DSH agents, edit files, run commands (foreground and background), fork/rename/rename-model/archive/pin sessions, run slash commands and",
+    "date": "2026-11-25T04:00:00.582Z",
+    "keywords": [
+     "dsh-plugin",
+     "deepseek-harness",
+     "dsh",
+     "mcp",
+     "model-context-protocol",
+     "cordis-plugin",
+     "bundle"
+    ],
+    "links": {
+     "npm": "https://www.npmjs.com/package/dsh-as-mcp",
+     "homepage": "https://github.com/xiseliuli/dsh-as-mcp#readme",
+     "repository": "git+https://github.com/xiseliuli/dsh-as-mcp.git"
+    },
+    "publisher": {
+     "username": "GitHub Actions"
+    }
+   }
+  },
+  {
+   "package": {
+    "name": "dsh-plugin-sessiongraph-tool",
+    "version": "0.3.3",
+    "description": "Model-facing tool for DeepSeek Harness — one read-only `sessiongraph` tool with eight operations: full-text search over local conversation history (Chinese bigram), single-session reads, unabridged event reads, lineage and event tracing, timeline/workspac",
+    "date": "2026-11-11T03:36:23.092Z",
+    "keywords": [
+     "dsh",
+     "dsh-plugin",
+     "deepseek-harness",
+     "cordis",
+     "cordis-plugin",
+     "session",
+     "session-history",
+     "conversation",
+     "search",
+     "fts",
+     "ai-agent",
+     "llm-tools"
+    ],
+    "links": {
+     "npm": "https://www.npmjs.com/package/dsh-plugin-sessiongraph-tool",
+     "homepage": "https://github.com/CC19990113/dsh-plugin-sessiongraph#readme",
+     "repository": "git+https://github.com/CC19990113/dsh-plugin-sessiongraph.git"
+    },
+    "publisher": {
+     "username": "cczhao990113"
+    }
+   }
+  },
+  {
+   "package": {
+    "name": "dsh-plugin-codegraph",
+    "version": "0.6.5",
+    "description": "Structural code intelligence for DeepSeek Harness — gives the agent codegraph and codegraph_index tools to find where a symbol is declared, what calls it, what a change reaches, and how one symbol reaches another, from a tree-sitter index it builds itself",
+    "date": "2026-11-09T06:36:22.038Z",
+    "keywords": [
+     "dsh",
+     "dsh-plugin",
+     "deepseek-harness",
+     "deepseek",
+     "cordis",
+     "cordis-plugin",
+     "codegraph",
+     "code-graph",
+     "call-graph",
+     "tree-sitter",
+     "code-intelligence",
+     "static-analysis"
+    ],
+    "links": {
+     "npm": "https://www.npmjs.com/package/dsh-plugin-codegraph",
+     "homepage": "https://github.com/CC19990113/dsh-plugin-codegraph#readme",
+     "repository": "git+https://github.com/CC19990113/dsh-plugin-codegraph.git"
+    },
+    "publisher": {
+     "username": "cczhao990113"
+    }
+   }
+  },
+  {
+   "package": {
+    "name": "rolebox",
+    "version": "2.5.0",
+    "description": "Agent plugin for major harnesses — DeepSeek Harness (DSH), OpenCode, Pi and Codex: define custom AI agent roles with per-role prompts, models, skills, permissions, memory and multi-agent orchestration.",
+    "date": "2026-11-16T05:56:14.151Z",
+    "keywords": [
+     "opencode",
+     "opencode-plugin",
+     "pi-extension",
+     "pi-package",
+     "dsh",
+     "codex",
+     "deepseek",
+     "ai-agent",
+     "llm",
+     "agent-framework",
+     "multi-agent",
+     "agent-orchestration"
+    ],
+    "links": {
+     "npm": "https://www.npmjs.com/package/rolebox",
+     "homepage": "https://github.com/EricMoin/rolebox#readme",
+     "repository": "git+https://github.com/EricMoin/rolebox.git"
+    },
+    "publisher": {
+     "username": "lunaryary"
+    }
+   }
+  },
+  {
+   "package": {
+    "name": "dsh-plugin-codegraph-tool",
+    "version": "0.6.5",
+    "description": "Model-facing codegraph tools for DeepSeek Harness — a read-only codegraph tool with ten structural query operations plus a codegraph_index tool that builds or refreshes the index on its own timeout budget",
+    "date": "2026-11-09T06:36:40.679Z",
+    "keywords": [
+     "dsh",
+     "dsh-plugin",
+     "deepseek-harness",
+     "cordis",
+     "cordis-plugin",
+     "codegraph",
+     "code-graph",
+     "call-graph",
+     "code-intelligence",
+     "ai-agent",
+     "llm-tools",
+     "agent-tools"
+    ],
+    "links": {
+     "npm": "https://www.npmjs.com/package/dsh-plugin-codegraph-tool",
+     "homepage": "https://github.com/CC19990113/dsh-plugin-codegraph#readme",
+     "repository": "git+https://github.com/CC19990113/dsh-plugin-codegraph.git"
+    },
+    "publisher": {
+     "username": "cczhao990113"
+    }
+   }
+  },
+  {
+   "package": {
+    "name": "dsh-remote-mobile",
+    "version": "1.11.0",
+    "description": "DeepSeek Harness 远程与移动端安全接入代理插件：零修改 DSH 底层代码安全开放局域网与 Tailscale 连接 | DeepSeek Harness (DSH) Remote & Mobile Secure Access Proxy: safely opens Tailscale/LAN with zero core modifications, QR scan auth, RSA encryption & brute-force defense.",
+    "date": "2026-11-25T08:28:11.668Z",
+    "keywords": [
+     "dsh",
+     "dsh-plugin",
+     "deepseek",
+     "tailscale",
+     "remote-access",
+     "mobile",
+     "cordis-plugin",
+     "auth"
+    ],
+    "links": {
+     "npm": "https://www.npmjs.com/package/dsh-remote-mobile",
+     "homepage": "https://github.com/IceApriler/dsh-remote-mobile#readme",
+     "repository": "git+https://github.com/IceApriler/dsh-remote-mobile.git"
+    },
+    "publisher": {
+     "username": "april1993"
+    }
+   }
+  },
+  {
+   "package": {
+    "name": "dsh-plugin-codegraph-tree-sitter",
+    "version": "0.6.5",
+    "description": "Self-built code-graph indexer for DeepSeek Harness — parses a workspace with web-tree-sitter and writes schema version 4 to .codegraph/codegraph.db, the same on-disk format the codegraph CLI writes, so no external indexer is required",
+    "date": "2026-11-09T06:36:19.259Z",
+    "keywords": [
+     "dsh",
+     "dsh-plugin",
+     "deepseek-harness",
+     "cordis",
+     "cordis-plugin",
+     "codegraph",
+     "code-graph",
+     "tree-sitter",
+     "call-graph",
+     "static-analysis",
+     "code-intelligence",
+     "ai-agent"
+    ],
+    "links": {
+     "npm": "https://www.npmjs.com/package/dsh-plugin-codegraph-tree-sitter",
+     "homepage": "https://github.com/CC19990113/dsh-plugin-codegraph#readme",
+     "repository": "git+https://github.com/CC19990113/dsh-plugin-codegraph.git"
+    },
+    "publisher": {
+     "username": "cczhao990113"
+    }
+   }
+  },
+  {
+   "package": {
+    "name": "dsh-plugin-codegraph-service",
+    "version": "0.6.5",
+    "description": "Service Definition for the DeepSeek Harness code-graph capability seam (ctx.codegraph): a graph-store and graph-indexer provider registry with per-query, order-independent selection over eight normalized structural queries",
+    "date": "2026-11-09T06:37:58.175Z",
+    "keywords": [
+     "dsh",
+     "dsh-plugin",
+     "deepseek-harness",
+     "cordis",
+     "cordis-plugin",
+     "codegraph",
+     "code-graph",
+     "code-intelligence",
+     "ai-agent",
+     "llm-tools"
+    ],
+    "links": {
+     "npm": "https://www.npmjs.com/package/dsh-plugin-codegraph-service",
+     "homepage": "https://github.com/CC19990113/dsh-plugin-codegraph#readme",
+     "repository": "git+https://github.com/CC19990113/dsh-plugin-codegraph.git"
+    },
+    "publisher": {
+     "username": "cczhao990113"
+    }
+   }
+  },
+  {
+   "package": {
+    "name": "dsh-recall-rebuild",
+    "version": "0.1.33",
+    "description": "重建式回忆增强插件 for DeepSeek Harness:只读现有记忆插件(内置 17 种主流记忆源适配,含 dsh-prime-memory、dsh-mnemon、dsh-loci、dsh-memory-palace 等)的记忆库,auto 模式下多库 RRF 融合,在模型步骤前把检索到的记忆碎片「重建」为带语境与情绪的回忆片段注入,替代生硬的原文/摘要注入。附带「记忆识海」可视化面板:记忆画成深空点云,原始 / 巩固双数据源一键切,2D / 3D 双视角(轨道相机 + 厚度 / 自转 / 透视强度",
+    "date": "2026-12-03T07:47:21.003Z",
+    "keywords": [
+     "dsh",
+     "deepseek-harness",
+     "memory",
+     "reconstructive-memory",
+     "recall",
+     "cordis-plugin"
+    ],
+    "links": {
+     "npm": "https://www.npmjs.com/package/dsh-recall-rebuild",
+     "homepage": "https://github.com/linkpain/dsh-recall-rebuild",
+     "repository": "git+https://github.com/linkpain/dsh-recall-rebuild.git"
+    },
+    "publisher": {
+     "username": "linkpain"
+    }
+   }
+  },
+  {
+   "package": {
+    "name": "dsh-tiered-compaction",
+    "version": "0.4.1",
+    "description": "DSH 分层上下文压缩插件：无损折叠 → 落盘 → 软压力 → 有损摘要四层管线，前三层零 LLM 成本。装完即生效。",
+    "date": "2026-11-01T10:54:25.356Z",
+    "keywords": [
+     "dsh",
+     "deepseek-harness",
+     "cordis",
+     "cordis-plugin",
+     "context-compaction",
+     "context-management",
+     "token-optimization",
+     "llm"
+    ],
+    "links": {
+     "npm": "https://www.npmjs.com/package/dsh-tiered-compaction",
+     "homepage": "https://github.com/2849236173/tiered-compaction#readme",
+     "repository": "git+https://github.com/2849236173/tiered-compaction.git"
+    },
+    "publisher": {
+     "username": "xiaoyaoke1"
+    }
+   }
+  },
+  {
+   "package": {
+    "name": "dsh-ebbing-context",
+    "version": "0.2.22",
+    "description": "DSH 原生分层上下文压缩：模型自己把旧对话折成三层摘要，只写宿主本来就认识的会话事件。名字取自「渐渐消退」——模拟记忆的自然衰退，越旧的内容分辨率越低，但不是删掉。",
+    "date": "2026-11-23T12:19:28.845Z",
+    "keywords": [
+     "dsh",
+     "dsh-plugin",
+     "dsh-bundle",
+     "cordis",
+     "cordis-plugin",
+     "context",
+     "context-compression",
+     "compaction",
+     "memory",
+     "layered",
+     "ebbing",
+     "ebbing-context"
+    ],
+    "links": {
+     "npm": "https://www.npmjs.com/package/dsh-ebbing-context",
+     "homepage": "https://github.com/Light-EI/dsh-ebbing-context#readme",
+     "repository": "git+https://github.com/Light-EI/dsh-ebbing-context.git"
+    },
+    "publisher": {
+     "username": "lightei"
+    }
+   }
+  },
+  {
+   "package": {
+    "name": "dsh-rea",
+    "version": "1.2.0",
+    "description": "Registers the upstream REA (Reverse Engineer Anything) MCP server into DeepSeek Harness as mcp__rea__* tools — a third-party adapter, analysis is upstream's. · 把上游 REA 的 MCP 服务接入 DeepSeek Harness，提供 mcp__rea__* 工具（第三方适配，分析能力属上游）。",
+    "date": "2026-10-16T15:51:22.883Z",
+    "keywords": [
+     "deepseek",
+     "deepseek-harness",
+     "dsh",
+     "dsh-plugin",
+     "cordis",
+     "cordis-plugin",
+     "bundle",
+     "mcp",
+     "rea",
+     "reverse-engineering",
+     "ghidra",
+     "binary-analysis"
+    ],
+    "links": {
+     "npm": "https://www.npmjs.com/package/dsh-rea",
+     "homepage": "https://github.com/dushudou/dsh-rea",
+     "repository": "git+https://github.com/dushudou/dsh-rea.git"
+    },
+    "publisher": {
+     "username": "tudamu"
+    }
+   }
+  },
+  {
+   "package": {
+    "name": "@crosery/dsh-viewer",
+    "version": "0.3.7",
+    "description": "Renders images, video, audio, PDF and Office documents inline in the DeepSeek Harness web UI and desktop app through a display_file tool, streaming bytes over a signed HTTP route with range support.",
+    "date": "2026-11-18T17:02:52.707Z",
+    "keywords": [
+     "dsh",
+     "dsh-plugin",
+     "deepseek-harness",
+     "cordis-plugin",
+     "viewer",
+     "preview",
+     "image",
+     "video",
+     "audio",
+     "pdf",
+     "office",
+     "docx"
+    ],
+    "links": {
+     "npm": "https://www.npmjs.com/package/@crosery/dsh-viewer",
+     "homepage": "https://github.com/Crosery/dsh-viewer#readme",
+     "repository": "git+https://github.com/Crosery/dsh-viewer.git"
+    },
+    "publisher": {
+     "username": "GitHub Actions"
+    }
+   }
+  },
+  {
+   "package": {
+    "name": "@ragnoryok1/dsh-client-locale-ru",
+    "version": "0.2.31",
+    "description": "Russian language pack and full Russian localization for the DeepSeek Harness web GUI: the whole interface plus the menus of 526 third-party plugins — 604 sections, 70 333 strings. Русский язык и полная локализация веб-интерфейса DeepSeek Harness: весь инт",
+    "date": "2026-11-23T11:14:38.171Z",
+    "keywords": [
+     "dsh",
+     "deepseek-harness",
+     "dsh-plugin",
+     "dsh-language-pack",
+     "dsh-locale",
+     "dsh-i18n",
+     "dsh-russian",
+     "russian-language-pack",
+     "russian-localization",
+     "language-pack",
+     "locale",
+     "ru-RU"
+    ],
+    "links": {
+     "npm": "https://www.npmjs.com/package/@ragnoryok1/dsh-client-locale-ru",
+     "homepage": "https://github.com/Ragnoryok1/dsh-client-locale-ru#readme",
+     "repository": "git+https://github.com/Ragnoryok1/dsh-client-locale-ru.git"
+    },
+    "publisher": {
+     "username": "ragnoryok1"
+    }
+   }
+  },
+  {
+   "package": {
+    "name": "dsh-yanfield",
+    "version": "0.2.1",
+    "description": "A long-form fiction writing desk for DeepSeek Harness: manuscript, outline, story notes, and reviewable AI revisions. 在 DeepSeek Harness 里写长篇小说。",
+    "date": "2026-11-29T12:26:27.043Z",
+    "keywords": [
+     "dsh",
+     "dsh-plugin",
+     "deepseek-harness",
+     "novel-writing",
+     "fiction",
+     "writing-app",
+     "cordis-plugin",
+     "yanfield",
+     "writing",
+     "novel"
+    ],
+    "links": {
+     "npm": "https://www.npmjs.com/package/dsh-yanfield",
+     "homepage": "https://github.com/ZzimaR/dsh-yanfield#readme",
+     "repository": "git+https://github.com/ZzimaR/dsh-yanfield.git"
+    },
+    "publisher": {
+     "username": "GitHub Actions"
+    }
+   }
+  },
+  {
+   "package": {
+    "name": "dsh-cross-memory",
+    "version": "0.2.14",
+    "description": "Cross-session memory for the DeepSeek Harness: project-scoped and global memories with an explicit memory tool, idle-time background extraction, consolidation, and layered summary injection",
+    "date": "2026-12-02T04:13:45.690Z",
+    "keywords": [
+     "dsh-plugin",
+     "dsh",
+     "deepseek-harness",
+     "cordis-plugin",
+     "cordis",
+     "memory",
+     "memories",
+     "cross-session",
+     "agent-memory",
+     "persistent-memory"
+    ],
+    "links": {
+     "npm": "https://www.npmjs.com/package/dsh-cross-memory",
+     "homepage": "https://github.com/CooperZhuang/dsh-plugins-cooper-custom/tree/main/packages/dsh-cross-memory#readme",
+     "repository": "git+https://github.com/CooperZhuang/dsh-plugins-cooper-custom.git"
+    },
+    "publisher": {
+     "username": "GitHub Actions"
+    }
+   }
+  },
+  {
+   "package": {
+    "name": "dsh-better-copilot",
+    "version": "0.5.11",
+    "description": "Account-aware GitHub Copilot model discovery, Copilot-compatible wire identity, native Responses web search and a Copilot Gemini tool-declaration guard in one DeepSeek Harness plugin.",
+    "date": "2026-11-29T06:21:39.092Z",
+    "keywords": [
+     "deepseek-harness",
+     "dsh",
+     "cordis-plugin",
+     "github-copilot",
+     "model-catalog",
+     "web-search",
+     "tool-schema",
+     "gemini",
+     "oauth"
+    ],
+    "links": {
+     "npm": "https://www.npmjs.com/package/dsh-better-copilot",
+     "homepage": "https://github.com/1yefuwang1/dsh-copilot-catalog/tree/main/packages/better-copilot#readme",
+     "repository": "git+https://github.com/1yefuwang1/dsh-copilot-catalog.git"
+    },
+    "publisher": {
+     "username": "GitHub Actions"
+    }
+   }
+  },
+  {
+   "package": {
+    "name": "dsh-windows-c-cleanup",
+    "version": "1.0.5",
+    "description": "DSH 插件：Windows 系统盘清理能力 —— 扫描 → 五级分级（可安全删除/谨慎删除/建议迁移/保护名单/长期防护）→ 用户确认 → 分层执行与迁移",
+    "date": "2026-10-21T02:46:39.607Z",
+    "keywords": [
+     "dsh",
+     "dsh-plugin",
+     "deepseek-harness",
+     "cordis",
+     "cordis-plugin",
+     "disk-cleanup",
+     "c-drive-cleanup",
+     "disk-space",
+     "windows",
+     "cleanup"
+    ],
+    "links": {
+     "npm": "https://www.npmjs.com/package/dsh-windows-c-cleanup",
+     "homepage": "https://github.com/runcat-tommy/dsh-windows-c-cleanup#readme",
+     "repository": "git+https://github.com/runcat-tommy/dsh-windows-c-cleanup.git"
+    },
+    "publisher": {
+     "username": "runcat-tommy"
+    }
+   }
+  },
+  {
+   "package": {
+    "name": "dsh-compaction-policy",
+    "version": "0.1.8",
+    "description": "Put DSH's automatic context compaction trigger where you want it, per provider/model. Stops DeepSeek Harness from condensing a conversation far earlier than the configured threshold on models with smaller context windows.",
+    "date": "2026-11-18T15:11:50.414Z",
+    "keywords": [
+     "dsh-plugin",
+     "deepseek-harness",
+     "dsh",
+     "cordis",
+     "cordis-plugin",
+     "context-compaction",
+     "context-window",
+     "compaction",
+     "llm"
+    ],
+    "links": {
+     "npm": "https://www.npmjs.com/package/dsh-compaction-policy",
+     "homepage": "https://github.com/zyd232/dsh-compaction-policy#readme",
+     "repository": "git+https://github.com/zyd232/dsh-compaction-policy.git"
+    },
+    "publisher": {
+     "username": "GitHub Actions"
+    }
+   }
+  },
+  {
+   "package": {
+    "name": "dsh-freeroute",
+    "version": "0.11.3",
+    "description": "Free-tier model aggregation for the DeepSeek Harness (dsh): registers the freeroute provider over a pool of free-quota upstreams (OpenCode Zen / B.AI / OpenRouter / SenseNova built in, plus remote catalogs and custom gateways), transparent failover before",
+    "date": "2026-12-02T06:18:18.543Z",
+    "keywords": [
+     "deepseek-harness",
+     "dsh",
+     "dsh-plugin",
+     "cordis-plugin",
+     "openrouter",
+     "free-tier",
+     "llm-routing",
+     "failover",
+     "openai-compatible"
+    ],
+    "links": {
+     "npm": "https://www.npmjs.com/package/dsh-freeroute",
+     "homepage": "https://github.com/dushaobindoudou/dsh-freeroute",
+     "repository": "git+https://github.com/dushaobindoudou/dsh-freeroute.git"
+    },
+    "publisher": {
+     "username": "dushaobindoudou"
+    }
+   }
+  },
+  {
+   "package": {
+    "name": "dsh-soma",
+    "version": "0.6.2",
+    "description": "Body & affect engine for DSH agents: hormones, cycle, desire, mood, bond — with a sidebar panel, data dashboard, persona memory, and optional TTS / background music / wallpaper.",
+    "date": "2026-12-02T16:03:36.736Z",
+    "keywords": [
+     "dsh",
+     "dsh-plugin",
+     "deepseek-harness",
+     "cordis-plugin",
+     "dsh-soma",
+     "soma",
+     "body",
+     "body-state",
+     "virtual-body",
+     "simulation",
+     "affect",
+     "affect-simulation"
+    ],
+    "links": {
+     "npm": "https://www.npmjs.com/package/dsh-soma",
+     "homepage": "https://github.com/Lh1314-China/dsh-soma#readme",
+     "repository": "git+https://github.com/Lh1314-China/dsh-soma.git"
+    },
+    "publisher": {
+     "username": "ice-light-dsh"
+    }
+   }
+  },
+  {
+   "package": {
+    "name": "dsh-session-ops",
+    "version": "0.2.11",
+    "description": "Session operations for DeepSeek Harness: really delete persisted sessions (ungrouped/temp/archive/subagent filters, running-session guards) and move sessions between workspaces (log relocation, header.cwd rewrite, workspace registry follow). Ships the sha",
+    "date": "2026-12-02T10:13:21.684Z",
+    "keywords": [
+     "dsh",
+     "dsh-plugin",
+     "deepseek-harness",
+     "cordis-plugin",
+     "session",
+     "session-delete",
+     "session-move",
+     "session-store",
+     "housekeeping"
+    ],
+    "links": {
+     "npm": "https://www.npmjs.com/package/dsh-session-ops",
+     "homepage": "https://github.com/CooperZhuang/dsh-plugins-cooper-custom/tree/main/packages/dsh-session-ops#readme",
+     "repository": "git+https://github.com/CooperZhuang/dsh-plugins-cooper-custom.git"
+    },
+    "publisher": {
+     "username": "GitHub Actions"
+    }
+   }
+  },
+  {
+   "package": {
+    "name": "@goodandready/dsh-live-canvas",
+    "version": "0.2.42",
+    "description": "Interactive in-browser canvas for real-time preview of HTML, React components, SVGs, and diagrams with SSE hot-reload",
+    "date": "2026-12-02T15:11:26.965Z",
+    "keywords": [
+     "dsh",
+     "dsh-plugin",
+     "deepseek-harness",
+     "deepseek-harness-plugin",
+     "cordis",
+     "cordis-plugin",
+     "live-canvas",
+     "preview",
+     "effective-html",
+     "retool-crud",
+     "wireframe",
+     "timetravel"
+    ],
+    "links": {
+     "npm": "https://www.npmjs.com/package/@goodandready/dsh-live-canvas",
+     "homepage": "https://github.com/GooDAnDReaDY/dsh-live-canvas#readme",
+     "repository": "git+https://github.com/GooDAnDReaDY/dsh-live-canvas.git"
+    },
+    "publisher": {
+     "username": "goodandready"
+    }
+   }
+  },
+  {
+   "package": {
+    "name": "dsh-subagent-control",
+    "version": "1.0.12",
+    "description": "Lets any agent list, steer and stop the subagents it started.",
+    "date": "2026-11-27T18:54:30.142Z",
+    "keywords": [
+     "dsh",
+     "dsh-plugin",
+     "deepseek-harness",
+     "cordis-plugin",
+     "subagent",
+     "agents",
+     "agent-team",
+     "orchestration"
+    ],
+    "links": {
+     "npm": "https://www.npmjs.com/package/dsh-subagent-control",
+     "homepage": "https://github.com/SpaceRelay/dsh-subagent-control#readme",
+     "repository": "git+https://github.com/SpaceRelay/dsh-subagent-control.git"
+    },
+    "publisher": {
+     "username": "GitHub Actions"
+    }
+   }
+  },
+  {
+   "package": {
+    "name": "dsh-py-codeact",
+    "version": "0.7.0",
+    "description": "CodeAct agent loop for the DeepSeek Harness: a persistent IPython session as the model's action space, with harness tools bridged in as a virtual `__dsh__.tools` module.",
+    "date": "2026-11-28T16:45:25.417Z",
+    "keywords": [
+     "dsh",
+     "dsh-plugin",
+     "deepseek",
+     "deepseek-harness",
+     "cordis-plugin",
+     "codeact",
+     "agent",
+     "python",
+     "ipython",
+     "repl",
+     "mcp"
+    ],
+    "links": {
+     "npm": "https://www.npmjs.com/package/dsh-py-codeact",
+     "homepage": "https://github.com/CNSeniorious000/dsh-py-codeact#readme",
+     "repository": "git+https://github.com/CNSeniorious000/dsh-py-codeact.git"
+    },
+    "publisher": {
+     "username": "GitHub Actions"
+    }
+   }
+  },
+  {
+   "package": {
+    "name": "@zhangj1164/dsh-memo",
+    "version": "0.7.5",
+    "description": "Local-only week-keyed personal memo service for DeepSeek Harness with AI analysis, report export, telemetry logging, GitHub issue generation, and archived-session summaries",
+    "date": "2026-11-30T10:06:02.071Z",
+    "keywords": [
+     "dsh-plugin",
+     "deepseek-harness",
+     "cordis",
+     "cordis-plugin",
+     "memo",
+     "notes"
+    ],
+    "links": {
+     "npm": "https://www.npmjs.com/package/@zhangj1164/dsh-memo",
+     "homepage": "https://github.com/zhangj1164/dsh-mega-plugins#readme",
+     "repository": "git+https://github.com/zhangj1164/dsh-mega-plugins.git"
+    },
+    "publisher": {
+     "username": "GitHub Actions"
+    }
+   }
+  },
+  {
+   "package": {
+    "name": "dsh-plugin-no-workspace",
+    "version": "1.5.7",
+    "description": "Start and detach standalone chats without a mandatory workspace in DeepSeek Harness while preserving the native workspace UI.",
+    "date": "2026-12-01T21:26:16.007Z",
+    "keywords": [
+     "dsh",
+     "dsh-plugin",
+     "deepseek-harness",
+     "cordis-plugin",
+     "no-workspace",
+     "workspace-free",
+     "direct-chat",
+     "standalone-chat"
+    ],
+    "links": {
+     "npm": "https://www.npmjs.com/package/dsh-plugin-no-workspace",
+     "homepage": "https://github.com/SpookySandwich/dsh-plugin-no-workspace#readme",
+     "repository": "git+https://github.com/SpookySandwich/dsh-plugin-no-workspace.git"
+    },
+    "publisher": {
+     "username": "GitHub Actions"
+    }
+   }
+  },
+  {
+   "package": {
+    "name": "dsh-plugin-rollout-scout",
+    "version": "1.9.5",
+    "description": "Detect which conversation model your DeepSeek Harness account is served: score probe conversations' live chain-of-thought, cancel old-model probes in seconds, keep confident catches.",
+    "date": "2026-12-02T00:20:15.288Z",
+    "keywords": [
+     "dsh",
+     "dsh-plugin",
+     "deepseek-harness",
+     "cordis-plugin",
+     "rollout",
+     "ab-test",
+     "model-detection"
+    ],
+    "links": {
+     "npm": "https://www.npmjs.com/package/dsh-plugin-rollout-scout",
+     "homepage": "https://github.com/SpookySandwich/dsh-plugin-rollout-scout#readme",
+     "repository": "git+https://github.com/SpookySandwich/dsh-plugin-rollout-scout.git"
+    },
+    "publisher": {
+     "username": "GitHub Actions"
+    }
+   }
+  },
+  {
+   "package": {
+    "name": "dsh-open-in-dsh",
+    "version": "0.3.7",
+    "description": "在 Windows 资源管理器 / macOS Finder 里右键文件夹 →「通过 DSH 打开」：DSH 把该目录作为工作区切入，并复用或新建一个空白会话。Explorer / Finder context-menu entry that opens a folder as a DSH workspace with a blank session.",
+    "date": "2026-12-02T04:13:22.449Z",
+    "keywords": [
+     "dsh",
+     "dsh-plugin",
+     "deepseek-harness",
+     "cordis-plugin",
+     "explorer",
+     "context-menu",
+     "finder",
+     "quick-action",
+     "workspace"
+    ],
+    "links": {
+     "npm": "https://www.npmjs.com/package/dsh-open-in-dsh",
+     "homepage": "https://github.com/CooperZhuang/dsh-plugins-cooper-custom/tree/main/packages/dsh-open-in-dsh#readme",
+     "repository": "git+https://github.com/CooperZhuang/dsh-plugins-cooper-custom.git"
+    },
+    "publisher": {
+     "username": "GitHub Actions"
+    }
+   }
+  },
+  {
+   "package": {
+    "name": "momolulu",
+    "version": "1.2.2",
+    "description": "momolulu, a gentle coding companion with scenic backgrounds, live session activity, focus timing and wellbeing nudges.",
+    "date": "2026-11-11T06:15:35.267Z",
+    "keywords": [
+     "companion",
+     "cordis-plugin",
+     "deepseek-harness",
+     "dsh",
+     "dsh-plugin",
+     "focus",
+     "focus-timer",
+     "plugin",
+     "pomodoro",
+     "productivity",
+     "reminder",
+     "wellbeing"
+    ],
+    "links": {
+     "npm": "https://www.npmjs.com/package/momolulu",
+     "homepage": "https://github.com/YinniCoding/momolulu#readme",
+     "repository": "git+https://github.com/YinniCoding/momolulu.git"
+    },
+    "publisher": {
+     "username": "GitHub Actions"
+    }
+   }
+  },
+  {
+   "package": {
+    "name": "dsh-inject",
+    "version": "0.2.3",
+    "description": "Advanced model-context injection and request-only rewriting for DeepSeek Harness with native Keysmith rules compatibility. dsh-inject：为 DeepSeek Harness 提供高级上下文注入与请求侧消息重写，原生兼容 Keysmith 规则集。",
+    "date": "2026-10-26T14:31:51.803Z",
+    "keywords": [
+     "dsh",
+     "dsh-plugin",
+     "deepseek-harness",
+     "cordis-plugin",
+     "context-injection",
+     "rewrite",
+     "keysmith",
+     "prompt-injection",
+     "上下文管理",
+     "请求重写",
+     "预设"
+    ],
+    "links": {
+     "npm": "https://www.npmjs.com/package/dsh-inject",
+     "homepage": "https://github.com/john-walks-slow/dsh-inject#readme",
+     "repository": "git+https://github.com/john-walks-slow/dsh-inject.git"
+    },
+    "publisher": {
+     "username": "johnnren"
+    }
+   }
+  },
+  {
+   "package": {
+    "name": "dsh-reakit",
+    "version": "0.1.6",
+    "description": "Batteries-included REA integration for DeepSeek Harness: a managed Node and REA runtime, one-switch tool exposure, a live composer status indicator, on-demand optional tool setup, and in-place runtime upgrades with rollback.",
+    "date": "2026-11-13T09:52:55.917Z",
+    "keywords": [
+     "deepseek",
+     "deepseek-harness",
+     "dsh",
+     "dsh-plugin",
+     "cordis",
+     "cordis-plugin",
+     "mcp",
+     "rea",
+     "reverse-engineering",
+     "binary-analysis",
+     "ghidra",
+     "managed-runtime"
+    ],
+    "links": {
+     "npm": "https://www.npmjs.com/package/dsh-reakit",
+     "homepage": "https://github.com/ferrisching/dsh-reakit",
+     "repository": "git+https://github.com/ferrisching/dsh-reakit.git"
+    },
+    "publisher": {
+     "username": "ferrisching"
+    }
+   }
+  }
+ ]
+}

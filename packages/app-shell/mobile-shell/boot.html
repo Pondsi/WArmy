@@ -81,6 +81,8 @@ code{background:var(--bg);padding:1px 5px;border-radius:4px;font-size:12.5px;wor
   function jia(key, plain) { var iv = crypto.getRandomValues(new Uint8Array(12)); return crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv }, key, plain).then(function (ct) { var o = new Uint8Array(12 + ct.byteLength); o.set(iv, 0); o.set(new Uint8Array(ct), 12); return o; }); }
   function jie(key, blob) { return crypto.subtle.decrypt({ name: 'AES-GCM', iv: blob.subarray(0, 12) }, key, blob.subarray(12)).then(function (p) { return new Uint8Array(p); }); }
   function qie(mi, mid) { var chu = []; var n = Math.max(1, Math.ceil(mi.length / 16000)); for (var i = 0; i < n; i++) { var k = mi.subarray(i * 16000, (i + 1) * 16000); var t = new TextEncoder().encode(JSON.stringify({ mid: mid, i: i, n: n })); var o = new Uint8Array(4 + t.length + k.length); o[0] = 0x57; o[1] = 0x54; o[2] = 1; o[3] = t.length; o.set(t, 4); o.set(k, 4 + t.length); chu.push(o); } return chu; }
+  /* R343④（回应 R177g §3）：明文头 mid 用随机数，不承载语义。 */
+  function suiMid() { var a = crypto.getRandomValues(new Uint8Array(8)); return Array.from(a, function (x) { return x.toString(16).padStart(2, '0'); }).join(''); }
   function zuQi() { var buf = {}; return function (k) { if (k.length < 5 || k[0] !== 0x57 || k[1] !== 0x54) return null; var tl = k[3]; var t; try { t = JSON.parse(new TextDecoder().decode(k.subarray(4, 4 + tl))); } catch (e) { return null; } var mid = String(t.mid || ''), i = t.i | 0, n = t.n | 0; if (!mid || n < 1 || n > 4096 || i < 0 || i >= n) return null; var r = buf[mid] || (buf[mid] = { n: n, got: {} }); if (r.n !== n) return null; r.got[i] = k.subarray(4 + tl); var c = Object.keys(r.got).length; if (c !== n) return null; var z = 0; for (var j = 0; j < n; j++) z += r.got[j].length; var o = new Uint8Array(z); var off = 0; for (j = 0; j < n; j++) { o.set(r.got[j], off); off += r.got[j].length; } delete buf[mid]; return o; }; }
 
   /* ── 隧道 peer：取外壳 → 校验 bh → 注入（fetch/EventSource shim 走隧道） ── */
@@ -97,7 +99,7 @@ code{background:var(--bg);padding:1px 5px;border-radius:4px;font-size:12.5px;wor
     var dai = 0;
     function fa(o) { if (ws.readyState === 1) ws.send(o); }
     function req(path, body) {
-      return keyOf().then(function (k) { key = k; var id = 'p' + (++seq); return jia(k, new TextEncoder().encode(JSON.stringify({ t: 'req', id: id, path: path, body: body ? b64(body) : '' }))).then(function (mi) { return new Promise(function (res, rej) { pend[id] = { res: res, rej: rej }; var to = setTimeout(function () { delete pend[id]; rej(new Error('tunnel-timeout')); }, 20000); pend[id].to = to; qie(mi, 'req-' + id).forEach(fa); }); }); });
+      return keyOf().then(function (k) { key = k; var id = 'p' + (++seq); return jia(k, new TextEncoder().encode(JSON.stringify({ t: 'req', id: id, path: path, body: body ? b64(body) : '' }))).then(function (mi) { return new Promise(function (res, rej) { pend[id] = { res: res, rej: rej }; var to = setTimeout(function () { delete pend[id]; rej(new Error('tunnel-timeout')); }, 20000); pend[id].to = to; qie(mi, suiMid()).forEach(fa); }); }); });
     }
     ws.onmessage = function (ev) {
       var mi = zu(new Uint8Array(ev.data));
