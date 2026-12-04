@@ -1296,6 +1296,8 @@ export class SecureMesh {
     }
     for (const s of this.extraServers) { try { await s.stop(); } catch { /* 旧额外监听停失败也继续 */ } }
     this.extraServers = [];
+    /* R351：等 OS 真正释放端口再重绑，避免 stop 返回但 socket 未闭⇒EADDRINUSE 假失败。 */
+    await new Promise((r) => setTimeout(r, 80));
     const identity = chuangjianShenfenGongyingshang(store);
     const derivation = yingYongCengZhiWenTuiDao();
     const bound: number[] = [];

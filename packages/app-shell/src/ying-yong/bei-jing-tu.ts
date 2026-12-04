@@ -50,8 +50,11 @@ export function chuangJianBeiJingTu(yiLai: BeiJingTuYiLai) {
   function peiOf(): BeiJingTuPeiZhi {
     const s = yiLai.duSheZhi() as { beiJingTu?: Partial<BeiJingTuPeiZhi> };
     const p = s?.beiJingTu || {};
+    /* R351③：旧静态内置 builtin:1..5 已全面废弃（不兼容旧配置）；只认 scene:N 与 local:。 */
+    const srcRaw = String(p.src || '');
+    const src = shiChangJingSrc(srcRaw) || srcRaw.startsWith('local:') ? srcRaw : '';
     return {
-      src: String(p.src || ''),
+      src,
       opacity: clampN(p.opacity ?? 80, 0, 100, 80),
       mode: MO_SHI.includes(p.mode as BeiJingTuMoShi) ? (p.mode as BeiJingTuMoShi) : 'cover',
       tileSize: clampN(p.tileSize ?? 160, 40, 480, 160),
@@ -62,7 +65,6 @@ export function chuangJianBeiJingTu(yiLai: BeiJingTuYiLai) {
     return Array.isArray(s?.beiJingTuRecents) ? s.beiJingTuRecents.filter((x) => x && /^[A-Za-z0-9._-]+$/.test(String(x.name || ''))) : [];
   }
   function wenJianLu(src: string): string {
-    if (/^builtin:[1-5]$/.test(src)) return path.join(yiLai.neiZhiMuLu, 'bg-' + src.slice(8) + '.png');
     if (src.startsWith('local:')) {
       const name = src.slice(6);
       if (!/^[A-Za-z0-9._-]+$/.test(name)) return '';
@@ -311,7 +313,7 @@ export function chuangJianBeiJingTu(yiLai: BeiJingTuYiLai) {
     return {
       ok: true as const,
       cfg: peiOf(),
-      builtins: [1, 2, 3, 4, 5].map((i) => ({ id: 'builtin:' + i, thumb: tuPian('builtin:' + i, 240) })),
+      /* R351③：预设只余首启池 5 幕动画场景（随包 firstrun-scenes 引擎渲染）；静态内置图已删。 */
       scenes: BJT_CHANG_JING.map((s) => ({ id: 'scene:' + s.n, n: s.n, ming: s.ming })),
       recents: jiLuOf().map((r) => ({ id: 'local:' + r.name, ming: r.ming, thumb: tuPian('local:' + r.name, 240) })),
     };

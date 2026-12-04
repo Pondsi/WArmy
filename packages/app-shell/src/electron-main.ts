@@ -33652,7 +33652,14 @@ async function qiDongAnQuanWangZhuang(port: number, opts: { discovery?: boolean;
 
 /** R338：主机模式多端口实际监听的结果（真绑上的 / 绑不上的，如实给界面） */
 let zhuJiDuoDuanKou: { bound: number[]; failed: Array<{ port: number; error: string }> } = { bound: [], failed: [] };
-async function tongBuZhuJiDuoDuanKou(): Promise<void> {
+/** R351：串行化——meshStart/设置变更/主机开关会并发触发重绑；
+ *  并发时旧监听未停完就新绑⇒EADDRINUSE 假失败。串行链保证每次读最新配置、停完再绑。 */
+let duoDuanKouLian: Promise<void> = Promise.resolve();
+function tongBuZhuJiDuoDuanKou(): Promise<void> {
+  duoDuanKouLian = duoDuanKouLian.then(() => doTongBuZhuJiDuoDuanKou()).catch(() => { /* 单次失败不阻断后续 */ });
+  return duoDuanKouLian;
+}
+async function doTongBuZhuJiDuoDuanKou(): Promise<void> {
   try {
     if (!secureMesh?.enabled) { zhuJiDuoDuanKou = { bound: [], failed: [] }; return; }
     const pz = zhuJiPeiZhiKuai();
