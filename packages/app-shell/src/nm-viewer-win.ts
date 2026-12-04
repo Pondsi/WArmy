@@ -1306,6 +1306,9 @@ interface NmZhuangTai {
   tanChuangWin?: BrowserWindow;
   /** R278 项8：下载管理原生弹出窗（独立槽，与收藏夹弹窗互不顶替）——网页保持可见不再空白 */
   xiaZaiWin?: BrowserWindow;
+  /** R347④：马头查看器＝nm 外壳＋受限 WebContentsView 承载 A2UI 产物（顶栏吸附/刷新/置顶与其它 nm 一致） */
+  a2uiView?: WebContentsView;
+  a2uiLuJing?: string;
 }
 
 /** 主窗口在窗口池里的固定 id（nm 窗口 id 都是正数，不会撞） */
@@ -1326,6 +1329,8 @@ export interface NmKaiXuanXiang {
   kaiWangYe?: string;
   /** R313①：只读渲染模式（'md'|'html'）——单列效果预览、禁编辑、无源码栏。马头打开聊天回复走这条。 */
   zhiDuYuLan?: string;
+  /** R347④：A2UI 产物模式——外壳顶栏＋受限视图承载产物（吸附/刷新/置顶齐全） */
+  a2ui?: boolean;
 }
 
 function kongBian(): Record<NmBian, number | null> {
@@ -2183,8 +2188,9 @@ export function nmShiFuZhuChuang(wc: import('electron').WebContents): boolean {
  * 产物 index.html 落在会话工作区（不在 renderer 白名单），旧闸一律拒⇒按钮「forbidden sender」。 */
 export function nmShiA2uiChuang(wc: import('electron').WebContents): boolean {
   try {
-    for (const w of NM_A2UI_WINS.values()) {
-      if (w && !w.isDestroyed() && w.webContents === wc) return true;
+    /* R347④：产物现在跑在外壳内的受限视图里（不再是独立宿主窗） */
+    for (const Z of CHUANG_KOU.values()) {
+      if (Z.a2uiView && !Z.a2uiView.webContents.isDestroyed() && Z.a2uiView.webContents === wc) return true;
     }
   } catch { /* noop */ }
   return false;
@@ -2200,9 +2206,10 @@ export function nmHuiFuGuan(id: number): boolean {
       try { Z.win.close(); } catch { try { Z.win.destroy(); } catch { /* noop */ } }
       return true;
     }
-    for (const w of NM_A2UI_WINS.values()) {
-      if (w && w.id === n && !w.isDestroyed()) {
-        try { w.close(); } catch { try { w.destroy(); } catch { /* noop */ } }
+    for (const id0 of NM_A2UI_WINS.values()) {
+      const Z2 = CHUANG_KOU.get(id0);
+      if (Z2 && Z2.id === n && !Z2.win.isDestroyed()) {
+        try { Z2.win.close(); } catch { try { Z2.win.destroy(); } catch { /* noop */ } }
         return true;
       }
     }
@@ -2835,8 +2842,8 @@ export async function nmBrowserTool(act: string, args: Record<string, unknown> =
   }
 }
 
-/** R300：A2UI 专用 nm 宿主。普通 HTML 预览仍保持禁脚本，这里只加载宿主校验过的固定 runtime。 */
-const NM_A2UI_WINS = new Map<string, BrowserWindow>();
+/** R300：A2UI 专用 nm 宿主。R347④：改存 nm 外壳窗口 id（产物由外壳内受限视图承载）。 */
+const NM_A2UI_WINS = new Map<string, number>();
 let nmA2uiHuiHe: ReturnType<typeof session.fromPartition> | null = null;
 function nmA2uiSession(): ReturnType<typeof session.fromPartition> {
   if (!nmA2uiHuiHe) {
@@ -2856,55 +2863,98 @@ export function nmA2uiKai(xuan: NmKaiXuanXiang): { ok: boolean; id?: number; yiC
       return { ok: false, cuo: 'A2UI 产物不存在' };
     }
     const old = NM_A2UI_WINS.get(abs);
-    if (old && !old.isDestroyed()) {
-      old.show();
-      old.focus();
-      return { ok: true, id: old.id, yiCunZai: true };
+    if (old) {
+      const Z = CHUANG_KOU.get(old);
+      if (Z && !Z.win.isDestroyed()) {
+        Z.win.show();
+        Z.win.focus();
+        return { ok: true, id: old, yiCunZai: true };
+      }
+      NM_A2UI_WINS.delete(abs);
     }
-    const zhuTi = xuan?.zhuTi || { mode: 'light' as const, accent: '#A87654' };
-    const luo = nmXinChuangLuoDian(1000, 760);
-    const isMac = process.platform === 'darwin';
-    const w = new BrowserWindow({
-      x: luo.x,
-      y: luo.y,
-      width: luo.kuan,
-      height: luo.gao,
-      minWidth: 420,
-      minHeight: 300,
-      title: 'WArmy 互动回复 · nm 查看器',
-      /* 专用宿主无 preload/自定义窗口控制，保留原生边框供拖动、缩放和关闭。 */
-      frame: true,
-      titleBarStyle: isMac ? 'hiddenInset' : 'default',
-      backgroundColor: zhuTi.mode === 'dark' ? '#1d1c1b' : '#f7f5f2',
-      autoHideMenuBar: true,
-      show: false,
-      ...(xuan?.tuBiao ? { icon: xuan.tuBiao } : {}),
-      webPreferences: {
-        contextIsolation: true,
-        nodeIntegration: false,
-        sandbox: true,
-        webSecurity: true,
-        /* R308⑨：最小宿主桥——只回传按钮动作（存档等），不给文件/系统能力。 */
-        preload: path.join(__dirname, 'a2ui-preload.cjs'),
-        session: nmA2uiSession(),
-        spellcheck: false,
-        backgroundThrottling: false,
-      },
-    });
-    try { w.setMenuBarVisibility(false); } catch { /* 某些平台没有菜单栏 */ }
-    NM_A2UI_WINS.set(abs, w);
-    w.once('ready-to-show', () => { if (!w.isDestroyed()) w.show(); });
-    w.on('closed', () => { if (NM_A2UI_WINS.get(abs) === w) NM_A2UI_WINS.delete(abs); });
-    w.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
-    w.webContents.on('will-navigate', (e, u) => {
-      if (String(u) !== pathToFileURL(abs).href) e.preventDefault();
-    });
-    w.webContents.on('will-attach-webview', (e) => e.preventDefault());
-    void w.loadFile(abs).catch(() => { if (!w.isDestroyed()) w.destroy(); });
-    return { ok: true, id: w.id };
+    /* R347④：不再用裸宿主窗（无顶栏/无吸附），改走 nm 外壳＋受限视图，顶栏功能与其它 nm 查看器一致。 */
+    const r = nmShiTuKai({ luJing: abs, huiHuaId: xuan?.huiHuaId, zhuTi: xuan?.zhuTi, tuBiao: xuan?.tuBiao, a2ui: true });
+    if (r.ok && r.id) NM_A2UI_WINS.set(abs, r.id);
+    return r;
   } catch (e) {
     return { ok: false, cuo: String((e as Error)?.message || e).slice(0, 200) };
   }
+}
+
+/** R347④：受限视图承载 A2UI 产物（沿用原宿主的安全口径：独立 session＋最小 preload＋禁导航/禁新窗）。 */
+function jianA2uiView(Z: NmZhuangTai, abs: string): WebContentsView {
+  const v = new WebContentsView({
+    webPreferences: {
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      webSecurity: true,
+      preload: path.join(__dirname, 'a2ui-preload.cjs'),
+      session: nmA2uiSession(),
+      spellcheck: false,
+      backgroundThrottling: false,
+    },
+  });
+  const wc = v.webContents;
+  wc.setWindowOpenHandler(() => ({ action: 'deny' }));
+  wc.on('will-navigate', (e, u) => { if (String(u) !== pathToFileURL(abs).href) e.preventDefault(); });
+  wc.on('will-attach-webview', (e) => e.preventDefault());
+  Z.win.contentView.addChildView(v);
+  v.setVisible(false);
+  void wc.loadFile(abs).catch(() => { /* 加载失败由渲染层状态如实提示 */ });
+  return v;
+}
+export function nmA2uiShiTuKai(p0: { id?: number; luJing?: string; kuang?: NmWangYeKuang }): { ok: boolean; cuo?: string; deferred?: boolean } {
+  try {
+    const Z = CHUANG_KOU.get(Number(p0?.id) || 0);
+    if (!Z || Z.win.isDestroyed()) return { ok: false, cuo: '窗口不存在' };
+    const abs = path.resolve(String(p0?.luJing || Z.a2uiLuJing || '').trim());
+    if (!abs || !fs.existsSync(abs)) return { ok: false, cuo: 'A2UI 产物不存在' };
+    if (!Z.a2uiView || Z.a2uiView.webContents.isDestroyed()) {
+      Z.a2uiView = jianA2uiView(Z, abs);
+      Z.a2uiLuJing = abs;
+    }
+    if (p0?.kuang) {
+      const b = anQuanWangYeKuang(p0.kuang);
+      Z.a2uiView.setVisible(false);
+      Z.a2uiView.setBounds(b);
+      if (b.width < 30 || b.height < 30) return { ok: true, deferred: true };
+    }
+    Z.a2uiView.setVisible(true);
+    return { ok: true };
+  } catch (e) { return { ok: false, cuo: String((e as Error)?.message || e).slice(0, 200) }; }
+}
+export function nmA2uiShiTuKuang(p0: { id?: number; kuang?: NmWangYeKuang }): { ok: boolean; cuo?: string } {
+  try {
+    const Z = CHUANG_KOU.get(Number(p0?.id) || 0);
+    if (!Z || Z.win.isDestroyed() || !Z.a2uiView || Z.a2uiView.webContents.isDestroyed()) return { ok: false, cuo: '视图不存在' };
+    if (p0?.kuang) {
+      const b = anQuanWangYeKuang(p0.kuang);
+      Z.a2uiView.setBounds(b);
+      Z.a2uiView.setVisible(b.width >= 30 && b.height >= 30);
+    }
+    return { ok: true };
+  } catch (e) { return { ok: false, cuo: String((e as Error)?.message || e).slice(0, 200) }; }
+}
+export function nmA2uiShiTuShua(p0: { id?: number }): { ok: boolean; cuo?: string } {
+  try {
+    const Z = CHUANG_KOU.get(Number(p0?.id) || 0);
+    if (!Z || Z.win.isDestroyed() || !Z.a2uiView || Z.a2uiView.webContents.isDestroyed()) return { ok: false, cuo: '视图不存在' };
+    Z.a2uiView.webContents.reload();
+    return { ok: true };
+  } catch (e) { return { ok: false, cuo: String((e as Error)?.message || e).slice(0, 200) }; }
+}
+export function nmA2uiShiTuGuan(p0: { id?: number }): { ok: boolean } {
+  try {
+    const Z = CHUANG_KOU.get(Number(p0?.id) || 0);
+    if (Z && Z.a2uiView) {
+      try { Z.win.contentView.removeChildView(Z.a2uiView); } catch { /* noop */ }
+      try { if (!Z.a2uiView.webContents.isDestroyed()) Z.a2uiView.webContents.close(); } catch { /* noop */ }
+      Z.a2uiView = undefined;
+      Z.a2uiLuJing = undefined;
+    }
+    return { ok: true };
+  } catch { return { ok: true }; }
 }
 
 /** 打开（或聚焦）一个 nm 查看器窗口 */
@@ -3002,6 +3052,10 @@ export function nmShiTuKai(xuan: NmKaiXuanXiang): { ok: boolean; id?: number; yi
       duanKai(Z);
       try { if (Z.wangYeView && !Z.wangYeView.webContents.isDestroyed()) Z.wangYeView.webContents.close(); } catch { /* noop */ }
       Z.wangYeView = undefined;
+      /* R347④：A2UI 受限视图随外壳一起关；并清掉马头复用映射 */
+      try { if (Z.a2uiView && !Z.a2uiView.webContents.isDestroyed()) Z.a2uiView.webContents.close(); } catch { /* noop */ }
+      Z.a2uiView = undefined;
+      for (const [k, v] of NM_A2UI_WINS) if (v === Z.id) NM_A2UI_WINS.delete(k);
       /** 贴靠式内嵌的 devtools 窗随主窗一起关（parent 已销毁时它自己也该走） */
       try { if (Z.devToolsWin && !Z.devToolsWin.isDestroyed()) Z.devToolsWin.destroy(); } catch { /* noop */ }
       Z.devToolsWin = undefined;
@@ -3016,6 +3070,7 @@ export function nmShiTuKai(xuan: NmKaiXuanXiang): { ok: boolean; id?: number; yi
         ink: zhuTi.ink || '',
         ...(kaiWangYe ? { web: kaiWangYe } : {}),
         ...(xuan?.zhiDuYuLan ? { zhiDu: '1', render: String(xuan.zhiDuYuLan) } : {}),
+        ...(xuan?.a2ui ? { a2ui: '1' } : {}),
       },
     });
     /** 拖文件到普通 nm 窗口：不导航替换当前页，而是**新开一个 nm 窗口**打开该文件 */

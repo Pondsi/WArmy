@@ -116,6 +116,8 @@ export interface ZhishiShijian {
   quDaiIds?: string[];
   /** 被更新的说法取代时置时间戳（**不物理删除**，保留可审计的历史） */
   shiXiaoTs?: number;
+  /** R349：本条因「已有记录时间更新的说法」而在到达时退场，记录取代者的 id（审计用，方向与 quDaiIds 相反） */
+  beiQuDaiIds?: string[];
   /**
    * **被模型实际检索命中过多少次**（第 93 轮）：只统计 `knowledge_query` 真正把这条交给模型的次数，
    * 不统计写入、UI 浏览、归档整理。短记忆用它决定“先留谁、先删谁”。
@@ -141,6 +143,34 @@ export interface JiuCuoMuBei {
   yuanWenHash?: string;
   /** 纠错后新建的正确派生 ID（如有）。 */
   xinId?: string;
+}
+
+/** R349：归一比较键（去空白/标点/小写）。与 prompt-placement 同口径，但本包自持以免跨包依赖。 */
+export function guiYiKey(s: unknown): string {
+  return String(s == null ? '' : s).toLowerCase().replace(/[\s\p{P}]/gu, '');
+}
+
+/** R349：字符二元组 Dice 相似度（0..1）。CJK 与 ASCII 通用，不依赖分词器；空串对空串＝1。 */
+export function xiangSiDu(a: unknown, b: unknown): number {
+  const x = guiYiKey(a); const y = guiYiKey(b);
+  if (!x && !y) return 1;
+  if (!x || !y) return 0;
+  if (x === y) return 1;
+  const gram = (s: string): Set<string> => {
+    const out = new Set<string>();
+    if (s.length === 1) { out.add(s); return out; }
+    for (let i = 0; i + 1 < s.length; i++) out.add(s.slice(i, i + 2));
+    return out;
+  };
+  const A = gram(x); const B = gram(y);
+  let inter = 0;
+  for (const g of A) if (B.has(g)) inter++;
+  return (2 * inter) / (A.size + B.size);
+}
+
+/** R349：记录时间（写一次不改的那个轴）；缺省回落到 ts。**发生时间不参与任何胜负判定**。 */
+export function jiLuShiJian(e: { jiluTs?: number; ts?: number }): number {
+  return Number(e.jiluTs ?? e.ts ?? 0) || 0;
 }
 
 export class KnowledgeBase {
@@ -421,6 +451,103 @@ export class KnowledgeBase {
     const e = this.entities.get(entityId);
     if (!e) return [];
     return e.eventIds.map((id) => this.events.get(id)).filter(Boolean) as ZhishiShijian[];
+  }
+
+  /**
+   * R349：同题匹配（仍在生效、非程序经验）：标题归一相等/≥8 字包含/相似度≥0.6，
+   * 且实体相交或新条目未给实体。用于写时取代与去重巡查共用同一口径。
+   */
+  matchTopic(biaoTi: string, entityIds: readonly string[] = []): ZhishiShijian[] {
+    const t = guiYiKey(biaoTi);
+    if (!t) return [];
+    const ids = new Set(entityIds.map(String));
+    return this.activeEvents().filter((e) => {
+      const o = guiYiKey(e.biaoTi);
+      const ti = o === t || (Math.min(o.length, t.length) >= 8 && (o.includes(t) || t.includes(o))) || xiangSiDu(o, t) >= 0.6;
+      if (!ti) return false;
+      if (!ids.size) return true;
+      return (e.entityIds || []).some((x) => ids.has(String(x)));
+    });
+  }
+
+  /**
+   * R349：**记录时间新者胜**的写时取代计划（修复「旧说法后写入反而取代新说法」）。
+   *  · quDaiIds＝匹配到的记录时间 ≤ 新说法者（可被新说法取代）；
+   *  · gengXinIds＝匹配到的记录时间 > 新说法者（**不可被取代**；新说法应自身退场）。
+   * 只比记录时间（jiluTs，缺省 ts），**绝不比发生时间**。
+   */
+  planWrite(ev: { biaoTi: string; entityIds?: string[]; jiluTs?: number; ts?: number; id?: string }): { quDaiIds: string[]; gengXinIds: string[] } {
+    const xin = jiLuShiJian(ev);
+    const matched = this.matchTopic(ev.biaoTi, ev.entityIds || []).filter((e) => e.id !== ev.id);
+    const quDaiIds: string[] = []; const gengXinIds: string[] = [];
+    for (const e of matched) (jiLuShiJian(e) <= xin ? quDaiIds : gengXinIds).push(e.id);
+    return { quDaiIds, gengXinIds };
+  }
+
+  /**
+   * R349：写入编排（去重＋记录时间新者胜），宿主 knowledge_add 委托这里：
+   *  · 同标题+同实体+同内容（归一后）⇒ **noop** 不重复写；
+   *  · 高度重复（内容相似度≥0.86）⇒ 视为同一条说法的不同措辞，**不再新增活跃副本**，走时间规则；
+   *  · 存在记录时间更新的同题说法 ⇒ 新说法**到达即退场**（shiXiaoTs＋beiQuDaiIds），不取代任何条目；
+   *  · 否则取代记录时间更旧/相等者（不删除），新说法带 quDaiIds。
+   */
+  writeEvent(ev: ZhishiShijian): { action: 'noop' | 'written' | 'superseded' | 'retired-older'; event: ZhishiShijian; quDaiIds: string[]; gengXinIds: string[]; nearDupOf?: string } {
+    const matched = this.matchTopic(ev.biaoTi, ev.entityIds || []).filter((e) => e.id !== ev.id);
+    const gui = (s: unknown) => guiYiKey(s);
+    const yiYang = matched.find((e) => gui(e.result) === gui(ev.result) && gui(e.method) === gui(ev.method));
+    if (yiYang) return { action: 'noop', event: yiYang, quDaiIds: [], gengXinIds: [] };
+    const near = matched.find((e) => xiangSiDu(String(e.result || '') + String(e.method || ''), String(ev.result || '') + String(ev.method || '')) >= 0.86);
+    const plan = this.planWrite(ev);
+    if (plan.gengXinIds.length) {
+      const retired = this.addEvent({ ...ev, shiXiaoTs: Date.now(), beiQuDaiIds: plan.gengXinIds });
+      return { action: 'retired-older', event: retired, quDaiIds: [], gengXinIds: plan.gengXinIds, ...(near ? { nearDupOf: near.id } : {}) };
+    }
+    for (const id of plan.quDaiIds) this.supersedeEvent(id);
+    const written = this.addEvent({ ...ev, quDaiIds: plan.quDaiIds.length ? plan.quDaiIds : ev.quDaiIds });
+    return {
+      action: plan.quDaiIds.length ? 'superseded' : 'written',
+      event: written, quDaiIds: plan.quDaiIds, gengXinIds: [],
+      ...(near ? { nearDupOf: near.id } : {}),
+    };
+  }
+
+  /**
+   * R349：去重巡查（有界）：把「同题＋内容高度重复(≥0.86)」的活跃簇合并——
+   * 保留记录时间最新者，内容去重拼接（≤2000 字），其余取代不删除。
+   * 不同内容的同题版本**不在此合并**（那是写时取代/整理裁决的职责），避免把 genuine 更新抹掉。
+   * 单轮最多扫 512 条、合 64 簇；返回明细供审计。
+   */
+  dedupActive(maxGroups = 64): { merged: number; superseded: number; groups: Array<{ keep: string; dropped: string[] }> } {
+    const pool = this.activeEvents().slice(0, 512).sort((a, b) => jiLuShiJian(b) - jiLuShiJian(a));
+    const used = new Set<string>();
+    const groups: Array<{ keep: string; dropped: string[] }> = [];
+    for (const keep of pool) {
+      if (used.has(keep.id) || groups.length >= maxGroups) continue;
+      const dropped: string[] = [];
+      for (const other of pool) {
+        if (other.id === keep.id || used.has(other.id)) continue;
+        const ti = guiYiKey(other.biaoTi) === guiYiKey(keep.biaoTi) || xiangSiDu(other.biaoTi, keep.biaoTi) >= 0.6;
+        if (!ti) continue;
+        const ids = new Set((keep.entityIds || []).map(String));
+        const gong = !ids.size || (other.entityIds || []).some((x) => ids.has(String(x)));
+        if (!gong) continue;
+        if (xiangSiDu(String(other.result || '') + String(other.method || ''), String(keep.result || '') + String(keep.method || '')) < 0.86) continue;
+        dropped.push(other.id);
+      }
+      if (!dropped.length) continue;
+      used.add(keep.id);
+      const jian = new Set<string>(); const duan: string[] = [];
+      for (const e of [keep, ...pool.filter((x) => dropped.includes(x.id))]) {
+        const t = String(e.result || e.biaoTi || '').trim();
+        const k = guiYiKey(t);
+        if (!t || jian.has(k)) continue;
+        jian.add(k); duan.push(t);
+      }
+      for (const id of dropped) { this.supersedeEvent(id); used.add(id); }
+      this.addEvent({ ...keep, result: duan.join('；').slice(0, 2000), quDaiIds: [...(keep.quDaiIds || []), ...dropped] });
+      groups.push({ keep: keep.id, dropped });
+    }
+    return { merged: groups.length, superseded: groups.reduce((n, g) => n + g.dropped.length, 0), groups };
   }
 
   /** 事件 → 实体 */

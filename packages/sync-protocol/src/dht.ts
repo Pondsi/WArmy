@@ -79,6 +79,8 @@ export interface DhtDiZhi {
 export interface DhtLianXi extends DhtDiZhi {
   id: Buffer;
   lastSeen: number;
+  /** R350④：是否真正通过包（直接 RPC/入站）；第三方转述＝false，find_node 不回未验证条目 */
+  verified?: boolean;
   /** 对端身份指纹（若宣告过） */
   zhiWen?: string;
 }
@@ -154,7 +156,13 @@ export class LuyouBiao {
     if (cunzai) {
       cunzai.host = contact.host;
       cunzai.port = contact.port;
-      cunzai.lastSeen = contact.lastSeen;
+      /* R350④：验证态只升不降；未验证不得把已验证条目的 lastSeen 冲成 0/旧值。 */
+      if (contact.verified) {
+        cunzai.verified = true;
+        cunzai.lastSeen = contact.lastSeen;
+      } else if (!cunzai.verified) {
+        cunzai.lastSeen = Math.max(cunzai.lastSeen || 0, contact.lastSeen || 0);
+      }
       if (contact.zhiWen) cunzai.zhiWen = contact.zhiWen;
       return;
     }
@@ -171,6 +179,12 @@ export class LuyouBiao {
     if (!tong) return;
     const next = tong.filter((c) => !c.id.equals(id));
     this.buckets.set(suoYin, next);
+  }
+
+  /** R350④：按 id 取联系人（learn 合并验证态用） */
+  get(id: Buffer): DhtLianXi | undefined {
+    const suoYin = gongGongQianZhuiChangDu(this.selfId, id);
+    return (this.buckets.get(suoYin) || []).find((c) => c.id.equals(id));
   }
 
   /** 距离 target 最近的 n 个联系人（含未验证过的） */
@@ -662,7 +676,10 @@ export class DhtJieDian {
       id,
       host: typeof o.host === 'string' && o.host.length > 0 ? o.host : '',
       port: o.port,
-      lastSeen: this.now(),
+      /* R350④（回应 R177l §6.1）：从回包解析的联系人**未验证**，lastSeen 不盖当前时间（0＝未知）；
+         只有真正通过包的对方才在 learn(zhiJie=true) 里盖 now。 */
+      lastSeen: 0,
+      verified: false,
       zhiWen: typeof o.fp === 'string' ? o.fp : undefined,
     };
   }
@@ -698,7 +715,7 @@ export class DhtJieDian {
   async ping(addr: DhtDiZhi): Promise<DhtLianXi | null> {
     const res = await this.call(addr, { t: 'ping' }, 'pong');
     const from = this.contactFromWire(res['from']);
-    if (from) this.learn(from, addr);
+    if (from) this.learn(from, addr, true);
     return from;
   }
 
@@ -710,22 +727,39 @@ export class DhtJieDian {
       const c = this.contactFromWire(n);
       if (c) {
         out.push(c);
-        this.learn(c, addr);
+        this.learn(c, addr, false);
       }
     }
     return out;
   }
 
-  private learn(contact: DhtLianXi, observedAddr: DhtDiZhi): void {
+  /**
+   * 学一条联系人。R348③（回应 R177i §5 的自查请求）：
+   *  · `zhiJie=true`＝这条就是**刚跟我们通过包的对方**（ping/pong、入站 RPC）⇒ 以**观察到的源地址**为准。
+   *    原写法让自报 host/port 压过观察值，任何对端都能把任意地址（例如 `171.113.250.40:445`
+   *    这类非 DHT 端口）塞进我们的路由表，再经我们的 find_node 回包散播出去。
+   *  · `zhiJie=false`＝find_node 回来的**第三方**联系人 ⇒ 只有自报地址可用；
+   *    缺 host/port 就**丢弃**，绝不拿「回答我们的那个节点」的地址去补（会把回答者地址错记到第三方头上）。
+   *  · 不学自己的绑定地址：本机地址进表只会让扇出打回自己，白等一轮 RPC 超时。
+   */
+  private learn(contact: DhtLianXi, observedAddr: DhtDiZhi, zhiJie = false): void {
+    const host = zhiJie ? observedAddr.host : (contact.host && contact.host !== '0.0.0.0' ? contact.host : '');
+    const port = zhiJie ? observedAddr.port : contact.port;
+    if (!host || !port) return;
+    if (port === this.bound.port && (this.bound.host === '0.0.0.0' || host === this.bound.host)) return;
     const before = this.table.size;
-    // 观察到的地址（rinfo）优先于自报地址；自报 host 为空时用观察值
-    const host = contact.host && contact.host !== '0.0.0.0' ? contact.host : observedAddr.host;
-    this.table.add({ ...contact, host, port: contact.port || observedAddr.port, lastSeen: this.now() });
+    /* R350④：直接通过包的对方⇒verified＋lastSeen=now；第三方转述⇒保持 unverified，
+       lastSeen 沿用对方自报（缺省 0），**不盖当前时间**；已验证条目不被第三方降级。 */
+    const jiu = this.table.get(contact.id);
+    const verified = zhiJie || !!(jiu && jiu.verified);
+    const lastSeen = zhiJie ? this.now() : (verified && jiu ? jiu.lastSeen : (contact.lastSeen || 0));
+    this.table.add({ ...contact, host, port, verified, lastSeen });
     if (this.table.size > before) this.stats.nodesLearned += 1;
   }
 
-  /** 迭代 FIND_NODE（alpha 并行，非阻塞收敛） */
-  async iterativeLookup(target: Buffer, maxRpc = 48): Promise<DhtLianXi[]> {
+  /** 迭代 FIND_NODE（alpha 并行，非阻塞收敛）。R348③：`limit` 可调——发布/查询要拿比 k 更多的候选，
+   *  因为路由表里可能混着「XOR 更近但已死」的第三方残留条目，只取 k 个会全落在死条目上。 */
+  async iterativeLookup(target: Buffer, maxRpc = 48, limit = this.k): Promise<DhtLianXi[]> {
     const shortlist = new Map<string, DhtLianXi>();
     const yiChaXun = new Set<string>();
     for (const c of this.table.closest(target, this.k)) shortlist.set(b64u(c.id), c);
@@ -758,7 +792,7 @@ export class DhtJieDian {
     }
     return [...shortlist.values()]
       .sort((a, b) => Buffer.compare(yihuoJuli(a.id, target), yihuoJuli(b.id, target)))
-      .slice(0, this.k);
+      .slice(0, limit);
   }
 
   /* ── 发布 / 查询 ── */
@@ -814,9 +848,12 @@ export class DhtJieDian {
     this.acceptRecord(env, null);
 
     const target = youZhiWenQuDhtId(args.zhiWen);
-    const closest = (await this.iterativeLookup(target)).filter((c) => !c.id.equals(this.id));
+    const closest = (await this.iterativeLookup(target, 48, this.k * 2)).filter((c) => !c.id.equals(this.id));
     const storedOn: DhtDiZhi[] = [];
-    for (const c of closest.slice(0, this.k)) {
+    /* R348③：按距离顺序试到**凑满 k 个成功**为止（上限 2k）。
+       原来只试最近 k 个：对端 find_node 回包里的残留死条目若 XOR 更近，存储就全超时、storedOn 空。 */
+    for (const c of closest) {
+      if (storedOn.length >= this.k) break;
       try {
         await this.call({ host: c.host, port: c.port }, { t: 'store', key, env }, 'stored');
         storedOn.push({ host: c.host, port: c.port });
@@ -850,7 +887,7 @@ export class DhtJieDian {
     const attempts: { addr: DhtDiZhi; status: 'ok' | 'empty' | 'reject' | 'rpc-failed'; reason?: string; seq?: number }[] = [];
     const rejected: { addr: DhtDiZhi; reason: string; detail?: string }[] = [];
     const target = youZhiWenQuDhtId(zhiWen);
-    const candidates = await this.iterativeLookup(target);
+    const candidates = await this.iterativeLookup(target, 48, this.k * 2);
     const zuiJia = { env: null as DhtJiLuFeng | null, record: undefined as DuiduanDizhiJilu | undefined, signer: undefined as string | undefined, from: undefined as DhtDiZhi | undefined, seq: 0 };
 
     const kaoLv = async (env: DhtJiLuFeng, addr: DhtDiZhi): Promise<void> => {
@@ -1047,7 +1084,7 @@ export class DhtJieDian {
     const t = typeof xiaoXi['t'] === 'string' ? xiaoXi['t'] : '';
     const rid = typeof xiaoXi['rid'] === 'string' ? xiaoXi['rid'] : '';
     const sender = this.contactFromWire({ id: xiaoXi['id'], host, port });
-    if (sender) this.learn(sender, { host, port });
+    if (sender) this.learn(sender, { host, port }, true);
 
     // 0) 这是我发出的某条 RPC 的回包？直接结算，不再当请求处理
     //    判别依据（三重）：带 rid + 目标地址匹配 + **不是请求**（请求必带 reply 字段）
@@ -1085,7 +1122,9 @@ export class DhtJieDian {
         return;
       case 'find_node': {
         const target = typeof xiaoXi['target'] === 'string' ? fromB64u(xiaoXi['target']) : this.id;
-        const nodes = this.table.closest(target, this.k).map((c) => this.contactOf(c));
+        /* R350④（回应 R177l §6.2）：find_node **只回验证过的节点**（＋自己），
+           未验证的第三方转述不再散播，断掉污染循环。 */
+        const nodes = this.table.closest(target, this.k * 3).filter((c) => c.verified).slice(0, this.k).map((c) => this.contactOf(c));
         if (!nodes.some((n) => (n as { id: string }).id === b64u(this.id))) nodes.push(this.selfWireContact());
         this.reply(port, host, rid, 'nodes', { nodes: nodes.slice(0, this.k) });
         return;

@@ -705,6 +705,15 @@ contextBridge.exposeInMainWorld('warmy', {
   nmShouCangDaKai: (p) => ipcRenderer.invoke('warmy:nmShouCangDaKai', p),
   onNmShouCangDaKaiHui: (cb) => { const h = (_e, d) => cb(d); ipcRenderer.on('warmy:nmShouCangDaKaiHui', h); return () => ipcRenderer.removeListener('warmy:nmShouCangDaKaiHui', h); },
   nmWangYeGuan: (p) => ipcRenderer.invoke('warmy:nmWangYeGuan', p),
+  /* R347④：马头查看器受限视图（开/边界/刷新/关） */
+  nmA2uiShiTuKai: (p) => ipcRenderer.invoke('warmy:nmA2uiShiTuKai', p),
+  nmA2uiShiTuKuang: (p) => ipcRenderer.invoke('warmy:nmA2uiShiTuKuang', p),
+  nmA2uiShiTuShua: (p) => ipcRenderer.invoke('warmy:nmA2uiShiTuShua', p),
+  nmA2uiShiTuGuan: (p) => ipcRenderer.invoke('warmy:nmA2uiShiTuGuan', p),
+  testNmA2uiKai: (p) => ipcRenderer.invoke('warmy:testNmA2uiKai', p),
+  /* R349 验证接缝（主进程仅 WARMY_TEST_HOOKS=1 时执行） */
+  testKbXieRu: (p) => ipcRenderer.invoke('warmy:testKbXieRu', p),
+  testKbDu: (p) => ipcRenderer.invoke('warmy:testKbDu', p),
   nmWangYeGuanTing: (p) => ipcRenderer.invoke('warmy:nmWangYeGuanTing', p),
   nmWangYeDaoHang: (p) => ipcRenderer.invoke('warmy:nmWangYeDaoHang', p),
   nmWangYeYuan: (p) => ipcRenderer.invoke('warmy:nmWangYeYuan', p),

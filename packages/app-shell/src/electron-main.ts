@@ -66,7 +66,7 @@ import {
 } from '@warmy/providers';
 import { ComfyUiKeHu } from '@warmy/providers';
 import { CcrGateway } from '@warmy/ccr-compressor';
-import { KnowledgeBase, ZhishiCang, ZHISHI_CENG, sheMingSouSuoFen, type ZhishiCeng } from '@warmy/knowledge-base';
+import { KnowledgeBase, ZhishiCang, ZHISHI_CENG, sheMingSouSuoFen, guiYiKey, type ZhishiCeng } from '@warmy/knowledge-base';
 import { paiFaZiYuanJian, panDuanPaiFa } from './pai-fa-pan-ding.js';
 import { McpGuanWang } from './mcp-gateway.js';
 import { guSuanZhongYaoFuZa, panDuanNanZa, jiCongWenBen, type NanYiDuJieGuo } from './nan-yi-du.js';
@@ -344,6 +344,7 @@ import {
   nmJieRuZhuChuang, nmZhuChuangXiFu, nmShiTuQuZiJie, nmSheZhiMianBanKuan, nmSheZhiXuNiWenJian,
   nmZhuZuiDaHuaKai, nmZhuZuiDaHuaGuan, nmZhuZuiDaHuaZhuangTai, nmZhuZuiDaXiFuCe,
   nmWangYeKai, nmWangYeKuang, nmWangYeSuoFang, nmMoTaiKai, nmMoTaiGuan, nmChuangKouCha, nmTanChuangKai, nmTanChuangGuan, nmXiaZaiChuangKai, nmXiaZaiChuangGuan, nmShiFuZhuChuang, nmShiA2uiChuang, nmHuiFuGuan, sheNmZhangHaoHuiDiao, nmWangYeGuan, nmWangYeDaoHang, nmWangYeXinKai, nmWangYeYuan, nmWangYeChaZhao, nmWangYeDaYin,
+  nmA2uiShiTuKai, nmA2uiShiTuKuang, nmA2uiShiTuShua, nmA2uiShiTuGuan,
   nmWangYeGuanTing, nmWangYeDaYinXuanZhong, nmWangYeJieTu, nmWangYeXuanZhongGaoLiang, nmWangYeXuanZeQu, nmWangYeCaiDanList,
   nmWangYeYinSiShe, nmWangYeShuJuGaiLan, nmWangYeShuJuQing,
   nmXiaZaiLieBiao, nmXiaZaiQingKong, nmXiaZaiDaKai, nmXiaZaiXianShi, nmSheZhiXiaZaiShenJi, nmSheZhiXiaZaiLuJing,
@@ -7605,10 +7606,18 @@ async function yunXingLiaoTianXunHuan(
               const shiJian = (() => {
                 /** 一次取"现在"：排序比较器里反复调 Date.now() 会让同一批结果的前后顺序依赖时钟抖动 */
                 const xianZai = Date.now();
-                return shiJianLiu.slice().sort((a, b) => paiXu(a) - paiXu(b)
+                const pai = shiJianLiu.slice().sort((a, b) => paiXu(a) - paiXu(b)
                   /** 命中轴相同再看**陈旧度**（第 53 轮补）：三年前的旧事不该压过最近的说法，哪怕它是昨天才记下的 */
                   || chenJiuFen(b, xianZai).deFen - chenJiuFen(a, xianZai).deFen
-                  || (b.jiluTs || b.ts) - (a.jiluTs || a.ts)).slice(0, 10);
+                  || (b.jiluTs || b.ts) - (a.jiluTs || a.ts));
+                /* R349：查询面去重——同归一（标题+内容）只交一条，保留排序更前者，避免模型看到重复事实。 */
+                const jian = new Set<string>();
+                return pai.filter((e) => {
+                  const k = guiYiKey(String(e.biaoTi || '') + String(e.result || ''));
+                  if (jian.has(k)) return false;
+                  jian.add(k);
+                  return true;
+                }).slice(0, 10);
               })();
               /** 第 93 轮：这些事件**真的交给模型了** ⇒ 累加使用次数（短记忆按它留高频、删低频） */
               try { knowledge.noteUse(shiJian, Date.now()); } catch { /* 计数失败不影响检索结果 */ }
@@ -7713,38 +7722,38 @@ async function yunXingLiaoTianXunHuan(
                       ji.push('内容已在提示词中（术/印象），按互斥口径不重复写知识库');
                       try { audit?.log('kb.placement-skip', { sessionId, biaoTi: String(vIn.biaoTi).slice(0, 60), wei: 'prompt' }); } catch { /* noop */ }
                     } else {
-                    const gui = (s: string) => String(s || '').replace(/\s+/g, '').toLowerCase();
-                    const jiYou = kb.activeEvents().filter((e) => gui(e.biaoTi) === gui(String(vIn.biaoTi))
-                      && (!ids.length || ((e.entityIds || []).some((x) => ids.includes(String(x))))));
-                    const yiYang = jiYou.find((e) => String(e.result || '') === String(vIn.result || '')
-                      && String(e.method || '') === String(vIn.method || ''));
-                    if (yiYang) {
-                      ji.push('事件已存在（同标题、同实体、同内容 ⇒ 未重复写入）id=' + yiYang.id);
-                      try { audit?.log('kb.write-noop', { sessionId, eventId: yiYang.id, biaoTi: String(vIn.biaoTi).slice(0, 60) }); } catch { /* noop */ }
+                    /* R349：去重＋**记录时间新者胜**统一委托知识库 writeEvent：
+                       旧说法后写入不得取代新说法；高度重复不再新增活跃副本。 */
+                    const rx = kb.writeEvent({
+                      id: 'ev-' + Date.now().toString(36),
+                      biaoTi: String(vIn.biaoTi),
+                      result: vIn.result ? String(vIn.result).slice(0, 2000) : undefined,
+                      tool: vIn.tool ? String(vIn.tool) : undefined,
+                      method: vIn.method ? String(vIn.method) : undefined,
+                      entityIds: ids,
+                      anchors: [],
+                      ts: Date.now(),
+                      jiluTs: ssj.jiluTs,
+                      fashengTs: ssj.fashengTs,
+                      fashengBiao: ssj.fashengBiao,
+                      fashengJingDu: ssj.fashengJingDu as 'ri' | 'yue' | 'nian' | 'wu',
+                      fashengLaiYuan: ssj.fashengLaiYuan,
+                      laiYuan: 'tool:knowledge_add',
+                      tiShiCiBanBen: TI_SHI_CENG_BAN_BEN,
+                    });
+                    const e = rx.event;
+                    if (rx.action === 'noop') {
+                      ji.push('事件已存在（同标题、同实体、同内容 ⇒ 未重复写入）id=' + e.id);
+                      try { audit?.log('kb.write-noop', { sessionId, eventId: e.id, biaoTi: String(vIn.biaoTi).slice(0, 60) }); } catch { /* noop */ }
+                    } else if (rx.action === 'retired-older') {
+                      ji.push('已有记录时间更新的说法（id=' + rx.gengXinIds.join(',') + '）；本次说法记录时间较旧，**不取代**它，已作为历史留存（可审计）id=' + e.id);
+                      try { audit?.log('kb.write-retired-older', { sessionId, xin: e.id, gengXin: rx.gengXinIds, biaoTi: String(vIn.biaoTi).slice(0, 60) }); } catch { /* noop */ }
                     } else {
-                      const quDai = jiYou.map((e) => e.id);
-                      for (const id of quDai) kb.supersedeEvent(id);
-                      const e = kb.addEvent({
-                        id: 'ev-' + Date.now().toString(36),
-                        biaoTi: String(vIn.biaoTi),
-                        result: vIn.result ? String(vIn.result).slice(0, 2000) : undefined,
-                        tool: vIn.tool ? String(vIn.tool) : undefined,
-                        method: vIn.method ? String(vIn.method) : undefined,
-                        entityIds: ids,
-                        anchors: [],
-                        ts: Date.now(),
-                        jiluTs: ssj.jiluTs,
-                        fashengTs: ssj.fashengTs,
-                        fashengBiao: ssj.fashengBiao,
-                        fashengJingDu: ssj.fashengJingDu as 'ri' | 'yue' | 'nian' | 'wu',
-                        fashengLaiYuan: ssj.fashengLaiYuan,
-                        laiYuan: 'tool:knowledge_add',
-                        quDaiIds: quDai.length ? quDai : undefined,
-                        tiShiCiBanBen: TI_SHI_CENG_BAN_BEN,
-                      });
-                      ji.push('事件 ' + e.biaoTi + ' (id=' + e.id + ')' + (quDai.length ? '·取代了 ' + quDai.length + ' 条旧说法（未删除，可审计）' : ''));
+                      ji.push('事件 ' + e.biaoTi + ' (id=' + e.id + ')'
+                        + (rx.quDaiIds.length ? '·取代了 ' + rx.quDaiIds.length + ' 条记录时间更旧的说法（未删除，可审计）' : '')
+                        + (rx.nearDupOf ? '·与 id=' + rx.nearDupOf + ' 高度重复，按同一条处理' : ''));
                       try { audit?.log('kb.time-written', { sessionId, eventId: e.id, jingDu: ssj.fashengJingDu, youFaSheng: !!ssj.fashengTs, yiChang: ssj.yiChang, zou: 'tool' }); } catch { /* noop */ }
-                      if (quDai.length) { try { audit?.log('kb.superseded-on-write', { sessionId, xin: e.id, jiu: quDai, biaoTi: String(vIn.biaoTi).slice(0, 60) }); } catch { /* noop */ } }
+                      if (rx.quDaiIds.length) { try { audit?.log('kb.superseded-on-write', { sessionId, xin: e.id, jiu: rx.quDaiIds, biaoTi: String(vIn.biaoTi).slice(0, 60) }); } catch { /* noop */ } }
                     }
                   }
                   }
@@ -22875,6 +22884,30 @@ chuliIpc('warmy:kbMerge', (_e, p0?: { sessionId?: string; ids?: string[] }) => {
     return { ok: true, id: zuiXin.id, merged: quDai.length };
   } catch (e) { return { ok: false, error: xiJingCuoWu(e) }; }
 });
+/* R349 验证接缝（仅 WARMY_TEST_HOOKS=1）：显式记录时间写入/读回，
+   供门禁在**真进程**里验证四态（noop/written/superseded/retired-older）、去重与落盘。 */
+chuliIpc('warmy:testKbXieRu', (_e, p0?: { ceng?: string; event?: Record<string, unknown> }) => {
+  if (process.env.WARMY_TEST_HOOKS !== '1') return { ok: false, error: 'test-hooks-disabled' };
+  if (!knowledge) return { ok: false, error: 'kb-missing' };
+  const ceng = String(p0?.ceng || 'session') as ZhishiCeng;
+  if (!ZHISHI_CENG.includes(ceng)) return { ok: false, error: 'bad-layer' };
+  const kb = knowledge.allow(ceng);
+  const rx = kb.writeEvent((p0?.event || {}) as never);
+  kb.flush();
+  return { ok: true, action: rx.action, id: rx.event.id, quDaiIds: rx.quDaiIds, gengXinIds: rx.gengXinIds, nearDupOf: rx.nearDupOf || null };
+});
+chuliIpc('warmy:testKbDu', (_e, p0?: { ceng?: string }) => {
+  if (process.env.WARMY_TEST_HOOKS !== '1') return { ok: false, error: 'test-hooks-disabled' };
+  if (!knowledge) return { ok: false, error: 'kb-missing' };
+  const ceng = String(p0?.ceng || 'session') as ZhishiCeng;
+  if (!ZHISHI_CENG.includes(ceng)) return { ok: false, error: 'bad-layer' };
+  const kb = knowledge.allow(ceng);
+  return {
+    ok: true,
+    active: kb.activeEvents().map((e) => ({ id: e.id, jiluTs: e.jiluTs ?? e.ts, shiXiaoTs: e.shiXiaoTs || 0, beiQuDaiIds: e.beiQuDaiIds || [], quDaiIds: e.quDaiIds || [], result: String(e.result || '').slice(0, 80) })),
+    total: kb.query('').events.length,
+  };
+});
 /** 总结开始时把待整理区的内容按总结流程写回（用户重写稿不走走证据闸：它本身就来自用户） */
 function chouGanDaiZhengLi(sessionId: string): void {
   try {
@@ -33955,7 +33988,24 @@ function yiDongDiZhi(): { lan?: string; public?: string; relay?: string } {
   if (pz.publicDirect === true && jian?.ok && jian.publicIp && jian.behindNat !== true) {
     out.public = `http://${jian.publicIp}:${port}`;
   }
+  /* R350②：中继通道必须真的传出去（之前 yiDongDiZhi 从不给 relay，手机永远看不到第三通道）。
+     relay 给 wss base（外壳不当 HTTP 通道探测，另给 relayBoot 引导页）。 */
+  if (fwAgent && fwWsBase) out.relay = fwWsBase;
   return out;
+}
+
+/** R350②：中继引导页 URL（fragment 带 relay/tid/code/bh/lan/pub）；无隧道或无有效配对码时如实 null。 */
+function yiDongRelayBoot(): string | null {
+  try {
+    if (!fwAgent || !fwWsBase || !yiDongFuWu) return null;
+    const code = yiDongFuWu.currentPairCode();
+    if (!code) return null;
+    const u = yiDongDiZhi();
+    return FW_BOOT_BASE + '#relay=' + encodeURIComponent(fwWsBase) + '&tid=' + encodeURIComponent(fwTid)
+      + '&code=' + encodeURIComponent(code) + '&bh=' + fwBh
+      + (u.lan ? '&lan=' + encodeURIComponent(u.lan + '/m?code=' + code) : '')
+      + (u.public ? '&pub=' + encodeURIComponent(u.public + '/m?code=' + code) : '');
+  } catch { return null; }
 }
 
 /** 把手机端的写操作转给桌面窗口（渲染层走既有发送/授权链路；本模块不自己写日志、不自己改授权状态） */
@@ -34044,6 +34094,7 @@ function yiDongBridge(): HostBridge {
       return { ok: true, rejected: [] };
     },
     channels: () => yiDongDiZhi(),
+    relayBoot: () => yiDongRelayBoot(),
     /* R338：FWArmy 入站回拨的 nonce 挑战签名（canonical `fwarmy-probe|v1|{nonce}`，标准 base64）。
        身份锁定/不可用时如实返回 null，不给空串冒充。 */
     signProbeNonce: async (nonce) => {
@@ -34170,23 +34221,36 @@ async function qiDongFwSuiDao(): Promise<{ ok: boolean; error?: string }> {
 
 async function qiDongYiDongFuWu(port: number): Promise<{ ok: boolean; error?: string; port?: number }> {
   if (yiDongFuWu) return { ok: true, port: yiDongFuWuPort };
-  try {
+  /* R348②：默认端口被占（另一份 WArmy 已在跑、或别的程序占着）时**自动换空闲端口**，
+     而不是整块启动失败、让用户看到「没有可用地址」。配对链接按真实端口生成，扫码/粘贴照样可用。 */
+  const qi = async (duanKou: number) => {
     let push: (ev: { type: string; sessionId?: string; seq?: number; data?: unknown }) => void = () => {};
     const host = chuangJianMobileHost(yiDongBridge(), (ev) => push(ev));
     const srv = chuangJianMobileServer({
-      host: '0.0.0.0', port, provider: host.provider,
+      host: '0.0.0.0', port: duanKou, provider: host.provider,
       /* R338⑥：只给桌面端**内置**的那份外壳（不再联网取远端）。
          R341：同一份也经 FWArmy 隧道给异地手机（引导页在 CDN，真外壳走隧道密文）。 */
       builtinShell: () => duNeiZhiWaiKe(),
     });
     const r = await srv.start();
     push = (ev) => srv.push(ev);
-    yiDongFuWu = srv; yiDongHost = host; yiDongFuWuPort = r.port;
-    yiDongScanTimer = setInterval(() => { try { host.scan(); } catch { /* noop */ } }, 1200);
-    try { audit?.log('mobile-web.start', { port: r.port }); } catch { /* noop */ }
+    return { host, srv, port: r.port };
+  };
+  let q: Awaited<ReturnType<typeof qi>>;
+  let huanDuanKou = false;
+  try {
+    q = await qi(port);
+  } catch {
+    try { q = await qi(0); huanDuanKou = true; } catch (e2) { return { ok: false, error: xiJingCuoWu(e2) }; }
+  }
+  try {
+    yiDongFuWu = q.srv; yiDongHost = q.host; yiDongFuWuPort = q.port;
+    const saoHost = q.host;
+    yiDongScanTimer = setInterval(() => { try { saoHost.scan(); } catch { /* noop */ } }, 1200);
+    try { audit?.log('mobile-web.start', { port: q.port, requested: port, fallback: huanDuanKou }); } catch { /* noop */ }
     /* R341：服务起来后尝试起 FWArmy 隧道 agent（没配中继服务商就如实不起） */
     void qiDongFwSuiDao();
-    return { ok: true, port: r.port };
+    return { ok: true, port: q.port };
   } catch (e) { return { ok: false, error: xiJingCuoWu(e) }; }
 }
 
@@ -34238,11 +34302,18 @@ chuliIpc('warmy:yiDongPeiDuiXin', () => {
   };
   const base = urls.lan || urls.public || '';
   /** R341：二维码载荷——隧道可用时给**引导页 URL + fragment**（浏览器扫码直接能开）；
-   *  fragment 带 relay/tid/code/bh/lan/pub；bh = 真外壳 sha256（带外完整性校验，不经隧道自证）。 */
+   *  fragment 带 relay/tid/code/bh/lan/pub；bh = 真外壳 sha256（带外完整性校验，不经隧道自证）。
+   *  R348②：没隧道时原来给的是**裸 JSON**（`{"v":1,"code":…}`）——手机相机/浏览器扫了根本打不开，
+   *  复制到地址栏也不是网址。改成**普通 URL＋fragment 带备选通道**：任何浏览器扫码/粘贴直接能开，
+   *  外壳仍可从 fragment 读公网/中继做通道切换（fragment 不上服务器，不影响配对）。 */
+  const duoTongDao = base ? `${base}/m?code=${c.code}` : '';
+  const fuJia = (duoTongDao ? '#v=1' : '')
+    + (links.public ? '&pub=' + encodeURIComponent(links.public) : '')
+    + (links.relay ? '&relay=' + encodeURIComponent(links.relay) : '');
   const qr = fwAgent
     ? FW_BOOT_BASE + '#relay=' + encodeURIComponent(fwWsBase) + '&tid=' + encodeURIComponent(fwTid) + '&code=' + encodeURIComponent(c.code) + '&bh=' + fwBh
       + (links.lan ? '&lan=' + encodeURIComponent(links.lan) : '') + (links.public ? '&pub=' + encodeURIComponent(links.public) : '')
-    : JSON.stringify({ v: 1, code: c.code, lan: links.lan, pub: links.public, relay: links.relay });
+    : (duoTongDao ? duoTongDao + fuJia : '');
   return {
     ok: true,
     code: c.code,
@@ -34250,8 +34321,12 @@ chuliIpc('warmy:yiDongPeiDuiXin', () => {
     leftMs: Math.max(0, c.exp - Date.now()),
     urls,
     links,
-    url: base ? `${base}/m?code=${c.code}` : '',
+    url: duoTongDao,
     qr,
+    /* R350②：中继引导页（对话框可复制给手机）；无隧道/无码如实 null */
+    relayBoot: yiDongRelayBoot(),
+    /* 旧版多通道 JSON 载荷保留一份（原生客户端扫码器可用），不再当二维码内容。 */
+    payload: JSON.stringify({ v: 1, code: c.code, lan: links.lan, pub: links.public, relay: links.relay }),
   };
 });
 /** 渲染层上报待批卡片（授权卡 / 选择卡）→ 投影给手机；状态变化时推给手机刷新 */
@@ -37120,6 +37195,24 @@ chuliIpc('warmy:nmShouCangDaKai', (_e, p0?: { id?: number; url?: string }) => {
 });
 chuliIpc('warmy:nmWangYeGuan', (_e, p0?: { id?: number; tabKey?: string }) => {
   try { return nmWangYeGuan(Number(p0?.id) || 0, p0?.tabKey); } catch { return { ok: false }; }
+});
+/* R347④：马头查看器＝nm 外壳＋受限视图；开/边界/刷新/关 四个通道 */
+chuliIpc('warmy:nmA2uiShiTuKai', (_e, p0?: { id?: number; luJing?: string; kuang?: { x: number; y: number; width: number; height: number } }) => {
+  try { return nmA2uiShiTuKai(p0 || {}); } catch (e) { return { ok: false, cuo: xiJingCuoWu(e) }; }
+});
+chuliIpc('warmy:nmA2uiShiTuKuang', (_e, p0?: { id?: number; kuang?: { x: number; y: number; width: number; height: number } }) => {
+  try { return nmA2uiShiTuKuang(p0 || {}); } catch (e) { return { ok: false, cuo: xiJingCuoWu(e) }; }
+});
+chuliIpc('warmy:nmA2uiShiTuShua', (_e, p0?: { id?: number }) => {
+  try { return nmA2uiShiTuShua(p0 || {}); } catch (e) { return { ok: false, cuo: xiJingCuoWu(e) }; }
+});
+chuliIpc('warmy:nmA2uiShiTuGuan', (_e, p0?: { id?: number }) => {
+  try { return nmA2uiShiTuGuan(p0 || {}); } catch { return { ok: false }; }
+});
+/* R347④：测试接缝（仅 WARMY_TEST_HOOKS=1）：以 a2ui 模式开 nm 外壳，供门禁验证顶栏/吸附/受限视图 */
+chuliIpc('warmy:testNmA2uiKai', (_e, p0?: { luJing?: string }) => {
+  if (process.env.WARMY_TEST_HOOKS !== '1') return { ok: false, error: 'test-hooks-disabled' };
+  try { return nmShiTuKai({ luJing: String(p0?.luJing || ''), a2ui: true }); } catch (e) { return { ok: false, cuo: xiJingCuoWu(e) }; }
 });
 chuliIpc('warmy:nmWangYeGuanTing', (_e, p0?: { id?: number; tabKey?: string }) => {
   try { return nmWangYeGuanTing(Number(p0?.id) || 0, p0?.tabKey); } catch { return { ok: false }; }
@@ -42928,6 +43021,9 @@ zongJieXunCha = chuangJianZongJieXunCha({
       for (const changed of proposal.gaiXie) { const old = batch.find((x) => x.id === changed.id); if (old) kb.addEvent({ ...old, biaoTi: changed.biaoTi, result: changed.result }); }
       for (const oldId of proposal.shanChu) kb.supersedeEvent(oldId);
       if (proposal.shanChu.length || proposal.gaiXie.length) audit?.log('kb.tidy', { ceng: layer, yuan: proposal.yuan, hou: proposal.hou, fangShi: 'shiXiao（不删除）' });
+      /* R349：去重巡查——同题＋内容高度重复的活跃簇合并，保留记录时间最新者，其余取代不删除。 */
+      const quChong = kb.dedupActive();
+      if (quChong.merged) audit?.log('kb.dedup', { ceng: layer, merged: quChong.merged, superseded: quChong.superseded, groups: quChong.groups.slice(0, 8) });
       // 血缘传播：来源被取代则使其派生概要退场；由该层下一次稳定巡查重建，不继续向外展示旧事实。
       if (proposal.shanChu.length) {
         const obsolete = new Set(proposal.shanChu);

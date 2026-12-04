@@ -14,9 +14,13 @@
     <span id="wenJianMing" title="">文件</span>
     <span id="wenJianLuJing" class="jingYin" title=""></span>
     <div id="chuangKouAnNiu">
-      <!-- 顺序按主界面：吸附 → 置顶 → 最小化 → 最大化 → 关闭 -->
+      <!-- 顺序按主界面：吸附 → 刷新 → 置顶 → 最小化 → 最大化 → 关闭 -->
       <button id="anNiuXiFu" class="tb" title="吸附：靠近其它 nm 窗口时自动贴边" aria-label="吸附">
         <span id="xiFuTu" aria-hidden="true"></span>
+      </button>
+      <!-- R347④：刷新（所有 nm 查看器一致；A2UI 模式刷新受限视图） -->
+      <button id="anNiuShuaXin" class="tb" title="刷新" aria-label="刷新">
+        <svg class="tbSvg" viewBox="0 0 16 16" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><path d="M13 8a5 5 0 1 1-1.6-3.7M13.2 2.8v2.9h-2.9"/></svg>
       </button>
       <!-- 置顶：用 nm 自己的图钉（主界面部分由主界面改为同一枚） -->
       <button id="anNiuZongShiDing" class="tb" title="总在最前（只影响本窗口）" aria-label="置顶" aria-pressed="false">
@@ -219,6 +223,8 @@
       <!-- 第 81 轮项 6：压缩包左右分隔线（可拖动；双击恢复 28%） -->
       <div id="yaSuoFenGe" hidden title="拖动调整目录宽度；双击恢复默认"></div>
       <div id="neiRongHang">
+        <!-- R347④：A2UI 产物容器（受限 WebContentsView 叠在其上，边界由渲染层测量同步） -->
+        <div id="a2uiKuangHe" hidden></div>
         <div id="yaSuoKong" hidden>
           <div class="yaSuoKongTi">压缩包</div>
           <div class="yaSuoKongWen">从左侧目录树选择文件预览；右键条目可解压。包内套的 .zip 会以文件夹展开。</div>

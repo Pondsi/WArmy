@@ -174,13 +174,14 @@ interface WsLike {
   close(code?: number, reason?: string): void;
   addEventListener(t: string, f: (ev: { data?: ArrayBuffer; code?: number }) => void): void;
 }
-function nodeWs(url: string): Promise<WsLike> {
+function nodeWs(url: string, extraHeaders?: Record<string, string>): Promise<WsLike> {
   return new Promise((resolve, reject) => {
     const u = new URL(url);
     const key = Buffer.from(crypto.getRandomValues(new Uint8Array(16))).toString('base64');
     const req = http.request({
       hostname: u.hostname, port: Number(u.port) || 80, path: u.pathname + u.search, method: 'GET',
-      headers: { connection: 'Upgrade', upgrade: 'websocket', 'sec-websocket-key': key, 'sec-websocket-version': '13' },
+      /* R347③：agent 升级必须带业务凭据（真实例鉴权）；mock 旧不查⇒漏了该头 */
+      headers: { connection: 'Upgrade', upgrade: 'websocket', 'sec-websocket-key': key, 'sec-websocket-version': '13', ...(extraHeaders || {}) },
     });
     const listeners: Record<string, Array<(ev: { data?: ArrayBuffer; code?: number }) => void>> = {};
     const emit = (t: string, ev: { data?: ArrayBuffer; code?: number }) => { for (const f of listeners[t] || []) f(ev); };
@@ -255,7 +256,8 @@ const zaiNode = typeof process !== 'undefined' && !!process.versions?.node;
 
 /** 起 agent 隧道：open → WS agent → 应用层分片收发 + 30s 应用层 ping */
 export async function kaiFwTunnelAgent(o: FwAgentXuanXiang): Promise<FwAgent> {
-  const ts = Math.floor(Date.now() / 1000);
+  /* R347③：冻结契约 ts 单位＝**毫秒**（R177d §3.1 `<ms>`）；旧误用秒⇒真实例 ±5min 窗验签必败 */
+  const ts = Date.now();
   const ttl = Math.max(60, Math.min(86400 * 7, Math.round(o.ttlSec ?? 3600)));
   const sigOpen = await o.sign(FW_OPEN_CANONICAL + `${o.agentPub}|${ttl}|${ts}`);
   const res = await fetch(o.base.replace(/\/$/, '') + '/api/tunnel/open', {
@@ -266,10 +268,10 @@ export async function kaiFwTunnelAgent(o: FwAgentXuanXiang): Promise<FwAgent> {
   const j = (await res.json().catch(() => ({}))) as FwTunnelOpenJieGuo & { tid?: string };
   if (!res.ok || !j.tid) throw Object.assign(new Error(j.error || 'tunnel-open-failed'), { status: res.status });
   const tid = j.tid;
-  const ts2 = Math.floor(Date.now() / 1000);
+  const ts2 = Date.now();
   const sigAgent = await o.sign(FW_AGENT_CANONICAL + `${tid}|${ts2}`);
   const wsUrl = o.wsBase.replace(/\/$/, '') + `/api/tunnel/agent?tid=${encodeURIComponent(tid)}&ts=${ts2}&sig=${encodeURIComponent(sigAgent)}`;
-  const ws: WsLike = zaiNode ? await nodeWs(wsUrl) : new WebSocket(wsUrl);
+  const ws: WsLike = zaiNode ? await nodeWs(wsUrl, { authorization: 'Bearer ' + o.credential }) : new WebSocket(wsUrl);
   ws.binaryType = 'arraybuffer';
   const zu = chongZuQi();
   let key: MiYao | null = null;
@@ -323,12 +325,12 @@ export async function kaiFwTunnelAgent(o: FwAgentXuanXiang): Promise<FwAgent> {
     async setCode(code: string) { key = await suiDaoKey(code, tid); },
     close() { guan = true; clearInterval(xinTiao); try { ws.close(1000, 'agent-close'); } catch { /* noop */ } },
     async renew(ttlSec) {
-      const ts3 = Math.floor(Date.now() / 1000);
+      const ts3 = Date.now();
       const sig = await o.sign(FW_RENEW_CANONICAL + `${tid}|${ttlSec}|${ts3}`);
       const r = await fetch(o.base.replace(/\/$/, '') + '/api/tunnel/renew', {
         method: 'POST',
         headers: { 'content-type': 'application/json', authorization: 'Bearer ' + o.credential },
-        body: JSON.stringify({ tid, ttlSec, ts: ts3, sig }),
+        body: JSON.stringify({ tid, agentPub: o.agentPub, ttlSec, ts: ts3, sig }),
       });
       const jj = (await r.json().catch(() => ({}))) as FwTunnelOpenJieGuo;
       return { ...jj, ok: r.ok && jj.ok !== false, status: r.status };

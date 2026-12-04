@@ -47,6 +47,8 @@ export interface HostBridge {
   settingsSave(patch: Record<string, string | number | boolean>): Promise<{ ok: boolean; why?: string; rejected?: string[] }>;
   /** 三通道地址；不可用的不要给 */
   channels(): { lan?: string; public?: string; relay?: string };
+  /** R350②：中继引导页 URL；无隧道/无有效配对码时 null */
+  relayBoot?(): string | null;
   /** FWArmy 入站回拨的 nonce 挑战签名（标准 base64）；签不了返回 null */
   signProbeNonce?(nonce: string): Promise<string | null>;
 }

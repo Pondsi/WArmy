@@ -26,6 +26,8 @@
   /** R313①：只读渲染模式（马头打开聊天回复）——单列效果、禁编辑、无源码栏。 */
   const zhiDuCan = canShu.get('zhiDu') === '1';
   const zhiDuRenderCan = String(canShu.get('render') || '').toLowerCase();
+  /** R347④：A2UI 产物模式（马头查看器）——nm 外壳顶栏＋受限视图承载产物 */
+  const a2uiCan = canShu.get('a2ui') === '1';
   /* R147 项3：聊天编辑器里再按一次「文本编辑器」快捷键 ⇒ 关掉窗口回到聊天框。
    * 键位由主窗口打开时带过来（hk=主键|备键），设置里改键后主进程会广播新键位。
    * 归一规则与主窗 comboFromEvent 完全一致：Ctrl/Alt/Shift/Meta 顺序 + 单字符大写。 */
@@ -4783,6 +4785,13 @@ hui();
   el('anNiuZuiXiao').addEventListener('click', () => { void window.warmy.winMinimize?.(); });
   el('anNiuZuiDa').addEventListener('click', () => { void window.warmy.winMaximize?.(); });
   el('anNiuGuanBi').addEventListener('click', qingQiuGuanBi);
+  /* R347④：刷新——A2UI 模式刷受限视图；网页模式刷当前标签；其余重读文件（聊天编辑器不刷，防丢编辑） */
+  el('anNiuShuaXin')?.addEventListener('click', () => {
+    if (a2uiCan) { try { window.warmy.nmA2uiShiTuShua?.({ id: chuangKouId }); zhuangTaiWen('已刷新'); } catch { /* noop */ } return; }
+    if (zt.wangYe.kai) { try { wangYeShua(); } catch { /* noop */ } return; }
+    if (chatEditor) return;
+    location.reload();
+  });
 
   el('anNiuBaoCunGuanBi').addEventListener('click', async () => {
     if (await baoCun()) guanBiQueRen();
@@ -5380,6 +5389,21 @@ setInterval(hui,1000);hui();
       window.warmy?.onNmWangYePeiZhiGengXin?.((d) => { try { yingYongWangYePeiZhi(d && d.config); } catch { /* noop */ } });
     } catch { /* noop */ }
     const lu = String(canShu.get('path') || '');
+    /* R347④：A2UI 模式——不读文件进编辑器，改用受限视图承载产物；顶栏吸附/刷新/置顶照常。 */
+    if (a2uiCan) {
+      document.body.classList.add('nmA2uiMoShi');
+      document.title = 'WArmy 互动回复 · nm 查看器';
+      const ming0 = el('wenJianMing'); if (ming0) { ming0.textContent = '互动回复'; ming0.title = lu; }
+      const lj0 = el('wenJianLuJing'); if (lj0) { lj0.textContent = lu; lj0.title = lu; }
+      const he0 = el('a2uiKuangHe'); if (he0) he0.hidden = false;
+      const ceLiang0 = () => { const b = he0 ? he0.getBoundingClientRect() : null; return b ? { x: Math.round(b.x), y: Math.round(b.y), width: Math.round(b.width), height: Math.round(b.height) } : { x: 0, y: 0, width: 0, height: 0 }; };
+      const tongBu0 = () => { const k = ceLiang0(); if (k.width > 0 && k.height > 0) { try { window.warmy.nmA2uiShiTuKuang?.({ id: chuangKouId, kuang: k }); } catch { /* noop */ } } };
+      try { window.warmy.nmA2uiShiTuKai?.({ id: chuangKouId, luJing: lu, kuang: ceLiang0() }); } catch { /* noop */ }
+      try { new ResizeObserver(tongBu0).observe(he0); } catch { /* noop */ }
+      window.addEventListener('resize', tongBu0);
+      zhuangTaiWen('互动回复 · 只读');
+      return;
+    }
     if (chatEditor) {
       try {
         document.body.classList.add('chatEditorMode');

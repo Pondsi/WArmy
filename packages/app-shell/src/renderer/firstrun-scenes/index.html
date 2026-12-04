@@ -20,10 +20,13 @@
 <script src="scenes.js"></script>
 <script>window.__firstrunBoot();</script>
 <script>
-  /* 首启/登录页背景：?scenes=N（本次启动固定一幕）；?rotate=1 仅供调试轮播。 */
+  /* 首启/登录页背景：?scenes=N（本次启动固定一幕）；?rotate=1 仅供调试轮播。
+     R348：没传 scenes 时**不要覆盖** engine 启动时按 #sN 选的那一幕（原来默认 '1' 会把 hash 选择冲掉）。 */
   (function () {
     const q = new URLSearchParams(location.search);
-    const list = String(q.get('scenes') || '1')
+    const raw = q.get('scenes');
+    if (raw === null) return;
+    const list = String(raw)
       .split(',').map((n) => Number(n) - 1).filter((n) => n >= 0 && n <= 9);
     if (!list.length) return;
     window.__firstrun.select(list[0]);

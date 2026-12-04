@@ -131,7 +131,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   right: 0;
   top: var(--titlebar-h, 40px);
   bottom: 0;
-  z-index: 12000;
+  z-index: 899999;
   background: rgba(0, 0, 0, 0.28);
   -webkit-app-region: no-drag;
 }
@@ -1033,7 +1033,7 @@ details.ctgShouQi > .ctgShouQiTi {
 
 /* ── 应用内弹窗（相对主窗口居中） ── */
 .duiHuaKuangGen {
-  position: fixed; inset: 0; z-index: 1000;
+  position: fixed; inset: 0; z-index: 1000000;
   display: grid; place-items: center;
 }
 .duiHuaKuangMask {
@@ -1130,7 +1130,7 @@ details.ctgShouQi > .ctgShouQiTi {
 
 .shangXiaWenCaiDan {
   position: fixed;
-  z-index: 200;
+  z-index: 1300000;
   min-width: 150px;
   background: var(--card);
   border: 1px solid var(--line);
@@ -2254,7 +2254,7 @@ body.liaoTianChuangKou #appTi {
 /* ── 简洁 Toast：无边框 / 半透明 / 点击穿透 / 自毁 ── */
 .jianYiToast {
   position: fixed; left: 50%; bottom: 48px; transform: translateX(-50%);
-  z-index: 12000; padding: 10px 18px; border-radius: 8px;
+  z-index: 1100000; padding: 10px 18px; border-radius: 8px;
   background: rgba(0,0,0,0.67); color: #fff;
   font-size: var(--fs-base); line-height: 1.4; letter-spacing: .2px;
   pointer-events: none; user-select: none;
@@ -2533,7 +2533,7 @@ html { font-weight: var(--fw-ui, 400); }
    这里给它自己的层：居中、可滚、比遮罩高 1 级。 */
 .shouDongMoXingTan {
   position: fixed;
-  z-index: 12001;
+  z-index: 900000;
   left: 50%;
   top: calc(50% + 20px);
   transform: translate(-50%, -50%);

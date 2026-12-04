@@ -1722,3 +1722,18 @@ body.nmZhiDuMoShi #juanCuo,
 body.nmZhiDuMoShi #fenGeTiao { display: none !important; }
 body.nmZhiDuMoShi #yuLanLie { flex: 1 1 0 !important; }
 body.nmZhiDuMoShi #yuLanBiao { border-bottom: 1px solid var(--line, #ddd); }
+
+/* R347④：A2UI 产物模式——只留顶栏＋状态栏，产物容器铺满内容区（受限视图叠在其上） */
+body.nmA2uiMoShi #gongJuLan,
+body.nmA2uiMoShi #wangYeGongJu,
+body.nmA2uiMoShi #yaSuoBaoLie,
+body.nmA2uiMoShi #yaSuoFenGe,
+body.nmA2uiMoShi #yaSuoKong,
+body.nmA2uiMoShi #juanCuo,
+body.nmA2uiMoShi #fenGeTiao,
+body.nmA2uiMoShi #yuLanLie,
+body.nmA2uiMoShi #meiTiLie,
+body.nmA2uiMoShi #wangYeLie,
+body.nmA2uiMoShi #tiShiLie { display: none !important; }
+body.nmA2uiMoShi #a2uiKuangHe { display: block !important; flex: 1 1 auto; min-width: 0; min-height: 0; position: relative; }
+body.nmA2uiMoShi #neiRongHang { display: flex; }

@@ -107,6 +107,8 @@ export interface MobileProvider {
   settingsSave?(patch: Record<string, string | number | boolean>): Promise<{ ok: boolean; why?: string; rejected?: string[] }>;
   /** 三通道地址（不可用的不给，不要给空串冒充可用） */
   channels?(): { lan?: string; public?: string; relay?: string };
+  /** R350②：中继引导页 URL（wss 隧道不能当 HTTP 通道探测，给手机一个可开的引导页） */
+  relayBoot?(): string | null;
 }
 
 export interface ServerOptions {
@@ -181,11 +183,13 @@ export interface MobileServer {
   push(event: { type: string; sessionId?: string; seq?: number; data?: unknown }): void;
   /** 新建一次性配对码（桌面端二维码用；5 分钟有效） */
   newPairCode(): PairCode;
-  /** 桌面端同意某码后调用：签发 token */
-  approvePair(code: string, device: string): { ok: boolean; why?: string };
+  /** 桌面端同意某码后调用：签发 token（R350：同时吊销旧设备，只留最新一个） */
+  approvePair(code: string, device: string): { ok: boolean; why?: string; replaced?: number };
   /** 桌面端拒绝某码（申请记录里点「拒绝」） */
   rejectPair(code: string): void;
   tokens(): SessionToken[];
+  /** R350②：当前未用且有效的配对码；没有返回 null */
+  currentPairCode(): string | null;
   /** 当前配对码剩余毫秒（桌面端二维码倒计时用；没有有效码返回 0） */
   pairCodeLeftMs(): number;
 }
@@ -323,6 +327,7 @@ export function chuangJianMobileServer(o: ServerOptions): MobileServer {
       if (p === '/api/shell' && method === 'GET') {
         if (!yunXu(req)) { json(res, 429, { ok: false, error: 'rate-limited' }); return; }
         const ch = channels();
+        const rb = (() => { try { return o.provider.relayBoot ? o.provider.relayBoot() : null; } catch { return null; } })();
         const b = (() => { try { return o.builtinShell ? o.builtinShell() : null; } catch { return null; } })();
         if (!b || !b.html) {
           json(res, 200, {
@@ -330,18 +335,19 @@ export function chuangJianMobileServer(o: ServerOptions): MobileServer {
             state: 'none',
             tiShi: '桌面端内置外壳缺失（安装包不完整或文件被删），无法提供手机界面。请重新安装桌面端。',
             channels: ch,
+            relayBoot: rb,
           });
           return;
         }
         huanCun.html = b.html; huanCun.version = b.version; huanCun.yuan = 'builtin';
-        json(res, 200, { ok: true, state: 'builtin', yuan: 'builtin', version: b.version, html: b.html, channels: ch, quietFailed: [] });
+        json(res, 200, { ok: true, state: 'builtin', yuan: 'builtin', version: b.version, html: b.html, channels: ch, relayBoot: rb, quietFailed: [] });
         return;
       }
 
       /* ④ 三通道地址（配对前就要给手机，所以认配对码或 token） */
       if (p === '/api/channels' && method === 'GET') {
         if (!tok() && !codeOk(url)) { json(res, 401, { ok: false, error: 'unauthorized' }); return; }
-        json(res, 200, { ok: true, channels: channels() });
+        json(res, 200, { ok: true, channels: channels(), relayBoot: (() => { try { return o.provider.relayBoot ? o.provider.relayBoot() : null; } catch { return null; } })() });
         return;
       }
 
@@ -382,7 +388,7 @@ export function chuangJianMobileServer(o: ServerOptions): MobileServer {
       if (!tk) { json(res, 401, { ok: false, error: 'unauthorized' }); return; }
 
       if (p === '/api/state' && method === 'GET') {
-        json(res, 200, { ok: true, sessions: o.provider.sessions(), channels: channels(), version: o.provider.version() });
+        json(res, 200, { ok: true, sessions: o.provider.sessions(), channels: channels(), relayBoot: (() => { try { return o.provider.relayBoot ? o.provider.relayBoot() : null; } catch { return null; } })(), version: o.provider.version() });
         return;
       }
       if (p === '/api/messages' && method === 'GET') {
@@ -505,9 +511,21 @@ export function chuangJianMobileServer(o: ServerOptions): MobileServer {
       if (!y.ok || !c) return { ok: false, why: y.why || 'invalid' };
       const h = huanFaHuiHuaToken(c, device, now());
       if (!h.ok) return { ok: false, why: h.why };
+      /* R350①：**只允许一个手机浏览器在线**。批准新配对 ⇒ 吊销旧 token＋断开旧 SSE，
+         旧浏览器下一次请求/心跳即 401/断流，如实回到引导页；新设备成为唯一在线。 */
+      let replaced = 0;
+      for (const [k, old] of [...tokens]) {
+        if (old.token === h.token.token) continue;
+        tokens.delete(k);
+        replaced++;
+      }
+      for (const sub of [...subs]) {
+        try { sub.res.end(); } catch { /* noop */ }
+        subs.delete(sub);
+      }
       tokens.set(h.token.token, h.token);
       approved.set(c.code, h.token);
-      return { ok: true };
+      return { ok: true, replaced };
     },
     rejectPair(code) {
       const k = guiFanPairCode(code);
@@ -515,6 +533,16 @@ export function chuangJianMobileServer(o: ServerOptions): MobileServer {
       codes.delete(k);
     },
     tokens() { return [...tokens.values()]; },
+    /** R350②：当前未用且有效的配对码（中继引导页 fragment 用）；没有如实 null。 */
+    currentPairCode() {
+      qingLi();
+      let best: PairCode | null = null;
+      for (const c of codes.values()) {
+        if (c.used) continue;
+        if (!best || c.exp > best.exp) best = c;
+      }
+      return best ? best.code : null;
+    },
     pairCodeLeftMs() {
       qingLi();
       let best = 0;

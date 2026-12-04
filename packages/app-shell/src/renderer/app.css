@@ -1238,7 +1238,7 @@ button.ddWen:hover { background: transparent !important; color: var(--ink); }
 .yuYinXiaLa:hover { background: var(--hover); color: var(--ink); opacity: 1; }
 .yuYinXiaLa .ico { width: 14px; height: 14px; }
 .yuYinCaiDan {
-  position: absolute; right: 0; bottom: calc(100% + 8px); z-index: 1300;
+  position: absolute; right: 0; bottom: calc(100% + 8px); z-index: 1300000;
   width: min(292px, calc(100vw - 40px));
   padding: 10px 12px; border-radius: 12px;
   background: var(--card, #fff); color: var(--ink, #1c1b1a);
@@ -1570,7 +1570,7 @@ table.chaJianJi th, table.chaJianJi td { text-align: start; padding: 8px; border
 
 /* ── 应用内弹窗（相对主窗口居中） ── */
 .duiHuaKuangGen {
-  position: fixed; inset: 0; z-index: 1000;
+  position: fixed; inset: 0; z-index: 1000000;
   display: grid; place-items: center;
 }
 .duiHuaKuangMask {
@@ -1708,13 +1708,13 @@ table.chaJianJi th, table.chaJianJi td { text-align: start; padding: 8px; border
 }
 
 .ctxTipQiPao {
-  position: fixed; z-index: 1200; max-width: min(320px, 70vw); padding: 7px 10px;
+  position: fixed; z-index: 1200000; max-width: min(320px, 70vw); padding: 7px 10px;
   border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--ink);
   box-shadow: 0 6px 20px rgba(0,0,0,.22); font-size: 12px; line-height: 1.5; pointer-events: none;
 }
 .shangXiaWenCaiDan {
   position: fixed;
-  z-index: 200;
+  z-index: 1300000;
   min-width: 150px;
   background: var(--card);
   border: 1px solid var(--line);
@@ -1786,7 +1786,7 @@ table.chaJianJi th, table.chaJianJi td { text-align: start; padding: 8px; border
   background: var(--card);
   box-shadow: 0 8px 24px rgba(0,0,0,.18);
   padding: 6px;
-  z-index: 500;
+  z-index: 1300000;
   overflow: visible !important;
 }
 .gengDuoCaiDanMianBan button,
@@ -3623,7 +3623,7 @@ body.liaoTianChuangKou #appTi {
 /* ── 简洁 Toast：无边框 / 半透明 / 点击穿透 / 自毁 ── */
 .jianYiToast {
   position: fixed; left: 50%; bottom: 48px; transform: translateX(-50%);
-  z-index: 12000; padding: 10px 18px; border-radius: 8px;
+  z-index: 1100000; padding: 10px 18px; border-radius: 8px;
   background: rgba(0,0,0,0.67); color: #fff;
   font-size: var(--fs-base); line-height: 1.4; letter-spacing: .2px;
   pointer-events: none; user-select: none;
@@ -5313,7 +5313,7 @@ html { font-weight: var(--fw-ui, 400); }
    这里给它自己的层：居中、可滚、比遮罩高 1 级。 */
 .shouDongMoXingTan {
   position: fixed;
-  z-index: 12001;
+  z-index: 900000;
   left: 50%;
   top: calc(50% + 20px);
   transform: translate(-50%, -50%);

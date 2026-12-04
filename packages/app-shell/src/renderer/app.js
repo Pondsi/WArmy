@@ -23533,7 +23533,8 @@ async function renderDashboard(host) {
           if (!lie) return;
           const xiang = (id, thumb, ming, xuan) => '<button type="button" class="bjtTu' + (xuan ? ' xuan' : '') + '" data-bjt="' + escapeHtml(id) + '" title="' + escapeHtml(ming) + '">' + (thumb ? '<img src="' + thumb + '" alt=""/>' : '<span class="bjtWu">' + escapeHtml(tOr('settings.bgNone', '无')) + '</span>') + '</button>';
           lie.innerHTML = xiang('', '', tOr('settings.bgNone', '无背景'), !cfg.src)
-            + (d.builtins || []).map((b, i) => xiang(b.id, b.thumb, tOr('settings.bgBuiltin' + (i + 1), '内置 ' + (i + 1)), cfg.src === b.id)).join('')
+            /* R350③：预设＝首启池 5 幕**动画场景**（live 小 iframe 缩略，真动图）；静态内置图不再列预设。 */
+            + (d.scenes || []).map((s) => '<button type="button" class="bjtTu' + (cfg.src === s.id ? ' xuan' : '') + '" data-bjt="' + escapeHtml(s.id) + '" title="' + escapeHtml(s.ming + '（动图）') + '"><iframe src="firstrun-scenes/index.html?scenes=' + s.n + '" tabindex="-1" aria-hidden="true" style="width:100%;height:100%;border:0;pointer-events:none;display:block"></iframe></button>').join('')
             + (d.recents || []).map((r) => xiang(r.id, r.thumb, r.ming, cfg.src === r.id)).join('');
           lie.querySelectorAll('[data-bjt]').forEach((b) => {
             b.onclick = async () => {
@@ -41298,10 +41299,12 @@ try {
     return false;
   }
 
-  /* R333⑩：顶部「移动」按钮——配对弹窗：二维码＋链接。
-   * 二维码内容＝项目仓库 URL（按 IP 区域：中国大陆 Gitee／其他 GitHub）＋ warmyPair 参数（组网身份 node/port/tok）。
-   * 浏览器扫码→打开仓库页；手机 WArmy 扫码→识别 warmyPair 经网络模式发起配对，
-   * 配对申请进「消息 → 申请记录」（重要、圆圈数字），桌面同意后手机可控制本机并同步接收消息。 */
+  /* R333⑩：顶部「移动」按钮——配对弹窗。
+   * R347②／R348：**只留一个二维码**＝本机移动 Web 服务地址（http://局域网IP:端口/…?code=…）。
+   * 手机浏览器扫码或把地址粘贴过去即可配对本机；打开弹窗即自动启用服务（未运行才启）。
+   * 原来那第二个二维码（仓库 URL ＋ warmyPair 参数，靠手机 WArmy 识别、需先启用组网）已移除：
+   * 它不是「浏览器直接配对本机」的入口，两个码并排只会让人不知道扫哪个。
+   * 配对申请进「消息 → 申请记录」（重要、圆圈数字），桌面同意后手机可看会话消息、批授权卡、改设置。 */
   (function bindYiDongAnNiu() {
     const an = $('anNiuTongBu');
     if (!an) return;
@@ -41312,14 +41315,7 @@ try {
       const zhe = document.createElement('div'); zhe.className = 'shouDongMoXingZhe';
       const tan = document.createElement('div'); tan.className = 'shouDongMoXingTan';
       tan.innerHTML = '<div class="mqBiao">' + escapeHtml(tOr('mobile.pairTitle', '移动端配对')) + '</div>'
-        + '<div class="jingYin" style="margin:6px 0;font-size:12px">' + escapeHtml(tOr('mobile.pairHint', '用手机 WArmy 扫码配对（经网络模式连接本机）；用浏览器扫码则打开项目仓库。配对申请会出现在「消息 → 申请记录」，同意后手机即可控制本机并同步接收消息。')) + '</div>'
-        + '<div id="yiDongQrKuai" style="display:flex;justify-content:center;align-items:center;margin:10px auto;width:200px;height:200px;flex:none;overflow:hidden"></div>'
-        + '<div class="ownLinkHang" style="min-height:34px"><span class="ownLinkWenBen" id="yiDongPairLink" style="word-break:break-all;font-size:11px"></span><button type="button" class="anNiuXiao" id="yiDongPairCopy">' + escapeHtml(tOr('contact.mineCopy', '复制')) + '</button></div>'
-        + '<div class="jingYin" id="yiDongPairXiaoXi" style="font-size:11px;margin-top:6px;min-height:16px"></div>'
-        /* R343⑤：手机浏览器访问从设置搬到这里（顶部手机图标＝唯一入口）。 */
-        + '<div id="yiDongWebKa" style="margin-top:12px;border-top:1px solid var(--line);padding-top:10px">'
-        + '<h3 style="margin:0 0 6px;font-size:14px">' + escapeHtml(tOr('mobile.web.title', '手机浏览器访问')) + '</h3>'
-        + '<div class="jingYin" style="margin-bottom:6px;font-size:11px">' + escapeHtml(tOr('mobile.web.hint', '手机与电脑在同一 Wi-Fi 时，用手机浏览器扫码或打开下面的地址即可。配对申请会出现在「消息 → 申请记录」（重要消息 + 圆圈数字，不弹窗），同意后手机可看会话消息、批授权卡、改设置。')) + '</div>'
+        + '<div class="jingYin" style="margin:6px 0;font-size:12px">' + escapeHtml(tOr('mobile.pairHint', '用手机浏览器扫下面这一个二维码，或复制地址粘贴到手机浏览器，即可配对本机。配对申请会出现在「消息 → 申请记录」（重要消息 + 圆圈数字，不弹窗），同意后手机可看会话消息、批授权卡、改设置。')) + '</div>'
         + '<div class="wangLuoHostEnableHang"><label class="wangLuoHostEnable"><input type="checkbox" id="yiDongWebKaiQi"/><span>' + escapeHtml(tOr('mobile.web.enable', '启用手机浏览器访问')) + '</span></label>'
         + '<button type="button" class="anNiuXiao" id="yiDongWebShuaXin">' + escapeHtml(tOr('mobile.web.refresh', '刷新配对码')) + '</button>'
         + '<span class="jingYin" id="yiDongWebMsg" role="status" aria-live="polite"></span></div>'
@@ -41327,46 +41323,46 @@ try {
         + '<div id="yiDongWebQr" style="width:180px;height:180px;flex:none;position:relative;display:flex;align-items:center;justify-content:center;overflow:hidden;border:1px solid var(--line);border-radius:8px"></div>'
         + '<div style="flex:1;min-width:200px"><div id="yiDongWebDaoJi" class="jingYin" style="min-height:18px"></div>'
         + '<div id="yiDongWebDiZhi" style="font-size:12px;word-break:break-all;margin-top:4px"></div>'
-        + '<div id="yiDongWebSheBei" class="jingYin" style="margin-top:6px"></div></div></div></div>'
+        + '<div id="yiDongWebSheBei" class="jingYin" style="margin-top:6px"></div>'
+        /* R350②：中继引导页（第三通道的正确入口）可复制给手机 */
+        + '<div class="ownLinkHang" id="yiDongRelayHang" style="min-height:30px;margin-top:6px" hidden><span class="ownLinkWenBen" id="yiDongRelayUrl" style="word-break:break-all;font-size:11px"></span><button type="button" class="anNiuXiao" id="yiDongRelayCopy">' + escapeHtml(tOr('mobile.relayCopy', '复制中继引导页')) + '</button></div>'
+        + '<div class="ownLinkHang" style="min-height:34px;margin-top:6px"><span class="ownLinkWenBen" id="yiDongPairLink" style="word-break:break-all;font-size:11px"></span><button type="button" class="anNiuXiao" id="yiDongPairCopy">' + escapeHtml(tOr('contact.mineCopy', '复制')) + '</button></div>'
+        + '<div class="jingYin" id="yiDongPairXiaoXi" style="font-size:11px;margin-top:6px;min-height:16px"></div>'
+        + '</div></div>'
         + '<div style="display:flex;justify-content:flex-end;margin-top:10px"><button class="anNiuXiao" id="yiDongPairGuan">' + escapeHtml(tOr('common.close', '关闭')) + '</button></div>';
       document.body.appendChild(zhe); document.body.appendChild(tan);
-      const stopWeb = bindYiDongWebMianBan(tan);
+      const web = bindYiDongWebMianBan(tan);
+      /* R350②：中继引导页行 */
+      const relayHang = tan.querySelector('#yiDongRelayHang');
+      const relayUrl = tan.querySelector('#yiDongRelayUrl');
+      const relayCopy = tan.querySelector('#yiDongRelayCopy');
+      if (relayCopy) relayCopy.onclick = async () => {
+        const u = String(relayUrl && relayUrl.textContent || '');
+        if (!u) return;
+        try { await navigator.clipboard.writeText(u); showToast(tOr('join.copied', '已复制')); } catch { showToast(tOr('qr.copyFail', '复制失败')); }
+      };
+      const stopWeb = web.stop;
+      /* R347②：打开即自动启用（未运行才启），保证扫码/粘贴立刻可用；只有一个二维码。 */
+      const zt0 = await window.warmy.yiDongZhuangTai?.().catch(() => null);
+      const kai0 = tan.querySelector('#yiDongWebKaiQi');
+      if (kai0 && !(zt0 && zt0.running)) { kai0.checked = true; kai0.dispatchEvent(new Event('change', { bubbles: true })); }
       /* R337 项20：打开期间手机按钮变主题色；关闭即恢复字体色（再次点击同一个按钮 = 关闭）。 */
       an.style.color = 'var(--accent)';
-      const close = () => { try { stopWeb(); } catch { /* noop */ } try { zhe.remove(); tan.remove(); } catch { /* noop */ } an.style.color = ''; yiDongTanGuanBi = null; };
+      const lk = tan.querySelector('#yiDongPairLink');
+      const xx = tan.querySelector('#yiDongPairXiaoXi');
+      const shuaLian = () => { if (lk) lk.textContent = web.url() || tOr('mobile.web.noUrl', '没有可用地址（需先检测本机地址）'); };
+      shuaLian();
+      const lianJi = setInterval(shuaLian, 1000);
+      const close = () => { try { clearInterval(lianJi); } catch { /* noop */ } try { stopWeb(); } catch { /* noop */ } try { zhe.remove(); tan.remove(); } catch { /* noop */ } an.style.color = ''; yiDongTanGuanBi = null; };
       yiDongTanGuanBi = close;
       tan.querySelector('#yiDongPairGuan').onclick = close;
       zhe.onclick = close;
-      const xx = tan.querySelector('#yiDongPairXiaoXi');
-      /* 即时反馈：先显默认仓库链接＋加载提示，区域查询（最长 6s）返回后再更新。 */
-      const lk0 = tan.querySelector('#yiDongPairLink');
-      if (lk0) lk0.textContent = 'https://github.com/Pondsi/WArmy';
-      if (xx) xx.textContent = tOr('mobile.loading', '正在按网络区域选择仓库…');
-      const [ziji, qu] = await Promise.all([
-        ownInviteLink().catch(() => ({ ok: false, link: '' })),
-        window.warmy.yiDongPeiDuiQu?.().catch(() => null),
-      ]);
-      const repo = String((qu && qu.repo) || 'https://github.com/Pondsi/WArmy');
-      let pairUrl = repo;
-      if (ziji && ziji.ok && ziji.link) {
-        try { const u = new URL(repo); u.searchParams.set('warmyPair', ziji.link); pairUrl = u.toString(); } catch { pairUrl = repo; }
-      }
-      const lk = tan.querySelector('#yiDongPairLink');
-      if (lk) lk.textContent = pairUrl;
       tan.querySelector('#yiDongPairCopy').onclick = async () => {
-        try { await navigator.clipboard.writeText(pairUrl); if (xx) xx.textContent = tOr('join.copied', '已复制'); }
+        const u = web.url();
+        if (!u) { if (xx) xx.textContent = tOr('mobile.web.noUrl', '没有可用地址（需先检测本机地址）'); return; }
+        try { await navigator.clipboard.writeText(u); if (xx) xx.textContent = tOr('join.copied', '已复制'); }
         catch { if (xx) xx.textContent = tOr('qr.copyFail', '复制失败'); }
       };
-      const kuai = tan.querySelector('#yiDongQrKuai');
-      if (kuai) {
-        if (ziji && ziji.ok) { fillOwnQr(kuai, pairUrl, 200); }
-        else {
-          kuai.classList.add('ownqrKong');
-          kuai.textContent = tOr('mobile.noMesh', '组网身份不可用：请先在 设置 → 网络 启用组网后再配对。');
-        }
-      }
-      if (xx && !(ziji && ziji.ok)) xx.textContent = tOr('mobile.noMesh', '组网身份不可用：请先在 设置 → 网络 启用组网后再配对。');
-      else if (xx) xx.textContent = (qu && qu.region === 'CN') ? tOr('mobile.regionCn', '已按你的网络区域选择 Gitee 仓库（中国大陆）。') : tOr('mobile.regionOther', '已按你的网络区域选择 GitHub 仓库。');
     };
   })();
 
@@ -41376,7 +41372,7 @@ try {
   function bindYiDongWebMianBan(tan) {
     const q = (id) => tan.querySelector('#' + id);
     const kai = q('yiDongWebKaiQi');
-    if (!kai) return () => {};
+    if (!kai) return { stop: () => {}, url: () => '' };
     const shua = q('yiDongWebShuaXin'), msg = q('yiDongWebMsg');
     const qr = q('yiDongWebQr'), daoJi = q('yiDongWebDaoJi'), diZhi = q('yiDongWebDiZhi'), sheBei = q('yiDongWebSheBei');
     let timer = null;
@@ -41441,7 +41437,16 @@ try {
         return;
       }
       code = r.code;
-      /* 二维码载荷 = 三层通道（局域网 / 公网直连 / 中继）+ 同一个配对码；手机据此随时切换 */
+      /* R350②：中继引导页同步刷新（弹窗在 DOM 里，直接查） */
+      const rh = document.getElementById('yiDongRelayHang');
+      const ru = document.getElementById('yiDongRelayUrl');
+      if (rh && ru) {
+        const rb = String(r.relayBoot || '');
+        rh.hidden = !rb;
+        ru.textContent = rb;
+      }
+      /* R348②：二维码载荷＝**普通 URL**（局域网优先）＋fragment 带公网/中继备选＋同一个一次性配对码。
+         手机相机/浏览器扫了直接能开，复制到地址栏也能用；外壳读 fragment 做通道切换。 */
       url = r.qr || r.url || '';
       expAt = Number(r.exp) || 0;
       msg.textContent = '';
@@ -41485,7 +41490,8 @@ try {
     };
     if (shua) shua.onclick = () => { if (kai.checked) shuaXin(); else msg.textContent = tOr('mobile.web.needEnable', '请先勾选启用'); };
     void duZhuangTai();
-    return () => { if (timer) { clearInterval(timer); timer = null; } };
+    /* R347②：返回 stop＋url，供弹窗复制链接/关窗清倒计时。 */
+    return { stop: () => { if (timer) { clearInterval(timer); timer = null; } }, url: () => url };
   }
 
   /* ══ R338⑪：中继收信 → 走**既有**会话推送链路（主进程不自己写日志，避免第二条事实源） ══
