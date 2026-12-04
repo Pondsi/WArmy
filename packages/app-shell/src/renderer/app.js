@@ -2736,10 +2736,15 @@ async function langDuWenBen(text, btnEl) {
     const zaiBo = !!langDuDangQian;
     if (zaiBo) z.lastBoFang = Date.now();
     const lengQue = Date.now() - z.lastBoFang < 200;
-    const menXian = (zaiBo || lengQue) ? 0.09 : 0.03;
+    /* R342（真机反馈：话筒一打开就在监听）：
+       smart 模式只在「正在播放 / 刚播完」时才可能打断；空闲时环境噪声不该把话筒点成听写。
+       always 模式空闲也听，但阈值抬高且需更长的连续人声，避免开机即误触发。 */
+    if (yuYinMoShiHuanCun !== 'always' && !zaiBo && !lengQue) { z.shengYinQi = 0; return; }
+    const menXian = 0.09;
+    const xuYao = (zaiBo || lengQue) ? 3 : 6;
     if (rms > menXian) { z.shengYinQi += 1; z.jingYinQi = 0; } else { z.jingYinQi += 1; z.shengYinQi = 0; }
-    /* 连续 ~180ms 超阈值 ⇒ 判为人声起点 */
-    if (z.shengYinQi >= 3) {
+    /* 连续超阈值 ⇒ 判为人声起点 */
+    if (z.shengYinQi >= xuYao) {
       z.shengYinQi = 0;
       z.zaiLu = true;
       try { window.__langDuTing?.(); } catch { /* noop */ }
@@ -15620,6 +15625,13 @@ async function deliver(chatId, text, u, fuJian) {
       const b = $('anNiuFaSong');
       if (b && b.isConnected) { b.disabled = false; b.classList.remove('faSongZhong'); }
       try { console.error('[faSong] ' + msg); } catch { /* noop */ }
+    } finally {
+      /* R342（真机反馈：发送按钮一直转圈）：faSongNeiBu 有多条提前 return
+         （群聊/项目分支 return、世代失效 return、语音忙 return），原来只在中段/异常里复位按钮，
+         这些路径一走转圈就永挂。finally 保证**任何退出路径**都复位并按内容重算禁用态。 */
+      const b = $('anNiuFaSong');
+      if (b && b.isConnected) b.classList.remove('faSongZhong');
+      try { window.__syncSendState?.(); } catch { /* noop */ }
     }
   }
 

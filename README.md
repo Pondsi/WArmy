@@ -49,8 +49,10 @@ Use a local model for work you want to keep on your machine. Add a cloud model w
 
 With **Reply boost** enabled, a ready checklist or form replaces the plain text inside the conversation, so you can tick, type and click without leaving the chat. Select text and right-click for copy, quote, translate, translate-selection and an Open entry. If generation fails, the readable text stays in place and a brief notice disappears on its own. Export buttons, such as an Excel or PDF archive, create real files in the session workspace.
 
-## New in 0.4.81
+## New in 0.4.82
 
+- **The chat mic no longer starts listening by itself.** In smart voice mode, interruption only triggers while audio is playing (or just after); idle room noise no longer turns the mic into dictation. In always mode the idle threshold is higher and needs longer sustained speech.
+- **The send button no longer spins forever.** Every exit path of the send routine (including the group/project early return and invalidated-generation return) now resets the button in a finally block.
 - **Cross-network phone access now works over the FWArmy tunnel.** The tiny immutable bootstrap page lives on static hosting; the real shell travels desktop-to-phone as end-to-end ciphertext (application-layer chunks, each an independent masked FIN=1 frame), with the shell hash carried out-of-band in the QR fragment. LAN and public direct remain manual fallbacks.
 - **Inochi2D replaces Live2D entirely.** Drop an `.inp` puppet into the 2D model folder and the desktop companion renders it for real (bundled BSD-2 WASM runtime, WebGL2). Models whose parameter grids use two axis points are normalized on load so motion stays smooth; if the runtime or a model is missing, the companion says so and shows a stand-in instead of pretending.
 - **Phone browser access.** Open the move dialog, scan or type the address, submit; the request lands in Messages → join requests as an important item with a badge (no popup). After you approve, the phone gets a session token: it stays valid while you keep using it (up to two years) and expires after 72 idle hours. The phone sees what you see on the desktop — messages, authorization cards, choice cards, system notices — and can approve cards and send to projects/group chats; writes go through the same desktop paths, never a second source of truth.
