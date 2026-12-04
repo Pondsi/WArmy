@@ -382,7 +382,8 @@ footer textarea{flex:1;min-height:40px;max-height:120px;resize:vertical;padding:
           api('/api/act', { method: 'POST', body: JSON.stringify({ kind: c.kind, id: c.id, value: opt.id }) })
             .then(function (r) {
               if (!r.j.ok) { b.disabled = false; say('操作失败：' + (r.j.error || '已被电脑端拒绝'), true); return; }
-              c.status = opt.id === 'approve' ? 'approved' : (opt.id === 'reject' ? 'rejected' : 'approved');
+              /* R338：按选项文案判「已同意/已拒绝」，不再拿 opt.id 猜（真实选项 id 不是 approve/reject） */
+              c.status = /拒绝|Reject|否/i.test(String(opt.label || '')) ? 'rejected' : 'approved';
               render();
             })
             .catch(function () { b.disabled = false; say('网络错误，请重试。', true); });

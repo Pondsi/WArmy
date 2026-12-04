@@ -1,8 +1,8 @@
 {
-  "version": "0.4.78",
-  "sha256": "300f16ca0b9a0ffe98b913399851e24c3388692cef3f9d0ebb517b265bfa3f3e",
+  "version": "0.4.80",
+  "sha256": "ac9f957dabb9addb83cc32650e119910719e2eabfe61a36efe52246bc9ef257e",
   "entry": "index.html",
   "boot": "boot.html",
-  "bytes": 23305,
-  "builtAt": "2026-12-03T23:35:22.420Z"
+  "bytes": 23436,
+  "builtAt": "2026-12-04T02:52:08.475Z"
 }
