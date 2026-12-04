@@ -1,6 +1,8 @@
 packages:
   - "packages/*"
-  - "vendor/*"
+# R338：vendor/* 是 vendored 产物（含上游 package.json 的 cargo build 脚本），
+# 不是 workspace 项目；进 workspace 会让 CI 的 pnpm -r build 去跑 cargo 而失败。
+# 运行时由 app-shell/scripts/copy-assets.mjs 直接复制 vendor/inochi-avatar/dist/。
 
 onlyBuiltDependencies:
   - better-sqlite3
