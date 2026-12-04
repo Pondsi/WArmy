@@ -49,8 +49,9 @@ Use a local model for work you want to keep on your machine. Add a cloud model w
 
 With **Reply boost** enabled, a ready checklist or form replaces the plain text inside the conversation, so you can tick, type and click without leaving the chat. Select text and right-click for copy, quote, translate, translate-selection and an Open entry. If generation fails, the readable text stays in place and a brief notice disappears on its own. Export buttons, such as an Excel or PDF archive, create real files in the session workspace.
 
-## New in 0.4.83
+## New in 0.4.84
 
+- **Sending and receiving mailboxes are now separate.** Settings → Notifications → Email labels the SMTP accounts as "Sending mailbox" and adds a "Receiving mailbox" list below it (up to 10, email address only). Every email notification is sent from every sending mailbox to every receiving address, so one notice reaches all of your inboxes through all of your configured senders.
 - **Your background picture is actually visible now.** The slider controls how strong the picture looks: 0% is the plain theme colour, 100% is the full picture. Cards and panels stay readable on top of it, and the window never turns see-through to your desktop or other apps.
 - **The plugin market opens with sources already in it.** A bundled offline catalogue, live npm search for cordis plugins, and the official MCP registry (browse it and copy a bridge config; MCP servers are not installed as cordis plugins). Add your own index URL, or restore the built-in ones from Manage sources.
 - **Phone browser access lives in one place.** The duplicate block under Settings → Network → Host mode is gone. The phone button at the top opens pairing plus the browser address, QR code and countdown.

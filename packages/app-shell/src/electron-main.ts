@@ -1279,8 +1279,10 @@ const yiShanChuHuiHuaJi = new Set<string>();
 let updater: Gengxinqi | null = null;
 let nodeReg: JieDianMingCe | null = null;
 let syncBus: TongbuZongxian | null = null;
-/** R338：邮件通知队列（带幂等 id / 重试计数 / 下次可发时间；消费者见 `qingLiYouJianDuiLie`） */
-const emailQueue: Array<{ id: string; to: string; subject: string; text: string; ts: number; tries: number; nextAt: number; lastError?: string }> = [];
+/** R338：邮件通知队列（带幂等 id / 重试计数 / 下次可发时间；消费者见 `qingLiYouJianDuiLie`）
+ *  R344：`notify:true` 的通知意图不携带收件人——消费时按「每个发件邮箱 × 每个收件邮箱」展开；
+ *  `yiSong` 记已接受/回执未知的组合键（账号id|收件地址），重试只补失败组合，不重复投已接受的。 */
+const emailQueue: Array<{ id: string; to: string; subject: string; text: string; ts: number; tries: number; nextAt: number; lastError?: string; notify?: boolean; yiSong?: string[] }> = [];
 const YOU_JIAN_ZUI_DUO_CHANG_SHI = 5;
 const youJianXiaCi = (tries: number) => Date.now() + Math.min(300_000, 2000 * Math.pow(2, Math.max(0, tries - 1)));
 const xinYouJianId = () => 'mail-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
@@ -16137,18 +16139,18 @@ chuliIpc(
     const emailOn = (sset as { emailNotifyEnabled?: boolean } | undefined)?.emailNotifyEnabled === true
       && (sset?.emailNotify?.request !== false || sset?.emailOnRequest === true);
     if (emailOn && notifyOk) {
-      const profile = accountStore?.loadProfile();
-      if (profile?.email) {
-        emailQueue.push({
-          id: xinYouJianId(),
-          to: profile.email,
-          subject: `WArmy request ${xiaoXi.groupId}`,
-          text: xiaoXi.content.slice(0, 500),
-          ts: Date.now(),
-          tries: 0,
-          nextAt: Date.now(),
-        });
-      }
+      /* R344：通知意图不再依赖本地账号 email；收件人由设置里的收件邮箱列表在消费时展开。 */
+      emailQueue.push({
+        id: xinYouJianId(),
+        to: '',
+        notify: true,
+        yiSong: [],
+        subject: `WArmy request ${xiaoXi.groupId}`,
+        text: xiaoXi.content.slice(0, 500),
+        ts: Date.now(),
+        tries: 0,
+        nextAt: Date.now(),
+      });
     }
     const dutyUserRecordId = xinLiaoTianJiLuId('g');
     let dutyUserSeq: number | undefined;
@@ -32812,6 +32814,12 @@ chuliIpc('warmy:youJianDuiLie', (_e, mail: { to: string; subject: string; text: 
   } catch (e) { return { ok: false, error: xiJingCuoWu(e) }; }
 });
 chuliIpc('warmy:youJianLieBiao', () => anQuanChuLi(() => ({ ok: true, items: emailQueue }), { ok: true, items: [] }))
+/* R344：测试接缝（仅 WARMY_TEST_HOOKS=1）：入队一条通知意图，供门禁真链验证发件×收件展开。 */
+chuliIpc('warmy:testYouJianTongZhiRuDui', (_e, p0?: { groupId?: string; text?: string }) => {
+  if (process.env.WARMY_TEST_HOOKS !== '1') return { ok: false, error: 'test-hooks-disabled' };
+  emailQueue.push({ id: xinYouJianId(), to: '', notify: true, yiSong: [], subject: `WArmy request ${String(p0?.groupId || 'test')}`, text: String(p0?.text || '探针正文'), ts: Date.now(), tries: 0, nextAt: Date.now() });
+  return { ok: true, pending: emailQueue.length };
+});
 
 /* ── R338：邮件通知队列消费者 —— 真正把邮件发出去 ──
  *  · 只在**总开关开启**时发（与设置勾选项 / 顶部邮件图标同一个键 `emailNotifyEnabled`）；
@@ -32824,26 +32832,83 @@ async function qingLiYouJianDuiLie(): Promise<void> {
   if (youJianQingLiZhong) return;
   youJianQingLiZhong = true;
   try {
-    const sset = settingsStore?.load() as { emailNotifyEnabled?: boolean; smtpAccounts?: Array<Record<string, unknown>> } | undefined;
+    const sset = settingsStore?.load() as { emailNotifyEnabled?: boolean; smtpAccounts?: Array<Record<string, unknown>>; shouJianYouXiang?: string[] } | undefined;
     if (sset?.emailNotifyEnabled !== true) return;
     const now = Date.now();
     const daoQi = emailQueue.filter((x) => x.nextAt <= now).slice(0, 5);
     if (!daoQi.length) return;
-    const a = (sset.smtpAccounts || [])[0];
-    if (!a) {
-      for (const x of daoQi) { x.tries += 1; x.nextAt = youJianXiaCi(x.tries); x.lastError = 'no-smtp-account'; }
+    const accounts = sset.smtpAccounts || [];
+    /* R344：收件邮箱只存地址；消费时展开「发件 × 收件」全组合。 */
+    const shouJian = (sset.shouJianYouXiang || []).map((x) => String(x || '').trim()).filter((x) => /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(x));
+    const beiTui = (x: (typeof emailQueue)[number], why: string) => {
+      x.tries += 1;
+      x.lastError = why;
+      x.nextAt = youJianXiaCi(x.tries);
+      if (x.tries >= YOU_JIAN_ZUI_DUO_CHANG_SHI) {
+        const i = emailQueue.indexOf(x);
+        if (i >= 0) emailQueue.splice(i, 1);
+        try { audit?.log('mail.notify-given-up', { id: x.id, tries: x.tries, error: why }); } catch { /* noop */ }
+      }
+    };
+    if (!accounts.length) {
+      for (const x of daoQi) beiTui(x, 'no-smtp-account');
       try { audit?.log('mail.notify-no-account', { n: daoQi.length }); } catch { /* noop */ }
       return;
     }
-    const pz = await jieXiSmtpPingZheng(a);
-    if (!pz) {
-      for (const x of daoQi) { x.tries += 1; x.nextAt = youJianXiaCi(x.tries); x.lastError = 'safe-storage-unavailable'; }
-      try { audit?.log('mail.notify-credential-unavailable', { n: daoQi.length }); } catch { /* noop */ }
-      return;
-    }
-    const from = String(a['from'] || pz.user);
-    const cfg: SmtpPeizhi = { host: String(a['host'] || ''), port: Number(a['port']) || 465, secure: a['secure'] !== false, user: pz.user, pass: pz.pass, from };
     for (const x of daoQi) {
+      /* R344：通知意图＝每个发件邮箱 × 每个收件邮箱；已接受的组合不重投。 */
+      if (x.notify) {
+        if (!shouJian.length) {
+          beiTui(x, 'no-recipient-address');
+          try { audit?.log('mail.notify-no-recipient', { id: x.id }); } catch { /* noop */ }
+          continue;
+        }
+        const yiSong = x.yiSong || (x.yiSong = []);
+        const duiLie: Array<{ key: string; a: Record<string, unknown>; to: string }> = [];
+        for (const a of accounts) for (const to of shouJian) duiLie.push({ key: String(a['id'] || '') + '|' + to, a, to });
+        let quanCheng = true;
+        for (const d of duiLie) {
+          if (yiSong.includes(d.key)) continue;
+          const pz = await jieXiSmtpPingZheng(d.a);
+          if (!pz) {
+            x.lastError = 'safe-storage-unavailable';
+            quanCheng = false;
+            try { audit?.log('mail.notify-credential-unavailable', { id: x.id, account: String(d.a['id'] || '') }); } catch { /* noop */ }
+            continue;
+          }
+          const from = String(d.a['from'] || pz.user);
+          const cfg: SmtpPeizhi = { host: String(d.a['host'] || ''), port: Number(d.a['port']) || 465, secure: d.a['secure'] !== false, user: pz.user, pass: pz.pass, from };
+          const ac = new AbortController();
+          const timer = setTimeout(() => ac.abort(), 30_000);
+          let j: { status: 'accepted' | 'unknown' | 'failed'; receipt: string };
+          try {
+            j = await faSongSmtpYouJian({ cfg, from, to: [d.to], subject: x.subject, body: x.text, signal: ac.signal });
+          } catch (e) {
+            j = { status: 'failed', receipt: String((e as Error)?.message || e) };
+          } finally { clearTimeout(timer); }
+          if (j.status === 'accepted' || j.status === 'unknown') {
+            yiSong.push(d.key);
+            try { audit?.log(j.status === 'accepted' ? 'mail.notify-sent' : 'mail.notify-unknown-no-resend', { id: x.id, account: String(d.a['id'] || ''), to: d.to.split('@')[1] || '', status: j.status }); } catch { /* noop */ }
+          } else {
+            x.lastError = String(j.receipt || '').slice(0, 200);
+            quanCheng = false;
+          }
+        }
+        const i = emailQueue.indexOf(x);
+        if (quanCheng && duiLie.every((d) => yiSong.includes(d.key))) {
+          if (i >= 0) emailQueue.splice(i, 1);
+        } else {
+          beiTui(x, x.lastError || 'partial-failed');
+        }
+        continue;
+      }
+      /* 直发邮件（youJianDuiLie IPC）：仍用第一个账号、单一收件人。 */
+      const a = accounts[0];
+      if (!a) { beiTui(x, 'no-smtp-account'); continue; }
+      const pz = await jieXiSmtpPingZheng(a);
+      if (!pz) { beiTui(x, 'safe-storage-unavailable'); continue; }
+      const from = String(a['from'] || pz.user);
+      const cfg: SmtpPeizhi = { host: String(a['host'] || ''), port: Number(a['port']) || 465, secure: a['secure'] !== false, user: pz.user, pass: pz.pass, from };
       const ac = new AbortController();
       const timer = setTimeout(() => ac.abort(), 30_000);
       let j: { status: 'accepted' | 'unknown' | 'failed'; receipt: string };
@@ -32857,14 +32922,7 @@ async function qingLiYouJianDuiLie(): Promise<void> {
         if (i >= 0) emailQueue.splice(i, 1);
         try { audit?.log(j.status === 'accepted' ? 'mail.notify-sent' : 'mail.notify-unknown-no-resend', { id: x.id, to: String(x.to).split('@')[1] || '', status: j.status }); } catch { /* noop */ }
       } else {
-        x.tries += 1;
-        x.lastError = String(j.receipt || '').slice(0, 200);
-        if (x.tries >= YOU_JIAN_ZUI_DUO_CHANG_SHI) {
-          if (i >= 0) emailQueue.splice(i, 1);
-          try { audit?.log('mail.notify-given-up', { id: x.id, tries: x.tries, error: x.lastError }); } catch { /* noop */ }
-        } else {
-          x.nextAt = youJianXiaCi(x.tries);
-        }
+        beiTui(x, String(j.receipt || '').slice(0, 200));
       }
     }
   } finally { youJianQingLiZhong = false; }

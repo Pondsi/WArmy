@@ -18828,6 +18828,15 @@ async function renderDashboard(host) {
             <div class="field"><label>${escapeHtml(t('smtp.pass'))}</label><input id="smtpPass" type="password"/></div>
             <button class="anNiuXiao" id="anNiusmtpTianJia">${escapeHtml(t('smtp.add'))}</button>
           </div>
+          <!-- R344：收件邮箱（最多 10，只填地址）；邮件通知＝每个发件邮箱 × 每个收件邮箱 全组合发送 -->
+          <h3 title="${escapeHtml(tOr('smtp.shouJianTiShi', '收件邮箱只存邮件地址，不需要服务器/密码。发送时用上面每个发件邮箱的配置，给这里每个收件邮箱各发一封。'))}" style="font-size:13px;margin:12px 0 4px">${escapeHtml(tOr('smtp.shouJianBiaoTi', '收件邮箱'))} <span class="jingYin">(${escapeHtml(t('smtp.count'))} <span id="shouJianN">0</span>/10 · ${escapeHtml(t('smtp.max10'))})</span></h3>
+          <div class="jingYin" style="font-size:11px;margin:0 0 6px">${escapeHtml(tOr('smtp.shouJianHint', '只填邮件地址。每个发件邮箱都会给每一个收件邮箱发送（发件×收件全组合）。'))}</div>
+          <div id="shouJianYouXiangLie"></div>
+          <div class="shiLiHang" style="margin-top:8px">
+            <div class="field" style="flex:1"><label>${escapeHtml(tOr('smtp.shouJianDiZhi', '收件邮件地址'))}</label><input id="shouJianYouXiangShuRu" placeholder="name@example.com" spellcheck="false" autocomplete="off"/></div>
+            <button class="anNiuXiao" id="anNiuShouJianTianJia">${escapeHtml(tOr('smtp.shouJianAdd', '添加收件邮箱'))}</button>
+          </div>
+          <span class="jingYin" id="shouJianXiaoXi"></span>
                     <div class="tongZhiApplyTiao">
             <button class="anNiuXiao" id="anNiuTongZhiCancel">${escapeHtml(t('settings.notifyCancel'))}</button>
             <button class="anNiuZhuYao" id="anNiuTongZhiApply">${escapeHtml(t('settings.notifyApply'))}</button>
@@ -24063,6 +24072,39 @@ async function renderDashboard(host) {
         });
       }
       renderSmtpList();
+
+      /* R344：收件邮箱（最多 10，只填地址）——读-改-写走既有 settings 通道。 */
+      (function bindShouJianYouXiang() {
+        const lie = $('shouJianYouXiangLie');
+        if (!lie) return;
+        const YAN = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;
+        const du = async () => { try { const s = await window.warmy.settingsGet(); const a = ((s && s.settings) || {}).shouJianYouXiang; return Array.isArray(a) ? a.map(String) : []; } catch { return []; } };
+        const cun = async (a) => { try { await window.warmy.settingsSave({ shouJianYouXiang: a }); } catch { /* noop */ } };
+        const hua = async () => {
+          const a = await du();
+          const n = $('shouJianN'); if (n) n.textContent = String(a.length);
+          lie.innerHTML = a.length
+            ? a.map((x) => '<div class="shiLiHang" style="margin:4px 0;align-items:center"><span style="flex:1;min-width:0;word-break:break-all">' + escapeHtml(x) + '</span><button class="anNiuXiao" data-sj-x="' + escapeHtml(x) + '">' + escapeHtml(t('smtp.remove')) + '</button></div>').join('')
+            : '<div class="jingYin">' + escapeHtml(tOr('smtp.shouJianEmpty', '尚未添加收件邮箱')) + '</div>';
+          lie.querySelectorAll('[data-sj-x]').forEach((b) => {
+            b.onclick = async () => { const cur = await du(); await cun(cur.filter((y) => y !== b.dataset.sjX)); await hua(); };
+          });
+        };
+        window.__shuaXinShouJian = hua;
+        $('anNiuShouJianTianJia').onclick = async () => {
+          const ru = $('shouJianYouXiangShuRu'); const xx = $('shouJianXiaoXi');
+          const v = String((ru && ru.value) || '').trim();
+          if (!YAN.test(v)) { if (xx) xx.textContent = tOr('smtp.shouJianBad', '邮件地址格式不对（例：name@example.com）'); return; }
+          const cur = await du();
+          if (cur.some((y) => y.toLowerCase() === v.toLowerCase())) { if (xx) xx.textContent = tOr('smtp.shouJianDup', '该收件邮箱已在列表里'); return; }
+          if (cur.length >= 10) { if (xx) xx.textContent = tOr('smtp.shouJianMax', '收件邮箱最多 10 个'); return; }
+          await cun(cur.concat([v]));
+          if (ru) ru.value = '';
+          if (xx) xx.textContent = t('instances.saved');
+          await hua();
+        };
+        void hua();
+      })();
 
       $('anNiusmtpTianJia').onclick = async () => {
         const leiJi = {

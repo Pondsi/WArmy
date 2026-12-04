@@ -233,6 +233,8 @@ export interface YingYongPeizhi {
   askOnExceed?: boolean;
   /** 最多 10 个 SMTP 账号 */
   smtpAccounts: SmtpZhanghao[];
+  /** R344：收件邮箱（最多 10 个，只存邮件地址）；邮件通知＝每个发件邮箱 × 每个收件邮箱 全组合发送 */
+  shouJianYouXiang: string[];
   /**
    * **语音识别（ASR）开关**（产品要求：在"允许接收系统/应用的声音"后面加一项）。
    * 关掉 = 不再调用任何 ASR 模型（如实告诉用户"语音识别已关闭"，而不是假装转不出字）。
@@ -895,6 +897,7 @@ function defaults(): YingYongPeizhi {
     asrCloudModel: '',
     trustedFolders: [],
     smtpAccounts: [],
+    shouJianYouXiang: [],
     skillScanDirs: [],
     pluginScanDirs: [],
     skillEnabled: {},
