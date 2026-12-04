@@ -1,13 +1,13 @@
 {
-  "version": "0.4.78",
-  "notes": "WArmy 0.4.78 — unique names everywhere, built-in GPU voice cloning, refreshed voice picker, consistent resizable message drawer, dual update sources, Diwen 8, mobile pairing entry.\r\n\r\n## Added\r\n\r\n- Built-in GPU voice cloning: one-click install of a local DirectML engine (NVIDIA/AMD/Intel, no CUDA, no service URL to configure). The clone panel is now a single row — name, sample file (or recording), engine dropdown (GPU/CPU, defaulted by your hardware), and a Start button that greys out with a theme-colored reason when unavailable — plus two install buttons that become reinstall buttons once installed.\r\n- Mobile pairing entry: the top-bar link button is now \"Mobile\" (phone icon). It opens a real QR code plus link; scanning with a browser opens the project repository (Gitee in mainland China, GitHub elsewhere, chosen by IP region), and the future WArmy mobile app can pair through it. Protocol spec for the mobile side ships in docs/HANDOFF-FWARMY-MOBILE-PAIRING.md.\r\n- Dual update sources: GitHub plus the Gitee mirror feed. One source failing is silent; only when both fail does an important system message appear — once per app version, multiple problems merged into one, and automatically marked read once updates work again.\r\n\r\n## Fixed\r\n\r\n- Name uniqueness now covers every session: workhorses, groups, projects, contact display names and user remarks share one dedupe pool. Duplicate contacts get a numeric suffix (later-created wins the suffix); remark duplicates are rejected with a theme-colored hint. All duplicate-name hints are theme-colored instead of red.\r\n- The nm viewer recognizes more encodings (UTF-8 with/without BOM, UTF-16 LE/BE, GB18030/GBK fallback), so help documents and Chinese text files open correctly.\r\n- The message drawer (menu, Requests, System messages and their expanded sub-items) now shares one width and height; you can drag its top edge taller and right edge wider, and the size is remembered across opens and restarts.\r\n\r\n## Changed\r\n\r\n- Local voices are listed directly in the first voice dropdown (cloud group + local group); the list refreshes every time you open it, and the folder button is always visible to the left of Preview with a folder icon.\r\n- Diwen bundled package upgraded 6.30.0 → 8.0.0 (API fully compatible; worker unchanged).\r\n- Removed the leftover \"executable soft gates\" heading in Settings → Security.\r\n\r\n## Install\r\n\r\nDownload WArmy-Setup-0.4.78.exe from this release and run it. Existing WArmyData carries over. The installer is unsigned; Windows SmartScreen may ask for confirmation. The installer SHA-256 is listed in the Checksum section below.",
-  "url": "https://github.com/Pondsi/WArmy/releases/download/v0.4.78/WArmy-Setup-0.4.78.exe",
-  "downloadUrl": "https://github.com/Pondsi/WArmy/releases/download/v0.4.78/WArmy-Setup-0.4.78.exe",
-  "blockmapUrl": "https://github.com/Pondsi/WArmy/releases/download/v0.4.78/WArmy-Setup-0.4.78.exe.warmyblocks",
-  "sha256": "008c57cee437375f7cf18b2a5772d59162998a7e7cc2ea18c11cd2cb892d50e0",
-  "size": 379614867,
+  "version": "0.4.79",
+  "notes": "WArmy 0.4.79 — release round.",
+  "url": "https://github.com/Pondsi/WArmy/releases/download/v0.4.79/WArmy-Setup-0.4.79.exe",
+  "downloadUrl": "https://github.com/Pondsi/WArmy/releases/download/v0.4.79/WArmy-Setup-0.4.79.exe",
+  "blockmapUrl": "https://github.com/Pondsi/WArmy/releases/download/v0.4.79/WArmy-Setup-0.4.79.exe.warmyblocks",
+  "sha256": "d42d1f2a176670a82d0e490f83759997986ebaa0e4fd101a92d3413e604bcd1f",
+  "size": 379921545,
   "mandatory": false,
-  "publishedAt": "2026-12-03T09:12:16.717Z",
+  "publishedAt": "2026-12-04T01:34:44.507Z",
   "repo": "https://github.com/Pondsi/WArmy",
-  "releasePage": "https://github.com/Pondsi/WArmy/releases/tag/v0.4.78"
+  "releasePage": "https://github.com/Pondsi/WArmy/releases/tag/v0.4.79"
 }

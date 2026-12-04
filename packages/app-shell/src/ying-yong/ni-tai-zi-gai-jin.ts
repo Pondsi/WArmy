@@ -28,6 +28,10 @@ export interface NiTaiZiGaiHouXuan {
   baseVersion: number;
   appliedAt?: number;
   reviewedAt?: number;
+  /** 用户决策时间（反悔窗口从此刻起算） */
+  jueCeAt?: number;
+  /** 已反悔过 ⇒ 不可再反悔 */
+  fanHuiAt?: number;
   evidence?: {
     sampleCount: number;
     failCount: number;
@@ -52,6 +56,8 @@ export interface NiTaiZiGaiZhuangTai {
 }
 export const NI_TAI_ZI_GAI_SHANG = 500;
 export const NI_TAI_ZI_GAI_SHEN_CENG = 3;
+/** 反悔窗口：用户点了同意/拒绝后 7 天内可反悔 */
+export const NI_TAI_FAN_HUI_TTL_MS = 7 * 24 * 3600_000;
 export const NI_TAI_ZI_GAI_MOREN: NiTaiZiGaiCeLue = { frequencyScale: 1, maxActions: 3, replyStyle: 'balanced', actionStyle: 'natural' };
 const YU_YU: readonly string[] = ['frequency', 'style', 'reply', 'screen', 'camera', 'mic', 'speaker'];
 const LEI: readonly string[] = ['trigger', 'complete', 'fail', 'revoke', 'release', 'feedback'];
@@ -188,15 +194,56 @@ export function tiAnNiTaiGaiJin(st: NiTaiZiGaiZhuangTai, now = Date.now()): { st
   };
   return { state: { ...base, lastReviewAt: now, candidates: [...base.candidates, candidate].slice(-50) }, applied: 0, suggested: 1, rolledBack: false };
 }
-/** 系统消息逐项批准；重复/过期申请不再次生效。 */
+/** 系统消息逐项批准；重复/过期申请不再次生效。决策后候选仍保留（界面继续显示详细说明）。 */
 export function yingYongNiTaiGaiJin(st: NiTaiZiGaiZhuangTai, id: string, agreed: boolean, now = Date.now()): { state: NiTaiZiGaiZhuangTai; ok: boolean; error?: string; changed: boolean } {
   const c = st.candidates.find((x) => x.id === id && x.status === 'suggested');
   if (!c) return { state: st, ok: false, error: 'not-pending', changed: false };
-  if (!agreed) return { state: { ...st, candidates: st.candidates.map((x) => x.id === id ? { ...x, status: 'rejected', reviewedAt: now } : x) }, ok: true, changed: true };
+  if (!agreed) return { state: { ...st, candidates: st.candidates.map((x) => x.id === id ? { ...x, status: 'rejected', reviewedAt: now, jueCeAt: now } : x) }, ok: true, changed: true };
   if (c.baseVersion !== st.version) return { state: st, ok: false, error: 'stale-candidate', changed: false };
   const active = zhengLiCeLue({ ...st.active, ...zhengLiBuFen(c.patch) });
   return { state: {
     ...st, version: st.version + 1, active, previous: { candidateId: c.id, policy: { ...st.active } },
-    candidates: st.candidates.map((x) => x.id === id ? { ...x, status: 'applied', appliedAt: now, reviewedAt: undefined } : x),
+    candidates: st.candidates.map((x) => x.id === id ? { ...x, status: 'applied', appliedAt: now, reviewedAt: undefined, jueCeAt: now } : x),
   }, ok: true, changed: true };
+}
+
+/**
+ * 反悔：反转之前对某个候选的同意/拒绝。**只能反悔一次**。
+ *  · 原为已应用 ⇒ 还原到应用前的策略（`previous` 快照），候选标为 rolled-back；
+ *  · 原为已拒绝 ⇒ 现在应用（仍要求 baseVersion 未变，否则如实失败）；
+ *  · 超过 7 天 / 已反悔过 ⇒ 拒绝。
+ */
+export function fanHuiNiTaiGaiJin(st: NiTaiZiGaiZhuangTai, id: string, now = Date.now()): { state: NiTaiZiGaiZhuangTai; ok: boolean; error?: string; changed: boolean } {
+  const c = st.candidates.find((x) => x.id === id);
+  if (!c) return { state: st, ok: false, error: 'not-found', changed: false };
+  if (c.status === 'suggested') return { state: st, ok: false, error: 'not-decided', changed: false };
+  if (c.fanHuiAt) return { state: st, ok: false, error: 'already-reverted', changed: false };
+  if (!c.jueCeAt || now - c.jueCeAt > NI_TAI_FAN_HUI_TTL_MS) return { state: st, ok: false, error: 'expired', changed: false };
+  if (c.status === 'applied') {
+    const huanYuan = st.previous && st.previous.candidateId === c.id ? { ...st.previous.policy } : null;
+    if (!huanYuan) return { state: st, ok: false, error: 'no-snapshot', changed: false };
+    return { state: {
+      ...st, version: st.version + 1, active: zhengLiCeLue(huanYuan), previous: null,
+      candidates: st.candidates.map((x) => x.id === id ? { ...x, status: 'rolled-back', fanHuiAt: now, reviewedAt: now } : x),
+    }, ok: true, changed: true };
+  }
+  /* 原为已拒绝（或已回滚）⇒ 现在应用 */
+  if (c.baseVersion !== st.version) return { state: st, ok: false, error: 'stale-candidate', changed: false };
+  const active = zhengLiCeLue({ ...st.active, ...zhengLiBuFen(c.patch) });
+  return { state: {
+    ...st, version: st.version + 1, active, previous: { candidateId: c.id, policy: { ...st.active } },
+    candidates: st.candidates.map((x) => x.id === id ? { ...x, status: 'applied', appliedAt: now, fanHuiAt: now, reviewedAt: undefined } : x),
+  }, ok: true, changed: true };
+}
+
+/** 超期清理：删掉已决策超 7 天候选的 `previous` 快照引用（反悔已不可用，快照不保留）。 */
+export function qingLiNiTaiGuoQi(st: NiTaiZiGaiZhuangTai, now = Date.now()): { state: NiTaiZiGaiZhuangTai; n: number } {
+  const guoQi = (x: NiTaiZiGaiHouXuan) => x.status !== 'suggested' && !!x.jueCeAt && now - x.jueCeAt > NI_TAI_FAN_HUI_TTL_MS;
+  const youGuoQi = st.candidates.some(guoQi);
+  const qian = st.previous && st.candidates.some((x) => x.id === st.previous?.candidateId && guoQi(x));
+  if (!youGuoQi && !qian) return { state: st, n: 0 };
+  return {
+    state: { ...st, previous: qian ? null : st.previous },
+    n: (qian ? 1 : 0),
+  };
 }

@@ -33,7 +33,8 @@
   --list-bg: #f7f7f7;
   --chat-bg: #ededed;
   --panel-bg: #f5f5f5;
-  --card: #ffffff;
+    --card-ji: #ffffff;
+    --card: color-mix(in srgb, var(--card-ji) calc(var(--bjt-ka-tou-ming, 1) * 100%), transparent);
   --ink: #191919;
   --muted: #888;
   --line: #e5e5e5;
@@ -63,7 +64,8 @@
   --list-bg: #252526;
   --chat-bg: #1e1e1e;
   --panel-bg: #252526;
-  --card: #2d2d2d;
+    --card-ji: #2d2d2d;
+    --card: color-mix(in srgb, var(--card-ji) calc(var(--bjt-ka-tou-ming, 1) * 100%), transparent);
   --ink: #e8e8e8;
   --muted: #9a9a9a;
   --line: #3a3a3a;

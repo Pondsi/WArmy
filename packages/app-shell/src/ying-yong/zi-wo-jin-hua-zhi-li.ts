@@ -36,6 +36,8 @@ export const JIN_HUA_YING_MEN = ['must-improve', 'safety-first', 'positive-direc
 export const JIN_HUA_RUAN_MEN = ['inventory-membership', 'positive-definition'] as const;
 export const QIAN_TAO_SHANG_XIAN = 3;
 export const JI_LU_SHANG = 200;
+/** 反悔窗口：用户点了同意/拒绝后 7 天内可反悔；超期后快照一并删除，按钮不再出现 */
+export const FAN_HUI_TTL_MS = 7 * 24 * 3600_000;
 
 export interface JinHuaZhengJu { qian: number; hou: number; youXiao?: boolean }
 export interface JinHuaTiAn {
@@ -80,7 +82,23 @@ export function pingGuJinHua(tiAn: JinHuaTiAn, qingDan: JinHuaXiangMu[], fuCengJ
 }
 
 export interface JinHuaJiLu { id: string; xiangMuId: string; leiXing: string; fuId?: string; cengJi: number; ts: number; zhengJu?: JinHuaZhengJu; zhuangTai: 'applied' | 'merged' | 'declined' }
-export interface JinHuaPiZhun { id: string; tiAn: JinHuaTiAn; ruan: string[]; ts: number; zhuangTai: 'pending' | 'agreed' | 'declined' }
+/** 反悔用快照：应用前的清单 + 本次新增的记录 id（用完即删，不长期占盘） */
+export interface JinHuaKuaiZhao { qingDan: JinHuaXiangMu[]; jiLuId?: string }
+export interface JinHuaPiZhun {
+  id: string;
+  tiAn: JinHuaTiAn;
+  ruan: string[];
+  ts: number;
+  zhuangTai: 'pending' | 'agreed' | 'declined';
+  /** 用户决策时间（反悔窗口从此刻起算） */
+  jueCeAt?: number;
+  /** 用户当时的选择（反悔后会被反转） */
+  jueCe?: 'agreed' | 'declined';
+  /** 已反悔过 ⇒ 不可再反悔（“这次的选择将不可逆”） */
+  fanHuiAt?: number;
+  /** 反悔所需的临时快照；超期或反悔后删除 */
+  kuaiZhao?: JinHuaKuaiZhao;
+}
 export interface JinHuaZhuangTai { qingDan: JinHuaXiangMu[]; jiLu: JinHuaJiLu[]; piZhun: JinHuaPiZhun[] }
 
 export function kongJinHua(): JinHuaZhuangTai { return { qingDan: JIN_HUA_QING_DAN.map((x) => ({ ...x, zhengFangXiang: { ...x.zhengFangXiang } })), jiLu: [], piZhun: [] }; }
@@ -187,25 +205,85 @@ export function chuangJianJinHuaZhiLi(yiLai: JinHuaYiLai) {
     return r.id;
   }
 
-  /** 用户批准/拒绝软门禁申请；批准后才执行。 */
+  /** 用户批准/拒绝软门禁申请；批准后才执行。决策后仍保留完整提案（界面继续显示详细说明）。 */
   function piZhun(id: string, agreed: boolean): { ok: boolean; jiLuId?: string } {
     const p = st.piZhun.find((x) => x.id === id);
     if (!p || p.zhuangTai !== 'pending') return { ok: false };
     let jiLuId: string | undefined;
+    /* 快照在**应用之前**拍：反悔时要还原到用户决定之前的样子 */
+    const kuaiZhao: JinHuaKuaiZhao = { qingDan: st.qingDan.map((x) => ({ ...x, zhengFangXiang: { ...x.zhengFangXiang } })) };
     if (agreed) {
       /* 批准时重验当前清单与硬门禁；期间环境/规则变化不能让旧申请绕过安全。 */
       const caiJue = pingGuJinHua(p.tiAn, st.qingDan, cengJiOf(st.jiLu, p.tiAn.fuId));
       if (!caiJue.ok) {
         p.zhuangTai = 'declined';
         yiLai.audit?.('jinHua.approval-hard-rejected', { id, ying: caiJue.ying });
-      } else jiLuId = yingYong(p.tiAn);
+      } else {
+        jiLuId = yingYong(p.tiAn);
+        kuaiZhao.jiLuId = jiLuId;
+        p.zhuangTai = 'agreed';
+      }
     } else {
       p.zhuangTai = 'declined';
       st.jiLu = [...st.jiLu, { id: idOf('jh'), xiangMuId: p.tiAn.xiangMuId, leiXing: p.tiAn.leiXing, cengJi: 1, ts: now(), zhuangTai: 'declined' as const }].slice(-JI_LU_SHANG);
     }
+    p.jueCe = p.zhuangTai === 'agreed' ? 'agreed' : 'declined';
+    p.jueCeAt = now();
+    p.kuaiZhao = kuaiZhao;
     luoPan();
-    yiLai.audit?.('jinHua.approval-decided', { id, agreed });
+    yiLai.audit?.('jinHua.approval-decided', { id, agreed, zhuangTai: p.zhuangTai });
     return { ok: true, jiLuId };
+  }
+
+  /**
+   * 反悔：反转之前的同意/拒绝。**只能反悔一次**（反悔后的选择不可逆）。
+   *  · 原为「同意」（已应用）⇒ 还原清单快照 + 把本次记录标为已撤销（审计不丢）；
+   *  · 原为「拒绝」（未应用）⇒ 现在应用（仍要过当前硬门禁，过不了就如实失败）；
+   *  · 超过 7 天 ⇒ 拒绝（界面此时也不再给反悔按钮）。
+   */
+  function fanHui(id: string): { ok: boolean; error?: string } {
+    const p = st.piZhun.find((x) => x.id === id);
+    if (!p) return { ok: false, error: 'not-found' };
+    if (p.zhuangTai === 'pending') return { ok: false, error: 'not-decided' };
+    if (p.fanHuiAt) return { ok: false, error: 'already-reverted' };
+    const t = now();
+    if (!p.jueCeAt || t - p.jueCeAt > FAN_HUI_TTL_MS) return { ok: false, error: 'expired' };
+    if (p.jueCe === 'agreed') {
+      if (p.kuaiZhao?.qingDan?.length) {
+        st.qingDan = p.kuaiZhao.qingDan.map((x) => ({ ...x, zhengFangXiang: { ...x.zhengFangXiang } }));
+      }
+      const jl = p.kuaiZhao?.jiLuId ? st.jiLu.find((x) => x.id === p.kuaiZhao!.jiLuId) : undefined;
+      if (jl) jl.zhuangTai = 'declined';
+    } else {
+      const caiJue = pingGuJinHua(p.tiAn, st.qingDan, cengJiOf(st.jiLu, p.tiAn.fuId));
+      if (!caiJue.ok) {
+        yiLai.audit?.('jinHua.revert-hard-rejected', { id, ying: caiJue.ying });
+        return { ok: false, error: 'hard-rejected:' + caiJue.ying.join(',') };
+      }
+      yingYong(p.tiAn);
+    }
+    p.fanHuiAt = t;
+    p.zhuangTai = p.jueCe === 'agreed' ? 'declined' : 'agreed';
+    p.jueCe = p.zhuangTai;
+    p.kuaiZhao = undefined; /* 快照用完即删 */
+    luoPan();
+    yiLai.audit?.('jinHua.approval-reverted', { id, now: p.zhuangTai });
+    return { ok: true };
+  }
+
+  /** 超过 7 天的已决策项：删除反悔快照 + 移出申请列表（审计仍在 jiLu 里）。返回清理条数。 */
+  function qingLiGuoQi(t = now()): number {
+    let n = 0;
+    for (const p of st.piZhun) {
+      if (p.zhuangTai === 'pending') continue;
+      if (!p.jueCeAt || t - p.jueCeAt <= FAN_HUI_TTL_MS) continue;
+      if (p.kuaiZhao) { p.kuaiZhao = undefined; n += 1; }
+    }
+    const qian = st.piZhun.length;
+    st.piZhun = st.piZhun.filter((p) => p.zhuangTai === 'pending' || (!!p.jueCeAt && t - p.jueCeAt <= FAN_HUI_TTL_MS));
+    const yiChu = qian - st.piZhun.length;
+    if (n || yiChu) { luoPan(); yiLai.audit?.('jinHua.approval-expired-cleanup', { kuaiZhao: n, yiChu }); }
+    return n + yiChu;
   }
 
   /** 子系统应用登记（观测＋正方向追踪）：已有自身证据闸的子系统在此留痕。 */
@@ -221,8 +299,24 @@ export function chuangJianJinHuaZhiLi(yiLai: JinHuaYiLai) {
   }
 
   return {
-    tiAnChuLi, piZhun, jiLuYingYong,
-    qingDanCha: () => ({ qingDan: st.qingDan.map((x) => ({ ...x })), jiLu: st.jiLu.slice(-50), piZhun: st.piZhun.filter((x) => x.zhuangTai === 'pending') }),
+    tiAnChuLi, piZhun, fanHui, qingLiGuoQi, jiLuYingYong,
+    /**
+     * 界面要的三类数据：
+     *  · `piZhun` —— 待批准（可点同意/拒绝）；
+     *  · `yiJue`  —— 已决策且在 7 天内：界面**继续显示完整详细说明**，按钮换成已选择样式，
+     *                并给出「反悔」入口（`keFanHui`；已反悔过则为 false）。
+     */
+    qingDanCha: () => {
+      const t = now();
+      return {
+        qingDan: st.qingDan.map((x) => ({ ...x })),
+        jiLu: st.jiLu.slice(-50),
+        piZhun: st.piZhun.filter((x) => x.zhuangTai === 'pending'),
+        yiJue: st.piZhun
+          .filter((x) => x.zhuangTai !== 'pending' && !!x.jueCeAt && t - x.jueCeAt <= FAN_HUI_TTL_MS)
+          .map((x) => ({ ...x, keFanHui: !x.fanHuiAt })),
+      };
+    },
     zhuangTai: () => st,
   };
 }

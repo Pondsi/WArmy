@@ -169,12 +169,14 @@ export class GongKaiFaXian {
       this.node = node;
       this.opts = opts;
       const r = await this.publishNow();
-      if (!r.ok) {
+      if (!r.ok && r.error !== 'not-stored') {
         await this.stop();
         return { ok: false, error: r.error || 'publish-failed', status: this.status() };
       }
+      /* not-stored：节点留着，靠 10 分钟保鲜重试（不拆）；调用方据 error 如实显示「未被任何节点存储」。 */
       this.timer = setInterval(() => { void this.publishNow(); }, GONG_KAI_FA_XIAN_REFRESH_MS);
       this.timer.unref?.();
+      if (!r.ok) return { ok: false, error: r.error || 'publish-failed', status: this.status() };
       return { ok: true, status: this.status() };
     } catch (e) {
       try { await node.stop(); } catch { /* noop */ }
@@ -183,7 +185,7 @@ export class GongKaiFaXian {
     }
   }
 
-  async publishNow(): Promise<{ ok: boolean; error?: string }> {
+  async publishNow(): Promise<{ ok: boolean; error?: string; stored?: boolean }> {
     if (!this.node || !this.opts) return { ok: false, error: 'not-running' };
     try {
       const now = this.opts.now ? this.opts.now() : Date.now();
@@ -200,9 +202,19 @@ export class GongKaiFaXian {
       this.lastPublishAt = now;
       this.lastPublishSeq = r.seq;
       this.lastStoredOn = r.storedOn;
+      /**
+       * R337：**以 `storedOn[]` 判定发布成功**（FWArmy R177 §2.6 第 2 条）。
+       * 空数组 = 没存上 ⇒ **不算发布成功**；界面必须如实说「未被任何节点存储」，
+       * 绝不能拿「没抛异常」当成功（那会谎报「已公开可发现」）。
+       */
+      if (!r.storedOn.length) {
+        this.lastError = 'not-stored';
+        this.opts.onEvent?.({ type: 'publish-failed', detail: 'storedOn 为空：未被任何节点存储', ts: now });
+        return { ok: false, error: 'not-stored', stored: false };
+      }
       this.lastError = '';
       this.opts.onEvent?.({ type: 'published', detail: `${r.storedOn.length} nodes`, ts: now });
-      return { ok: true };
+      return { ok: true, stored: true };
     } catch (e) {
       this.lastError = e instanceof Error ? e.message : String(e);
       this.opts.onEvent?.({ type: 'publish-failed', detail: this.lastError, ts: Date.now() });

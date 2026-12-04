@@ -49,8 +49,13 @@ Use a local model for work you want to keep on your machine. Add a cloud model w
 
 With **Reply boost** enabled, a ready checklist or form replaces the plain text inside the conversation, so you can tick, type and click without leaving the chat. Select text and right-click for copy, quote, translate, translate-selection and an Open entry. If generation fails, the readable text stays in place and a brief notice disappears on its own. Export buttons, such as an Excel or PDF archive, create real files in the session workspace.
 
-## New in 0.4.78
+## New in 0.4.79
 
+- **Inochi2D replaces Live2D entirely.** Drop an `.inp` puppet into the 2D model folder and the desktop companion renders it for real (bundled BSD-2 WASM runtime, WebGL2). Models whose parameter grids use two axis points are normalized on load so motion stays smooth; if the runtime or a model is missing, the companion says so and shows a stand-in instead of pretending.
+- **Phone browser access.** Open the move dialog, scan or type the address, submit; the request lands in Messages → join requests as an important item with a badge (no popup). After you approve, the phone gets a session token: it stays valid while you keep using it (up to two years) and expires after 72 idle hours. The phone sees what you see on the desktop — messages, authorization cards, choice cards, system notices — and can approve cards and send to projects/group chats; writes go through the same desktop paths, never a second source of truth.
+- **Host mode listens on up to ten ports.** The port box next to "no confirmation" accepts digits and spaces only; empty means 59599. Extra ports are really bound, and a port that cannot bind is reported with its errno instead of being silently skipped. The old "host addresses" list is gone; relay providers are typed (FWArmy relay vs WArmy host) so they configure correctly.
+- **Recycle bin covers hand-entered configuration.** Deleting a provider, a relay provider or an SMTP account by hand now lands in Settings → Security → Recycle bin (30 days) with secrets stripped; restore writes the entry back and tells you which secret to re-enter.
+- **Media gets a plan → tool → feedback loop.** New tools: `media_plan` (deterministic storyboard/timeline), `media_verify` (container, even dimensions, fps/frame/duration consistency, WAV peak), `media_inspect` (evenly spaced frames + yes/no questions to a vision model), `media_asr_check` (transcribe the dub back and compare per sentence). Video keeps the external-service-first route with a local procedural fallback; music stays a zero-dependency synthesizer with its ceiling stated plainly.
 - Audio no longer keeps the output device hot all the time: it wakes the device on demand with a brief silent warm-up before the first sound, then lets the speaker rest — no faint idle buzz, and the attack of the first sound is preserved.
 - Workhorse preset names: the Thirteen Red Caps, the Strategist and the General are unique (one each, no suffix variants); the other preset names prefer unused ones and only take a numeric suffix once all are used. Names you create or rename yourself are unrestricted.
 - Menus are mutually exclusive: opening one dropdown closes the others (submenus excepted).
@@ -104,11 +109,11 @@ With **Reply boost** enabled, a ready checklist or form replaces the plain text 
 - **A place for work in progress.** Conversations, plans, knowledge and output files stay linked to the session.
 - **Memory you can inspect.** Search earlier work, open source records, and edit the knowledge used by the team. Summaries are navigation aids, not proof that a fact is correct.
 - **A choice of models.** Connect local, self-hosted or cloud endpoints. Input/output types cover text, image, audio (listening models take audio in; speaking models output audio), video and classification. You control which models are enabled and can select one explicitly.
-- **A desktop companion.** Customize its appearance and interaction; the 2D form can be turned to other angles. Camera, microphone, speaker and network controls are separate.
+- **A desktop companion.** Customize its appearance and interaction; the 2D form can be turned to other angles, and Inochi2D `.inp` puppets animate with their own parameters. Camera, microphone, speaker and network controls are separate.
 - **Interactive replies.** A ready interactive result replaces the plain text in the chat while preserving selection, copy, quote and translation. Every final reply shows a horse head: font-colored when there is no artifact, a bottom-up theme ripple while generating, and solid theme color when ready. Left-click opens the text copy or interactive result in the nm viewer, with a browser fallback; right-click offers regenerate-text, regenerate-interactive and cancel. Failed generation keeps the readable text and shows a self-dismissing notice.
 - **A background that follows you.** Choose one of five built-in scenes or add your own images (the five most recent are kept for one-click switching). Set opacity and fit —fill, tile with adjustable size, stretch, or keep-ratio —and the same background applies to the main window, the nm viewer and every separate window except the desktop companion.
 - **Markdown formatting within reach.** Press Ctrl+Space in the chat input, the text editor or the nm markdown editor to pick a format from a frequency-sorted list; chosen formats render inline as you type, and nested formats can be cancelled one by one or all at once. The trigger and the two navigation key pairs are configurable in Settings → Shortcuts.
-- **Optional desktop control.** Connect an external Computer Use MCP server for window listing, screenshots, clicks, typing, dragging and scrolling. It is off by default; sensitive actions ask again each time.
+- **Optional desktop control.** Use the built-in system-level mouse/keyboard injection (each action asks again, high-risk windows are guarded, and a banner at the top of the screen says Computer Use is running), or connect an external Computer Use MCP server for window listing, screenshots, clicks, typing, dragging and scrolling. Both are off by default.
 
 Model output still needs review. Different models and services support different tools, document formats and media capabilities.
 
@@ -124,7 +129,7 @@ Your workspace data is stored on your machine. A cloud model receives the prompt
 
 Use voice input, read documents, browse sources, prepare Office files and follow a plan through tool calls. Add skills, plugins or MCP connections for tasks beyond the built-in tools. Local speech and other optional capabilities may need additional components.
 
-For recurring work, configure scheduled tasks and exports. For shared work, use contacts, project networking and remote-operation permissions. Account-level multi-device record sync is not yet claimed; availability depends on reachable devices, service accounts and the integrations you configure. Computer Use requires a separately installed compatible MCP server; WArmy does not bundle one.
+For recurring work, configure scheduled tasks and exports. For shared work, use contacts, project networking and remote-operation permissions. Account-level multi-device record sync is not yet claimed; availability depends on reachable devices, service accounts and the integrations you configure. Computer Use can use the built-in injection or a separately installed compatible MCP server; the external server remains third-party software you must trust.
 
 Workhorses can suggest a next step through self-drive, which is enabled per session by default and can be switched off. Proposals have output checks and ask for your decision; they do not grant themselves new permissions. Optional self-evolution and feedback-based tuning are experimental, and can produce changes that need review.
 
@@ -137,7 +142,7 @@ Workhorses can suggest a next step through self-drive, which is enabled per sess
 - A group conversation does not automatically gain access to private sessions or their files. Protected application and account paths have additional restrictions.
 - Choose a host or container workspace. Container use requires a working container environment.
 - Control device access separately. Active conversation use takes priority over the desktop companion.
-- Computer Use has its own authorization. Full permission mode does not silently approve desktop control. WArmy models see only the six mapped capabilities; the external server remains third-party software you must trust.
+- Computer Use has its own authorization. Full permission mode does not silently approve desktop control. WArmy models see only the six mapped capabilities; the built-in injection asks per action and guards high-risk windows; an external server remains third-party software you must trust.
 
 Review generated files before sharing them. Output checks can catch specific problems; they cannot establish that every answer is accurate or that every action is safe.
 

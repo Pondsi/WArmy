@@ -10,10 +10,14 @@ export type BeiJingTuMoShi = 'cover' | 'tile' | 'stretch' | 'contain';
 export interface BeiJingTuPeiZhi { src: string; opacity: number; mode: BeiJingTuMoShi; tileSize: number }
 export interface BeiJingTuJiLu { name: string; ming: string; ts: number }
 
-export const BJT_MO_REN: BeiJingTuPeiZhi = { src: '', opacity: 50, mode: 'cover', tileSize: 160 };
+export const BJT_MO_REN: BeiJingTuPeiZhi = { src: '', opacity: 80, mode: 'cover', tileSize: 160 };
 const MO_SHI: BeiJingTuMoShi[] = ['cover', 'tile', 'stretch', 'contain'];
 const ZUI_DA_BEN_DI = 5;
 const ZUI_DA_ZI_JIE = 12 * 1024 * 1024;
+/** 动图（gif/webp/apng）按**原字节**内联，单张上限 8 MiB（base64 后约 10.7 MiB 的 CSS 字符串） */
+const DONG_TU_ZUI_DA_ZI_JIE = 8 * 1024 * 1024;
+/** 允许的本地背景图扩展名（白名单；动图保留原格式，静态图转限宽 JPEG） */
+const TU_KUO_ZHAN_MING = ['.png', '.jpg', '.jpeg', '.gif', '.webp', '.apng', '.bmp'] as const;
 
 export interface BeiJingTuYiLai {
   userData: string;
@@ -37,7 +41,7 @@ export function chuangJianBeiJingTu(yiLai: BeiJingTuYiLai) {
     const p = s?.beiJingTu || {};
     return {
       src: String(p.src || ''),
-      opacity: clampN(p.opacity ?? 50, 0, 100, 50),
+      opacity: clampN(p.opacity ?? 80, 0, 100, 80),
       mode: MO_SHI.includes(p.mode as BeiJingTuMoShi) ? (p.mode as BeiJingTuMoShi) : 'cover',
       tileSize: clampN(p.tileSize ?? 160, 40, 480, 160),
     };
@@ -67,14 +71,42 @@ export function chuangJianBeiJingTu(yiLai: BeiJingTuYiLai) {
     } catch { return ''; }
   }
 
-  function cssFor(url: string, cfg: BeiJingTuPeiZhi, _kind: 'main' | 'nm' | 'other'): string {
+  /**
+   * 背景层用的 URL：
+   *  · **动图**（gif / webp / apng）⇒ 保留**原字节**的 data URL，浏览器原生播放动画（转 JPEG 会只剩第一帧）；
+   *  · 静态图 ⇒ 仍走限宽 JPEG（体积小）。
+   */
+  function beiJingCengUrl(src: string): string {
+    const lu = wenJianLu(src);
+    if (!lu || !fs.existsSync(lu)) return '';
+    try {
+      const ext = path.extname(lu).toLowerCase();
+      const dong = ext === '.gif' || ext === '.webp' || ext === '.apng';
+      if (dong) {
+        const buf = fs.readFileSync(lu);
+        if (!buf.length || buf.length > DONG_TU_ZUI_DA_ZI_JIE) return '';
+        const mime = ext === '.gif' ? 'image/gif' : ext === '.webp' ? 'image/webp' : 'image/apng';
+        return `data:${mime};base64,${buf.toString('base64')}`;
+      }
+      return tuPian(src, 1920);
+    } catch { return ''; }
+  }
+
+  function cssFor(url: string, cfg: BeiJingTuPeiZhi, kind: 'main' | 'nm' | 'other'): string {
     const size = cfg.mode === 'cover' ? 'background-size:cover;background-repeat:no-repeat;'
       : cfg.mode === 'contain' ? 'background-size:contain;background-repeat:no-repeat;'
       : cfg.mode === 'stretch' ? 'background-size:100% 100%;background-repeat:no-repeat;'
       : `background-size:${cfg.tileSize}px auto;background-repeat:repeat;`;
-    /* 覆盖整个窗口而非从面板背后透边：统一悬浮于所有界面与品牌水印之上，
-       不接管鼠标；透明度只作用于图片层，设置/聊天/消息菜单等均保持一致。 */
-    return `body::before{content:'';position:fixed;inset:0;z-index:2147483647;pointer-events:none;background-image:url("${url}");background-position:center center;opacity:${(cfg.opacity / 100).toFixed(2)};${size}}`;
+    /* R338：背景层**垫在所有内容下面**（原来 z-index 最高，盖在图标/文字上面导致看不清）。
+       做法：body 透明 + 底色移到 html，伪元素 z-index:-1 ⇒ 画在 html 底色之上、body 内容之下。
+       不改任何定位上下文（不用 body{position:relative} / body>*{z-index:1}），避免影响现有布局。
+       R338②：滑块从「背景图透明度」改为**卡片不透明度**（`--bjt-ka-tou-ming` 驱动 `--card`）；
+       背景图本身固定不透明（opacity:1），否则背景图被调淡后卡片透出来也看不见。 */
+    const diSe = kind === 'main' ? 'var(--chat-bg, #f5f5f5)'
+      : kind === 'nm' ? 'var(--panel-bg, #ffffff)'
+        : 'var(--chat-bg, var(--panel-bg, #ffffff))';
+    return `html{background:${diSe};--bjt-ka-tou-ming:${(cfg.opacity / 100).toFixed(2)};}body{background:transparent !important;}`
+      + `body::before{content:'';position:fixed;inset:0;z-index:-1;pointer-events:none;background-image:url("${url}");background-position:center center;opacity:1;${size}}`;
   }
 
   const chaCao = new Map<BrowserWindow, string>();
@@ -82,7 +114,7 @@ export function chuangJianBeiJingTu(yiLai: BeiJingTuYiLai) {
     try {
       if (!win || win.isDestroyed()) return;
       const cfg = peiOf();
-      const url = cfg.src ? tuPian(cfg.src, 1920) : '';
+      const url = cfg.src ? beiJingCengUrl(cfg.src) : '';
       const old = chaCao.get(win);
       if (old) { chaCao.delete(win); try { void win.webContents.removeInsertedCSS(old).catch(() => {}); } catch { /* noop */ } }
       if (!url) return;
@@ -140,9 +172,9 @@ export function chuangJianBeiJingTu(yiLai: BeiJingTuYiLai) {
   async function xuanBenDi(): Promise<{ ok: boolean; cancelled?: boolean; error?: string; cfg?: BeiJingTuPeiZhi }> {
     try {
       const r = await dialog.showOpenDialog({
-        title: '选择背景图片',
+        title: '选择背景图片（支持 GIF / WebP / APNG 动图）',
         properties: ['openFile'],
-        filters: [{ name: '图片', extensions: ['png', 'jpg', 'jpeg', 'webp', 'bmp', 'gif'] }],
+        filters: [{ name: '图片（含动图）', extensions: ['png', 'jpg', 'jpeg', 'webp', 'bmp', 'gif', 'apng'] }],
       });
       if (r.canceled || !r.filePaths.length) return { ok: false, cancelled: true };
       return jiaBenDi(r.filePaths[0]!);
@@ -155,7 +187,9 @@ export function chuangJianBeiJingTu(yiLai: BeiJingTuYiLai) {
     try {
       const buf = fs.readFileSync(lu);
       if (!buf.length || buf.length > ZUI_DA_ZI_JIE) return { ok: false, error: 'file-too-large' };
-      const ext = (path.extname(lu).toLowerCase() || '.png').replace(/[^.a-z0-9]/g, '') || '.png';
+      const extRaw = path.extname(lu).toLowerCase();
+      if (!(TU_KUO_ZHAN_MING as readonly string[]).includes(extRaw)) return { ok: false, error: 'unsupported-image-type' };
+      const ext = extRaw;
       const name = crypto.createHash('sha1').update(buf).digest('hex').slice(0, 16) + ext;
       fs.mkdirSync(muLu, { recursive: true });
       const muBiao = path.join(muLu, name);

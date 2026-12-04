@@ -11,6 +11,7 @@
  * 纯函数 + fetch；门禁直接起样机服务器跑真链路（`scripts/verify-r58-zhongji.mjs`）。
  */
 import crypto from 'node:crypto';
+import type { DaiFaXiang } from './relay-outbox.js';
 
 export type ShenFen = { edPub: string; edPriv: string; boxPub: string; boxPriv: string };
 type JWK = { x?: string; d?: string };
@@ -80,12 +81,70 @@ export function jieFeng(x: XinFeng, shouJianBoxPriv: string): string {
 }
 
 /** ── 与样机服务器的 HTTP 协议（可替换成任意语言/托管）── */
-export function zhuanJiKeHu(base: string, shenFen: () => ShenFen, credential = '') {
+
+/**
+ * R337：**内部消息键**（内容确定性 ⇒ 幂等去重 / 待发箱索引 / 已读状态）。
+ * 它**不是**线上 msgId：同一内容多次投递尝试必须用不同的线上 msgId。
+ */
+export function neiBuXiaoXiJian(edPub: string, to: string, envelope: string): string {
+  return 'warmy-' + crypto.createHash('sha256').update(edPub + '|' + to + '|' + envelope).digest('hex');
+}
+
+/**
+ * R337：**线上 msgId** —— 每次投递尝试新生成。
+ * FWArmy 口径：同 msgId 在同一站 24h 内最多放行 2 次，第 3 次 409 并拉黑 30 天；
+ * 所以**补发/重试必须换新 msgId**，客户端按内部消息键做幂等。
+ * 派生式：不暴露内部键结构；49 字符；字符集 [a-z0-9] ⊂ [A-Za-z0-9_.:-]；长度 8–128。
+ */
+export function xinMsgId(neiBuKey: string, changShi: number): string {
+  const sui = crypto.randomBytes(16).toString('hex');
+  return 'w' + crypto.createHash('sha256').update(neiBuKey + '|' + changShi + '|' + sui).digest('hex').slice(0, 48);
+}
+
+export function zhuanJiKeHu(base: string, shenFen: () => ShenFen, credential = '', opts?: { daiFaXiang?: DaiFaXiang }) {
   const u = (p: string) => base.replace(/\/$/, '') + p;
   const post = async (p: string, b: unknown) => {
     const r = await fetch(u(p), { method: 'POST', headers: { 'content-type': 'application/json', ...(credential ? { authorization: 'Bearer ' + credential } : {}) }, body: JSON.stringify(b) });
-    return { status: r.status, j: await r.json() as Record<string, unknown> };
+    return { status: r.status, j: await r.json().catch(() => ({})) as Record<string, unknown> };
   };
+  /* R337：每个客户端自己的投递尝试序号（保证同一内部键的多次尝试 msgId 不同） */
+  let changShiXu = 0;
+
+  const lunXunXiangXi = async () => {
+    const s = shenFen();
+    const ts = Date.now();
+    const sig = qianMing(s.edPriv, `poll|${s.edPub}|${ts}`);
+    const r = await fetch(u('/api/poll?did=' + encodeURIComponent(s.edPub) + '&ts=' + ts + '&sig=' + encodeURIComponent(sig)), { headers: credential ? { authorization: 'Bearer ' + credential } : {} });
+    const j = await r.json().catch(() => ({})) as Record<string, unknown>;
+    const envelopes = Array.isArray(j.envelopes) ? (j.envelopes as string[]) : [];
+    const additionsRaw = Array.isArray(j.additions) ? (j.additions as unknown[]) : [];
+    /* R337：additions 与 envelopes **严格同序等长**；无附加内容的位置是 null（不是 ""/缺项）。
+       渲染时必须按纯文本转义，绝不解释为 HTML；同会话 25h 内最多展示一条由客户端策略负责。 */
+    const additions = envelopes.map((_, i) => (additionsRaw[i] === null || additionsRaw[i] === undefined ? null : String(additionsRaw[i])));
+    return {
+      envelopes,
+      additions,
+      status: r.status,
+      error: String(j.error || ''),
+      /* 410 offline / 404 unknown-did ⇒ 必须重新 register（原队列在未过期前会保留） */
+      needReRegister: r.status === 410 || r.status === 404,
+    };
+  };
+
+  const xinTiaoXiangXi = async () => {
+    const s = shenFen();
+    const ts = Date.now();
+    const r = await post('/api/heartbeat', { did: s.edPub, ts, sig: qianMing(s.edPriv, `heartbeat|${s.edPub}|${ts}`) });
+    const j = (r.j || {}) as Record<string, unknown>;
+    return {
+      ok: j.ok === true,
+      online: j.online !== false,
+      serverTime: Number(j.serverTime) || 0,
+      /* online:false ⇒ 该 did 不在注册表里，应重新 register */
+      needReRegister: j.online === false,
+    };
+  };
+
   return {
     async zhuCe(): Promise<boolean> {
       const s = shenFen();
@@ -97,21 +156,70 @@ export function zhuanJiKeHu(base: string, shenFen: () => ShenFen, credential = '
       const r = await fetch(u('/api/lookup?did=' + encodeURIComponent(did)), { headers: credential ? { authorization: 'Bearer ' + credential } : {} });
       return await r.json() as { ok: boolean; online: boolean; boxPub: string; lastSeen: number };
     },
-    async touDi(to: string, xinFeng: XinFeng) {
+    /**
+     * R337：投递。**只发 { to, envelope, msgId }**（绝不带 from / addition / additionLocked）。
+     * msgId 每次尝试新生成；返回完整回执（含 attempts / budgetExceeded / 429 状态）。
+     */
+    async touDi(to: string, xinFeng: XinFeng, changShi?: number) {
       const s = shenFen();
       const envelope = JSON.stringify(xinFeng);
-      // 重试同一个已签名信封沿用消息身份；不为每次投递随机造新ID绕过服务端去重。
-      const msgId = 'warmy-' + crypto.createHash('sha256').update(s.edPub + '|' + to + '|' + envelope).digest('hex');
-      const r = await post('/api/relay', { msgId, from: s.edPub, to, envelope });
-      return { ok: !!(r.j && r.j.ok), offline: !!(r.j && r.j.offline), error: String((r.j && r.j.error) || '') };
+      const neiBuKey = neiBuXiaoXiJian(s.edPub, to, envelope);
+      const ci = Number.isInteger(changShi) && (changShi as number) > 0 ? (changShi as number) : ++changShiXu;
+      const msgId = xinMsgId(neiBuKey, ci);
+      const r = await post('/api/relay', { msgId, to, envelope });
+      const j = (r.j || {}) as Record<string, unknown>;
+      const err = String(j.error || '');
+      /* R337：maxEnvelope 是**默认值**（服务端可配 1 KiB–16 MiB），客户端只能软提示；
+         `400 bad-envelope` 才是权威信号 ⇒ 永久失败，不进待发箱（重试不会让信封变小）。 */
+      const oversize = Buffer.byteLength(envelope, 'utf8') > 64 * 1024;
+      const permanent = r.status === 400 || err === 'bad-envelope' || err === 'bad-msg-id';
+      let queuedToOutbox = false;
+      if (!j.ok && !permanent && opts?.daiFaXiang && (r.status === 429 || r.status === 503 || j.ok === false)) {
+        try { opts.daiFaXiang.ru(to, envelope, neiBuKey, err || ('http-' + r.status)); queuedToOutbox = true; } catch { /* 入箱失败不影响回执 */ }
+      }
+      return {
+        ok: j.ok === true,
+        queued: j.queued === true,
+        forwarded: j.forwarded === true,
+        via: String(j.via || ''),
+        offline: j.offline === true,
+        /* 实例级字节预算满（64 MiB）：对所有收件人都会失败 ⇒ 长退避/临时换站 */
+        budgetExceeded: j.budgetExceeded === true,
+        error: err,
+        attempts: Array.isArray(j.attempts) ? (j.attempts as unknown[]) : [],
+        msgId,
+        neiBuKey,
+        status: r.status,
+        /* 409（并行多站第 3 份）= 很可能已送达，**不重发**；其余失败进待发箱 */
+        duplicate: r.status === 409,
+        needRetry: r.status === 429 || r.status === 503 || (j.ok === false && err !== 'duplicate-message' && err !== 'message-blacklisted'),
+        oversize,
+        permanent,
+        queuedToOutbox,
+      };
+    },
+    /** R337：重发到点的待发条目（用条目当前 msgId；失败后由待发箱换新 msgId 并退避） */
+    async quDaiFa(limit = 10): Promise<{ sent: number; failed: number }> {
+      const box = opts?.daiFaXiang;
+      if (!box) return { sent: 0, failed: 0 };
+      let sent = 0, failed = 0;
+      for (const t of box.daoQi(limit)) {
+        const r = await post('/api/relay', { msgId: t.msgId, to: t.to, envelope: t.envelope });
+        const j = (r.j || {}) as Record<string, unknown>;
+        const err = String(j.error || '');
+        if (j.ok === true) { box.biaoJi(t.id, true, ''); sent += 1; continue; }
+        const permanent = r.status === 400 || err === 'bad-envelope' || err === 'bad-msg-id';
+        box.biaoJi(t.id, false, err || ('http-' + r.status), permanent);
+        failed += 1;
+      }
+      return { sent, failed };
     },
     /** 在线心跳：每 N 秒调一次；服务器只记 lastSeen，不记内容。带时间戳+私钥签名，防止别人替你"上线" */
     async xinTiao(): Promise<boolean> {
-      const s = shenFen();
-      const ts = Date.now();
-      const r = await post('/api/heartbeat', { did: s.edPub, ts, sig: qianMing(s.edPriv, `heartbeat|${s.edPub}|${ts}`) });
-      return !!(r.j && r.j.ok);
+      return (await xinTiaoXiangXi()).ok;
     },
+    /** R337：心跳详情（online:false ⇒ 需重新 register） */
+    xinTiaoXiangXi,
     /** 批量查在线：联系人/群/项目里的 did 一次问完（服务器只返回 bool + lastSeen） */
     async piLiangZaiXian(dids: string[]): Promise<Record<string, { online: boolean; lastSeen: number }>> {
       const r = await post('/api/presence/batch', { dids: (Array.isArray(dids) ? dids : []).slice(0, 500) });
@@ -119,13 +227,10 @@ export function zhuanJiKeHu(base: string, shenFen: () => ShenFen, credential = '
       return p as Record<string, { online: boolean; lastSeen: number }>;
     },
     async lunXun(): Promise<string[]> {
-      const s = shenFen();
-      const ts = Date.now();
-      const sig = qianMing(s.edPriv, `poll|${s.edPub}|${ts}`);
-      const r = await fetch(u('/api/poll?did=' + encodeURIComponent(s.edPub) + '&ts=' + ts + '&sig=' + encodeURIComponent(sig)), { headers: credential ? { authorization: 'Bearer ' + credential } : {} });
-      const j = await r.json() as { ok?: boolean; envelopes?: string[] };
-      return Array.isArray(j.envelopes) ? j.envelopes : [];
+      return (await lunXunXiangXi()).envelopes;
     },
+    /** R337：轮询详情（additions 同序等长 + 410/404 需重新注册） */
+    lunXunXiangXi,
     /** 下线也要私钥证明，防止拿一个凭据把任意 did 踢下线 */
     async xiaXian(): Promise<boolean> {
       const s = shenFen();

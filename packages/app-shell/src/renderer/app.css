@@ -32,7 +32,8 @@
   --list-bg: #f7f7f7;
   --chat-bg: #ededed;
   --panel-bg: #f5f5f5;
-  --card: #ffffff;
+    --card-ji: #ffffff;
+    --card: color-mix(in srgb, var(--card-ji) calc(var(--bjt-ka-tou-ming, 1) * 100%), transparent);
   --ink: #191919;
   --muted: #888;
   --line: #e5e5e5;
@@ -84,7 +85,8 @@
   --list-bg: #252526;
   --chat-bg: #1e1e1e;
   --panel-bg: #252526;
-  --card: #2d2d2d;
+    --card-ji: #2d2d2d;
+    --card: color-mix(in srgb, var(--card-ji) calc(var(--bjt-ka-tou-ming, 1) * 100%), transparent);
   --ink: #e8e8e8;
   --muted: #9a9a9a;
   --line: #3a3a3a;
@@ -222,6 +224,22 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   height: 2.5px;
   border-radius: 2px;
   background: var(--accent);
+  transform: translate(-50%, -50%) rotate(-45deg);
+  pointer-events: none;
+}
+/* R338：邮件通知图标 —— 默认**禁止**：图标保持文字色 + 斜线（斜线也用文字色，不用主题色）；
+   点击启用后：无斜线、图标线条变主题色。与设置→通知→邮件通知的「启用」勾选项联动。 */
+.biaoTiLanZhongJian button.youJianTuBiao .biaoTiLansvg { fill: currentColor; stroke: none; }
+.biaoTiLanZhongJian button.youJianQiYong { color: var(--accent); }
+.biaoTiLanZhongJian button.youJianJinZhi::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 22px;
+  height: 2.5px;
+  border-radius: 2px;
+  background: currentColor;
   transform: translate(-50%, -50%) rotate(-45deg);
   pointer-events: none;
 }
@@ -5564,11 +5582,24 @@ html { font-weight: var(--fw-ui, 400); }
   transition: clip-path .26s cubic-bezier(.22,.9,.3,1), visibility 0s;
 }
 /* R333⑥：消息抽屉拉伸手柄——顶边向上拖高/右缘向右拖宽（左缘/底边固定）；
-   菜单与详情视图（申请记录/系统消息）共用同一高宽，拉伸后记住。 */
+   菜单与详情视图（申请记录/系统消息）共用同一高宽，拉伸后记住。
+   R338：右上角新增一个角，**同时**拉宽拉高（主入口）；两条边保留可单独拉。 */
 .bzResizeHandle { position: absolute; z-index: 6; }
-.bzResizeTop { top: -4px; left: 10px; right: 10px; height: 8px; cursor: ns-resize; border-radius: 4px; }
-.bzResizeRight { top: 10px; bottom: 10px; right: -4px; width: 8px; cursor: ew-resize; border-radius: 4px; }
+.bzResizeTop { top: -4px; left: 10px; right: 26px; height: 8px; cursor: ns-resize; border-radius: 4px; }
+.bzResizeRight { top: 26px; bottom: 10px; right: -4px; width: 8px; cursor: ew-resize; border-radius: 4px; }
+/* 右上角：18×18 命中区，对角线光标；默认微可见，悬停/拖动时用主题色提示 */
+.bzResizeCorner {
+  top: -6px; right: -6px; width: 20px; height: 20px; cursor: nesw-resize; border-radius: 4px;
+  background:
+    linear-gradient(135deg, transparent 0 52%, color-mix(in srgb, var(--ink, #191919) 34%, transparent) 52% 60%, transparent 60%),
+    linear-gradient(135deg, transparent 0 70%, color-mix(in srgb, var(--ink, #191919) 34%, transparent) 70% 78%, transparent 78%);
+}
 .bzResizeHandle:hover { background: color-mix(in srgb, var(--accent, #A87654) 30%, transparent); }
+.bzResizeCorner:hover {
+  background:
+    linear-gradient(135deg, transparent 0 52%, var(--accent, #A87654) 52% 60%, transparent 60%),
+    linear-gradient(135deg, transparent 0 70%, var(--accent, #A87654) 70% 78%, transparent 78%);
+}
 .bz-tou {
   display: flex; align-items: center; gap: 8px; padding: 12px 14px;
   border-bottom: 1px solid var(--line, #e5e5e5); flex: 0 0 auto;
@@ -5623,11 +5654,13 @@ html { font-weight: var(--fw-ui, 400); }
 /* 系统消息 */
 .bz-xiaoXi { padding: 9px 10px; border: 1px solid var(--line, #e5e5e5); border-radius: 10px; margin-bottom: 6px; }
 .bz-xiaoXi.weiDu { border-left: 3px solid var(--accent, #A87654); }
-.bz-xiaoXiTou { display: flex; align-items: center; gap: 8px; }
-.bz-xiaoXiBiao { flex: 1; min-width: 0; font-weight: 600; font-size: var(--fs-base, 13px); color: var(--ink, #191919); }
-.bz-xiaoXiShi { font-size: 11px; color: var(--muted, #888); flex: 0 0 auto; }
+/* R337 项18：标题**横着独占一行**（一行放不下可多行），时间放到标题下面一行。
+   旧口径是「类别 + 标题(flex:1) + 时间」同一行：抽屉窄时标题被挤成一字一行（看着像竖排），时间挤在右侧。 */
+.bz-xiaoXiTou { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.bz-xiaoXiBiao { flex: 1 1 100%; order: 2; min-width: 0; font-weight: 600; font-size: var(--fs-base, 13px); color: var(--ink, #191919); white-space: normal; word-break: break-word; }
+.bz-xiaoXiShi { font-size: 11px; color: var(--muted, #888); flex: 0 0 auto; order: 3; }
 /* R314②：系统消息默认只显标题＋日期，点标题展开/收起正文 */
-.bz-zhanKai { flex: 0 0 auto; font-size: 11px; color: var(--muted, #888); transition: transform .12s; }
+.bz-zhanKai { flex: 0 0 auto; font-size: 11px; color: var(--muted, #888); transition: transform .12s; order: 4; }
 .bz-xiaoXiTou:hover .bz-xiaoXiBiao { color: var(--accent, #A87654); }
 .bz-xiaoXiNei { margin-top: 4px; }
 .bz-xiaoXiShen { margin-top: 3px; font-size: var(--fs-sm, 12px); color: var(--muted, #888); white-space: pre-wrap; word-break: break-word; }

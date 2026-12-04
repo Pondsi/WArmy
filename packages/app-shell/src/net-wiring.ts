@@ -1073,6 +1073,8 @@ export interface SecureMeshOptions {
  */
 export class SecureMesh {
   private server: AnQuanTongBuFuWu | null = null;
+  /** R338：主机模式多端口——除主端口外的额外监听（同一身份/名册/重放防护/回调） */
+  private extraServers: AnQuanTongBuFuWu[] = [];
   private port = 0;
   /** 调用方**要求**的端口（与 this.port = 实际绑上的端口分开记；实现绝不改写它） */
   private requestedPort = 0;
@@ -1281,6 +1283,54 @@ export class SecureMesh {
     };
   }
 
+  /** R338：主机模式多端口实际监听。
+   *  主端口由 enable() 绑；这里把「监听端口」输入框里其余端口逐个**真 bind**。
+   *  绑不上的端口**如实回报**（不静默跳过、不自动换端口）；已绑上的不受影响。
+   *  额外监听与主监听共用同一身份/名册/重放防护/消息回调 ⇒ 对端连哪个端口都是同一个节点。 */
+  async setExtraPorts(ports: number[]): Promise<{ ok: boolean; bound: number[]; failed: Array<{ port: number; error: string }> }> {
+    const store = this.opts.store();
+    const menjin = yaoQiuKeQianMingShenFen(store);
+    const wanted = [...new Set((Array.isArray(ports) ? ports : []).map(Number).filter((p) => Number.isInteger(p) && p >= 1 && p <= 65535 && p !== this.requestedPort))].slice(0, 10);
+    if (!menjin.ok || !store || !this.server?.listening) {
+      return { ok: false, bound: [], failed: wanted.map((p) => ({ port: p, error: 'mesh-not-listening' })) };
+    }
+    for (const s of this.extraServers) { try { await s.stop(); } catch { /* 旧额外监听停失败也继续 */ } }
+    this.extraServers = [];
+    const identity = chuangjianShenfenGongyingshang(store);
+    const derivation = yingYongCengZhiWenTuiDao();
+    const bound: number[] = [];
+    const failed: Array<{ port: number; error: string }> = [];
+    for (const p of wanted) {
+      const srv = new AnQuanTongBuFuWu({
+        identity,
+        nodeId: this.opts.nodeId,
+        port: p,
+        groupId: null,
+        fingerprintDerivation: derivation,
+        roster: this.rosterFor(),
+        replayGuard: this.guard,
+        heartbeatMs: 20_000,
+        logFile: path.join(this.opts.userDataDir, 'bus', 'secure-mesh-extra-' + p + '.jsonl'),
+        onSession: (s) => this.trackSession(s),
+        onMessage: (m, s) => this.onMessage(m, s),
+        onClose: (s) => { this.untrackSession(s); },
+        onHandshakeEvent: (e) => { if (e.type === 'established') this.opts.onEvent?.({ type: 'handshake-ok', peer: e.peer, ts: e.ts }); },
+      });
+      try {
+        await srv.start();
+        this.extraServers.push(srv);
+        bound.push(srv.boundPort);
+      } catch (e) {
+        const err = e as NodeJS.ErrnoException;
+        failed.push({ port: p, error: String(err.code || err.message || 'listen-failed') });
+      }
+    }
+    return { ok: failed.length === 0, bound, failed };
+  }
+
+  /** R338：当前额外监听端口（真绑上的，不是配置里的愿望） */
+  extraPorts(): number[] { return this.extraServers.map((s) => s.boundPort); }
+
   async disable(): Promise<{ ok: boolean }> {
     await this.stopDiscovery();
     for (const c of this.clients.values()) c.close('mesh-disable');
@@ -1288,6 +1338,9 @@ export class SecureMesh {
     for (const s of this.server?.sessionList ?? []) this.untrackSession(s);
     await this.server?.stop();
     this.server = null;
+    /* R338：额外监听随主监听一起停，不留孤儿端口 */
+    for (const s of this.extraServers) { try { await s.stop(); } catch { /* 停失败也继续清 */ } }
+    this.extraServers = [];
     this.port = 0;
     // requestedPort / bindError **刻意保留**：那是"上一次尝试的事实"，
     // 关掉组网不等于"用户填的端口变了"或"上次为什么失败"没发生过。

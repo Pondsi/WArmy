@@ -1613,7 +1613,8 @@ export function workspaceDirOf(userDataDir: string, sessionId: string): string {
 export const HOST_TOOL_NAMES = [
   'open_path', 'open_file', 'open_url', 'schedule_task', 'monitor_process', 'lsp_diagnostics', 'ask_user', 'plan_update', 'plan_verify', 'write_skill',
   'run_shell', 'remote_ssh', 'supervise_worker', 'split_task', 'find_skill', 'read_skill', 'install_skill', 'check_safety', 'read_document', 'read_docx', 'read_pptx', 'read_xlsx', 'read_pdf', 'fetch_url', 'web_search', 'web_extract', 'local_search', 'download_file', 'nm_browser', 'screen_view',
-  'get_time', 'wait_seconds', 'read_profile', 'image_generate', 'video_generate', 'desktop_file_op',
+  'get_time', 'wait_seconds', 'read_profile', 'image_generate', 'video_generate', 'music_generate', 'budget_request', 'desktop_file_op',
+  'media_plan', 'media_verify', 'media_inspect', 'media_asr_check',
 ] as const;
 export function isHostTool(name: unknown): boolean {
   return typeof name === 'string' && (HOST_TOOL_NAMES as readonly string[]).includes(name);
@@ -2312,7 +2313,11 @@ export function hostToolSpecs(): Array<{ type: 'function'; function: { name: str
       type: 'function',
       function: {
         name: 'video_generate',
-        description: '用本机 ComfyUI 生成一段短视频（SVD 图生视频；没有给图片就先生成一张），保存到会话工作区并返回绝对路径。需要本机已启动 ComfyUI 且有 SVD 视频 checkpoint；生成较慢（数十秒到数分钟），没有就如实报错。',
+        description: '**做视频**（双路线，自动选择）。'
+                  + '**优先外部服务**：本机 ComfyUI（SVD 图生视频；没给图片就先生成一张），能出真实画面；需已启动 ComfyUI 且有 SVD checkpoint，生成较慢（数十秒到数分钟）。'
+                  + '**外部服务不可用时自动回落本地纯代码合成**（零依赖、零模型、零许可风险、完全可复现）：渐变流动 / 粒子 / 波形 / 色块节奏，产物为 MJPEG AVI。'
+                  + '**质量天花板（如实）**：本地合成是程序化动画，做不出真实拍摄画面、人物与场景——要真实视频需用户自备 ComfyUI + SVD 模型（回执里会给下载与操作指引）。'
+                  + '产物写会话工作区 generated/ 并返回绝对路径；两条路线都失败才如实报错，不伪造。',
         parameters: {
           type: 'object',
           properties: {
@@ -2324,6 +2329,125 @@ export function hostToolSpecs(): Array<{ type: 'function'; function: { name: str
             fps: { type: 'number', description: '帧率 1–30，默认 6' },
           },
           required: ['prompt'],
+        },
+      },
+    },
+    {
+      type: 'function',
+      function: {
+        name: 'music_generate',
+        description: '**做音乐**（本地纯代码合成器：零依赖、零模型、零许可风险、完全可复现）。'
+          + '适合氛围乐 / 8bit / 电子 loop / 提示音 / 转场音效。'
+          + '**质量天花板是合成器**：做不出真实乐器质感与人声演唱——要真实乐器或演唱需用户自备 ComfyUI + 可商用音乐模型（如 ACE-Step 1.5 / MIT）。'
+          + '产物写会话工作区 generated/ 并返回绝对路径；失败如实报错，不伪造。',
+        parameters: {
+          type: 'object',
+          properties: {
+            style: { type: 'string', description: '风格描述（仅记录用；实际音色由 bpm/调式/鼓组决定）' },
+            duration: { type: 'number', description: '时长秒，3–120，默认 12' },
+            bpm: { type: 'number', description: '速度 60–200，默认 110' },
+            mode: { type: 'string', enum: ['major', 'minor'], description: '调式，默认 major' },
+            drums: { type: 'boolean', description: '是否带鼓组，默认 true' },
+            seed: { type: 'number', description: '固定种子（同种子必得同一段音乐，可复现）' },
+            name: { type: 'string', description: '文件名（不含扩展名）' },
+          },
+          required: ['style'],
+        },
+      },
+    },
+    {
+      type: 'function',
+      function: {
+        name: 'media_plan',
+        description: '**媒体规划**（图像/视频/音乐「规划→工具→反馈」路线的第①步）。'
+          + '输入目标与逐句文案，输出**确定性**的分镜/时间轴 JSON：每句槽位、帧率、偶数宽高、编码硬参数、校验清单。'
+          + '视频遵循「先配音后定画面」：句槽时长先留空，等 TTS 产物用 media_verify 量出真实时长后回填。'
+          + '不猜、不随机：同输入必得同规划。',
+        parameters: {
+          type: 'object',
+          properties: {
+            kind: { type: 'string', enum: ['image', 'video', 'music'], description: '媒体类型' },
+            goal: { type: 'string', description: '一句话目标（写进规划抬头）' },
+            sentences: { type: 'array', items: { type: 'string' }, description: '逐句文案（视频讲解类必填；每句独立 TTS 便于局部重录）' },
+            fps: { type: 'number', description: '帧率 6–30，默认 24' },
+            width: { type: 'number', description: '宽（会被夹到偶数）' },
+            height: { type: 'number', description: '高（会被夹到偶数）' },
+          },
+          required: ['kind', 'goal'],
+        },
+      },
+    },
+    {
+      type: 'function',
+      function: {
+        name: 'media_verify',
+        description: '**产物级自动校验**（路线第③步反馈之一，吸收 A5/A11）。'
+          + '读生成出来的图片/视频/音频文件，验魔数、尺寸（偶数宽高）、fps/帧数/时长自洽、WAV 采样率/声道/位深/峰值 dBFS。'
+          + '给了 expect 就逐项比对。返回事实与问题清单；**不合格就如实报问题**，不假装合格。',
+        parameters: {
+          type: 'object',
+          properties: {
+            path: { type: 'string', description: '产物绝对路径' },
+            kind: { type: 'string', enum: ['image', 'video', 'audio'], description: '产物类型' },
+            expectWidth: { type: 'number' }, expectHeight: { type: 'number' },
+            expectFps: { type: 'number' }, expectSeconds: { type: 'number' },
+          },
+          required: ['path', 'kind'],
+        },
+      },
+    },
+    {
+      type: 'function',
+      function: {
+        name: 'media_inspect',
+        description: '**抽帧 + 看图自检**（路线第③步反馈之二，吸收 A1）。'
+          + '视频等间隔抽 3–5 帧（含首尾，不只抽首帧）/ 图片整张，交给看图模型回答**可判定**的是/否问题'
+          + '（例：字幕是否越界？人物是否变形？背景是否纯色？）。不要问「好不好看」这类主观题。'
+          + '返回每帧的判定与依据；没配看图模型时如实报 not-configured，不瞎猜。',
+        parameters: {
+          type: 'object',
+          properties: {
+            path: { type: 'string', description: '产物绝对路径（视频或图片）' },
+            questions: { type: 'array', items: { type: 'string' }, description: '可判定的是/否问题清单（1–5 条）' },
+            frames: { type: 'number', description: '视频抽帧数 1–8，默认 4' },
+          },
+          required: ['path', 'questions'],
+        },
+      },
+    },
+    {
+      type: 'function',
+      function: {
+        name: 'media_asr_check',
+        description: '**ASR 复核配音**（听声闭环，吸收 A7）。'
+          + '把生成的音频转写回文字，与原文案逐句比对（字符重合率），报出读错/漏读的句子。'
+          + '没配听话模型时如实报 not-configured。',
+        parameters: {
+          type: 'object',
+          properties: {
+            path: { type: 'string', description: '音频绝对路径（wav/mp3）' },
+            script: { type: 'array', items: { type: 'string' }, description: '原文案逐句' },
+          },
+          required: ['path', 'script'],
+        },
+      },
+    },
+    {
+      type: 'function',
+      function: {
+        name: 'budget_request',
+        description: '**申报你还需要多少轮 / 多少分钟**（限次不写死，由你判断）。'
+          + '当你判断当前任务还需要更多轮次或时间时调用；宿主会记录你的申报，并按预测账与硬上限裁决是否续期。'
+          + '**不要靠反复重试同一动作来"熬"轮数**；超出硬上限会被如实拒绝，此时应拆小任务或告知用户。'
+          + '连续 2 次超出预测时宿主会弹选项卡让用户选「继续加次数 / 就此收尾 / 停止本轮」。',
+        parameters: {
+          type: 'object',
+          properties: {
+            needRounds: { type: 'number', description: '还需要多少轮工具调用（1–50）' },
+            needMinutes: { type: 'number', description: '还需要多少分钟（0–120）' },
+            reason: { type: 'string', description: '为什么需要（会写进台账，用于预测校准）' },
+          },
+          required: ['reason'],
         },
       },
     },

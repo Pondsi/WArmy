@@ -49,6 +49,17 @@ export const DHT_ID_LENGTH = 32;
 export const DEFAULT_K = 8;
 export const DEFAULT_ALPHA = 3;
 export const DEFAULT_RPC_TIMEOUT_MS = 1500;
+/**
+ * R337：DHT 节点**防滥用边界**（与 FWArmy 0.8.4 §2.6 同口径）。
+ * 没有这些，客户端内嵌节点会成为 UDP 反射放大与存储膨胀的入口。
+ */
+export const MAX_DGRAM_BYTES = 16 * 1024;
+export const PER_IP_RATE_PER_MIN = 60;
+export const PER_IP_BURST = 20;
+export const STORE_MAX_KEYS = 512;
+export const STORE_MAX_BYTES = 4 * 1024 * 1024;
+export const SEQ_SEEN_MAX_KEYS = 50_000;
+export const GC_INTERVAL_MS = 5 * 60_000;
 export const JILU_BANBEN = 1;
 /**
  * 记录新鲜度上限（毫秒）：超过这个年龄的记录视为过期，不再接受（store）也不再返回（query）。
@@ -481,6 +492,9 @@ export class DhtJieDian {
   private bound: DhtDiZhi = { host: '127.0.0.1', port: 0 };
   private tcpPort: number;
   private store = new Map<string, DhtJiLuFeng>();
+  private storeBytes = 0;
+  private ipRate = new Map<string, { tokens: number; at: number }>();
+  private gcTimer: NodeJS.Timeout | null = null;
   private seqSeen = new Map<string, number>();
   private seqLocal = new Map<string, number>();
   private pending = new Map<string, DengdaiRpc>();
@@ -495,6 +509,9 @@ export class DhtJieDian {
     storesAccepted: 0,
     storesRejected: 0,
     recordsStored: 0,
+    dgramDropped: 0,
+    dgramRateLimited: 0,
+    storeEvicted: 0,
   };
 
   constructor(private readonly opts: DhtJieDianXuanXiang) {
@@ -569,11 +586,19 @@ export class DhtJieDian {
       void this.ready.then(() => {
         const sock = dgram.createSocket({ type: 'udp4', reuseAddr: true });
         this.socket = sock;
+        /* R337：5 分钟 GC（删 TTL 过期 + 存储超限淘汰） */
+        if (!this.gcTimer) {
+          this.gcTimer = setInterval(() => this.gc(), GC_INTERVAL_MS);
+          this.gcTimer.unref?.();
+        }
         sock.on('error', (e) => {
           this.emit('error', String(e.message ?? e));
           reject(e);
         });
         sock.on('message', (xiaoXi, rinfo) => {
+          /* R337：单报文上限 + 每来源 IP 限速（静默丢弃并计数，与 FWArmy 同口径） */
+          if (xiaoXi.length > MAX_DGRAM_BYTES) { this.stats.dgramDropped += 1; return; }
+          if (!this.ipYunXu(rinfo.address)) { this.stats.dgramRateLimited += 1; return; }
           void this.handleDatagram(xiaoXi, rinfo.address, rinfo.port);
         });
         sock.bind({ port: this.opts.port ?? 0, address: this.opts.host ?? '127.0.0.1' }, () => {
@@ -592,6 +617,7 @@ export class DhtJieDian {
         p.reject(new Error('node stopped'));
       }
       this.pending.clear();
+      if (this.gcTimer) { clearInterval(this.gcTimer); this.gcTimer = null; }
       if (!this.socket) return resolve();
       const s = this.socket;
       this.socket = null;
@@ -839,6 +865,32 @@ export class DhtJieDian {
         rejected.push({ addr, reason: result.reason ?? 'unknown', detail: result.detail });
         return;
       }
+      /**
+       * R337：两条**完整性校验**（与 FWArmy 0.8.4 §2.5 逐条对齐，**不可关闭**）。
+       *
+       * 为什么必须有：公开发现群密钥 `sha256('warmy-public-discovery/1')` 是**公开的**，
+       * 任何人都能加密内容 ⇒ 攻击者可以造出一条「记录键正确、签名正确（用自己密钥）、
+       * 但 record.fp 指向别人」的记录，仅靠 expectKey + 验签**挡不住**。
+       *
+       * ① `record.fp` 必须等于查询指纹（否则 `record-target-mismatch`）；
+       * ② `extra.kind === 'fwarmy-client-locator'` 时 `extra.relayFingerprint` 必须等于签名者
+       *    指纹 `env.sg`（否则 `record-signer-mismatch`）—— 挡住「A 站谎称 B 在我这」。
+       *
+       * 两侧判定必须一致，否则会出现「客户端显示能连、中继拒绝转发」的分裂行为。
+       */
+      if (result.record) {
+        if (result.record.fp !== zhiWen) {
+          attempts.push({ addr, status: 'reject', reason: 'record-target-mismatch' });
+          rejected.push({ addr, reason: 'record-target-mismatch', detail: `record.fp ${result.record.fp} ≠ 查询指纹 ${zhiWen}` });
+          return;
+        }
+        const extra = result.record.extra as { kind?: unknown; relayFingerprint?: unknown } | undefined;
+        if (extra && extra.kind === 'fwarmy-client-locator' && String(extra.relayFingerprint ?? '') !== env.sg) {
+          attempts.push({ addr, status: 'reject', reason: 'record-signer-mismatch' });
+          rejected.push({ addr, reason: 'record-signer-mismatch', detail: `locator relayFingerprint ${String(extra.relayFingerprint ?? '')} ≠ 签名者 ${env.sg}` });
+          return;
+        }
+      }
       if (env.s > zuiJia.seq) {
         zuiJia.env = env;
         zuiJia.record = result.record;
@@ -878,6 +930,63 @@ export class DhtJieDian {
   private learnSeen(keyHex: string, seq: number): void {
     const cur = this.seqSeen.get(keyHex) ?? 0;
     if (seq > cur) this.seqSeen.set(keyHex, seq);
+    /* R337：seq 已见表上限（LRU：Map 保持插入序，删最旧） */
+    while (this.seqSeen.size > SEQ_SEEN_MAX_KEYS) {
+      const oldest = this.seqSeen.keys().next().value as string | undefined;
+      if (oldest === undefined) break;
+      this.seqSeen.delete(oldest);
+    }
+  }
+
+  /** R337：每来源 IP 令牌桶（60 次/分、突发 20）。超限返回 false（调用方静默丢弃并计数）。 */
+  private ipYunXu(ip: string): boolean {
+    const now = this.now();
+    const key = String(ip || '');
+    let b = this.ipRate.get(key);
+    if (!b) { b = { tokens: PER_IP_BURST, at: now }; this.ipRate.set(key, b); }
+    const elapsedMin = Math.max(0, (now - b.at) / 60_000);
+    b.tokens = Math.min(PER_IP_BURST, b.tokens + elapsedMin * PER_IP_RATE_PER_MIN);
+    b.at = now;
+    if (b.tokens < 1) return false;
+    b.tokens -= 1;
+    /* 桶表本身也要有界：超过 4096 个来源时删最旧 */
+    if (this.ipRate.size > 4096) {
+      const oldest = this.ipRate.keys().next().value as string | undefined;
+      if (oldest !== undefined && oldest !== key) this.ipRate.delete(oldest);
+    }
+    return true;
+  }
+
+  private envBytes(env: DhtJiLuFeng): number {
+    try { return Buffer.byteLength(JSON.stringify(env), 'utf8'); } catch { return 0; }
+  }
+
+  /** R337：存储条数/字节上限 + LRU 淘汰（按 env.t 最旧优先）。可指定更紧的目标以便为新记录腾位。 */
+  private trimStore(maxKeys = STORE_MAX_KEYS, maxBytes = STORE_MAX_BYTES): void {
+    while (this.store.size > maxKeys || this.storeBytes > maxBytes) {
+      let oldestK: string | undefined;
+      let oldestT = Infinity;
+      for (const [k, env] of this.store) { if (env.t < oldestT) { oldestT = env.t; oldestK = k; } }
+      if (oldestK === undefined) break;
+      const env = this.store.get(oldestK);
+      this.store.delete(oldestK);
+      if (env) this.storeBytes -= this.envBytes(env);
+      this.stats.storeEvicted += 1;
+    }
+    if (this.storeBytes < 0) this.storeBytes = 0;
+  }
+
+  /** R337：5 分钟 GC —— 删 TTL 过期记录 + 存储超限淘汰。 */
+  private gc(): void {
+    const now = this.now();
+    for (const [k, env] of [...this.store.entries()]) {
+      if (now - env.t > this.recordTtlMs) {
+        this.store.delete(k);
+        this.storeBytes -= this.envBytes(env);
+        this.stats.storeEvicted += 1;
+      }
+    }
+    this.trimStore();
   }
 
   /** 接受一条记录（来自网络或本机）：验签 + 防回滚，然后回调订阅者 */
@@ -887,7 +996,22 @@ export class DhtJieDian {
       this.stats.storesRejected += 1;
       return { accepted: false, reason: `stale-seq（${env.s} <= ${yiKanDao}）` };
     }
+    /* R337：存储条数/字节上限（与 FWArmy 同口径）；超限先 LRU 淘汰，仍放不下则拒绝 */
+    const bytes = this.envBytes(env);
+    const jiu = this.store.get(env.k);
+    if (jiu) this.storeBytes -= this.envBytes(jiu);
+    const chaoTiao = () => (this.store.size >= STORE_MAX_KEYS && !this.store.has(env.k)) || this.storeBytes + bytes > STORE_MAX_BYTES;
+    if (chaoTiao()) {
+      /* 新键要先腾出一个位置；字节上限也要给新记录留出空间 */
+      this.trimStore(STORE_MAX_KEYS - (this.store.has(env.k) ? 0 : 1), Math.max(0, STORE_MAX_BYTES - bytes));
+      if (chaoTiao()) {
+        if (jiu) this.storeBytes += this.envBytes(jiu);
+        this.stats.storesRejected += 1;
+        return { accepted: false, reason: this.storeBytes + bytes > STORE_MAX_BYTES ? 'store-bytes-exceeded' : 'store-full' };
+      }
+    }
     this.store.set(env.k, env);
+    this.storeBytes += bytes;
     this.learnSeen(env.k, env.s);
     if (env.s > (this.seqLocal.get(env.k) ?? 0)) this.seqLocal.set(env.k, env.s);
     this.stats.storesAccepted += 1;

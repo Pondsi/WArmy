@@ -47,6 +47,7 @@ import {
   ed25519RawFromSpkiDer,
   ed25519SpkiDerFromRaw,
   normalizeEd25519PublicKey,
+  warmyZhiWen,
   suiJiShiLiuJin,
   qianMingChengYuanZhengShu,
   qianMingCheXiaoBiao,
@@ -84,6 +85,32 @@ import {
 export function yingYongCengZhiWenTuiDao(): ZhiWenTuiDao {
   return (raw32: Buffer): string =>
     fingerprintFromPublicKey(ed25519SpkiDerFromRaw(raw32).toString('base64'));
+}
+
+/**
+ * **DHT（公开可发现）专用身份** —— 指纹必须用组网层默认的 52 位 `warmyZhiWen(raw32)`，
+ * **不能**用身份层那 20 位指纹。
+ *
+ * 为什么（DHT 与握手不同）：
+ *  · 握手路径由调用方显式注入 `fingerprintDerivation`（`yingYongCengZhiWenTuiDao()`），
+ *    所以身份层 20 位指纹可用；
+ *  · **DHT 节点内部调 `guiFanShenFen(identity)` 时不注入推导**，默认推导就是 `warmyZhiWen`，
+ *    而 `guiFanShenFen` 在 `derivation(publicKey) !== provider.zhiWen` 时**直接抛
+ *    `ShenfenQiyueCuowu`** ⇒ `DhtJieDian.init()` 失败 ⇒ 公开可发现启动即
+ *    `discovery-start-failed`（只写审计日志，界面看不出）。
+ *
+ * 与 FWArmy 0.8.4 对齐（R177b §1.3.1）：对方强制 `base32(sha256(pk)) === env.sg`，
+ * 且 locator 记录键由 did 指纹推出 —— 只有 52 位口径才能互认。
+ *
+ * 因此：**同一把 Ed25519 公钥存在两种指纹表示**——
+ *   · 公开发现（DHT）用 52 位 base32（与 FWArmy 对齐）；
+ *   · 组网握手 / 联系人 / 名片用身份层 20 位指纹。
+ * 两者不可混用，UI 与文档必须写清。
+ */
+export function chuangjianDhtShenfenGongyingshang(store: ShenFenCang | ShenfenQianmingzhe): ShenfenGongyingshang {
+  const base = chuangjianShenfenGongyingshang(store);
+  const raw = normalizeEd25519PublicKey(base.publicKey as never);
+  return { ...base, zhiWen: warmyZhiWen(raw), publicKey: raw };
 }
 
 /** 无法签名时的类型化错误（**不允许**静默返回空签名） */

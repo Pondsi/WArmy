@@ -15,6 +15,9 @@
   #pet.xuanTing img { filter: drop-shadow(0 6px 12px rgba(0,0,0,.35)) drop-shadow(0 0 10px rgba(120,190,255,.65)); }
   #pet img { width: 100%; height: 100%; object-fit: contain; pointer-events: none;
     filter: drop-shadow(0 6px 12px rgba(0,0,0,.35)); }
+  /* R338：Inochi2D 真渲染画布（WASM + WebGL2）—— 与图片层互斥，默认隐藏 */
+  #tiInochi { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none;
+    filter: drop-shadow(0 6px 12px rgba(0,0,0,.35)); }
   /* R324⑫：三层结构 —— 旋转层（角度/明暗）/ 动作层（CSS 关键帧）/ 图形层（正面+背面+纸边） */
   #xuanZhuan { position: absolute; inset: 0; transform-origin: 50% 100%; will-change: transform, filter; }
   #dongZuo { position: absolute; inset: 0; transform-origin: 50% 100%; }
@@ -56,6 +59,8 @@
   #dongZuo {
     animation: dzIdleHuXi 3.2s ease-in-out infinite, dzIdleZhaYan 5.7s linear infinite;
   }
+  /* R338：Inochi2D 真渲染时呼吸/眨眼由 WASM 参数驱动，CSS 常驻动画必须让位（否则双重动） */
+  #dongZuo.inochi { animation: none !important; }
   /* 兜底轻摆放前面（特异性低于具名规则，具名动作后定义者赢） */
   #dongZuo.dz2d[class*="dz-"] { animation: dzQingBai 1s ease-in-out 2; }
   @keyframes dzQingBai   { 0%,100%{ transform: rotate(0) translateY(0) } 35%{ transform: rotate(-5deg) translateY(-3px) } 70%{ transform: rotate(4deg) translateY(-1px) } }
@@ -110,6 +115,7 @@
         <img id="cengHou" alt=""/>
         <img id="tupian" alt=""/>
         <div id="cengBian"></div>
+        <canvas id="tiInochi" width="320" height="320" style="display:none"></canvas>
       </div></div>
     </div>
     <div id="caiDan" hidden></div>

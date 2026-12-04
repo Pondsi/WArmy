@@ -125,6 +125,8 @@
     strictAiLanguage: false,
     soundFiles: { complete: '', request: '', error: '' },
     emailOnRequest: false,
+        /** R338：邮件通知**总开关**（默认关）。下面「完成/请求/错误」只决定什么情况下发，是否发由它决定 */
+        emailNotifyEnabled: false,
     theme: '#A87654',
     themeMode: 'system',
     consoleOpen: false,
@@ -330,6 +332,18 @@
     return changed;
   }
   window.__shanChuMoXingQuanJu = shanChuMoXingQuanJu;
+    /* R337 项11：模型删除是**用户动作** ⇒ 先记进回收站（牛马自己删的不走这个入口）。
+       记录失败不影响删除本身。 */
+    {
+      const yuan = window.__shanChuMoXingQuanJu;
+      window.__shanChuMoXingQuanJu = async (modelId) => {
+        const prov = (state.providers || []).find((p) => (p.models || []).some((m) => String((m && m.id) || m) === String(modelId)));
+        try {
+          await window.warmy.huiShouZhanFangRu?.({ lei: 'model', biaoTi: String(modelId || ''), payload: { id: String(modelId || ''), providerId: prov ? String(prov.id) : '' } });
+        } catch { /* 记录失败不影响删除 */ }
+        return yuan ? await yuan(modelId) : false;
+      };
+    }
   /* R274 真事故修复：sealed 启动期间渲染层可能先拿默认值初始化（读不到密文），
    * 解锁后若不重读，旧空状态会被后续保存落盘⇒用户实例/供应商被清（每次重启复发）。
    * auth-ready 后幂等重读设置派生状态；已解锁启动时重读也无副作用。 */
@@ -1267,6 +1281,10 @@
     return new Promise((resolve) => {
       const root = $('duiHuaKuangGen');
       root.classList.remove('niuMaSheZhi');
+      /* R337 项15：头像页**不显示右上角叉**——从项目/群聊设置进来时 root 还带着 qunSheZhi/youGuanCha，
+         且叉元素可能已存在；这里一并清掉，改由底部「选择本地图片 / 确定 / 取消」三个按钮收口。 */
+      root.classList.remove('qunSheZhi', 'youGuanCha');
+      try { root.querySelector('.niuMaSheZhiClose')?.remove(); } catch { /* noop */ }
       $('duiHuaKuangBiaoTi').textContent = t('touXiang.pickTitle');
       const duiHuaTi = $('duiHuaKuangTi');
       duiHuaTi.innerHTML = '';
@@ -1320,7 +1338,8 @@
         root.classList.add('yinCang');
         resolve(null);
       };
-      dongZuoJi.append(queDing, localBtn, cancel);
+      /* R337 项15：底部按钮顺序 = 选择本地图片 → 确定 → 取消 */
+      dongZuoJi.append(localBtn, queDing, cancel);
       biaoJi();
       root.classList.remove('yinCang');
     });
@@ -2265,6 +2284,39 @@
       }).catch(() => { /* noop */ });
     } catch { /* noop */ }
   })();
+  /* R338：顶部邮件通知图标 —— 与「设置 → 通知 → 邮件通知 → 启用」勾选项**双向联动**
+     （同一个值、同一处落盘；改一处另一处立即跟着变）。
+     默认禁止：图标文字色 + 斜线；启用：线条变主题色、无斜线。 */
+  (function bindYouJianTongZhi() {
+    const btn = document.getElementById('anNiuYouJian');
+    if (!btn || btn.dataset.bound) return;
+    btn.dataset.bound = '1';
+    const ying = (on) => {
+      btn.classList.toggle('youJianQiYong', on);
+      btn.classList.toggle('youJianJinZhi', !on);
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      btn.title = on ? tOr('mail.notifyOn', '邮件通知：已启用（点击禁用）') : tOr('mail.notifyOff', '邮件通知：已禁用（点击启用）');
+      const cb = document.getElementById('emailNotifyEnabled');
+      if (cb && cb.checked !== on) cb.checked = on;
+    };
+    const she = (on, persist) => {
+      state.emailNotifyEnabled = on === true;
+      ying(state.emailNotifyEnabled);
+      if (persist !== false) { try { window.warmy.settingsSave?.({ emailNotifyEnabled: state.emailNotifyEnabled }); } catch { /* noop */ } }
+    };
+    btn.addEventListener('click', () => she(!state.emailNotifyEnabled));
+    /* 设置页每次重绘都会换节点 ⇒ 用事件委托，不依赖绑定时序 */
+    document.addEventListener('change', (ev) => {
+      const t = ev.target;
+      if (t && t.id === 'emailNotifyEnabled') she(!!t.checked);
+    });
+    window.__youJianTongZhiShe = she;
+    window.__youJianTongZhiDu = () => state.emailNotifyEnabled === true;
+    /* 启动读回落盘值（不重复写） */
+    try {
+      void window.warmy.settingsGet?.().then((r) => { she((r && r.settings && r.settings.emailNotifyEnabled) === true, false); }).catch(() => { /* noop */ });
+    } catch { /* noop */ }
+  })();
   /**
    * R138（找回 R126 丢失的功能）：顶部三权限开关 —— 麦克风 / 摄像头 / 扬声器。
    * 默认允许；点击禁止（主题色 + 斜杠）；再点恢复；settings 持久化；
@@ -2632,6 +2684,73 @@ async function langDuWenBen(text, btnEl) {
   }
   let langDuDangQian = null;
   window.__langDuTing = langDuTing;
+
+  /* ══ R337 项12：语音开口打断（barge-in）——**跟随「拟态 → 语音互动模式」** ══
+     off（关闭语音互动）/ wake（仅关键词唤醒）⇒ **关闭**；
+     always（持续语音对话）/ smart（智能模式）⇒ **启用**。
+     检测到人声起点：立刻停朗读 + 停本轮生成 + 闭嘴，然后交给**既有**语音输入流程录音/转写/发送。
+     自声回采抑制：朗读播放期间与刚停的冷却期内抬高阈值，避免把 TTS 自己的声音当成用户开口。 */
+  let yuYinMoShiHuanCun = 'smart';
+  const YU_YIN_DA_DUAN = {
+    liu: null, ctx: null, analyser: null, buf: null, timer: 0,
+    qiDong: false, zaiLu: false, shengYinQi: 0, jingYinQi: 0, lastBoFang: 0,
+  };
+  function yuYinDaDuanGengXin() {
+    const v = (document.querySelector('input[name="mimicMoShi"]:checked') || {}).value || yuYinMoShiHuanCun;
+    yuYinMoShiHuanCun = v;
+    if (v === 'always' || v === 'smart') void yuYinDaDuanKai();
+    else yuYinDaDuanGuan();
+  }
+  async function yuYinDaDuanKai() {
+    const z = YU_YIN_DA_DUAN;
+    if (z.qiDong) return;
+    try { if (window.__quanXianYunXu && !window.__quanXianYunXu('mic')) return; } catch { return; }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
+    try {
+      const liu = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) { liu.getTracks().forEach((t) => t.stop()); return; }
+      const ctx = new AC();
+      const an = ctx.createAnalyser(); an.fftSize = 1024;
+      ctx.createMediaStreamSource(liu).connect(an);
+      Object.assign(z, { liu, ctx, analyser: an, buf: new Float32Array(an.fftSize), qiDong: true });
+      z.timer = setInterval(yuYinDaDuanJianCe, 60);
+    } catch { /* 拿不到麦克风就静默不启用（不弹错、不假装） */ }
+  }
+  function yuYinDaDuanGuan() {
+    const z = YU_YIN_DA_DUAN;
+    if (z.timer) { clearInterval(z.timer); z.timer = 0; }
+    try { if (z.liu) z.liu.getTracks().forEach((t) => t.stop()); } catch { /* noop */ }
+    try { if (z.ctx) void z.ctx.close(); } catch { /* noop */ }
+    Object.assign(z, { liu: null, ctx: null, analyser: null, buf: null, qiDong: false, shengYinQi: 0, jingYinQi: 0 });
+  }
+  function yuYinDaDuanJianCe() {
+    const z = YU_YIN_DA_DUAN;
+    if (!z.qiDong || !z.analyser || z.zaiLu) return;
+    /* 既有语音输入正在录音/转写时不监听，避免抢麦克风 */
+    try { if (yuYinZhuangTai) return; } catch { /* TDZ 期忽略 */ }
+    z.analyser.getFloatTimeDomainData(z.buf);
+    let sum = 0;
+    for (let i = 0; i < z.buf.length; i++) { const v = z.buf[i]; sum += v * v; }
+    const rms = Math.sqrt(sum / z.buf.length);
+    const zaiBo = !!langDuDangQian;
+    if (zaiBo) z.lastBoFang = Date.now();
+    const lengQue = Date.now() - z.lastBoFang < 200;
+    const menXian = (zaiBo || lengQue) ? 0.09 : 0.03;
+    if (rms > menXian) { z.shengYinQi += 1; z.jingYinQi = 0; } else { z.jingYinQi += 1; z.shengYinQi = 0; }
+    /* 连续 ~180ms 超阈值 ⇒ 判为人声起点 */
+    if (z.shengYinQi >= 3) {
+      z.shengYinQi = 0;
+      z.zaiLu = true;
+      try { window.__langDuTing?.(); } catch { /* noop */ }
+      try { window.__mimicKouXing?.(false); } catch { /* noop */ }
+      try { void window.warmy.stopChat?.(String(state.selectedChat?.id || ''), { reason: 'barge-in' }); } catch { /* noop */ }
+      try {
+        Promise.resolve(yuYinKaiShi()).catch(() => {}).finally(() => { z.zaiLu = false; });
+      } catch { z.zaiLu = false; }
+    }
+  }
+  window.__yuYinDaDuanGengXin = yuYinDaDuanGengXin;
   
   /**
    * **音频解锁**：浏览器自动播放策略会拦掉"没有用户手势"的播放。
@@ -9541,17 +9660,21 @@ async function langDuWenBen(text, btnEl) {
      *  · 诊断事件流（diagMianBanKuai）**不再默认添加**，也**不自动补回** —— 只能手动添加。
      *  · 模型管理默认在**授权卡下面**；等待协助默认在**计划任务下面**。
      */
-    single: ['mianBanShouQuanKuai', 'mianBanMoXingMgrKuai', 'mianBanJiHuaKuai', 'mianBanAssistKuai', 'mianBanZhiShiKuKuai', 'mianBanYaoQiuKuai'],
-    /** 第 65 轮 项 24：执行者卡片（mianBanZhiXingKuai）从默认集合移除；第 92 轮起用「要求」替代原「规范」卡 */
-    internal: ['mianBanShouQuanKuai', 'mianBanMoXingMgrKuai', 'mianBanJiHuaKuai', 'mianBanAssistKuai', 'xiangMuTaiKuai', 'mianBanJinDuKuai', 'mianBanZhiShiKuKuai', 'mianBanZhiShiKuQunKuai', 'xiangMuWenJianJiKuai', 'mianBanChengYuanJiKuai', 'mianBanZhiBanZheKuai', 'mianBanHuiTuiDianKuai', 'mianBanZhiBiaoKuai', 'mianBanYaoQiuKuai'],
+    single: ['mianBanShouQuanKuai', 'mianBanMoXingMgrKuai', 'mianBanJiHuaKuai', 'mianBanAssistKuai', 'mianBanYaoQiuKuai'],
+    /**
+     * R337 项16：项目（internal）第四列**只留四张**——值班者 / 成员 / 要求 / 性能指标。
+     * 其余卡片一律不进默认集合；已保存的旧布局由 `panCardsFor` 一次性收敛（见下）。
+     */
+    internal: ['mianBanZhiBanZheKuai', 'mianBanChengYuanJiKuai', 'mianBanYaoQiuKuai', 'mianBanZhiBiaoKuai'],
     /** R325⑤：群聊默认不显示进度卡，也不带项目专属卡；其余常用卡保留，用户可自行添加任意卡。 */
-    qun: ['mianBanMoXingMgrKuai', 'mianBanJiHuaKuai', 'mianBanAssistKuai', 'mianBanZhiShiKuKuai', 'mianBanZhiShiKuQunKuai', 'xiangMuWenJianJiKuai', 'mianBanChengYuanJiKuai', 'mianBanZhiBiaoKuai', 'mianBanYaoQiuKuai'],
+    qun: ['mianBanMoXingMgrKuai', 'mianBanJiHuaKuai', 'mianBanAssistKuai', 'mianBanZhiShiKuQunKuai', 'xiangMuWenJianJiKuai', 'mianBanChengYuanJiKuai', 'mianBanZhiBiaoKuai', 'mianBanYaoQiuKuai'],
   };
   /** T16/R128：群聊（external）不显示「项目四件套」——授权/项目状态/值班者/回退点是项目专属 */
   const PAN_QUN_YIN = ['mianBanShouQuanKuai', 'xiangMuTaiKuai', 'mianBanZhiBanZheKuai', 'mianBanHuiTuiDianKuai'];
   const PAN_ALL = {
     diagMianBanKuai: 'diag', xiangMuTaiKuai: 'state', mianBanJinDuKuai: 'jinDu',
-    mianBanAssistKuai: 'assist', mianBanMoXingMgrKuai: 'model', mianBanZhiShiKuKuai: 'kb',
+    mianBanAssistKuai: 'assist', mianBanMoXingMgrKuai: 'model',
+    /* R337 项17：「当前会话知识库」卡（mianBanZhiShiKuKuai）已删除——不再进 PAN_ALL，任何布局都无法再启用它 */
     mianBanZhiShiKuQunKuai: 'kb2', mianBanMuLuKuai: 'dir', xiangMuWenJianJiKuai: 'files',
     mianBanChengYuanJiKuai: 'members', mianBanZhaiYaoKuai: 'summary',
     mianBanZhiBanZheKuai: 'duty', mianBanHuiTuiDianKuai: 'checkpoint',
@@ -9580,6 +9703,13 @@ async function langDuWenBen(text, btnEl) {
     const ext = key === 'qun' || kind === 'extdm';
     /** R132：联系人（extdm）没有知识库卡 —— 默认不给、已存布局里也滤掉、添加列表里也不出现 */
     const quLianXiRen = (arr) => (kind === 'extdm' ? arr.filter((x) => x !== 'mianBanZhiShiKuKuai' && x !== 'mianBanZhiShiKuQunKuai') : arr);
+    /** R337 项17：「当前会话知识库」卡已删除（不是隐藏）——任何来源的布局都滤掉它 */
+    const quYiShiKu = (arr) => arr.filter((x) => x !== 'mianBanZhiShiKuKuai');
+    /** R337 项16：项目（internal）第四列只留四张（已存旧布局同样一次性收敛）；联系人共用 internal 键，不受影响 */
+    const XIANG_MU_ZHI_LIU = ['mianBanZhiBanZheKuai', 'mianBanChengYuanJiKuai', 'mianBanYaoQiuKuai', 'mianBanZhiBiaoKuai'];
+    const rawKind = String((state.selectedChat && state.selectedChat.kind) || kind || '');
+    const xiangMuShouLian = (arr) => (rawKind === 'internal' ? arr.filter((x) => XIANG_MU_ZHI_LIU.includes(x)) : arr);
+    const guiFan = (arr) => xiangMuShouLian(quYiShiKu(quLianXiRen(arr)));
     try {
       const saved = state.panCards && state.panCards[key];
       if (Array.isArray(saved) && saved.length) {
@@ -9594,13 +9724,13 @@ async function langDuWenBen(text, btnEl) {
           state.panCards = state.panCards || {};
           state.panCards[key] = next;
           try { window.warmy.settingsSave?.({ panCards: state.panCards }); } catch { /* noop */ }
-          return quLianXiRen(ext ? next.filter((x) => !PAN_QUN_YIN.includes(x)) : next);
+          return guiFan(ext ? next.filter((x) => !PAN_QUN_YIN.includes(x)) : next);
         }
-        return quLianXiRen(ext ? saved.filter((x) => !PAN_QUN_YIN.includes(x)) : saved);
+        return guiFan(ext ? saved.filter((x) => !PAN_QUN_YIN.includes(x)) : saved);
       }
     } catch { /* noop */ }
     const base = (PAN_DEFAULT[key] || []).slice();
-    return quLianXiRen(ext ? base.filter((x) => !PAN_QUN_YIN.includes(x)) : base);
+    return guiFan(ext ? base.filter((x) => !PAN_QUN_YIN.includes(x)) : base);
   }
   /**
    * 第 34 轮 项 10：**每张卡片的收起状态要记住**（含自定义卡片）。
@@ -10250,7 +10380,11 @@ async function langDuWenBen(text, btnEl) {
     d.dataset.bzResizeBound = '1';
     var top = document.createElement('div'); top.className = 'bzResizeHandle bzResizeTop'; top.title = '向上拖高';
     var right = document.createElement('div'); right.className = 'bzResizeHandle bzResizeRight'; right.title = '向右拖宽';
-    d.append(top, right);
+    /* R338：右上角一个角**同时**拉宽拉高（主入口）；两条边仍保留，可单独拉 */
+    var corner = document.createElement('div'); corner.className = 'bzResizeHandle bzResizeCorner'; corner.title = '拖右上角：同时拉宽拉高';
+    corner.setAttribute('role', 'separator'); corner.setAttribute('aria-label', '拖右上角同时拉宽拉高');
+    d.append(top, right, corner);
+    /** dir：'x' 只拉宽 · 'y' 只拉高 · 'xy' 同时 */
     var bind = function (handle, dir) {
       handle.addEventListener('pointerdown', function (ev) {
         ev.preventDefault(); ev.stopPropagation();
@@ -10258,10 +10392,11 @@ async function langDuWenBen(text, btnEl) {
         var nat = state.bzChouTiNat || { w: 176, h: 120 };
         try { handle.setPointerCapture && handle.setPointerCapture(ev.pointerId); } catch (e) { /* 合成事件无活动指针时忽略 */ }
         var move = function (e) {
-          if (dir === 'x') {
+          if (dir !== 'y') {
             var nw = Math.max(nat.w, Math.min(startW + e.clientX - startX, window.innerWidth - 64 - 8));
             d.style.width = nw + 'px';
-          } else {
+          }
+          if (dir !== 'x') {
             var nh = Math.max(nat.h, Math.min(startH - (e.clientY - startY), window.innerHeight - 48));
             d.style.height = nh + 'px';
           }
@@ -10274,7 +10409,7 @@ async function langDuWenBen(text, btnEl) {
         document.addEventListener('pointermove', move); document.addEventListener('pointerup', up, { once: true });
       });
     };
-    bind(top, 'y'); bind(right, 'x');
+    bind(top, 'y'); bind(right, 'x'); bind(corner, 'xy');
   }
   function bzCaiDanView() {
     bzEl('bangZhuChouTi').classList.remove('xiangQing'); // R184：菜单视图隐藏顶栏（去顶部线）
@@ -10323,7 +10458,7 @@ async function langDuWenBen(text, btnEl) {
     if (lei === 'meta-improve') return { deng: tOr('jh.risk.mid', '中'), wen: tOr('jh.risk.meta', '它影响的是自我改进流程本身，会波及所有功能的优化节奏。程序对嵌套层数有上限和复核，但仍需你确认方向是否正确。') };
     return { deng: tOr('jh.risk.low', '低'), wen: tOr('jh.risk.improve', '只调整这一项功能的运行参数，不改安全规则，不动你的文件、凭据和其他会话。效果不好时，下一轮复盘会自动回退或再调整。') };
   }
-  function bzJinHuaKa(p, qingDan) {
+  function bzJinHuaKa(p, qingDan, yiJue) {
     var tiAn = p.tiAn || {};
     var lei = tiAn.leiXing || 'improve';
     var ming = p.niTai ? tOr('jh.nitai.name', '拟态助手的互动方式') : bzJinHuaMing(qingDan, tiAn.xiangMuId);
@@ -10395,6 +10530,23 @@ async function langDuWenBen(text, btnEl) {
       if (menList.length) men = '<div class="bz-jhKuai"><div class="bz-jhBiao">' + escapeHtml(tOr('jh.gate.title', '为什么需要你批准')) + '</div><div class="bz-jhWen">' + menList.map(function (s) { return escapeHtml(s); }).join('<br>') + '</div></div>';
     }
     var jhId = escapeHtml(p.id || '');
+    /* R337：已决策（同意/拒绝）后**详细说明一个字都不变**；只把底部按钮换成「已选择」样式
+       （不可再点），并多出一个「反悔」按钮（7 天内有效；已反悔过则不再出现）。 */
+    var yiJue = yiJue || null;
+    var cao = '';
+    if (!yiJue) {
+      cao = '<div class="bz-jhCao"><button class="anNiuZhuYao" data-bz-jinhua-id="' + jhId + '" data-bz-jinhua-yes="1">' + escapeHtml(tOr('chat.jinHuaAgree', '同意')) + '</button><button class="anNiuXiao" data-bz-jinhua-id="' + jhId + '" data-bz-jinhua-yes="0">' + escapeHtml(tOr('chat.jinHuaDecline', '拒绝')) + '</button></div>';
+    } else {
+      var shiTongYi = yiJue.jueCe === 'agreed' || yiJue.status === 'applied';
+      var tongYiKuan = 'padding:6px 12px;border-radius:6px;border:1px solid var(--line);background:var(--accent);color:#fff;cursor:default;opacity:1';
+      var weiXuanKuan = 'padding:6px 12px;border-radius:6px;border:1px solid var(--line);background:transparent;color:var(--sub);cursor:default;opacity:.45;text-decoration:line-through';
+      cao = '<div class="bz-jhCao">'
+        + '<button type="button" disabled style="' + (shiTongYi ? tongYiKuan : weiXuanKuan) + '">' + escapeHtml(tOr('chat.jinHuaAgree', '同意')) + (shiTongYi ? ' ✓' : '') + '</button>'
+        + '<button type="button" disabled style="' + (shiTongYi ? weiXuanKuan : tongYiKuan) + '">' + escapeHtml(tOr('chat.jinHuaDecline', '拒绝')) + (shiTongYi ? '' : ' ✓') + '</button>'
+        + '<span class="jingYin" style="align-self:center;margin-left:4px">' + escapeHtml(tOr('jh.decided', '你已选择：') + (shiTongYi ? tOr('chat.jinHuaAgree', '同意') : tOr('chat.jinHuaDecline', '拒绝'))) + '</span>'
+        + (yiJue.keFanHui ? '<button class="anNiuXiao" data-bz-jinhua-fanhui="' + jhId + '" style="margin-left:auto">' + escapeHtml(tOr('jh.revert', '反悔')) + '</button>' : '<span class="jingYin" style="margin-left:auto">' + escapeHtml(tOr('jh.reverted', '已反悔过，不可再改')) + '</span>')
+        + '</div>';
+    }
     return '<details class="bz-jhDetails" data-bz-jinhua-details="' + jhId + '">'
       + '<summary class="bz-jhSummary"><span class="bz-jhTitle">' + escapeHtml(biaoTi) + '</span><span class="bz-jhHint">' + escapeHtml(tOr('jh.clickExpand', '点击展开全文')) + '</span></summary>'
       + '<div class="bz-jhBody">'
@@ -10403,7 +10555,7 @@ async function langDuWenBen(text, btnEl) {
       + '<div class="bz-jhKuai"><div class="bz-jhBiao">' + escapeHtml(tOr('jh.risk.title', '风险与等级')) + '</div><div class="bz-jhWen">' + escapeHtml(tOr('jh.risk.level', '风险等级：') + feng.deng + '。' + feng.wen) + '</div></div>'
       + '<div class="bz-jhKuai"><div class="bz-jhBiao">' + escapeHtml(tOr('jh.good.title', '有什么好处')) + '</div><div class="bz-jhWen">' + escapeHtml(hao) + '</div></div>'
       + men
-      + '<div class="bz-jhCao"><button class="anNiuZhuYao" data-bz-jinhua-id="' + jhId + '" data-bz-jinhua-yes="1">' + escapeHtml(tOr('chat.jinHuaAgree', '同意')) + '</button><button class="anNiuXiao" data-bz-jinhua-id="' + jhId + '" data-bz-jinhua-yes="0">' + escapeHtml(tOr('chat.jinHuaDecline', '拒绝')) + '</button></div>'
+      + cao
       + '</div></details>';
   }
   async function bzShuaXinHuiZhang() {
@@ -10430,7 +10582,7 @@ async function langDuWenBen(text, btnEl) {
     return m[zt] || zt;
   }
   function bzLeiWen(lei0) {
-    var m = { contact: tOr('help.kindContact', '联系人'), project: tOr('help.kindProject', '项目'), group: tOr('help.kindGroup', '群聊'), rc: tOr('rc.kindRc', '远程控制'), mobile: tOr('help.kindMobile', '移动端') };
+    var m = { contact: tOr('help.kindContact', '联系人'), project: tOr('help.kindProject', '项目'), group: tOr('help.kindGroup', '群聊'), rc: tOr('rc.kindRc', '远程控制'), mobile: tOr('help.kindMobile', '移动端'), 'mobile-web': tOr('help.kindMobileWeb', '手机浏览器') };
     return m[lei0] || lei0 || '';
   }
   async function bzXuanRanRequests() {
@@ -10490,14 +10642,23 @@ async function langDuWenBen(text, btnEl) {
     }
     var jh = await window.warmy.jinHuaQingDan?.().catch(function () { return null; });
     var pending = (jh && jh.piZhun) || [];
-    try { var nt = await window.warmy.niTaiZiGaiCha?.(); pending = pending.concat(((nt && nt.candidates) || []).filter(function (c) { return c.status === 'suggested'; }).map(function (c) { return { id: c.id, niTai: true, niTaiPatch: c.patch || {}, niTaiReason: c.reason || '', niTaiEvidence: c.evidence || null, tiAn: { xiangMuId: 'ni-tai-zi-gai', leiXing: 'improve', neiRong: '' }, ruan: [] }; })); } catch { /* noop */ }
+    /* R337：已决策项（7 天内）仍要**完整详细说明** + 已选择样式 + 反悔入口 */
+    var yiJue = ((jh && jh.yiJue) || []).map(function (x) { return { p: x, y: x }; });
+    try {
+      var nt = await window.warmy.niTaiZiGaiCha?.();
+      var ntMap = function (c) { return { id: c.id, niTai: true, niTaiPatch: c.patch || {}, niTaiReason: c.reason || '', niTaiEvidence: c.evidence || null, tiAn: { xiangMuId: 'ni-tai-zi-gai', leiXing: 'improve', neiRong: '' }, ruan: [] }; };
+      pending = pending.concat(((nt && nt.candidates) || []).filter(function (c) { return c.status === 'suggested'; }).map(ntMap));
+      ((nt && nt.yiJue) || []).forEach(function (c) { yiJue.push({ p: ntMap(c), y: c }); });
+    } catch { /* noop */ }
     var youPiZhun = pending.length > 0;
+    var youYiJue = yiJue.length > 0;
     var piZhunWeiDu = items.some(function (m) { return m.kind === 'governance-approval' && !m.read; });
-    var xianShiJiLu = items.filter(function (m) { return !(youPiZhun && m.kind === 'governance-approval'); });
-    var jhBlock = youPiZhun ? '<div data-bz-jinhua-card="1" class="bz-xiaoXi' + (piZhunWeiDu ? ' weiDu' : '') + '" style="border:1px solid var(--accent)"><div class="bz-xiaoXiTou"><span class="bz-leiBie">' + escapeHtml(tOr('help.kindSystem', '系统')) + '</span><span class="bz-xiaoXiBiao">' + escapeHtml(tOr('chat.jinHuaShenPiTitle', '自我改进申请（需你批准）')) + '</span></div>'
-      + '<div class="bz-jhList">' + pending.map(function (p) { return bzJinHuaKa(p, jh && jh.qingDan); }).join('') + '</div></div>' : '';
+    /* 有待批或已决策项时，隐藏简短的 governance-approval 系统消息（详细卡已完整覆盖） */
+    var xianShiJiLu = items.filter(function (m) { return !((youPiZhun || youYiJue) && m.kind === 'governance-approval'); });
+    var jhBlock = (youPiZhun || youYiJue) ? '<div data-bz-jinhua-card="1" class="bz-xiaoXi' + (piZhunWeiDu ? ' weiDu' : '') + '" style="border:1px solid var(--accent)"><div class="bz-xiaoXiTou"><span class="bz-leiBie">' + escapeHtml(tOr('help.kindSystem', '系统')) + '</span><span class="bz-xiaoXiBiao">' + escapeHtml(youPiZhun ? tOr('chat.jinHuaShenPiTitle', '自我改进申请（需你批准）') : tOr('jh.decidedTitle', '自我改进申请（你已处理）')) + '</span></div>'
+      + '<div class="bz-jhList">' + pending.map(function (p) { return bzJinHuaKa(p, jh && jh.qingDan, null); }).join('') + yiJue.map(function (x) { return bzJinHuaKa(x.p, jh && jh.qingDan, x.y); }).join('') + '</div></div>' : '';
     const r307Items = (await window.warmy.resumeCardList?.({ system: true }).catch(() => null))?.items || [];
-    x.innerHTML = head + spBlock + jhBlock + (!xianShiJiLu.length && !youPiZhun && !r307Items.length ? '<div class="bz-kong">' + escapeHtml(tOr('help.sysEmpty', '（暂无系统消息）')) + '</div>' : '') + xianShiJiLu.map(function (m) {
+    x.innerHTML = head + spBlock + jhBlock + (!xianShiJiLu.length && !youPiZhun && !youYiJue && !r307Items.length ? '<div class="bz-kong">' + escapeHtml(tOr('help.sysEmpty', '（暂无系统消息）')) + '</div>' : '') + xianShiJiLu.map(function (m) {
       /* R286：未知模型标签询问⇒勾选种类＋确定＋授权联网 */
       var labelBlock = '';
       if (String(m.title || '').indexOf('未知模型标签：') === 0) {
@@ -10546,6 +10707,18 @@ async function langDuWenBen(text, btnEl) {
       try { await window.warmy.joinRespond({ id: id, action: agree ? 'agree' : 'reject' }); } catch (e) { /* noop */ }
       bzXuanRanRequests(); bzShuaXinHuiZhang();
       return;
+    }
+    var fhBtn = mb.closest('[data-bz-jinhua-fanhui]');
+    if (fhBtn) {
+      var fhId = fhBtn.getAttribute('data-bz-jinhua-fanhui');
+      /* 二次确认：明确告知会反转之前的决定，且这次选择不可逆 */
+      var queRen = await uiConfirm(tOr('jh.revertConfirm', '确定要反悔吗？\n\n反悔会把之前的「同意」或「拒绝」反转过来，并且这次的选择将不可逆（之后不能再反悔）。'), tOr('jh.revertTitle', '反悔'));
+      if (!queRen) return;
+      try {
+        var fr = await window.warmy.jinHuaFanHui?.({ id: fhId });
+        if (!fr || !fr.ok) showToast(tOr('jh.revertFail', '反悔失败：') + String((fr && fr.error) || ''));
+      } catch (e) { showToast(tOr('jh.revertFail', '反悔失败：') + String((e && e.message) || e)); }
+      bzXuanRanSystem(); bzShuaXinHuiZhang(); return;
     }
     var jhBtn = mb.closest('[data-bz-jinhua-id]');
     if (jhBtn) {
@@ -11288,7 +11461,6 @@ async function langDuWenBen(text, btnEl) {
           <option value="mianBanJinDuKuai">${escapeHtml(tOr('panel.jinDu', '进度'))}</option>
           <option value="mianBanAssistKuai">${escapeHtml(tOr('panel.assist.title', tOr('panel.assist', '等待协助')))}</option>
           <option value="mianBanMoXingMgrKuai">${escapeHtml(tOr('panel.modelMgr', '模型管理'))}</option>
-          <option value="mianBanZhiShiKuKuai">${escapeHtml(tOr('panel.kb.biaoTi', tOr('panel.kb.title', '知识库')))}</option>
           <option value="xiangMuWenJianJiKuai">${escapeHtml(tOr('panel.projectFiles', '项目文件与产物'))}</option>
           <option value="mianBanDingShiKuai">${escapeHtml(tOr('panel.schedule.title', '定时任务'))}</option>
           <option value="mianBanJiHuaKuai">${escapeHtml(tOr('panel.plan.title', '计划任务'))}</option>
@@ -18525,8 +18697,8 @@ async function renderDashboard(host) {
           </div>
           <div class="shiLiHang" style="margin-top:10px;gap:16px;flex-wrap:wrap;align-items:flex-end">
             <div class="field" style="flex:1;min-width:160px;max-width:280px">
-              <label>${escapeHtml(tOr('settings.bgOpacity', '透明度'))} <span class="jingYin" id="bjtTouMingShu"></span></label>
-              <input type="range" id="bjtTouMing" min="0" max="100" step="5" style="width:100%"/>
+              <label>${escapeHtml(tOr('settings.bgCardOpacity', '卡片不透明度'))} <span class="jingYin" id="bjtTouMingShu"></span></label>
+              <input type="range" id="bjtTouMing" min="0" max="100" step="5" style="width:100%" title="${escapeHtml(tOr('settings.bgCardOpacityHint', '调低后卡片会透出背景图；100% = 卡片完全不透明（文字最清晰）'))}"/>
             </div>
             <div class="field" style="min-width:140px">
               <label>${escapeHtml(tOr('settings.bgMode', '铺法'))}</label>
@@ -18615,6 +18787,10 @@ async function renderDashboard(host) {
         </div>
                 <div class="sheZhiSection sheZhiKa" id="tongZhiYouJianKa">
           <h2 title="${escapeHtml(t('settings.emailNotifyHint'))}">${escapeHtml(t('settings.emailNotify'))}</h2>
+          <!-- R338：总开关。勾选后才会有邮件通知功能；下面三项只决定「什么情况下」发，是否发由这里决定 -->
+          <div style="font-weight:600;font-size:13px;margin:10px 0 4px">${escapeHtml(tOr('settings.emailEnableTitle', '启用'))}</div>
+          <label title="${escapeHtml(tOr('settings.emailEnableHint', '勾选后才会有邮件通知功能。与窗口顶部的邮件图标是同一个开关。'))}"><input type="checkbox" id="emailNotifyEnabled" ${state.emailNotifyEnabled ? 'checked' : ''}/> ${escapeHtml(tOr('settings.emailEnable', '启用邮件通知'))}</label>
+          <div class="jingYin" style="font-size:11px;margin:4px 0 8px">${escapeHtml(tOr('settings.emailEnableNote', '下面三项只决定「什么情况下」出现邮件通知；是否真的发送由上面这个开关决定。'))}</div>
           <div style="font-weight:600;font-size:13px;margin:10px 0 4px">${escapeHtml(t('settings.emailWhen'))}</div>
           <div id="smtpYouJianNotify2">
             ${['complete', 'request', 'error']
@@ -18957,6 +19133,17 @@ async function renderDashboard(host) {
             <span class="secMiaoShu" id="secMiaoShu"></span>
           </div>
         </div>
+        <!-- R337 项11：回收站（只存**用户手动删除**的内容，保留 30 天；牛马自己删的不进这里） -->
+        <div class="sheZhiSection sheZhiKa" id="huiShouZhanKa" data-sec="safe">
+          <h2 title="${escapeHtml(tOr('sec.recycleHint', '这里只存放你手动删除的内容（会话 / 拟态动作 / 牛马 / 模型 / 你手填的配置），保留 30 天后自动清理。牛马自己删除的内容不会进这里。'))}">${escapeHtml(tOr('sec.recycle', '回收站'))}</h2>
+          <div class="jingYin" style="margin-bottom:6px">${escapeHtml(tOr('sec.recycleNote', '只存放你手动删除的内容，保留 30 天后自动清理；牛马自己删除的内容不会进这里。'))}</div>
+          <div id="huiShouZhanLieBiao"></div>
+          <div class="shiLiHang" style="margin-top:8px;gap:8px;align-items:center">
+            <button type="button" class="anNiuXiao" id="huiShouZhanShuaXin">${escapeHtml(tOr('common.refresh', '刷新'))}</button>
+            <button type="button" class="anNiuXiao" id="huiShouZhanQingKong">${escapeHtml(tOr('sec.recycleClear', '清空回收站'))}</button>
+            <span class="jingYin" id="huiShouZhanXiaoXi"></span>
+          </div>
+        </div>
         <!-- ═══ ADR 004：功能 → 容器 ═══════════════════════════════════════
              ADR §3.2：主操作 =「查看本机已有容器」→ 列出本机**已有**的容器（含三态与不可用原因）；
              下方 =「常用容器安装说明」折叠区（折叠只显示名字，展开显示 收费/商用/系统/体积 + 官网四条链接）。
@@ -19149,7 +19336,7 @@ async function renderDashboard(host) {
               <span class="jingYin wangLuoFoldSummary" id="wangLuoHostSummary" aria-live="polite"></span>
             </summary>
             <div class="wangLuoHostBody">
-              <p class="jingYin wangLuoHostHint">${escapeHtml(tOr('net.host.hint', '主机模式 = 别人连你时可用的地址。下面每一条都可以是 IP、域名或 host:port；不写端口时使用 59599，IPv6 要写成 [::1]:59599。'))}</p>
+              <p class="jingYin wangLuoHostHint">${escapeHtml(tOr('net.host.hint', '主机模式 = 别人连你时可用的地址。先检测本机与公网地址，成功后才能启用；凭证在下方生成。'))}</p>
               <div class="wangLuoHostEnableHang">
                 <label class="wangLuoHostEnable">
                   <input type="checkbox" id="wangLuoHostEnabled"/>
@@ -19159,6 +19346,24 @@ async function renderDashboard(host) {
                   <input type="checkbox" id="wangLuoHostNoConfirm"/>
                   <span>${escapeHtml(tOr('net.host.noConfirm', '无需确认'))}</span>
                 </label>
+                <!-- R337 项13：无需确认右侧的端口输入框（只能数字与空格，最多 10 个；不填 = 59599） -->
+                <label class="wangLuoHostEnable" style="gap:6px">
+                  <span>${escapeHtml(tOr('net.host.ports', '监听端口'))}</span>
+                  <input id="wangLuoHostPorts" type="text" inputmode="numeric" spellcheck="false" autocomplete="off"
+                         placeholder="59599" style="width:170px"
+                         aria-label="${escapeHtml(tOr('net.host.portsAria', '主机模式监听端口：只能输入数字和空格，最多 10 个'))}"/>
+                </label>
+                <span class="jingYin" id="wangLuoHostPortsMsg" role="status" aria-live="polite"></span>
+                <!-- R338：多端口**实际监听**回显（真绑上的 / 绑不上的，不拿配置愿望冒充） -->
+                <span class="jingYin" id="wangLuoHostPortsShiJi" role="status" aria-live="polite"></span>
+              </div>
+              <!-- R337 项10：公网直连（默认关；仅在启用主机模式后生效；未通过入站自测时不印公网地址） -->
+              <div class="wangLuoHostEnableHang">
+                <label class="wangLuoHostEnable" title="${escapeHtml(tOr('net.host.publicDirectHint', '开启后允许外网手机浏览器直连本机（需本机公网可入站）。未通过入站自测时，不会把公网地址印到二维码上。'))}">
+                  <input type="checkbox" id="wangLuoHostPublicDirect"/>
+                  <span>${escapeHtml(tOr('net.host.publicDirect', '公网直连'))}</span>
+                </label>
+                <span class="jingYin" id="wangLuoHostPublicDirectState" role="status" aria-live="polite"></span>
               </div>
               <p class="jingYin wangLuoHostNote">${escapeHtml(tOr('net.host.enableNote', '启用后本机按主机凭证接受其他设备连接（类似简易 FWArmy）。先检测本机与公网地址，成功后才能启用；凭证在下方生成。'))}</p>
               <div class="wangLuoHostToolbar">
@@ -19172,19 +19377,28 @@ async function renderDashboard(host) {
                 <span class="jingYin" id="wangLuoHostCredState" role="status" aria-live="polite"></span>
               </div>
               <div class="wangLuoHostIpWarn" id="wangLuoHostIpWarn" role="alert"></div>
-              <div class="wangLuoHostListHead">
-                <span id="wangLuoHostListTitle">${escapeHtml(tOr('net.host.listTitle', '主机地址（最多 {max} 条）'))}</span>
-                <span class="jingYin" id="wangLuoHostCount"></span>
-              </div>
-              <div class="wangLuoHostList" id="wangLuoHostList" role="list" aria-label="${escapeHtml(tOr('net.host.listAria', '主机地址列表'))}" data-max="10"></div>
-              <div class="wangLuoHostAddRow">
-                <input id="wangLuoHostInput" type="text" spellcheck="false" autocomplete="off"
-                       placeholder="${escapeHtml(tOr('net.host.inputPlaceholder', 'IP、域名或 host:port（IPv6 用 [::1]:59599）'))}"
-                       aria-label="${escapeHtml(tOr('net.host.inputAria', '要添加的主机地址'))}"/>
-                <button type="button" class="anNiuXiao" id="anNiuHostAdd">${escapeHtml(t('net.domainAdd'))}</button>
-              </div>
-              <div class="wangLuoHostMsg" id="wangLuoHostMsg" role="status" aria-live="polite"></div>
-              <div class="jingYin wangLuoHostPortHint">${escapeHtml(tOr('net.host.defaultPortHint', '不写端口时按 59599 显示和使用；IPv6 必须加方括号才能带端口。'))}</div>
+              <!-- R337 项13：「主机地址（最多 10 条）」区域已删除（不再需要）；端口改由上方输入框配置。 -->
+              <!-- R337 项4/21：手机浏览器访问（移动 Web 服务；二维码固定占位，不因加载改变布局） -->
+                          <div class="sheZhiSection" id="yiDongWebKa" style="margin-top:12px">
+                            <h3 style="margin:0 0 6px;font-size:14px">${escapeHtml(tOr('mobile.web.title', '手机浏览器访问'))}</h3>
+                            <div class="jingYin" style="margin-bottom:6px">${escapeHtml(tOr('mobile.web.hint', '手机与电脑在同一 Wi-Fi 时，用手机浏览器扫码或打开下面的地址即可。配对申请会出现在「消息 → 申请记录」（重要消息 + 圆圈数字，不弹窗），同意后手机可看会话消息、批授权卡、改设置。'))}</div>
+                            <div class="wangLuoHostEnableHang">
+                              <label class="wangLuoHostEnable">
+                                <input type="checkbox" id="yiDongWebKaiQi"/>
+                                <span>${escapeHtml(tOr('mobile.web.enable', '启用手机浏览器访问'))}</span>
+                              </label>
+                              <button type="button" class="anNiuXiao" id="yiDongWebShuaXin">${escapeHtml(tOr('mobile.web.refresh', '刷新配对码'))}</button>
+                              <span class="jingYin" id="yiDongWebMsg" role="status" aria-live="polite"></span>
+                            </div>
+                            <div style="display:flex;gap:14px;align-items:flex-start;margin-top:8px;flex-wrap:wrap">
+                              <div id="yiDongWebQr" style="width:180px;height:180px;flex:none;position:relative;display:flex;align-items:center;justify-content:center;overflow:hidden;border:1px solid var(--line);border-radius:8px"></div>
+                              <div style="flex:1;min-width:200px">
+                                <div id="yiDongWebDaoJi" class="jingYin" style="min-height:18px"></div>
+                                <div id="yiDongWebDiZhi" style="font-size:12px;word-break:break-all;margin-top:4px"></div>
+                                <div id="yiDongWebSheBei" class="jingYin" style="margin-top:6px"></div>
+                              </div>
+                            </div>
+                          </div>
             </div>
           </details>
 
@@ -19618,7 +19832,7 @@ async function renderDashboard(host) {
             <!-- R324⑬：两个固定文件夹按钮＋说明；悬停显示支持格式（不随形态切换而变） -->
             <div class="mimicMuLuHang">
               <div class="mimicMuLuKuai">
-                <button type="button" class="anNiuXiao mimicMuLuAn" id="anNiuMimicMuLu2d" title="${escapeHtml(tOr('mimic.dir2dTip', '打开 2D 模型文件夹（用户目录 mimic/characters2d/）。支持格式：.png / .jpg / .jpeg / .webp / .gif / .svg；精灵图 .json（frames 帧列表）；Live2D .model3.json。放入后自动识别。'))}">
+                <button type="button" class="anNiuXiao mimicMuLuAn" id="anNiuMimicMuLu2d" title="${escapeHtml(tOr('mimic.dir2dTip', '打开 2D 模型文件夹（用户目录 mimic/characters2d/）。支持格式：.png / .jpg / .jpeg / .webp / .gif / .svg；精灵图 .json（frames 帧列表）；Inochi2D .inp。放入后自动识别。'))}">
                   <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M10 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-8l-2-2z"/></svg>
                   <span>${escapeHtml(tOr('mimic.dir2d', '2D 模型文件夹'))}</span>
                 </button>
@@ -20757,6 +20971,8 @@ async function renderDashboard(host) {
           r.onchange = () => {
             const v = duMoShi();
             try { window.warmy.settingsSave?.({ mimicVoiceMode: v }); } catch { /* noop */ }
+            /* R337 项12：模式切换立即生效——off/wake 关打断，always/smart 开打断 */
+            try { window.__yuYinDaDuanGengXin?.(); } catch { /* noop */ }
             if (v === 'wake') tianJiaMoRenGuanJianCi();
           };
         });
@@ -20896,6 +21112,9 @@ async function renderDashboard(host) {
             { id: 'nz-ziXiao', ming: '紫鸮', yuLanSvg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 220"><ellipse cx="110" cy="200" rx="46" ry="8" fill="#000" opacity=".08"/><path d="M66 52 L58 18 L92 40 Z" fill="#6a4a98"/><path d="M154 52 L162 18 L128 40 Z" fill="#6a4a98"/><ellipse cx="110" cy="150" rx="44" ry="38" fill="#8a6ab8"/><ellipse cx="110" cy="162" rx="28" ry="22" fill="#e8dcf5"/><circle cx="110" cy="92" r="50" fill="#8a6ab8"/><circle cx="90" cy="88" r="17" fill="#f4eefc"/><circle cx="130" cy="88" r="17" fill="#f4eefc"/><circle cx="90" cy="88" r="7" fill="#2a1a3a"/><circle cx="130" cy="88" r="7" fill="#2a1a3a"/><circle cx="88" cy="86" r="2.2" fill="#fff"/><circle cx="128" cy="86" r="2.2" fill="#fff"/><path d="M104 104 L110 114 L116 104 Z" fill="#e8b84a"/><path d="M66 140 Q52 156 60 176 Q74 168 76 150 Z" fill="#6a4a98"/><path d="M154 140 Q168 156 160 176 Q146 168 144 150 Z" fill="#6a4a98"/></svg>', a: { zhuSe: '#8a6ab8', fuSe: '#e8dcf5', yanSe: '#2a1a3a', hongSe: '#e0a0b8', touDa: 1.25, zhuang: 0.92, erDuo: true, weiBa: false } },
             { id: 'nz-chiHu', ming: '赤狐', yuLanSvg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 220"><ellipse cx="110" cy="200" rx="46" ry="8" fill="#000" opacity=".08"/><path d="M64 58 Q54 14 96 38 Z" fill="#b85a28"/><path d="M156 58 Q166 14 124 38 Z" fill="#b85a28"/><path d="M68 50 Q64 26 88 40 Z" fill="#f7e3d0"/><path d="M152 50 Q156 26 132 40 Z" fill="#f7e3d0"/><circle cx="110" cy="94" r="50" fill="#d8703a"/><ellipse cx="110" cy="160" rx="40" ry="30" fill="#d8703a"/><ellipse cx="110" cy="168" rx="26" ry="18" fill="#f7e3d0"/><ellipse cx="110" cy="112" rx="24" ry="16" fill="#f7e3d0"/><circle cx="92" cy="90" r="6.5" fill="#3a2010"/><circle cx="128" cy="90" r="6.5" fill="#3a2010"/><circle cx="90" cy="88" r="2.2" fill="#fff"/><circle cx="126" cy="88" r="2.2" fill="#fff"/><ellipse cx="110" cy="108" rx="5" ry="4" fill="#3a2010"/><path d="M102 120 q8 6 16 0" stroke="#3a2010" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M148 168 q34 6 40 -16 q4 -18 -16 -16 q-12 2 -14 10" fill="#b85a28"/><path d="M176 150 q8 -8 4 -16" stroke="#f7e3d0" stroke-width="6" fill="none" stroke-linecap="round"/></svg>', a: { zhuSe: '#d8703a', fuSe: '#f7e3d0', yanSe: '#3a2010', hongSe: '#e08a7a', touDa: 1.0, zhuang: 0.95, erDuo: true, weiBa: true } },
           ];
+          /* R337 项2：内置 2D / 3D 模型**各只保留一个**（牛马logo）；其余预设不再展示。 */
+          const NEI_ZHI_2D_YI = NEI_ZHI_2D.slice(0, 1);
+          const NEI_ZHI_3D_YI = NEI_ZHI_3D.slice(0, 1);
           const DONG_ZUO_ID = { '呼吸': 'huXi', '眨眼': 'zhaYan', '摇尾': 'yaoWei', '嘟嘴': 'duZui', '开心': 'kaiXin', '招手': 'zhaoshou', '点头': 'dianTou', '摇头': 'yaoTou', '歪头': 'waiTou', '蹦跳': 'bengTiao', '打瞌睡': 'keShui', '害羞': 'haiXiu', '生气': 'shengQi', '委屈': 'weiQu', '惊讶': 'jingYa', '思考': 'siKao', '转圈': 'zhuanQuan', '跳舞': 'tiaoWu', '鼓掌': 'guZhang', '挥手': 'huiShou', '欢迎': 'huanYing', '趴下': 'paXia', '起立': 'qiLi', '伸懒腰': 'shenLan', '打哈欠': 'daHaQian', '疑惑': 'yiHuo', '打滚': 'daGun', '睡觉': 'shuiJiao', '伸爪': 'shenZhua' };
           /** 2D 预览 SVG（与 mimic-render.js 同款） */
           /* R222 项9：预览同步 mimic-render.js 新 Q 版造型（大头小身 + 高光眼睛 + 腮红 + w 嘴） */
@@ -20942,7 +21161,7 @@ async function renderDashboard(host) {
             if (r2) r2.checked = true;
             const ji = $('mimicNeiZhiJi');
             if (ji) {
-              const list = xt === '3d' ? NEI_ZHI_3D : NEI_ZHI_2D;
+              const list = xt === '3d' ? NEI_ZHI_3D_YI : NEI_ZHI_2D_YI;
               ji.innerHTML = list.map((m) => {
                 const xuan = String(wg.modelId || '') === m.id;
                 /* R223 项8：3D 预设也有真实预览（yuLanSvg）；2D 走 hua2DSvg（成品 svg 直通） */
@@ -21090,6 +21309,8 @@ async function renderDashboard(host) {
             const v = String(st.mimicVoiceMode || 'smart');
             const rb = moShiJi.querySelector('input[name="mimicMoShi"][value="' + v + '"]');
             if (rb) rb.checked = true;
+            /* R337 项12：启动时按已保存模式决定是否开启语音打断 */
+            try { window.__yuYinDaDuanGengXin?.(); } catch { /* noop */ }
             if (zm) zm.checked = st.mimicSubtitle !== false;
             if (yl) yl.value = String(Math.round((Number(st.mimicVolume) || 0.9) * 100));
             if (ylz) ylz.textContent = yl.value + '%';
@@ -21475,6 +21696,10 @@ async function renderDashboard(host) {
                       const que = await uiConfirm(tOr('mimic.actDeleteConfirm', '确定删除动作「{name}」？其模型文件将被移除。').replace('{name}', mingCheng));
                       if (!que) return;
                       try {
+                        /* R337 项11：用户手动删动作 ⇒ **先取快照**再进回收站（这样才能真正一键恢复） */
+                        let kuaiZhao = [];
+                        try { const kz = await window.warmy.mimicDongZuoKuaiZhao?.({ id }); if (kz && kz.ok && Array.isArray(kz.files)) kuaiZhao = kz.files; } catch { /* 快照失败仍继续删，只是恢复不了 */ }
+                        try { await window.warmy.huiShouZhanFangRu?.({ lei: 'action', biaoTi: mingCheng, payload: { id, files: kuaiZhao } }); } catch { /* 记录失败不影响删除 */ }
                         const r = await window.warmy.mimicActionDelete?.({ id });
                         if (r && r.ok) { void huaDongZuoWangGe(); }
                         else { uiAlert(tOr('mimic.actDeleteBundled', '内置动作不可删除。')); }
@@ -23297,7 +23522,7 @@ async function renderDashboard(host) {
         const ka = $('beiJingTuKa');
         if (!ka) return;
         const lie = $('bjtTuLie'), tou = $('bjtTouMing'), mo = $('bjtMoShi'), chi = $('bjtChiCun');
-        let cfg = { src: '', opacity: 50, mode: 'cover', tileSize: 160 };
+        let cfg = { src: '', opacity: 80, mode: 'cover', tileSize: 160 };
         const huaLie = (d) => {
           if (!lie) return;
           const xiang = (id, thumb, ming, xuan) => '<button type="button" class="bjtTu' + (xuan ? ' xuan' : '') + '" data-bjt="' + escapeHtml(id) + '" title="' + escapeHtml(ming) + '">' + (thumb ? '<img src="' + thumb + '" alt=""/>' : '<span class="bjtWu">' + escapeHtml(tOr('settings.bgNone', '无')) + '</span>') + '</button>';
@@ -23779,6 +24004,7 @@ async function renderDashboard(host) {
       refreshArchived();
 
       async function renderSmtpList() {
+        window.__shuaXinSmtp = renderSmtpList;   /* R338：回收站恢复后能刷新列表 */
         const r = await window.warmy.smtpList();
         const accounts = r?.accounts || [];
         const n = $('smtpN');
@@ -23804,6 +24030,9 @@ async function renderDashboard(host) {
           .join('');
         heZi.querySelectorAll('[data-x]').forEach((b) => {
           b.onclick = async () => {
+            /* R338：用户手动删邮件账号 ⇒ 进回收站（密码不留副本） */
+            const zhang = accounts.find((x) => String(x.id) === String(b.dataset.x));
+            try { if (zhang) await window.warmy.huiShouZhanFangRu?.({ lei: 'config', biaoTi: '邮件账号：' + String(zhang.biaoQian || zhang.user || ''), payload: { kind: 'smtp', value: hsQuMi(zhang) } }); } catch { /* 记录失败不影响删除 */ }
             await window.warmy.smtpRemove(b.dataset.x);
             renderSmtpList();
           };
@@ -24545,6 +24774,8 @@ async function renderDashboard(host) {
           const mids = (pr.models || []).map((m) => String((m && m.id) || m || '')).filter(Boolean);
           for (const mid of mids) { try { await window.__shanChuMoXingQuanJu?.(mid); } catch { /* noop */ } }
           if (state.specialModels) { for (const k of Object.keys(state.specialModels)) { const v = state.specialModels[k]; if (Array.isArray(v)) state.specialModels[k] = v.filter((x) => !mids.includes(String(x))); } }
+          /* R338：用户手动删供应商 ⇒ 进回收站（30 天）。**不留密钥副本**：只存非敏感字段。 */
+          try { await window.warmy.huiShouZhanFangRu?.({ lei: 'config', biaoTi: '供应商：' + String(pr.name || pr.id || ''), payload: { kind: 'provider', value: hsQuMi(pr) } }); } catch { /* 记录失败不影响删除 */ }
           state.providers = state.providers.filter((x) => x.id !== pr.id);
           // 供应商删掉 ⇒ 它那把密钥也不再留：安全存储里一并清掉
           try { await window.warmy.providerKeyClear?.({ providerId: pr.id }); } catch { /* noop */ }
@@ -25416,6 +25647,11 @@ async function renderDashboard(host) {
         netState.hostMode.enabled = hm === true || !!(hm && typeof hm === 'object' && hm.enabled === true);
         /* R224 项12/13：主机模式新字段 + 对外地址列表 + 自动检测事实 */
         netState.hostMode.noConfirm = saved.hostNoConfirm === true;
+        /* R337 项13/10：监听端口（最多 10 个；空 = 默认 59599）+ 公网直连（默认关） */
+        netState.hostMode.ports = Array.isArray(saved.hostPorts)
+          ? saved.hostPorts.map(Number).filter((n) => Number.isInteger(n) && n >= 1 && n <= 65535).slice(0, 10)
+          : [];
+        netState.hostMode.publicDirect = saved.hostPublicDirect === true;
         netState.hostMode.credential = (saved.hostCredential && typeof saved.hostCredential === 'object') ? saved.hostCredential : null;
         if (saved.hostDetect && typeof saved.hostDetect === 'object') netState.hostMode.detect = saved.hostDetect;
         if (saved.autoDetect && typeof saved.autoDetect === 'object') netState.autoDetect = saved.autoDetect;
@@ -25535,6 +25771,8 @@ async function renderDashboard(host) {
           domains: LieBiao.slice(),
           hostMode: !!netState.hostMode.enabled,
           hostNoConfirm: !!netState.hostMode.noConfirm,
+          hostPorts: (netState.hostMode.ports || []).slice(0, 10),
+          hostPublicDirect: !!netState.hostMode.publicDirect,
           hosts,
           providers,
           providerUse: netState.providerUse || {},
@@ -26112,6 +26350,8 @@ async function renderDashboard(host) {
       t('net.provider.detailsTitle')
     );
     if (!ok) return false;
+    /* R338：用户手动删中继服务商 ⇒ 进回收站（凭证在安全仓，不留副本） */
+    try { await window.warmy.huiShouZhanFangRu?.({ lei: 'config', biaoTi: '中继服务商：' + String(rec.name || rec.address || rec.id || ''), payload: { kind: 'netProvider', value: hsQuMi(rec) } }); } catch { /* 记录失败不影响删除 */ }
     netState.providers = (netState.providers || []).filter((p) => String(p.id) !== String(id));
     if (String(netState.providerForm.id) === String(id)) netProviderCloseForm();
     netPersist();
@@ -27212,6 +27452,25 @@ async function renderDashboard(host) {
       msg.textContent = st.msg || '';
       msg.dataset.kind = st.msgKind || '';
     }
+    /* R337 项13/10：端口与公网直连的回显（如实说明当前能力边界） */
+    const hm = netState.hostMode;
+    const portsEl2 = $('wangLuoHostPorts');
+    if (portsEl2 && document.activeElement !== portsEl2) portsEl2.value = (hm.ports || []).join(' ');
+    /* R338：多端口实际监听回显 */
+    const shiJiEl = $('wangLuoHostPortsShiJi');
+    if (shiJiEl) {
+      const bound2 = Array.isArray(hm.extraPorts) ? hm.extraPorts : [];
+      const failed2 = Array.isArray(hm.extraFailed) ? hm.extraFailed : [];
+      shiJiEl.textContent = !hm.enabled ? '' : ('实际额外监听：' + (bound2.length ? bound2.join(' ') : '(主端口未监听)') + (failed2.length ? '；绑不上：' + failed2.map((f) => f.port + '(' + f.error + ')').join(' ') : ''));
+    }
+    const pubEl2 = $('wangLuoHostPublicDirect');
+    if (pubEl2) { pubEl2.checked = !!hm.publicDirect; pubEl2.disabled = !hm.enabled; }
+    const pubState = $('wangLuoHostPublicDirectState');
+    if (pubState) {
+      pubState.textContent = !hm.enabled
+        ? '需先启用主机模式'
+        : (hm.publicDirect ? '已开启（入站自测未接入前，不会把公网地址印到二维码上）' : '默认关闭');
+    }
   }
 
   function renderNetProviderForm() {
@@ -27422,7 +27681,11 @@ async function renderDashboard(host) {
           return '<div class="wangLuoProviderHang" data-pid="' + escapeHtml(String(p.id || '')) + '"' +
             ' data-valid="' + (p.invalidAddress ? '0' : '1') + '" data-builtin="' + (p.builtin ? '1' : '0') + '" role="listitem">' +
             '<div class="wangLuoProviderMain">' +
-            '<div class="wangLuoProviderName" title="' + escapeHtml(p.name || '') + '">' + escapeHtml(p.name || t('net.provider.unnamed')) + '</div>' +
+            '<div class="wangLuoProviderName" title="' + escapeHtml(p.name || '') + '">' + escapeHtml(p.name || t('net.provider.unnamed'))
+            /* R338⑩：类型徽标 —— 一眼区分 FWArmy 中继站与 WArmy 主机 */
+            + ' <span class="jingYin" data-plei="' + escapeHtml(String(p.leiXing || 'warmy-host')) + '" style="font-size:11px;font-weight:400">'
+            + escapeHtml(p.leiXing === 'fwarmy-relay' ? tOr('net.provider.leiRelay', 'FWArmy 中继站') : tOr('net.provider.leiHost', 'WArmy 主机'))
+            + '</span></div>' +
             '<div class="wangLuoProviderAddr" title="' + escapeHtml(p.address || '') + '"' + (p.addressPending ? ' data-pending="1"' : '') + '>' + escapeHtml(p.address || (p.addressPending ? tOr('net.provider.addressPending', '地址待解析') : '—')) + '</div>' +
             '</div>' +
             '<span class="wangLuoTlsBadge" data-tls="' + tls.state + '">' + escapeHtml(heDuiOk ? tOr('net.provider.enabled', '已启用') : tOr('net.provider.pendingVerify', '待核对')) + '</span>' +
@@ -27962,6 +28225,66 @@ async function renderDashboard(host) {
         netPersist();
       };
     }
+    /* R337 项13：端口输入框——只允许数字与空格，最多 10 个；不填 = 默认 59599。 */
+    /* R338：多端口实际监听回显（主进程真 bind 的结果） */
+    const gengXinDuoDuanKouHuiXian = () => {
+      const el = $('wangLuoHostPortsShiJi');
+      if (!el) return;
+      const hm2 = netState.hostMode || {};
+      const bound = Array.isArray(hm2.extraPorts) ? hm2.extraPorts : [];
+      const failed = Array.isArray(hm2.extraFailed) ? hm2.extraFailed : [];
+      if (!hm2.enabled) { el.textContent = ''; return; }
+      const zhu = bound.length ? bound.join(' ') : '(主端口未监听)';
+      el.textContent = '实际额外监听：' + zhu + (failed.length ? '；绑不上：' + failed.map((f) => f.port + '(' + f.error + ')').join(' ') : '');
+    };
+    const hostPortsEl = $('wangLuoHostPorts');
+    if (hostPortsEl && hostPortsEl.dataset.bound !== '1') {
+      hostPortsEl.dataset.bound = '1';
+      const portsMsg = $('wangLuoHostPortsMsg');
+      const jieXiPorts = (raw) => {
+        const s = String(raw || '').replace(/[^\d ]+/g, '');
+        const parts = s.split(/\s+/).filter(Boolean);
+        const ports = [];
+        let bad = '';
+        for (const p of parts) {
+          if (ports.length >= 10) { bad = '最多 10 个端口'; break; }
+          const n = Number(p);
+          if (!Number.isInteger(n) || n < 1 || n > 65535) { bad = '端口需为 1–65535 的整数'; continue; }
+          if (!ports.includes(n)) ports.push(n);
+        }
+        return { ports, bad, text: ports.join(' ') };
+      };
+      hostPortsEl.oninput = () => {
+        const r = jieXiPorts(hostPortsEl.value);
+        if (portsMsg) portsMsg.textContent = r.bad || (r.ports.length ? '' : '不填则使用默认端口 59599');
+        netState.hostMode.ports = r.ports;
+        void window.warmy.zhuJiMoShiShe?.({ ports: r.ports }).catch(() => {});
+        netPersist();
+        /* R338：重绑是异步的，等一下再读真值回显 */
+        setTimeout(() => {
+          void window.warmy.zhuJiMoShiDu?.().then((rr) => {
+            if (!rr || !rr.ok) return;
+            netState.hostMode.extraPorts = rr.extraPorts || [];
+            netState.hostMode.extraFailed = rr.extraFailed || [];
+            gengXinDuoDuanKouHuiXian();
+          }).catch(() => {});
+        }, 900);
+      };
+      hostPortsEl.onblur = () => { hostPortsEl.value = jieXiPorts(hostPortsEl.value).text; };
+    }
+    /* R337 项10：公网直连（默认关；仅在启用主机模式后生效）。 */
+    const hostPubEl = $('wangLuoHostPublicDirect');
+    if (hostPubEl && hostPubEl.dataset.bound !== '1') {
+      hostPubEl.dataset.bound = '1';
+      hostPubEl.onchange = () => {
+        const want = !!hostPubEl.checked;
+        netState.hostMode.publicDirect = want && !!netState.hostMode.enabled;
+        if (want && !netState.hostMode.enabled) hostPubEl.checked = false;
+        void window.warmy.zhuJiMoShiShe?.({ publicDirect: netState.hostMode.publicDirect }).catch(() => {});
+        netPersist();
+        renderNetHostMode();
+      };
+    }
     const credGen = $('anNiuHostCredGen');
     if (credGen && credGen.dataset.bound !== '1') {
       credGen.dataset.bound = '1';
@@ -28077,6 +28400,9 @@ async function renderDashboard(host) {
         if (!r || !r.ok) return;
         netState.hostMode.noConfirm = !!r.noConfirm;
         netState.hostMode.credential = r.credential || null;
+        /* R338：多端口真值（真绑上的 / 绑不上的） */
+        netState.hostMode.extraPorts = Array.isArray(r.extraPorts) ? r.extraPorts : [];
+        netState.hostMode.extraFailed = Array.isArray(r.extraFailed) ? r.extraFailed : [];
         if (r.detect) netState.hostMode.detect = { ...(netState.hostMode.detect || {}), ...r.detect };
         if (r.autoDetect) netState.autoDetect = r.autoDetect;
         renderNetHostMode();
@@ -40940,17 +41266,23 @@ try {
   (function bindYiDongAnNiu() {
     const an = $('anNiuTongBu');
     if (!an) return;
+    /** R337 项20：已打开时再点一次 = 关闭（按钮同时恢复字体色）。 */
+    let yiDongTanGuanBi = null;
     an.onclick = async () => {
+      if (yiDongTanGuanBi) { const f = yiDongTanGuanBi; yiDongTanGuanBi = null; f(); return; }
       const zhe = document.createElement('div'); zhe.className = 'shouDongMoXingZhe';
       const tan = document.createElement('div'); tan.className = 'shouDongMoXingTan';
       tan.innerHTML = '<div class="mqBiao">' + escapeHtml(tOr('mobile.pairTitle', '移动端配对')) + '</div>'
         + '<div class="jingYin" style="margin:6px 0;font-size:12px">' + escapeHtml(tOr('mobile.pairHint', '用手机 WArmy 扫码配对（经网络模式连接本机）；用浏览器扫码则打开项目仓库。配对申请会出现在「消息 → 申请记录」，同意后手机即可控制本机并同步接收消息。')) + '</div>'
-        + '<div id="yiDongQrKuai" style="display:flex;justify-content:center;margin:10px 0"></div>'
-        + '<div class="ownLinkHang"><span class="ownLinkWenBen" id="yiDongPairLink" style="word-break:break-all;font-size:11px"></span><button type="button" class="anNiuXiao" id="yiDongPairCopy">' + escapeHtml(tOr('contact.mineCopy', '复制')) + '</button></div>'
-        + '<div class="jingYin" id="yiDongPairXiaoXi" style="font-size:11px;margin-top:6px"></div>'
+        + '<div id="yiDongQrKuai" style="display:flex;justify-content:center;align-items:center;margin:10px auto;width:200px;height:200px;flex:none;overflow:hidden"></div>'
+        + '<div class="ownLinkHang" style="min-height:34px"><span class="ownLinkWenBen" id="yiDongPairLink" style="word-break:break-all;font-size:11px"></span><button type="button" class="anNiuXiao" id="yiDongPairCopy">' + escapeHtml(tOr('contact.mineCopy', '复制')) + '</button></div>'
+        + '<div class="jingYin" id="yiDongPairXiaoXi" style="font-size:11px;margin-top:6px;min-height:16px"></div>'
         + '<div style="display:flex;justify-content:flex-end;margin-top:10px"><button class="anNiuXiao" id="yiDongPairGuan">' + escapeHtml(tOr('common.close', '关闭')) + '</button></div>';
       document.body.appendChild(zhe); document.body.appendChild(tan);
-      const close = () => { try { zhe.remove(); tan.remove(); } catch { /* noop */ } };
+      /* R337 项20：打开期间手机按钮变主题色；关闭即恢复字体色（再次点击同一个按钮 = 关闭）。 */
+      an.style.color = 'var(--accent)';
+      const close = () => { try { zhe.remove(); tan.remove(); } catch { /* noop */ } an.style.color = ''; yiDongTanGuanBi = null; };
+      yiDongTanGuanBi = close;
       tan.querySelector('#yiDongPairGuan').onclick = close;
       zhe.onclick = close;
       const xx = tan.querySelector('#yiDongPairXiaoXi');
@@ -40984,6 +41316,393 @@ try {
       if (xx && !(ziji && ziji.ok)) xx.textContent = tOr('mobile.noMesh', '组网身份不可用：请先在 设置 → 网络 启用组网后再配对。');
       else if (xx) xx.textContent = (qu && qu.region === 'CN') ? tOr('mobile.regionCn', '已按你的网络区域选择 Gitee 仓库（中国大陆）。') : tOr('mobile.regionOther', '已按你的网络区域选择 GitHub 仓库。');
     };
+  })();
+
+  /* ══ R337 项4/21：手机浏览器访问（设置 → 网络） ══
+     二维码**固定占位**（不因加载改变布局）；配对码 5 分钟有效：倒计时 → 过期后灰色遮罩 + 只能刷新。 */
+  (function bindYiDongWeb() {
+    const kai = $('yiDongWebKaiQi');
+    if (!kai) return;
+    const shua = $('yiDongWebShuaXin'), msg = $('yiDongWebMsg');
+    const qr = $('yiDongWebQr'), daoJi = $('yiDongWebDaoJi'), diZhi = $('yiDongWebDiZhi'), sheBei = $('yiDongWebSheBei');
+    let timer = null;
+    let expAt = 0;
+    let url = '';
+    let code = '';
+
+    const zheZhao = (wen) => {
+      let z = qr.querySelector('.yiDongWebZhe');
+      if (!z) {
+        z = document.createElement('div');
+        z.className = 'yiDongWebZhe';
+        z.style.cssText = 'position:absolute;inset:0;background:rgba(128,128,128,.72);display:flex;align-items:center;justify-content:center;text-align:center;font-size:12px;padding:8px;color:#fff';
+        qr.appendChild(z);
+      }
+      z.textContent = wen;
+      z.style.display = 'flex';
+    };
+    const quZheZhao = () => { const z = qr.querySelector('.yiDongWebZhe'); if (z) z.style.display = 'none'; };
+
+    const huaQr = () => {
+      qr.textContent = '';
+      if (!url) { qr.textContent = tOr('mobile.web.noUrl', '没有可用地址（需先检测本机地址）'); return; }
+      const svg = qrSvg(url, 180);
+      if (!svg) { qr.textContent = tOr('qr.unavailable', '二维码编码器不可用：请手动打开下面的地址。'); return; }
+      qr.insertAdjacentHTML('afterbegin', svg);
+    };
+
+    const tui = () => {
+      if (!expAt) { daoJi.textContent = ''; return; }
+      const left = Math.max(0, expAt - Date.now());
+      if (left <= 0) {
+        daoJi.textContent = tOr('mobile.web.expired', '配对码已过期（5 分钟）。点「刷新配对码」重新生成。');
+        zheZhao(tOr('mobile.web.expiredShort', '已过期'));
+        if (timer) { clearInterval(timer); timer = null; }
+        return;
+      }
+      const s = Math.ceil(left / 1000);
+      const mm = Math.floor(s / 60), ss = s % 60;
+      daoJi.textContent = tOr('mobile.web.code', '配对码') + ' ' + code + ' · ' + tOr('mobile.web.left', '剩余') + ' ' + mm + ':' + (ss < 10 ? '0' : '') + ss;
+      quZheZhao();
+    };
+
+    const huaDiZhi = (urls, links) => {
+      const u = urls || {};
+      const l = links || {};
+      const hang = [];
+      if (l.lan || u.lan) hang.push('局域网 ' + (l.lan || u.lan));
+      if (l.public || u.public) hang.push('公网直连 ' + (l.public || u.public));
+      /* R338⑦：中继通道未接通 ⇒ 如实说明，不给一个连不上的地址 */
+      hang.push(l.relay ? '中继 ' + l.relay : '中继（尚未接通）');
+      diZhi.textContent = hang.join(' ／ ');
+    };
+
+    const shuaXin = async () => {
+      const r = await window.warmy.yiDongPeiDuiXin?.().catch(() => null);
+      if (!r || !r.ok) {
+        msg.textContent = tOr('mobile.web.pairFail', '生成配对码失败：') + String((r && r.error) || '');
+        expAt = 0; url = ''; code = '';
+        qr.textContent = '';
+        tui();
+        return;
+      }
+      code = r.code;
+      /* 二维码载荷 = 三层通道（局域网 / 公网直连 / 中继）+ 同一个配对码；手机据此随时切换 */
+      url = r.qr || r.url || '';
+      expAt = Number(r.exp) || 0;
+      msg.textContent = '';
+      huaQr();
+      huaDiZhi(r.urls, r.links);
+      if (timer) clearInterval(timer);
+      timer = setInterval(tui, 1000);
+      tui();
+    };
+
+    const duZhuangTai = async () => {
+      const st = await window.warmy.yiDongZhuangTai?.().catch(() => null);
+      if (!st) return;
+      kai.checked = !!st.running;
+      huaDiZhi(st.urls, null);
+      const ds = st.devices || [];
+      sheBei.textContent = ds.length
+        ? tOr('mobile.web.devices', '已配对设备：') + ds.map((d) => String(d.device || '未知设备').slice(0, 40)).join('、')
+        : tOr('mobile.web.noDevice', '还没有配对设备');
+      if (st.running && !expAt) { await shuaXin(); }
+      if (!st.running) { expAt = 0; url = ''; code = ''; qr.textContent = tOr('mobile.web.off', '未启用'); daoJi.textContent = ''; }
+    };
+
+    kai.onchange = async () => {
+      if (kai.checked) {
+        const r = await window.warmy.yiDongKaiQi?.({}).catch(() => null);
+        if (!r || !r.ok) {
+          kai.checked = false;
+          msg.textContent = tOr('mobile.web.startFail', '启动失败：') + String((r && r.error) || '');
+          return;
+        }
+        msg.textContent = tOr('mobile.web.started', '已启动，端口 ') + String(r.port || '');
+        await shuaXin();
+      } else {
+        await window.warmy.yiDongGuanBi?.().catch(() => null);
+        expAt = 0; url = ''; code = '';
+        if (timer) { clearInterval(timer); timer = null; }
+        msg.textContent = tOr('mobile.web.stopped', '已停用');
+        await duZhuangTai();
+      }
+    };
+    if (shua) shua.onclick = () => { if (kai.checked) shuaXin(); else msg.textContent = tOr('mobile.web.needEnable', '请先勾选启用'); };
+    void duZhuangTai();
+  })();
+
+  /* ══ R338⑪：中继收信 → 走**既有**会话推送链路（主进程不自己写日志，避免第二条事实源） ══
+     载荷格式与发信侧一致：{ kind:'chat', sessionId, text, ts }。
+     没有会话归属的载荷**如实忽略**（不猜一个会话塞进去）。 */
+  (function bindZhongJiShouXin() {
+    try {
+      window.warmy.onZhongJiShouXin?.((d) => {
+        try {
+          const j = JSON.parse(String((d && d.mingWen) || ''));
+          if (!j || j.kind !== 'chat' || !j.text) return;
+          const sid = String(j.sessionId || '');
+          if (!sid) return;
+          tuisongXiaoxi(sid, 'them', String(j.text), {});
+        } catch { /* 坏载荷忽略，不入库 */ }
+      });
+    } catch { /* noop */ }
+  })();
+
+  /* ══ R337 项4：手机端发起的写操作转回桌面既有链路（不自己写日志、不自己改状态） ══ */
+  (function bindMobileOp() {
+    try {
+      window.warmy.onMobileOp?.(async (d) => {
+        const id = String((d && d.id) || '');
+        const hui = (ok, why) => { window.warmy.yiDongXieZuoJieGuo?.({ id, ok: !!ok, ...(why ? { why: String(why) } : {}) }).catch(() => null); };
+        try {
+          if (!id) return;
+          if (d.kind === 'send') {
+            const p = d.payload || {};
+            const sid = String(p.sid || '');
+            const text = String(p.text || '').trim();
+            if (!sid || !text) { hui(false, '参数不完整'); return; }
+            const lie = state.chats || state.sessions || [];
+            const chat = (Array.isArray(lie) ? lie : []).find((c) => c && (c.id === sid || c.chatId === sid)) || null;
+            const kind = String((chat && chat.kind) || '');
+            const zaiQun = (state.groups || []).some((g) => g && String(g.id) === sid);
+            let shiQun = zaiQun;
+            if (!shiQun) {
+              /* 渲染层列表可能还没刷新（别处建的群）：问主进程要真值，避免误走单聊链路 */
+              try {
+                const gl = await window.warmy.groupList?.();
+                const lieQ = (gl && (gl.groups || gl.items)) || [];
+                shiQun = (Array.isArray(lieQ) ? lieQ : []).some((g) => g && String(g.id || g.groupId) === sid);
+              } catch { /* 拿不到就当不是群 */ }
+            }
+            if (shiQun || kind === 'internal' || kind === 'internalGroup' || kind === 'externalGroup') {
+              /* R338：项目 / 群聊走**值班编排**既有链路（与桌面 faSong 同一入口），不再如实拒绝 */
+              const r = await window.warmy.groupOrchestrate({ groupId: sid, content: text, urgency: 'P2', mentionIds: [], ts: Date.now() });
+              if (r && (r.ok === false || r.error)) { hui(false, String(r.error || 'send-failed')); return; }
+              const replies = Array.isArray(r && r.dutyReplies) ? r.dutyReplies : (r && r.reply ? [r] : []);
+              for (const item of replies) {
+                if (item && item.reply) { try { tuisongXiaoxi(sid, 'them', String(item.reply), { id: item.messageId || '', instId: item.dutyId || '', moXing: item.model, usage: item.usage, reasoning: item.reasoning || '' }); } catch { /* noop */ } }
+              }
+              try { tuisongXiaoxi(sid, 'user', text); } catch { /* noop */ }
+              hui(true);
+              return;
+            }
+            const r = await window.warmy.chatSend({ sessionId: sid, content: text, evolve: false, insertMode: 'outer', urgency: 'P2' });
+            const err = r && (r.error || (r.ok === false ? 'send-failed' : ''));
+            if (err) { hui(false, String(err)); return; }
+            try { await window.warmy.chatNetSend?.({ sessionId: sid, text }); } catch { /* 网络会话尽力而为 */ }
+            try { tuisongXiaoxi(sid, 'user', text); } catch { /* 本地气泡尽力而为 */ }
+            hui(true);
+            return;
+          }
+          if (d.kind === 'act') {
+            /* R338：手机批授权卡/选择卡 → 转回桌面**既有决策卡链路**（aiQuestionAnswer），不另开事实源 */
+            const p = d.payload || {};
+            const kaId = String(p.id || '');
+            const value = String(p.value || '');
+            if (!kaId || !value) { hui(false, '参数不完整'); return; }
+            const rawId = kaId.startsWith('q') ? kaId.slice(1) : kaId;
+            const lr = await window.warmy.aiQuestionList?.();
+            const q = ((lr && lr.items) || []).find((x) => x && String(x.id) === rawId);
+            if (!q) { hui(false, '卡片已不存在'); return; }
+            if (q.status !== 'pending') { hui(false, '卡片已被处理'); return; }
+            let optId = value;
+            const opts = Array.isArray(q.options) ? q.options : [];
+            if (opts.some((o) => o && String(o.id) === value)) {
+              optId = value;                       /* 外壳直接给选项 id（现状） */
+            } else if (p.kind === 'auth' && (value === 'approve' || value === 'reject')) {
+              const re = value === 'approve' ? /同意|允许|通过|Allow|Approve|Yes/i : /拒绝|Reject|否/i;
+              const hit = opts.find((o) => re.test(String((o && o.biaoQian) || '')));
+              if (!hit) { hui(false, '该授权卡没有对应的同意/拒绝选项，请在电脑端处理'); return; }
+              optId = String(hit.id);
+            } else {
+              hui(false, '选项不存在'); return;
+            }
+            const r = await window.warmy.aiQuestionAnswer?.({ id: rawId, optionId: optId });
+            if (r && r.ok === false) { hui(false, String(r.error || '批准失败')); return; }
+            hui(true);
+            return;
+          }
+          hui(false, '未知操作');
+        } catch (e) { hui(false, String((e && e.message) || e)); }
+      });
+    } catch { /* noop */ }
+  })();
+
+  /* ══ R338：统一待批卡数据源 → 上报给手机 ══
+     事实源就是桌面既有的决策卡中心（aiQuestionList）：授权卡 kind=authorization、其余为选择卡。
+     只投影「标题/说明/选项/状态」，不带工具调用/思考链/进度（只给结果不给过程）。
+     已处理的卡保留 10 分钟再报（让手机能看到「已批准/已拒绝」而不是卡片凭空消失）。 */
+  (function bindYiDongKaPianShangBao() {
+    const shangBao = async () => {
+      try {
+        const r = await window.warmy.aiQuestionList?.();
+        const now = Date.now();
+        const cards = [];
+        for (const q of ((r && r.items) || [])) {
+          if (!q || !q.id) continue;
+          const gengAt = Number((q.answer && q.answer.answeredAt) || q.updatedAt || q.createdAt || 0);
+          if (q.status !== 'pending' && now - gengAt > 600000) continue;
+          cards.push({
+            id: 'q' + String(q.id),
+            kind: q.kind === 'authorization' ? 'auth' : 'choice',
+            title: String(q.biaoTi || '').slice(0, 200),
+            detail: String(q.ti || '').slice(0, 2000),
+            options: (Array.isArray(q.options) ? q.options : []).map((o) => ({ id: String((o && o.id) || ''), label: String((o && o.biaoQian) || (o && o.id) || '') })),
+            status: q.status === 'pending' ? 'pending' : q.status === 'answered' ? 'approved' : 'expired',
+            ...(q.sessionId || q.groupId ? { sessionId: String(q.sessionId || q.groupId) } : {}),
+          });
+        }
+        await window.warmy.yiDongKaPianShangBao?.({ cards });
+      } catch { /* 上报失败不影响桌面 */ }
+    };
+    setInterval(shangBao, 4000);
+    setTimeout(shangBao, 1500);
+  })();
+
+  /* R338：回收站快照脱敏——密钥/密码/凭证一律不进回收站（回收站是明文 JSON）。
+     恢复时这些字段需用户重填，界面如实说明。 */
+  function hsQuMi(obj) {
+    const out = {};
+    const minGan = /pass|secret|token|credential|apikey|api_key|privatekey|private_key|password/i;
+    for (const k of Object.keys(obj || {})) {
+      if (minGan.test(k)) continue;
+      const v = obj[k];
+      out[k] = (v && typeof v === 'object' && !Array.isArray(v)) ? hsQuMi(v) : v;
+    }
+    return out;
+  }
+  window.__hsQuMi = hsQuMi;   /* R338：真机门禁验证脱敏真的生效 */
+
+  /* ══ R337 项11：回收站界面（自包含：元素出现即渲染，不依赖设置页绑定时序） ══
+     每条：**一键恢复** + **删除（二次确认，真正删除）**；顶部：**全部删除（二次确认）**。
+     恢复按类型真正写回；写回失败则**放回回收站**，绝不丢用户的删除记录。 */
+  (function huiShouZhanUi() {
+    const LEI_MING = { session: '会话', action: '拟态动作', instance: '牛马', model: '模型', config: '配置', other: '其他' };
+    const hua = async () => {
+      const host = document.getElementById('huiShouZhanLieBiao');
+      if (!host) return;
+      const r = await window.warmy.huiShouZhanLie?.().catch(() => null);
+      const items = (r && r.items) || [];
+      host.innerHTML = items.length
+        ? items.map((x) => '<div class="secHang" style="align-items:center;gap:8px;margin:4px 0">'
+            + '<span style="flex:1;min-width:0">' + escapeHtml(LEI_MING[x.lei] || String(x.lei || '')) + '：' + escapeHtml(String(x.biaoTi || '(无标题)')) + '</span>'
+            + '<span class="jingYin">' + escapeHtml(new Date(Number(x.shanChuAt) || 0).toLocaleString()) + '</span>'
+            + '<button type="button" class="anNiuXiao" data-hs-hui="' + escapeHtml(String(x.id || '')) + '">' + escapeHtml(tOr('sec.recycleRestore', '恢复')) + '</button>'
+            + '<button type="button" class="anNiuXiao" data-hs-shan="' + escapeHtml(String(x.id || '')) + '">' + escapeHtml(tOr('sec.recyclePurge', '删除')) + '</button>'
+            + '</div>').join('')
+        : '<div class="jingYin">' + escapeHtml(tOr('sec.recycleEmpty', '（回收站是空的）')) + '</div>';
+    };
+    /** 按类型真正恢复；失败如实给原因，不假装成功 */
+    const huiFu = async (item) => {
+      const lei = String(item.lei || '');
+      const p = (item.payload && typeof item.payload === 'object') ? item.payload : {};
+      if (lei === 'action') {
+        if (!p.id || !Array.isArray(p.files) || !p.files.length) return { ok: false, why: '这条动作删除时没取到快照，无法恢复' };
+        const r = await window.warmy.mimicDongZuoHuiFu?.({ id: String(p.id), files: p.files });
+        if (r && r.ok) return { ok: true, note: '动作包已恢复（重新打开「动作模型」即可看到）' };
+        return { ok: false, why: String((r && r.error) || '恢复失败') };
+      }
+      if (lei === 'model') {
+        const pid = String(p.providerId || ''), mid = String(p.id || '');
+        if (!pid || !mid) return { ok: false, why: '缺少供应商信息，无法恢复' };
+        const prov = (state.providers || []).find((x) => String(x.id) === pid);
+        if (!prov) return { ok: false, why: '原供应商已不存在，无法恢复' };
+        prov.models = Array.isArray(prov.models) ? prov.models : [];
+        if (!prov.models.some((m) => String((m && m.id) || m) === mid)) prov.models.push(mid);
+        try { await window.__saveState?.(); } catch { /* noop */ }
+        try { window.__renderProvList?.(); } catch { /* noop */ }
+        return { ok: true };
+      }
+      if (lei === 'session' || lei === 'instance') {
+        const shell = p.shell;
+        if (!shell || typeof shell !== 'object') return { ok: false, why: '缺少会话外壳数据，无法恢复' };
+        if (lei === 'instance') {
+          state.instances = state.instances || [];
+          if (!state.instances.some((x) => String(x.id) === String(shell.id))) state.instances.push(shell);
+        } else if (String(shell.kind || '') === 'contact') {
+          state.chats = state.chats || [];
+          if (!state.chats.some((x) => String(x.id) === String(shell.id))) state.chats.push(shell);
+        } else {
+          state.groups = state.groups || [];
+          if (!state.groups.some((x) => String(x.id) === String(shell.id))) state.groups.push(shell);
+        }
+        try { await window.__saveState?.(); } catch { /* noop */ }
+        try { renderList(); } catch { /* noop */ }
+        return { ok: true, note: '外壳已恢复；聊天记录需在「最近删除」（48 小时内）单独恢复。' };
+      }
+      if (lei === 'config') {
+        /* R338：三类「用户手填配置」的真恢复（供应商 / 中继服务商 / 邮件账号） */
+        if (p.kind === 'provider') {
+          const v = p.value;
+          if (!v || !v.id) return { ok: false, why: '缺少供应商数据，无法恢复' };
+          state.providers = state.providers || [];
+          if (!state.providers.some((x) => String(x.id) === String(v.id))) state.providers.push(v);
+          try { await saveProviders(); } catch { /* noop */ }
+          try { window.__renderProvList?.(); } catch { /* noop */ }
+          return { ok: true, note: '供应商已恢复；密钥不留回收站副本，需重新填写' };
+        }
+        if (p.kind === 'netProvider') {
+          const v = p.value;
+          if (!v || !v.id) return { ok: false, why: '缺少服务商数据，无法恢复' };
+          netState.providers = netState.providers || [];
+          if (!netState.providers.some((x) => String(x.id) === String(v.id))) netState.providers.push(v);
+          try { netPersist(); } catch { /* noop */ }
+          try { renderNetProviders(); } catch { /* noop */ }
+          return { ok: true, note: '服务商已恢复；凭证不留回收站副本，需重新填写' };
+        }
+        if (p.kind === 'smtp') {
+          const v = p.value;
+          if (!v || !v.host) return { ok: false, why: '缺少邮件账号数据，无法恢复' };
+          const r = await window.warmy.smtpAdd?.({ biaoQian: String(v.biaoQian || ''), host: String(v.host), port: Number(v.port) || 465, secure: v.secure !== false, user: String(v.user || '') });
+          if (r && r.ok === false) return { ok: false, why: String(r.error || '恢复失败') };
+          try { window.__shuaXinSmtp?.(); } catch { /* noop */ }
+          return { ok: true, note: '邮件账号已恢复；密码不留回收站副本，需重新填写' };
+        }
+        if (!p.key) return { ok: false, why: '缺少配置键，无法恢复' };
+        try { await window.warmy.settingsSave?.({ [String(p.key)]: p.value }); return { ok: true }; }
+        catch (e) { return { ok: false, why: String((e && e.message) || e) }; }
+      }
+      return { ok: false, why: '这类内容暂不支持一键恢复' };
+    };
+    document.addEventListener('click', async (e) => {
+      const t = e.target && e.target.closest ? e.target.closest('[data-hs-hui],[data-hs-shan],#huiShouZhanShuaXin,#huiShouZhanQingKong') : null;
+      if (!t) return;
+      const xx = document.getElementById('huiShouZhanXiaoXi');
+      try {
+        if (t.id === 'huiShouZhanShuaXin') { await hua(); if (xx) xx.textContent = ''; return; }
+        if (t.id === 'huiShouZhanQingKong') {
+          /* 全部删除 = 真正删除，必须二次确认 */
+          const que = await uiConfirm(tOr('sec.recycleClearConfirm', '确定彻底删除回收站里的全部内容？此操作不可恢复。'));
+          if (!que) return;
+          const r = await window.warmy.huiShouZhanQingKong?.();
+          if (xx) xx.textContent = r && r.ok ? '已全部删除（' + String(r.n || 0) + ' 条）' : '删除失败';
+          await hua(); return;
+        }
+        const id = t.getAttribute('data-hs-hui') || t.getAttribute('data-hs-shan');
+        if (t.hasAttribute('data-hs-shan')) {
+          /* 单条删除 = 真正删除，必须二次确认 */
+          const que = await uiConfirm(tOr('sec.recyclePurgeConfirm', '确定彻底删除这一条？此操作不可恢复。'));
+          if (!que) return;
+          const r = await window.warmy.huiShouZhanShanChu?.(id);
+          if (xx) xx.textContent = r && r.ok ? '已彻底删除' : '删除失败';
+          await hua(); return;
+        }
+        /* 一键恢复：先取出条目（会从回收站移除），再按类型真正写回；写回失败则放回去 */
+        const got = await window.warmy.huiShouZhanHuiFu?.(id);
+        if (!got || !got.ok || !got.item) { if (xx) xx.textContent = '取出失败'; return; }
+        const r = await huiFu(got.item);
+        if (r.ok) {
+          if (xx) xx.textContent = '已恢复' + (r.note ? '：' + r.note : '');
+        } else {
+          try { await window.warmy.huiShouZhanFangRu?.({ lei: got.item.lei, biaoTi: got.item.biaoTi, payload: got.item.payload }); } catch { /* 放回失败也只能如实说 */ }
+          if (xx) xx.textContent = '恢复失败：' + String(r.why || '');
+        }
+        await hua();
+      } catch { /* 界面失败不影响数据 */ }
+    });
+    setInterval(hua, 4000);
   })();
 
   $('anNiuJiaRuqr')?.addEventListener('click', async () => {
@@ -42043,6 +42762,8 @@ try {
         huiHuaMenuDefaults.jianJieShuChu = s.settings.jianJieShuChu === true;
         syncHuiHuaMenuPrefs(state.selectedChat && state.selectedChat.id);
         state.emailOnRequest = !!s.settings.emailOnRequest;
+                /* R338：邮件通知总开关（顶部图标与设置勾选项共用同一个值） */
+                state.emailNotifyEnabled = s.settings.emailNotifyEnabled === true;
         state.globalSecurity = s.settings.globalSecurity || 'normal';
         /* R251：加载每会话授权档位（顶部授权选项按会话独立） */
         state.sessionSecurity = (s.settings.sessionSecurity && typeof s.settings.sessionSecurity === 'object') ? { ...s.settings.sessionSecurity } : {};

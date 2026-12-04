@@ -431,10 +431,36 @@ function shiLiuJinZhi(buf: Buffer, shangXian = 2048): string {
   return hang.join('\n');
 }
 
+/** R334（乱码真因）：userData 受管文件被 enc-fs 静态加密（头 WARMYEF2），而查看器文本/文档/媒体用
+ * openSync+readSync / file:// 读取，绕过了只替换 readFileSync 的解密层 ⇒ 把 AES-GCM 密文当文本解码就是乱码。
+ * 通用做法（Signal Desktop 式 on-the-fly 解密）：读入口先认加密 magic 头，再改走已解密的 readFileSync。 */
+const NM_JIA_MI_MAGIC = 'WARMYEF2';
+function shiJiaMiTou(buf: Buffer): boolean {
+  return !!buf && buf.length >= 8 && buf.subarray(0, 8).toString('binary') === NM_JIA_MI_MAGIC;
+}
+/** 独立检测磁盘上的文件是否为受管密文（duQianTou 返回的是解密后内容，不能拿它判断加密） */
+function shiJiaMiWenJian(p: string): boolean {
+  try {
+    const fd = fs.openSync(p, 'r');
+    try {
+      const tou = Buffer.alloc(8);
+      const du = fs.readSync(fd, tou, 0, 8, 0);
+      return du >= 8 && shiJiaMiTou(tou);
+    } finally { try { fs.closeSync(fd); } catch { /* noop */ } }
+  } catch { return false; }
+}
+
 function duQianTou(p: string, n = 4096): Buffer {
   try {
     const fd = fs.openSync(p, 'r');
     try {
+      /* 先读 8 字节认加密头（未 patch 的 open/read 只能拿到密文） */
+      const tou = Buffer.alloc(8);
+      const duTou = fs.readSync(fd, tou, 0, 8, 0);
+      if (duTou >= 8 && shiJiaMiTou(tou)) {
+        /* 加密文件：readFileSync 已被 enc-fs 解密；锁定时如实抛错，由调用方提示 */
+        return fs.readFileSync(p).subarray(0, n);
+      }
       const buf = Buffer.alloc(n);
       const du = fs.readSync(fd, buf, 0, n, 0);
       return buf.subarray(0, du);
@@ -525,7 +551,18 @@ export function nmDuWenJian(luJing: string): NmNeiRong {
       if (ziJie > 512 * 1024 * 1024) {
         return { ...jiChu, leiXing: geShi, keBianJi: false, cuo: '文件太大（>512MB），查看器不解析' };
       }
-      const r = tiQuWenDang(p, { maxChars: WEN_DANG_ZI_SHANG_XIAN });
+      /* R334：受管加密文档先解密到临时文件再抽取，否则抽到的是 AES 密文 */
+      let r: ReturnType<typeof tiQuWenDang>;
+      if (shiJiaMiWenJian(p)) {
+        try {
+          const mingBuf = fs.readFileSync(p);
+          r = nmLinShiWenDang(mingBuf, kuo, (tmp) => tiQuWenDang(tmp, { maxChars: WEN_DANG_ZI_SHANG_XIAN }));
+        } catch {
+          return { ...jiChu, leiXing: geShi, keBianJi: false, wenBen: '', tiShi: '这个文件已被本机加密，请先登录解锁后再查看。' };
+        }
+      } else {
+        r = tiQuWenDang(p, { maxChars: WEN_DANG_ZI_SHANG_XIAN });
+      }
       if (!r.ok) {
         return {
           ...jiChu, leiXing: geShi, keBianJi: false, wenBen: '',
@@ -568,26 +605,46 @@ export function nmDuWenJian(luJing: string): NmNeiRong {
       };
     }
 
-    // ③ 媒体（图片/音频/视频）：直接给 file:// URL，页面里用原生控件
+    // ③ 媒体（图片/音频/视频）：解密后给 data URL；未加密保持 file:// 原生控件
+    const jiaMi = shiJiaMiWenJian(p);
+    const meiTi = (mimeOf: string | undefined, lei: 'image' | 'audio' | 'video'): NmNeiRong | null => {
+      if (!mimeOf) return null;
+      if (!jiaMi) return { ...jiChu, leiXing: lei, keBianJi: false, meiTiUrl: pathToFileURL(path.resolve(p)).href, mime: mimeOf };
+      if (ziJie > 32 * 1024 * 1024) {
+        return { ...jiChu, leiXing: 'binary', keBianJi: false, wenBen: shiLiuJinZhi(qianTou, 2048), tiShi: '加密媒体超过 32MB，查看器不内嵌预览；登录后可用系统程序打开。' };
+      }
+      try {
+        const mingBuf = fs.readFileSync(p);
+        return { ...jiChu, leiXing: lei, keBianJi: false, meiTiUrl: `data:${mimeOf};base64,${mingBuf.toString('base64')}`, mime: mimeOf };
+      } catch {
+        return { ...jiChu, leiXing: 'binary', keBianJi: false, wenBen: shiLiuJinZhi(qianTou, 2048), tiShi: '这个文件已被本机加密，请先登录解锁后再查看。' };
+      }
+    };
     const tu = TU_PIAN_KUO.get(kuo);
-    if (tu) return { ...jiChu, leiXing: 'image', keBianJi: false, meiTiUrl: pathToFileURL(path.resolve(p)).href, mime: tu };
+    if (tu) { const x = meiTi(tu, 'image'); if (x) return x; }
     const yin = YIN_PIN_KUO.get(kuo);
-    if (yin) return { ...jiChu, leiXing: 'audio', keBianJi: false, meiTiUrl: pathToFileURL(path.resolve(p)).href, mime: yin };
+    if (yin) { const x = meiTi(yin, 'audio'); if (x) return x; }
     const shi = SHI_PIN_KUO.get(kuo);
-    if (shi) return { ...jiChu, leiXing: 'video', keBianJi: false, meiTiUrl: pathToFileURL(path.resolve(p)).href, mime: shi };
+    if (shi) { const x = meiTi(shi, 'video'); if (x) return x; }
 
     // ③ 文本（后缀白名单 或 内容像文本）
     const shiWenBen = WEN_BEN_KUO.has(kuo) || nmKanShiWenBen(qianTou);
     if (shiWenBen) {
       const duChang = Math.min(ziJie, WEN_BEN_DU_SHANG_XIAN);
-      const fd = fs.openSync(p, 'r');
       let buf: Buffer;
-      try {
-        buf = Buffer.alloc(duChang);
-        const du = fs.readSync(fd, buf, 0, duChang, 0);
-        buf = buf.subarray(0, du);
-      } finally {
-        fs.closeSync(fd);
+      if (shiJiaMiWenJian(p)) {
+        /* R334：受管加密文件解密后再解码（这是帮助文档“怎么改编码都乱码”的真因） */
+        try { buf = fs.readFileSync(p).subarray(0, duChang); }
+        catch { return { ...jiChu, leiXing: 'text', keBianJi: false, wenBen: '', cuo: '这个文件已被本机加密，请先登录解锁后再查看。' }; }
+      } else {
+        const fd = fs.openSync(p, 'r');
+        try {
+          buf = Buffer.alloc(duChang);
+          const du = fs.readSync(fd, buf, 0, duChang, 0);
+          buf = buf.subarray(0, du);
+        } finally {
+          fs.closeSync(fd);
+        }
       }
       const wenBen = jieMaWenBen(buf);
       /* R313①②：.nm 裸内容（非 wamy-nm 信封）自动识别为 markdown/html，只读渲染单列；

@@ -39,6 +39,9 @@ contextBridge.exposeInMainWorld('warmyMimic', {
   onMimicState: (cb) => { const h = (_e, d) => cb(d); ipcRenderer.on('warmy:mimicState', h); return () => ipcRenderer.removeListener('warmy:mimicState', h); },
   /** R221：精灵图 JSON 读取（帧动画）/ 动作模型列表（外部动作注册） */
   sheetJson: (p) => ipcRenderer.invoke('warmy:mimicSheetJson', p),
+  /** R338：Inochi2D —— 运行时 WASM 字节（file:// 页面 fetch 不了 file://）+ .inp 模型字节（已归一化） */
+  inochiYunXingShi: () => ipcRenderer.invoke('warmy:mimicInochiYunXingShi'),
+  inpZiJie: (p) => ipcRenderer.invoke('warmy:mimicInpZiJie', p),
   dongZuoLieBiao: () => ipcRenderer.invoke('warmy:mimicDongZuoLieBiao'),
   /** R223 项9：3D 部位触摸上报（AI 决定是否/如何回应）；R228 扩展 kind=tap/hold/stroke */
   moPart: (p) => ipcRenderer.invoke('warmy:mimicMoPart', p),

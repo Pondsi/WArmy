@@ -463,7 +463,17 @@
       setTimeout(() => { try { if (jiuSrc) yi.src = jiuSrc; } catch { /* noop */ } }, DONG_ZUO[k].ms || 1500);
       return true;
     }
-    if (xingTai === '2d') { dongZuo2D(k); return true; }
+    if (xingTai === '2d') {
+      /* R338：Inochi2D 真渲染时，动作交给参数驱动（不走 CSS 图层动画） */
+      if (inochi) {
+        const dz = DONG_ZUO[k];
+        inochiZt.dongZuo = k;
+        inochiZt.dongAt = performance.now();
+        inochiZt.dongMs = Math.max(320, Number((dz && dz.ms) || 1200));
+        return true;
+      }
+      dongZuo2D(k); return true;
+    }
     if (gltfMixer) return yingYongGltfDongZuo(k);
     if (!BONE.root) return false;
     dongZuoZhengZai = DONG_ZUO[k];
@@ -476,6 +486,7 @@
   function tingZhi() {
     dongZuoZhengZai = null;
     dongZuoQian = null;
+    inochiZt.dongZuo = ''; inochiZt.dongMs = 0;
     huiFuJiZhun();
   }
 
@@ -636,9 +647,227 @@
     } catch { return false; }
   }
 
+  /* ══ R338：Inochi2D 真渲染（vendored inochi-avatar + inox2d WASM） ══
+     实测结论（dev/r338/inochi-probe）：
+      · Electron 45 的 file:// 页面**可以**动态 import ESM；但 fetch 不了 file://，
+        所以 WASM 字节与 .inp 字节都走 IPC，JS 模块自己 import。
+      · 该快照对 2 点轴网格退化成常量 ⇒ 主进程载入前已插中点归一化。
+      · 该快照只消费 deform 绑定，transform 绑定不进画面（上游限制，如实降级）。 */
+  let inochi = null;
+  let inochiDai = 0;
+  let inochiYunXingShiHuan = null;
+  const inochiZt = {
+    touX: 0, touY: 0, muX: 0, muY: 0, zhaYan: 0, xiaCiZha: 0,
+    dongZuo: '', dongAt: 0, dongMs: 0, huXi: 0,
+  };
+  /* 候选参数名：不同模型绑定名不同，用 setParameter(…,0) 探测哪些真存在 */
+  const INOCHI_HOU_XUAN = {
+    tou2D: ['Head:: Yaw-Pitch', 'Head:: Yaw-Pitch-Roll', 'Head:: Angle'],
+    touX: ['Head:: Yaw', 'Head:: X'],
+    touY: ['Head:: Pitch', 'Head:: Y'],
+    yanZuo: ['Eye:: Left:: Blink', 'Eye:: Left:: Close', 'Eye:: L:: Blink'],
+    yanYou: ['Eye:: Right:: Blink', 'Eye:: Right:: Close', 'Eye:: R:: Blink'],
+    yanShuang: ['Eye:: Blink', 'Eyes:: Blink'],
+    zui: ['Mouth:: Shape', 'Mouth:: Open', 'Mouth:: A', 'Mouth:: Width'],
+    shenTi: ['Body:: Roll', 'Body:: Angle'],
+    huXi: ['Breath', 'Body:: Breath'],
+  };
+  function inochiTanCe(av) {
+    const can = {};
+    for (const k of Object.keys(INOCHI_HOU_XUAN)) {
+      can[k] = '';
+      for (const ming of INOCHI_HOU_XUAN[k]) {
+        let cheng = false;
+        try { cheng = av.setParameter(ming, 0) === true; } catch { cheng = false; }
+        if (cheng) { can[k] = ming; break; }
+      }
+    }
+    return can;
+  }
+  function inochiShe(av, can, k, zhi) {
+    const ming = can[k];
+    if (!ming) return false;
+    try { return av.setParameter(ming, zhi) === true; } catch { return false; }
+  }
+  function inochiShe2(av, can, k, x, y) {
+    const ming = can[k];
+    if (!ming) return false;
+    try { return av.setParameter2D(ming, x, y) === true; } catch { return false; }
+  }
+  /** 每帧驱动：环境动作（呼吸/眨眼/偶尔转头）+ 触发动作 + 说话口型 */
+  function inochiQuDong(dt) {
+    if (!inochi) return;
+    const av = inochi.avatar, can = inochi.can;
+    const t = performance.now() / 1000;
+    const z = inochiZt;
+    z.huXi += dt;
+    /* 眨眼：2.4～6.2s 一次，120ms 闭合 + 160ms 睁开 */
+    if (z.xiaCiZha <= 0) z.xiaCiZha = t + 2.4 + Math.random() * 3.8;
+    let yan = 0;
+    const sheng = z.xiaCiZha - t;
+    if (sheng < 0.28) {
+      const j = 0.28 - sheng;
+      yan = j < 0.12 ? (j / 0.12) : Math.max(0, 1 - (j - 0.12) / 0.16);
+      if (sheng <= 0) z.xiaCiZha = t + 2.4 + Math.random() * 3.8;
+    }
+    /* 触发动作包络 */
+    let dongX = 0, dongY = 0, dongZui = 0, dongYan = 0;
+    if (z.dongZuo && z.dongMs > 0) {
+      const j = (performance.now() - z.dongAt) / z.dongMs;
+      if (j >= 1) { z.dongZuo = ''; z.dongMs = 0; }
+      else {
+        const bao = Math.sin(Math.PI * j);            // 0→1→0
+        const id = z.dongZuo;
+        if (id === 'zhaoshou' || id === 'zhaoShou' || id === 'huiShou' || id === 'huanYing' || id === 'dianTou') dongX = Math.sin(j * Math.PI * 4) * 0.55 * bao;
+        else if (id === 'yaoTou' || id === 'yiHuo') dongX = Math.sin(j * Math.PI * 6) * 0.7 * bao;
+        else if (id === 'waiTou') dongX = 0.6 * bao;
+        else if (id === 'kaiXin' || id === 'guZhang') { dongY = 0.35 * bao; dongZui = 0.7 * bao; }
+        else if (id === 'shengQi') { dongY = -0.45 * bao; dongYan = 0.35 * bao; }
+        else if (id === 'weiQu' || id === 'haiXiu') { dongY = -0.3 * bao; dongX = 0.25 * bao; }
+        else if (id === 'jingYa') { dongY = 0.4 * bao; dongZui = 0.85 * bao; }
+        else if (id === 'tiaoWu' || id === 'zhuanQuan' || id === 'yaoWei') { dongX = Math.sin(j * Math.PI * 8) * 0.8 * bao; dongY = Math.abs(Math.sin(j * Math.PI * 4)) * 0.3 * bao; }
+        else if (id === 'bengTiao' || id === 'qiLi' || id === 'shenLan') dongY = Math.abs(Math.sin(j * Math.PI * 3)) * 0.5 * bao;
+        else if (id === 'shuiJiao' || id === 'keShui' || id === 'paXia') { dongYan = 1; dongY = -0.25 * bao; }
+        else if (id === 'daHaQian') { dongZui = bao; dongYan = 0.6 * bao; }
+        else if (id === 'zhaYan') dongYan = bao;
+        else dongX = Math.sin(j * Math.PI * 2) * 0.3 * bao;
+      }
+    }
+    /* 说话口型 */
+    const zui = kouXingOn ? Math.abs(Math.sin(t * 11)) * 0.6 : 0;
+    /* 环境转头（缓慢随机目标） */
+    if (Math.random() < dt * 0.35) { z.muX = (Math.random() - 0.5) * 0.9; z.muY = (Math.random() - 0.5) * 0.4; }
+    z.touX += (z.muX - z.touX) * Math.min(1, dt * 2.6);
+    z.touY += (z.muY - z.touY) * Math.min(1, dt * 2.6);
+    const touX = Math.max(-1, Math.min(1, z.touX + dongX));
+    const touY = Math.max(-1, Math.min(1, z.touY + dongY + Math.sin(z.huXi * 0.6) * 0.04));
+    if (!inochiShe2(av, can, 'tou2D', touX, touY)) {
+      inochiShe(av, can, 'touX', touX);
+      inochiShe(av, can, 'touY', touY);
+    }
+    const yanZhi = Math.max(yan, dongYan);
+    if (!inochiShe(av, can, 'yanZuo', yanZhi)) inochiShe(av, can, 'yanShuang', yanZhi);
+    inochiShe(av, can, 'yanYou', yanZhi);
+    inochiShe(av, can, 'zui', Math.max(zui, dongZui));
+    inochiShe(av, can, 'shenTi', Math.sin(z.huXi * 0.4) * 0.08);
+    inochiShe(av, can, 'huXi', Math.sin(z.huXi * 0.6) * 0.5 + 0.5);
+  }
+  /** 自动取景：读一帧像素算包围盒，把模型缩放到画布 86% 并居中 */
+  function inochiQuJing(av, canvas) {
+    try {
+      const gl = canvas.getContext('webgl2');
+      if (!gl) return;
+      const w = canvas.width, h = canvas.height;
+      let s = 0.15;
+      av.setCameraZoom(s);
+      for (let lun = 0; lun < 2; lun++) {
+        av.model.begin_frame(); av.model.end_frame(0.016); av.model.draw();
+        const px = new Uint8Array(w * h * 4);
+        gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
+        let minX = w, maxX = -1, minY = h, maxY = -1;
+        for (let i = 0; i < w * h; i++) {
+          if ((px[i * 4 + 3] ?? 0) > 8) {
+            const x = i % w, y = Math.floor(i / w);
+            if (x < minX) minX = x; if (x > maxX) maxX = x;
+            if (y < minY) minY = y; if (y > maxY) maxY = y;
+          }
+        }
+        if (maxX < 0) return;                       // 空帧：不动相机
+        const bw = maxX - minX + 1, bh = maxY - minY + 1;
+        const mu = Math.min(w, h) * 0.86;
+        const xinS = s * (mu / Math.max(bw, bh));
+        if (!isFinite(xinS) || xinS <= 0) return;
+        av.setCameraZoom(xinS);
+        const cx = (minX + maxX) / 2, cy = (minY + maxY) / 2;
+        av.setCameraPosition((cx - w / 2) / xinS, -(cy - h / 2) / xinS);
+        s = xinS;
+      }
+    } catch { /* 取景失败不影响渲染 */ }
+  }
+  function qingLiInochi() {
+    inochiDai += 1;
+    if (inochi) {
+      try { inochi.avatar.stop(); } catch { /* noop */ }
+      try { inochi.avatar.onCustomAnimate = null; } catch { /* noop */ }
+    }
+    inochi = null;
+    const cv = document.getElementById('tiInochi');
+    if (cv) cv.style.display = 'none';
+    const dz = document.getElementById('dongZuo');
+    if (dz) dz.classList.remove('inochi');
+  }
+  async function initInochi(a) {
+    const dai = ++inochiDai;
+    const cv = document.getElementById('tiInochi');
+    if (!cv || !window.warmyMimic || !window.warmyMimic.inpZiJie) throw new Error('no-bridge');
+    const [yun, mo] = await Promise.all([
+      inochiYunXingShiHuan ? Promise.resolve(inochiYunXingShiHuan) : window.warmyMimic.inochiYunXingShi(),
+      window.warmyMimic.inpZiJie({ src: String(a.imgSrc || '') }),
+    ]);
+    if (dai !== inochiDai) return;
+    if (!yun || !yun.ok) throw new Error(String((yun && yun.error) || 'runtime-missing'));
+    if (!mo || !mo.ok) throw new Error(String((mo && mo.error) || 'model-missing'));
+    inochiYunXingShiHuan = yun;
+    const glueUrl = new URL(yun.glue, document.baseURI).href;
+    const libUrl = new URL(yun.lib, document.baseURI).href;
+    const glue = await import(glueUrl);
+    await glue.default({ module_or_path: yun.wasm });
+    const lib = await import(libUrl);
+    if (dai !== inochiDai) return;
+    cv.style.display = 'block';
+    const av = new lib.InochiAvatar('tiInochi', 'unused', { autoPlay: false, defaultMode: 'custom', enableMouseTracking: false });
+    av.wasmModule = glue;
+    av.model = new glue.InoxModel(mo.bytes, 'tiInochi');
+    const can = inochiTanCe(av);
+    inochi = { avatar: av, model: av.model, canvas: cv, can, ming: String(mo.ming || ''), gaiDong: Number(mo.gaiDong || 0) };
+    inochiZt.xiaCiZha = 0; inochiZt.dongZuo = ''; inochiZt.dongMs = 0;
+    inochiQuJing(av, cv);
+    av.onCustomAnimate = (dt) => { try { inochiQuDong(dt); } catch { /* noop */ } };
+    av.play('custom');
+    const dz = document.getElementById('dongZuo');
+    if (dz) dz.classList.add('inochi');
+    const tu = document.getElementById('tupian'); if (tu) tu.style.display = 'none';
+    const hou = document.getElementById('cengHou'); if (hou) hou.style.display = 'none';
+    const bian = document.getElementById('cengBian'); if (bian) bian.style.display = 'none';
+    if (window.__shangBaoBenTi) { try { window.__shangBaoBenTi(); } catch { /* noop */ } }
+    try {
+      if (window.__shuo) window.__shuo('Inochi2D 已渲染' + (inochi.gaiDong ? '（轴点归一化 ' + inochi.gaiDong + ' 处）' : ''), 2600);
+    } catch { /* noop */ }
+  }
+  window.__mimicInochiZt = () => (inochi ? {
+    on: true, ming: inochi.ming, gaiDong: inochi.gaiDong,
+    can: Object.keys(inochi.can).filter((k) => inochi.can[k]),
+    dongZuo: inochiZt.dongZuo,
+  } : { on: false });
+  /* 诊断/真机探针：画一帧并回读像素（preserveDrawingBuffer=false，必须同任务里读） */
+  window.__mimicInochiZhen = (p) => {
+    if (!inochi) return { ok: false, error: 'not-loaded' };
+    try {
+      const cv = inochi.canvas, gl = cv.getContext('webgl2');
+      /* 顺序必须是 begin_frame → 设参数 → end_frame：begin_frame 会把参数重置回默认值 */
+      inochi.model.begin_frame();
+      if (p && p.ming) inochi.avatar.setParameter2D(String(p.ming), Number(p.x) || 0, Number(p.y) || 0);
+      inochi.model.end_frame(0.016); inochi.model.draw();
+      const w = cv.width, h = cv.height, px = new Uint8Array(w * h * 4);
+      gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      let n = 0, sx = 0, an = 0;
+      for (let i = 0; i < w * h; i++) {
+        if ((px[i * 4 + 3] ?? 0) > 8) { n++; sx += (i % w); }
+        if ((px[i * 4 + 3] ?? 0) > 8 && (px[i * 4] ?? 255) < 120 && (px[i * 4 + 1] ?? 255) < 120) an++;
+      }
+      return { ok: true, n, an, cx: n ? sx / n : 0, w, h };
+    } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
+  };
+
   function yingYongWaiGuan(a, tupianEl) {
     ++gltfLoadDai;
     qingLiGltf();
+    qingLiInochi();
+    /* 从 Inochi2D 切回图片/3D 时要把被隐藏的图层恢复 */
+    for (const id of ['tupian', 'cengHou', 'cengBian']) {
+      const el = document.getElementById(id);
+      if (el) el.style.display = '';
+    }
     xingTai = String((a && a.xingTai) || '2d');
     try { yingYong2DJiao(); } catch { /* noop */ }
     const pet = document.getElementById('pet');
@@ -692,10 +921,20 @@
         }).catch(() => { /* 读不到保持整图 */ });
         return;
       }
-      /* R221：Live2D 渲染未实现（需 Cubism Core）—— 诚实降级：程序化形象 + 字幕说明，绝不把 .model3.json 当图片显示 */
-      if (a && a.kind === 'live2d') {
+      /* R337 项1：Live2D 已**完全删除**（Cubism Core 专有许可，不符合本项目）。
+         R338：Inochi2D（.inp，BSD-2）已**真接入**：WASM + WebGL2 渲染，动作由现有动作库驱动。
+         只有运行时/模型真拿不到时才诚实降级（程序化形象 + 字幕说明），绝不把 .inp 当图片显示。 */
+      if (a && a.kind === 'inochi2d') {
         img.src = 'data:image/svg+xml;utf8,' + encodeURIComponent(hua2DSvg(a || {}));
-        try { if (window.__shuo) window.__shuo('Live2D 渲染尚未实现，先用替身形象', 4200); } catch { /* noop */ }
+        initInochi(a).catch((e) => {
+          try {
+            qingLiInochi();
+            const tu = document.getElementById('tupian'); if (tu) tu.style.display = '';
+            const hou = document.getElementById('cengHou'); if (hou) hou.style.display = '';
+            const bian = document.getElementById('cengBian'); if (bian) bian.style.display = '';
+            if (window.__shuo) window.__shuo('Inochi2D 渲染不可用（' + String(e && e.message || e).slice(0, 60) + '），先用替身形象', 5200);
+          } catch { /* noop */ }
+        });
         return;
       }
       /* 2D：优先用给定图片（内置/外部模型），否则程序化 SVG（手捏） */

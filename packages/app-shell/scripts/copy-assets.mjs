@@ -45,7 +45,24 @@ copyFileSync(path.join(src, 'duckdb-worker.mjs'), path.join(dist, 'duckdb-worker
 /** R333②：内置 GPU 克隆运行器（纯 CJS；ELECTRON_RUN_AS_NODE 子进程跑 onnxruntime-node DirectML） */
 copyFileSync(path.join(src, 'voice-clone-gpu-runner.cjs'), path.join(dist, 'voice-clone-gpu-runner.cjs'));
 copyDir(path.join(src, 'renderer'), path.join(dist, 'renderer'));
+/* R338⑥：**内置手机外壳**（`electron-main` 的 `builtinShell` 找 `dist/renderer/mobile-shell/index.html`）。
+   不补这条 ⇒ 打包后手机浏览器访问会如实报「桌面端内置外壳缺失」，手机通道直接不可用。 */
+const shellFrom = path.join(root, '..', 'mobile-shell');
+if (fsExists(path.join(shellFrom, 'index.html'))) {
+  copyDir(shellFrom, path.join(dist, 'renderer', 'mobile-shell'));
+  console.log('app-shell: 内置手机外壳已复制到 dist/renderer/mobile-shell/');
+}
 copyDir(path.join(src, 'i18n'), path.join(dist, 'i18n'));
+/* R338：Inochi2D 运行时（vendored inochi-avatar：ESM 库 + wasm-bindgen glue + WASM）。
+   拟态窗是 file:// 页面，fetch 不了 file://，所以 WASM 字节走 IPC；
+   但 ESM 动态 import 在 Electron 45 的 file:// 下实测可用，所以 JS 直接随 renderer 产物走。 */
+const inochiFrom = path.join(root, '..', '..', '..', 'vendor', 'inochi-avatar', 'dist');
+if (fsExists(path.join(inochiFrom, 'inochi_fox_demo_bg.wasm'))) {
+  copyDir(inochiFrom, path.join(dist, 'renderer', 'inochi'));
+  console.log('app-shell: Inochi2D 运行时已复制到 dist/renderer/inochi/');
+} else {
+  console.warn('app-shell: 警告 —— vendor/inochi-avatar/dist 缺失，Inochi2D 模型将诚实降级');
+}
 // pptx 模板（make_pptx 用；打包后也要在，否则只能如实报 template-missing）
 const tplFrom = path.join(root, '..', 'assets');
 if (fsExists(path.join(tplFrom, 'tpl.pptx'))) {

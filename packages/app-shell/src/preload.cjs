@@ -61,6 +61,12 @@ contextBridge.exposeInMainWorld('warmy', {
   spawnInstance: (cfg) => ipcRenderer.invoke('warmy:paiShengShiLi', cfg),
   stopInstance: (id) => ipcRenderer.invoke('warmy:tingZhiShiLi', id),
   stopChat: (sessionId, opts) => ipcRenderer.invoke('warmy:tingZhiDuiHua', { sessionId, ...(opts && typeof opts === 'object' ? opts : {}) }),
+    /* R337 项11：回收站（只存用户手动删除，30 天） */
+    huiShouZhanLie: () => ipcRenderer.invoke('warmy:huiShouZhanLie'),
+    huiShouZhanFangRu: (p) => ipcRenderer.invoke('warmy:huiShouZhanFangRu', p),
+    huiShouZhanHuiFu: (id) => ipcRenderer.invoke('warmy:huiShouZhanHuiFu', id),
+    huiShouZhanShanChu: (id) => ipcRenderer.invoke('warmy:huiShouZhanShanChu', id),
+    huiShouZhanQingKong: () => ipcRenderer.invoke('warmy:huiShouZhanQingKong'),
     huiHuaRenWuZhuangTai: (p) => ipcRenderer.invoke('warmy:huiHuaRenWuZhuangTai', p),
   securityMode: () => ipcRenderer.invoke('warmy:anQuanMoShi'),
   setSecurityMode: (mode, sessionId) => ipcRenderer.invoke('warmy:sheZhiAnQuanMoShi', mode, sessionId),
@@ -383,6 +389,9 @@ contextBridge.exposeInMainWorld('warmy', {
   /* R222 项8：打开动作文件夹 / 删除动作包（仅用户目录） */
   mimicActionsDirOpen: () => ipcRenderer.invoke('warmy:mimicDongZuoMuLuKai'),
   mimicActionDelete: (p) => ipcRenderer.invoke('warmy:mimicDongZuoShanChu', p),
+    /* R337 项11：动作包快照 / 从快照恢复（回收站「一键恢复」用） */
+    mimicDongZuoKuaiZhao: (p) => ipcRenderer.invoke('warmy:mimicDongZuoKuaiZhao', p),
+    mimicDongZuoHuiFu: (p) => ipcRenderer.invoke('warmy:mimicDongZuoHuiFu', p),
   daKaiGongZuoMuLuKongZhiTai: (p) => ipcRenderer.invoke('warmy:daKaiGongZuoMuLuKongZhiTai', p),
   /* R224 项11：内置控制台（本机档）—— action 枚举 daKai/write；目录限定 userData 子树 */
   benJiKongZhiTai: (p) => ipcRenderer.invoke('warmy:benJiKongZhiTai', p),
@@ -935,6 +944,22 @@ contextBridge.exposeInMainWorld('warmy', {
 diagNmKai: () => ipcRenderer.invoke('warmy:zhenDuanNmDaKai'), // R223 项2
 diagOpenFolder: () => ipcRenderer.invoke('warmy:zhenDuanWenJianJiaDaKai'), // R314⑥：打开所在文件夹
   joinRecords: () => ipcRenderer.invoke('warmy:jiaRuJiLuLieBiao'),
+    /* R337 项4/21：手机浏览器通道（移动 Web 服务） */
+    yiDongZhuangTai: () => ipcRenderer.invoke('warmy:yiDongZhuangTai'),
+    yiDongKaiQi: (p) => ipcRenderer.invoke('warmy:yiDongKaiQi', p),
+    yiDongGuanBi: () => ipcRenderer.invoke('warmy:yiDongGuanBi'),
+    yiDongPeiDuiXin: () => ipcRenderer.invoke('warmy:yiDongPeiDuiXin'),
+    yiDongKaPianShangBao: (p) => ipcRenderer.invoke('warmy:yiDongKaPianShangBao', p),
+    yiDongXieZuoJieGuo: (p) => ipcRenderer.invoke('warmy:yiDongXieZuoJieGuo', p),
+    onMobileOp: (cb) => { const h = (_e, d) => cb(d); ipcRenderer.on('warmy:mobileOp', h); return () => ipcRenderer.removeListener('warmy:mobileOp', h); },
+    /* R338⑨：中继客户端（此前 zhuanJiKeHu 无调用方；现已接进主进程） */
+    zhongJiKeHuQiDong: () => ipcRenderer.invoke('warmy:zhongJiKeHuQiDong'),
+    zhongJiKeHuTingZhi: () => ipcRenderer.invoke('warmy:zhongJiKeHuTingZhi'),
+    zhongJiZhuangTai: () => ipcRenderer.invoke('warmy:zhongJiZhuangTai'),
+    zhongJiShouXinQu: (p) => ipcRenderer.invoke('warmy:zhongJiShouXinQu', p),
+    /* R338⑪：中继发信 + 收信推送（收信转渲染层走既有会话链路） */
+    zhongJiFaSong: (p) => ipcRenderer.invoke('warmy:zhongJiFaSong', p),
+    onZhongJiShouXin: (cb) => { const h = (_e, d) => cb(d); ipcRenderer.on('warmy:zhongJiShouXin', h); return () => ipcRenderer.removeListener('warmy:zhongJiShouXin', h); },
   systemMessages: () => ipcRenderer.invoke('warmy:xiTongXiaoXiLieBiao'),
   /* R286：未知模型标签勾选/授权联网 */
   moXingBiaoQianShe: (p) => ipcRenderer.invoke('warmy:moXingBiaoQianShe', p),
@@ -1103,6 +1128,8 @@ diagOpenFolder: () => ipcRenderer.invoke('warmy:zhenDuanWenJianJiaDaKai'), // R3
     jinHuaQingDan: () => ipcRenderer.invoke('warmy:jinHuaQingDan'),
     jinHuaTiAn: (p) => ipcRenderer.invoke('warmy:jinHuaTiAn', p),
     jinHuaPiZhun: (p) => ipcRenderer.invoke('warmy:jinHuaPiZhun', p),
+    /* R337：反悔（反转之前的同意/拒绝；只能一次；7 天内） */
+    jinHuaFanHui: (p) => ipcRenderer.invoke('warmy:jinHuaFanHui', p),
     niTaiZiGaiCha: () => ipcRenderer.invoke('warmy:niTaiZiGaiCha'),
   /** 第 93 轮：短记忆频率/即时记忆测试接缝（主进程只在 WARMY_TEST_HOOKS=1 时执行） */
   testDuanJiYi: (p) => ipcRenderer.invoke('warmy:testDuanJiYi', p),

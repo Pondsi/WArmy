@@ -386,6 +386,13 @@
     if (r.credentialState === 'pending') credentialState = 'pending';
     /* R224 项1：地址栏已删 —— 不透明凭证（地址在服务端）允许空地址，标「地址待解析」 */
     var addressPending = !p.ok && !address && (r.addressPending === true || hasCredential);
+    /* R338⑩：类型区分 —— FWArmy 中继站 vs WArmy 主机模式。
+       旧数据没有该字段 ⇒ 按地址特征推断（只补字段，不改既有地址/端口/凭证语义）：
+       已知中继站域名（numumu / gitee.io）⇒ fwarmy-relay；其余默认 warmy-host（用户可改）。 */
+    var leiXing = String(r.leiXing || '');
+    if (leiXing !== 'fwarmy-relay' && leiXing !== 'warmy-host') {
+      leiXing = /(?:^|[.@:])numumu\.com(?::|$)/i.test(address) || /\.gitee\.io$/i.test(address) ? 'fwarmy-relay' : 'warmy-host';
+    }
     return {
       id: id,
       name: name,
@@ -395,6 +402,7 @@
       invalidAddress: !p.ok && !addressPending,
       addressPending: addressPending,
       builtin: r.builtin === true,
+      leiXing: leiXing,
     };
   }
 
@@ -437,6 +445,7 @@
           invalidAddress: false,
           addressPending: pending,
           builtin: prev.builtin === true || f.builtin === true,
+          leiXing: (f.leiXing === 'fwarmy-relay' || f.leiXing === 'warmy-host') ? f.leiXing : prev.leiXing,
         };
         var next = cur.slice();
         next[found] = updated;
@@ -454,6 +463,8 @@
       invalidAddress: false,
       addressPending: pending,
       builtin: f.builtin === true,
+      /* R338⑩：新增时未指定类型 ⇒ 默认 WArmy 主机（用户自己另一台设备的常见场景） */
+      leiXing: (f.leiXing === 'fwarmy-relay' || f.leiXing === 'warmy-host') ? f.leiXing : 'warmy-host',
     };
     return { ok: true, code: 'added', providers: cur.concat([record]), record: record };
   }

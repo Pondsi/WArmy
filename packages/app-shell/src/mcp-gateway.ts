@@ -20,16 +20,20 @@ export type McpGongJuGuiGe = {
   function: { name: string; description: string; parameters: Record<string, unknown> };
 };
 
+import { zhuRu } from './cu-zhu-ru.js';
+
 type QiuZheng = { ok: boolean; wen: string; tuPian?: LiaoTianNeiRongBu[] };
 
-export type ComputerUseAction = 'list_windows' | 'screenshot' | 'click' | 'type_text' | 'drag' | 'scroll';
-const CU_ACTIONS: ComputerUseAction[] = ['list_windows', 'screenshot', 'click', 'type_text', 'drag', 'scroll'];
+export type ComputerUseAction = 'list_windows' | 'screenshot' | 'click' | 'type_text' | 'drag' | 'scroll' | 'key' | 'wait' | 'mouse_move';
+const CU_ACTIONS: ComputerUseAction[] = ['list_windows', 'screenshot', 'click', 'type_text', 'drag', 'scroll', 'key', 'wait', 'mouse_move'];
 
 export interface McpComputerUsePeiZhi {
   /** 逻辑能力 → 外部 MCP 原始工具名；未映射的能力不暴露。 */
   toolMap: Partial<Record<ComputerUseAction, string>>;
   /** 窗口清单有效期，默认 60 秒；过期后必须重新 list_windows。 */
   windowTtlMs?: number;
+  /** R337：是否启用**内置系统级注入**（key / wait / mouse_move 不需要外部 MCP server） */
+  builtin?: boolean;
 }
 export interface ComputerUseQuanXinXi {
   tool: string;
@@ -93,6 +97,8 @@ export class McpGuanWang {
   private cuHuiHua = new Set<string>();
   private cuChuangKou = new Map<string, { ts: number; windows: Map<string, { title: string }> }>();
   private cuNonce = new Map<string, string>();
+    /** R337 P1：受控窗口白名单（观察授权通过后的 windowId；敏感动作要求命中） */
+    private cuChuangKouBaiMing = new Map<string, Set<string>>();
   /** R196：工具规格懒缓存（避免每次调用重过滤；bridge 重启时失效）。 */
   private guiGeHuanCun: McpGongJuGuiGe[] | null = null;
 
@@ -102,6 +108,8 @@ export class McpGuanWang {
       onShouQuan: (sessionId: string, gongJuMing: string, canShuJson: string) => Promise<boolean>;
       /** R300：Computer Use 独立授权；完全授权档也不能绕过。 */
       onComputerUseQuan?: (sessionId: string, info: ComputerUseQuanXinXi) => Promise<'session' | 'once' | 'deny'>;
+      /** R337 P1：Computer Use 活动回调（用于屏幕上方「正在 Computer Use」提示） */
+      onCuHuoDong?: (active: boolean, text?: string) => void;
       /** 审计钩子 */
       onShenJi: (lei: string, shuJu: Record<string, unknown>) => void;
       /** bridge.mjs 候选目录（按序找） */
@@ -161,22 +169,31 @@ export class McpGuanWang {
       type_text: { type: 'object', properties: { windowId: win, text: { type: 'string', maxLength: 4000 } }, required: ['windowId', 'text'], additionalProperties: false },
       drag: { type: 'object', properties: { windowId: win, fromX: { type: 'number' }, fromY: { type: 'number' }, toX: { type: 'number' }, toY: { type: 'number' } }, required: ['windowId', 'fromX', 'fromY', 'toX', 'toY'], additionalProperties: false },
       scroll: { type: 'object', properties: { windowId: win, x: { type: 'number' }, y: { type: 'number' }, deltaX: { type: 'number' }, deltaY: { type: 'number' } }, required: ['windowId', 'x', 'y', 'deltaX', 'deltaY'], additionalProperties: false },
+      /* R337：内置注入三动作（屏幕绝对坐标 / 组合键 / 等待） */
+      key: { type: 'object', properties: { combo: { type: 'string', description: '组合键，如 ctrl+s / alt+tab / enter / esc / f5' } }, required: ['combo'], additionalProperties: false },
+      wait: { type: 'object', properties: { ms: { type: 'number', description: '等待毫秒，0–10000' } }, required: ['ms'], additionalProperties: false },
+      mouse_move: { type: 'object', properties: { x: { type: 'number', description: '屏幕绝对 X' }, y: { type: 'number', description: '屏幕绝对 Y' } }, required: ['x', 'y'], additionalProperties: false },
     };
     const shuoMing: Record<ComputerUseAction, string> = {
       list_windows: '列举当前可操作的桌面窗口。返回窗口 ID、标题与进程信息；后续操作只能使用这份清单里的 ID。',
       screenshot: '截取指定窗口的截图并直接把图像交给你查看。只接受刚列举的窗口 ID，不读取任意文件或远程图片。',
-      click: '在指定窗口内点击。每次都会要求用户单独确认。',
+      click: '在指定窗口内点击。每次都会要求用户单独确认。**点击后必须再 screenshot（或用 screen_view）复核是否生效**，未复核不得继续下一步。',
       type_text: '在指定窗口内键入文本。每次都会要求用户单独确认，文本内容不会写进授权卡或审计。',
       drag: '在指定窗口内拖拽。每次都会要求用户单独确认。',
       scroll: '在指定窗口内滚动。每次都会要求用户单独确认。',
+      key: '发送组合键（内置系统级注入，屏幕级）。每次都会要求用户单独确认。',
+      wait: '等待若干毫秒（内置）。',
+      mouse_move: '把鼠标移到屏幕绝对坐标（内置系统级注入）。每次都会要求用户单独确认。',
     };
     const out: McpGongJuGuiGe[] = [];
     for (const action of Object.keys(schemas) as ComputerUseAction[]) {
       const external = String(cu.toolMap[action] || '').trim();
-      if (!external) continue;
+      /* R337：内置注入三动作不需要外部映射，只要配置了 builtin 就暴露 */
+      const neiZhi = cu.builtin === true && (action === 'key' || action === 'wait' || action === 'mouse_move');
+      if (!external && !neiZhi) continue;
       out.push({ type: 'function', function: {
         name: `mcp__${this.anQuanMing(fuWu, 24)}__computer_use_${action}`,
-        description: `〔外部 MCP Computer Use · 默认关闭 · 六能力白名单〕${shuoMing[action]}`,
+        description: `〔${external ? '外部 MCP Computer Use' : '内置系统级注入'} · 默认关闭 · 能力白名单〕${shuoMing[action]}`,
         parameters: schemas[action],
       } });
     }
@@ -190,9 +207,28 @@ export class McpGuanWang {
       list_windows: [], screenshot: ['windowId'], click: ['windowId', 'x', 'y', 'button', 'clicks'],
       type_text: ['windowId', 'text'], drag: ['windowId', 'fromX', 'fromY', 'toX', 'toY'],
       scroll: ['windowId', 'x', 'y', 'deltaX', 'deltaY'],
+      /* R337：内置注入三动作（无 windowId） */
+      key: ['combo'], wait: ['ms'], mouse_move: ['x', 'y'],
     };
     if (Object.keys(src).some((k) => !keys[action].includes(k))) return { ok: false, why: '包含未授权参数' };
     const out: Record<string, unknown> = {};
+    /* R337：内置三动作不需要 windowId，归一化后直接返回 */
+    if (action === 'key' || action === 'wait' || action === 'mouse_move') {
+      if (action === 'key') {
+        const combo = String(src.combo || '').trim();
+        if (!combo || combo.length > 64) return { ok: false, why: 'combo 无效' };
+        out.combo = combo;
+      } else if (action === 'wait') {
+        const ms = Number(src.ms);
+        if (!Number.isFinite(ms) || ms < 0 || ms > 10000) return { ok: false, why: 'ms 需为 0–10000' };
+        out.ms = Math.round(ms);
+      } else {
+        const x = Number(src.x), y = Number(src.y);
+        if (!Number.isFinite(x) || !Number.isFinite(y) || Math.abs(x) > 1_000_000 || Math.abs(y) > 1_000_000) return { ok: false, why: '坐标无效' };
+        out.x = Math.round(x); out.y = Math.round(y);
+      }
+      return { ok: true, args: out };
+    }
     if (action !== 'list_windows') {
       const id = String(src.windowId || '').trim();
       if (!id || id.length > 200) return { ok: false, why: 'windowId 无效' };
@@ -360,6 +396,51 @@ export class McpGuanWang {
     return out;
   }
 
+  /** R337：内置系统级注入（key / wait / mouse_move）——授权与外部 MCP 同等严格，且**每次都要单独确认**。 */
+  private async diaoYongCuNeiZhi(
+    jie: string,
+    action: ComputerUseAction,
+    raw: unknown,
+    sessionId: string,
+    found: { server: string; pc: McpJianGuanPeiZhi; cu: McpComputerUsePeiZhi },
+  ): Promise<QiuZheng> {
+    const limited = this.cuJianShu(jie, found.pc, sessionId);
+    if (limited) return limited;
+    const yan = this.cuYanZheng(action, raw);
+    if (!yan.ok) {
+      this.opts.onShenJi('computer-use.invalid', { sessionId, tool: jie, why: yan.why });
+      return { ok: false, wen: `[computer-use] 参数被拒绝：${yan.why}` };
+    }
+    const argsJson = JSON.stringify(yan.args);
+    const summary = action === 'key' ? `发送组合键 ${String(yan.args.combo || '')}`
+      : action === 'wait' ? `等待 ${String(yan.args.ms || 0)} 毫秒`
+        : `移动鼠标到 (${String(yan.args.x)},${String(yan.args.y)})`;
+    let decision: 'session' | 'once' | 'deny' = 'deny';
+    const nonce = crypto.randomBytes(16).toString('hex');
+    const fingerprint = sha256(sessionId + '\u0000' + jie + '\u0000' + argsJson + '\u0000' + nonce);
+    this.cuNonce.set(nonce, fingerprint);
+    try {
+      decision = this.opts.onComputerUseQuan
+        ? await this.opts.onComputerUseQuan(sessionId, { tool: jie, action, argsJson, summary, sensitive: true, nonce })
+        : 'deny';
+    } catch { decision = 'deny'; }
+    const matched = this.cuNonce.get(nonce) === fingerprint;
+    this.cuNonce.delete(nonce);
+    if (!matched || decision === 'deny') {
+      this.opts.onShenJi('computer-use.denied', { sessionId, tool: jie, action });
+      return { ok: false, wen: '[computer-use] 用户拒绝了这次操作。' };
+    }
+    try { this.opts.onCuHuoDong?.(true, summary); } catch { /* noop */ }
+    const r = await zhuRu(action as 'key' | 'wait' | 'mouse_move', {
+      ...(action === 'key' ? { combo: String(yan.args.combo || '') } : {}),
+      ...(action === 'wait' ? { ms: Number(yan.args.ms || 0) } : {}),
+      ...(action === 'mouse_move' ? { x: Number(yan.args.x || 0), y: Number(yan.args.y || 0) } : {}),
+    });
+    this.opts.onShenJi('computer-use.builtin', { sessionId, tool: jie, action, ok: r.ok, ms: r.ms, via: r.via, error: r.error });
+    if (!r.ok) return { ok: false, wen: `[computer-use] 内置注入失败：${r.error || 'unknown'}` };
+    return { ok: true, wen: `[computer-use] ${summary} 已执行（${r.ms}ms）` };
+  }
+
   private async diaoYongCu(
     jie: string,
     action: ComputerUseAction,
@@ -383,6 +464,18 @@ export class McpGuanWang {
       return { ok: false, wen: '[computer-use] 窗口身份未核实或清单已过期。请先调用 list_windows，再使用返回的 windowId。' };
     }
     const sensitive = action !== 'list_windows' && action !== 'screenshot';
+    /* R337 P1：高危窗口护栏 —— 标题命中支付/银行/密码/终端/注册表等 ⇒ 敏感动作默认拒绝 */
+    const gaoWei = /支付|银行|密码|密钥|终端|注册表|cmd|powershell|terminal|keychain|1password/i.test(String(target?.title || ''));
+    if (gaoWei && sensitive) {
+      this.opts.onShenJi('computer-use.high-risk-window', { sessionId, tool: jie, windowId });
+      return { ok: false, wen: `[computer-use] 窗口「${target?.title}」属于高危类别（支付/银行/密码/终端/注册表），默认拒绝操作；请用户手动完成。` };
+    }
+    /* R337 P1：受控窗口白名单 —— 敏感动作要求该窗口已被用户「观察授权」过（先 screenshot 并同意） */
+    const baiMing = this.cuChuangKouBaiMing.get(scope);
+    if (sensitive && !(baiMing && baiMing.has(windowId))) {
+      this.opts.onShenJi('computer-use.window-not-allowlisted', { sessionId, tool: jie, windowId });
+      return { ok: false, wen: '[computer-use] 该窗口尚未被用户授权操作：请先对它 screenshot 并同意授权，之后才能点击/键入/拖拽/滚动。' };
+    }
     const argsJson = action === 'type_text'
       ? JSON.stringify({ windowId, textLength: String(yan.args.text || '').length })
       : JSON.stringify(yan.args);
@@ -407,13 +500,22 @@ export class McpGuanWang {
       const matched = this.cuNonce.get(nonce) === fingerprint;
       this.cuNonce.delete(nonce);
       if (!matched) decision = 'deny';
-      if (decision === 'session' && !sensitive) this.cuHuiHua.add(scope);
+      if (decision === 'session' && !sensitive) {
+        this.cuHuiHua.add(scope);
+        /* R337 P1：观察授权通过 ⇒ 该窗口进受控白名单（之后的敏感动作才允许） */
+        if (action === 'screenshot' && windowId) {
+          const s = this.cuChuangKouBaiMing.get(scope) || new Set<string>();
+          s.add(windowId);
+          this.cuChuangKouBaiMing.set(scope, s);
+        }
+      }
     }
     if (decision === 'deny') {
       this.opts.onShenJi('computer-use.auth-denied', { sessionId, tool: jie, action });
       return { ok: false, wen: `[computer-use] 用户拒绝了 ${action} 的调用请求` };
     }
     this.opts.onShenJi('computer-use.call', { sessionId, tool: jie, action, canShu: this.daMa(argsJson), windowId: windowId || undefined });
+    try { this.opts.onCuHuoDong?.(true, summary); } catch { /* noop */ }
     try {
       const external = String(found.cu.toolMap[action] || '').trim();
       const r = await this.bridge!.callTool(external, yan.args, {
@@ -455,10 +557,13 @@ export class McpGuanWang {
     const cu = this.cuPeiZhi(fuWu);
     if (yuan.startsWith('computer_use_')) {
       const action = yuan.slice('computer_use_'.length) as ComputerUseAction;
-      if (!cu || !CU_ACTIONS.includes(action) || !String(cu.cu.toolMap[action] || '').trim()) {
+      /* R337：内置注入三动作不需要外部映射（配置 builtin 即可） */
+      const neiZhi = !!cu && cu.cu.builtin === true && (action === 'key' || action === 'wait' || action === 'mouse_move');
+      if (!cu || !CU_ACTIONS.includes(action) || (!String(cu.cu.toolMap[action] || '').trim() && !neiZhi)) {
         this.opts.onShenJi('computer-use.tool-denied', { sessionId, tool: jie });
-        return { ok: false, wen: `[computer-use] 工具 ${jie} 不在六能力白名单内` };
+        return { ok: false, wen: `[computer-use] 工具 ${jie} 不在能力白名单内` };
       }
+      if (neiZhi) return this.diaoYongCuNeiZhi(jie, action, canShu, sessionId, cu);
       return this.diaoYongCu(jie, action, canShu, sessionId, cu);
     }
     if (cu) {
