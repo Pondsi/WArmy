@@ -1,13 +1,13 @@
 {
-  "version": "0.4.79",
-  "notes": "WArmy 0.4.79 — release round.",
-  "url": "https://github.com/Pondsi/WArmy/releases/download/v0.4.79/WArmy-Setup-0.4.79.exe",
-  "downloadUrl": "https://github.com/Pondsi/WArmy/releases/download/v0.4.79/WArmy-Setup-0.4.79.exe",
-  "blockmapUrl": "https://github.com/Pondsi/WArmy/releases/download/v0.4.79/WArmy-Setup-0.4.79.exe.warmyblocks",
-  "sha256": "d42d1f2a176670a82d0e490f83759997986ebaa0e4fd101a92d3413e604bcd1f",
-  "size": 379921545,
+  "version": "0.4.80",
+  "notes": "WArmy 0.4.80 — release round.",
+  "url": "https://github.com/Pondsi/WArmy/releases/download/v0.4.80/WArmy-Setup-0.4.80.exe",
+  "downloadUrl": "https://github.com/Pondsi/WArmy/releases/download/v0.4.80/WArmy-Setup-0.4.80.exe",
+  "blockmapUrl": "https://github.com/Pondsi/WArmy/releases/download/v0.4.80/WArmy-Setup-0.4.80.exe.warmyblocks",
+  "sha256": "b0470bca5128724e383a9453cfc7ff7ae4cadadb50ecbf5fa2f8b09ee4ad25b2",
+  "size": 379921699,
   "mandatory": false,
-  "publishedAt": "2026-12-04T01:34:44.507Z",
+  "publishedAt": "2026-12-04T01:48:41.491Z",
   "repo": "https://github.com/Pondsi/WArmy",
-  "releasePage": "https://github.com/Pondsi/WArmy/releases/tag/v0.4.79"
+  "releasePage": "https://github.com/Pondsi/WArmy/releases/tag/v0.4.80"
 }

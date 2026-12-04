@@ -1,0 +1,59 @@
+{
+  "name": "inochi-avatar",
+  "version": "1.0.1",
+  "description": "Simple, drop-in library for animating Inochi2D models in the browser",
+  "main": "dist/inochi-avatar.js",
+  "module": "dist/inochi-avatar.js",
+  "type": "module",
+  "exports": {
+    ".": {
+      "import": "./dist/inochi-avatar.js",
+      "types": "./dist/inochi-avatar.d.ts"
+    },
+    "./wasm": "./dist/inochi_fox_demo_bg.wasm"
+  },
+  "files": [
+    "dist/inochi-avatar.js",
+    "dist/inochi_fox_demo.js",
+    "dist/inochi_fox_demo_bg.wasm",
+    "dist/inochi-avatar.d.ts",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "npm run build:wasm && npm run build:dist",
+    "build:wasm": "cargo build --lib --target wasm32-unknown-unknown --release",
+    "build:bindings": "wasm-bindgen target/wasm32-unknown-unknown/release/inochi_fox_demo.wasm --out-dir dist --target web --no-typescript",
+    "build:dist": "npm run build:bindings && npm run copy:files",
+    "copy:files": "cp inochi-avatar.js dist/ && cp inochi-avatar.d.ts dist/",
+    "clean": "rm -rf dist/ target/",
+    "dev": "npm run build && npm run serve",
+    "serve": "cd dist && python3 -m http.server 8080",
+    "prepublishOnly": "npm run build",
+    "test": "echo \"No tests yet\" && exit 0"
+  },
+  "keywords": [
+    "inochi2d",
+    "vtuber",
+    "avatar",
+    "animation",
+    "webassembly",
+    "wasm",
+    "2d-animation",
+    "puppet",
+    "live2d-alternative"
+  ],
+  "author": "Ethan Denvir",
+  "license": "BSD-2-Clause",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ethand91/inochi-avatar"
+  },
+  "bugs": {
+    "url": "https://github.com/ethand91/inochi-avatar/issues"
+  },
+  "devDependencies": {},
+  "peerDependencies": {},
+  "engines": {
+    "node": ">=14.0.0"
+  }
+}

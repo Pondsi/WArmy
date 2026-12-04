@@ -49,7 +49,7 @@ Use a local model for work you want to keep on your machine. Add a cloud model w
 
 With **Reply boost** enabled, a ready checklist or form replaces the plain text inside the conversation, so you can tick, type and click without leaving the chat. Select text and right-click for copy, quote, translate, translate-selection and an Open entry. If generation fails, the readable text stays in place and a brief notice disappears on its own. Export buttons, such as an Excel or PDF archive, create real files in the session workspace.
 
-## New in 0.4.79
+## New in 0.4.80
 
 - **Inochi2D replaces Live2D entirely.** Drop an `.inp` puppet into the 2D model folder and the desktop companion renders it for real (bundled BSD-2 WASM runtime, WebGL2). Models whose parameter grids use two axis points are normalized on load so motion stays smooth; if the runtime or a model is missing, the companion says so and shows a stand-in instead of pretending.
 - **Phone browser access.** Open the move dialog, scan or type the address, submit; the request lands in Messages → join requests as an important item with a badge (no popup). After you approve, the phone gets a session token: it stays valid while you keep using it (up to two years) and expires after 72 idle hours. The phone sees what you see on the desktop — messages, authorization cards, choice cards, system notices — and can approve cards and send to projects/group chats; writes go through the same desktop paths, never a second source of truth.
