@@ -3056,7 +3056,7 @@
   "settings.dshMk.sub": "DSH 社区插件市场目录（只读浏览）；能解析出 SKILL.md 的条目才装成 WArmy 技能。",
   "settings.dshMk.target": "技能装到",
   "settings.dshMk.unknown": "未知",
-  "settings.emailHint": "邮箱功能开发中，可先保存开关",
+  "settings.emailHint": "勾选决定哪类事件发邮件通知（完成/请求/错误）；是否真的发送由总开关决定，收件人见「收件邮箱」。",
   "settings.emailNotify": "邮件通知",
   "settings.emailNotifyHint": "邮件通知用下方每个发件邮箱的配置，给「收件邮箱」里的每个地址各发一封（发件×收件全组合）。",
   "settings.emailOnRequest": "请求时邮件提醒",

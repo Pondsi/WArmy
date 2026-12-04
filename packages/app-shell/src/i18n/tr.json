@@ -3056,7 +3056,7 @@
   "settings.dshMk.sub": "DSH topluluk eklenti pazarının salt okunur dizini; yalnızca deposunda gerçekten SKILL.md bulunan kayıtlar WArmy becerisi olarak yüklenebilir.",
   "settings.dshMk.target": "Beceri yükleme hedefi",
   "settings.dshMk.unknown": "bilinmiyor",
-  "settings.emailHint": "E-posta yakında — anahtarı kaydedebilirsiniz",
+  "settings.emailHint": "Hangi olayların e-posta bildirimi göndereceğini seçer (tamam / istek / hata). Gönderilip gönderilmeyeceğine ana anahtar karar verir; alıcılar Alıcı kutusunda listelenir.",
   "settings.emailNotify": "E-posta bildirimleri",
   "settings.emailNotifyHint": "Bildirimler aşağıdaki her gönderen kutudan alıcı listesindeki her adrese gönderilir (her gönderen × her alıcı).",
   "settings.emailOnRequest": "Talep üzerine e-posta",

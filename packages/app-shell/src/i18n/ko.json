@@ -3056,7 +3056,7 @@
   "settings.dshMk.sub": "DSH 커뮤니티 플러그인 디렉터리(읽기 전용). 저장소에 실제로 SKILL.md가 있는 항목만 WArmy 스킬로 설치할 수 있습니다.",
   "settings.dshMk.target": "스킬 설치 위치",
   "settings.dshMk.unknown": "알 수 없음",
-  "settings.emailHint": "이메일은 출시 예정입니다 — 토글은 저장할 수 있습니다",
+  "settings.emailHint": "어떤 이벤트에서 메일 알림을 보낼지(완료/요청/오류) 선택합니다. 실제 발송은 마스터 스위치가 결정하며, 받는 사람은 받는 메일함에서 설정합니다.",
   "settings.emailNotify": "이메일 알림",
   "settings.emailNotifyHint": "알림은 아래 각 보내는 메일함에서 받는 메일함의 모든 주소로 각각 발송됩니다(보내는 사람×받는 사람 전체 조합).",
   "settings.emailOnRequest": "요청 시 이메일",

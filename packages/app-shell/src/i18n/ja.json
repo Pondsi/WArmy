@@ -3056,7 +3056,7 @@
   "settings.dshMk.sub": "DSH コミュニティプラグイン目録（読み取り専用）。リポジトリに実際に SKILL.md を持つ項目のみ WArmy スキルとして導入できます。",
   "settings.dshMk.target": "スキルの導入先",
   "settings.dshMk.unknown": "不明",
-  "settings.emailHint": "メールは近日公開予定です — トグルは保存できます",
+  "settings.emailHint": "どのイベントでメール通知するか（完了/要求/エラー）を選択します。送信自体はマスタースイッチで決まり、受信者は「受信メールボックス」に設定します。",
   "settings.emailNotify": "メール通知",
   "settings.emailNotifyHint": "通知は下の各送信メールボックスから、受信メールボックスの各アドレスへそれぞれ送信されます（送信×受信の全組み合わせ）。",
   "settings.emailOnRequest": "リクエスト時にメール",

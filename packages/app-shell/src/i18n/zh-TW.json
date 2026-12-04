@@ -3056,7 +3056,7 @@
   "settings.dshMk.sub": "DSH 社群外掛目錄（唯讀瀏覽）；能解析出 SKILL.md 的條目才裝成 WArmy 技能。",
   "settings.dshMk.target": "技能裝到",
   "settings.dshMk.unknown": "未知",
-  "settings.emailHint": "電子郵件功能開發中…，可先儲存開關",
+  "settings.emailHint": "勾選決定哪類事件發郵件通知（完成/請求/錯誤）；是否真的發送由總開關決定，收件人見「收件郵箱」。",
   "settings.emailNotify": "郵件通知",
   "settings.emailNotifyHint": "郵件通知用下方每個發件郵箱的設定，給「收件郵箱」裡的每個地址各發一封（發件×收件全組合）。",
   "settings.emailOnRequest": "請求時郵件提醒",

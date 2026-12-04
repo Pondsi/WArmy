@@ -3056,7 +3056,7 @@
   "settings.dshMk.sub": "Nur-lega indekso de la DSH-kromaĵa merkato; nur eltiroj kun vera SKILL.md estas instaleblaj kiel WArmy-lertoj.",
   "settings.dshMk.target": "Lertoj instaliĝas en",
   "settings.dshMk.unknown": "nekonate",
-  "settings.emailHint": "La retpoŝta funkcio estas ankoraŭ disvolvigata; vi jam povas konservi la ŝaltilon",
+  "settings.emailHint": "Elektas kiuj eventoj sendas retpoŝtan sciigon (finita / peto / eraro). Ĉu io estas sendata decidas la ĉefa ŝaltilo; ricevantoj estas en la ricevanto-listo.",
   "settings.emailNotify": "Retpoŝtaj sciigoj",
   "settings.emailNotifyHint": "Sciigoj estas sendataj de ĉiu sendkesto al ĉiu adreso en la ricevanto-listo (ĉiu sendanto × ĉiu ricevanto).",
   "settings.emailOnRequest": "Retpoŝta sciigo ĉe peto",

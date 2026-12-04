@@ -3056,7 +3056,7 @@
   "settings.dshMk.sub": "Índice somente leitura do mercado de plugins DSH; somente repositórios que contêm realmente um SKILL.md podem ser instalados como habilidades do WArmy.",
   "settings.dshMk.target": "As habilidades são instaladas em",
   "settings.dshMk.unknown": "desconhecido",
-  "settings.emailHint": "O e-mail vem aí — pode guardar o interruptor",
+  "settings.emailHint": "Escolhe quais eventos enviam aviso por e-mail (concluído / pedido / erro). O envio real é decidido pelo interruptor principal; os destinatários ficam em Caixa de recepção.",
   "settings.emailNotify": "Notificações por e-mail",
   "settings.emailNotifyHint": "As notificações são enviadas de cada caixa de envio para cada endereço da lista de destinatários (cada remetente × cada destinatário).",
   "settings.emailOnRequest": "E-mail a pedido",

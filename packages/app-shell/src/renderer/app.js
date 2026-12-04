@@ -1784,6 +1784,15 @@
     });
   }
   window.__chuanBoYinXiao = chuanBoYinXiao;
+  /** R345：完成/错误 邮件通知——与音效同一触发点、同一次性标记；请求类已在主进程入队，不重复。
+   *  总开关＋类别勾选在主进程把关；这里只负责在“真的完成/真的最终失败”时调一次。 */
+  function youJianTongZhi(kind, huiHuaId, wenBen) {
+    try {
+      if (state.emailNotifyEnabled !== true) return;
+      if (!state.emailNotify || state.emailNotify[kind] !== true) return;
+      void window.warmy.youJianTongZhiRuDui?.({ kind, groupId: String(huiHuaId || ''), text: String(wenBen || '') });
+    } catch { /* 通知失败不影响收尾 */ }
+  }
   /**
    * **朗读一段文字**（用设置里选定的说话模型 / TTS）。
    * 找不到可用的说话模型时**如实告知**，不假装读了。
@@ -14687,6 +14696,7 @@ window.__keYiLiaoTian = keYiLiaoTian;
       const lei = chatKindOf(sid);
       if (chengGong === true && lei !== 'internal' && lei !== 'extgroup' && shouldNotify(sid)) {
         try { void chuanBoYinXiao('complete', 'round-end'); } catch { /* 音效失败不影响收尾 */ }
+        youJianTongZhi('complete', sid, '会话一轮已完成。');
       }
     }
     /** 这一轮真正收尾 ⇒ 执行过程回到折叠默认（用户手动展开只在本轮重绘间保留） */
@@ -15089,7 +15099,7 @@ async function deliver(chatId, text, u, fuJian) {
         if (kind !== 'internal' && kind !== 'extgroup' && huiBao === false) {
           /* R271 项1：警告音只在最终失败响一次（与 task-interrupted 共用一次性标记，不双响） */
           const rr = state.sessionRuns && state.sessionRuns[String(chatId)];
-          if (!rr || !rr.cuoYinBoGuo) { if (rr) rr.cuoYinBoGuo = true; void chuanBoYinXiao('error'); }
+          if (!rr || !rr.cuoYinBoGuo) { if (rr) rr.cuoYinBoGuo = true; void chuanBoYinXiao('error'); youJianTongZhi('error', chatId, '本轮最终失败，不会再有新回复。'); }
         }
       }
       if (benLunYouXiao() && String(state.selectedChat?.id || '') === String(chatId) && faSongAnNiu && faSongAnNiu.isConnected) {
@@ -42397,7 +42407,7 @@ try {
           if (!zaiLiuShi && !d.jingSheng) {
             /* R271 项1：同一轮最终失败只响一次警告音；中间重试/降级不响（不走到这里） */
             const rr = state.sessionRuns && state.sessionRuns[sid0];
-            if (!rr || !rr.cuoYinBoGuo) { if (rr) rr.cuoYinBoGuo = true; try { void chuanBoYinXiao('error', 'task-interrupted'); } catch { /* noop */ } }
+            if (!rr || !rr.cuoYinBoGuo) { if (rr) rr.cuoYinBoGuo = true; try { void chuanBoYinXiao('error', 'task-interrupted'); } catch { /* noop */ } youJianTongZhi('error', sid0, String(d.error || d.why || '任务被打断。')); }
           }
           /**
            * **异常停止要在第二列图标上看得见**（第 28 轮 项 6 原话："如果异常停止了，第二列图标上应该出现感叹号"）。

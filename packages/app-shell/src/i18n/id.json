@@ -3056,7 +3056,7 @@
   "settings.dshMk.sub": "Indeks read-only dari market plugin komunitas DSH; hanya entri yang repositorinya benar-benar menyertakan SKILL.md yang dapat diinstal sebagai skill WArmy.",
   "settings.dshMk.target": "Skill diinstal ke",
   "settings.dshMk.unknown": "tidak diketahui",
-  "settings.emailHint": "Email segera hadir — Anda dapat menyimpan sakelarnya",
+  "settings.emailHint": "Memilih peristiwa mana yang mengirim notifikasi email (selesai / permintaan / galat). Pengiriman sebenarnya diputuskan sakelar utama; penerima ada di daftar penerima.",
   "settings.emailNotify": "Notifikasi email",
   "settings.emailNotifyHint": "Notifikasi dikirim dari setiap kotak surat pengirim ke setiap alamat dalam daftar penerima (setiap pengirim × setiap penerima).",
   "settings.emailOnRequest": "Email atas permintaan",

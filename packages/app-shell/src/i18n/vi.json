@@ -3056,7 +3056,7 @@
   "settings.dshMk.sub": "Chỉ mục chỉ đọc của market plugin cộng đồng DSH; chỉ những mục mà kho thực sự có SKILL.md mới cài được thành skill WArmy.",
   "settings.dshMk.target": "Skill cài vào",
   "settings.dshMk.unknown": "không rõ",
-  "settings.emailHint": "Email sắp ra mắt — bạn vẫn có thể lưu tùy chọn bật/tắt",
+  "settings.emailHint": "Chọn sự kiện nào gửi thông báo email (hoàn tất / yêu cầu / lỗi). Việc gửi thật do công tắc chính quyết định; người nhận nằm ở danh sách người nhận.",
   "settings.emailNotify": "Thông báo qua email",
   "settings.emailNotifyHint": "Thông báo được gửi từ mỗi hộp thư gửi bên dưới tới mọi địa chỉ trong danh sách người nhận (mỗi người gửi × mỗi người nhận).",
   "settings.emailOnRequest": "Email theo yêu cầu",

@@ -1,13 +1,13 @@
 {
-  "version": "0.4.84",
-  "notes": "WArmy 0.4.84 — email notifications now fan out from every sending mailbox to every receiving address.\r\n\r\n## Changed\r\n\r\n- Settings → Notifications → Email: the SMTP account block is renamed \"Sending mailbox\" (27 languages), and a new \"Receiving mailbox\" list sits below it. Receiving entries hold only an email address (up to 10, duplicate and malformed addresses are rejected with a plain reason).\r\n- Notification workflow: each notification is sent once per (sending mailbox × receiving address) pair, using that sender's own SMTP configuration and credentials from the secure store. Already-accepted pairs are not re-sent on retry; with no receiving address configured the queue backs off honestly instead of pretending to send.\r\n- The notification wire format is unchanged: plain-text UTF-8 mail, subject \"WArmy request <session id>\", body = the triggering message truncated to 500 characters.\r\n\r\n## Install\r\n\r\nDownload WArmy-Setup-0.4.84.exe from this release and run it. Existing WArmyData carries over. The installer is unsigned; Windows SmartScreen may ask for confirmation. The installer SHA-256 is listed in the Checksum section below.",
-  "url": "https://github.com/Pondsi/WArmy/releases/download/v0.4.84/WArmy-Setup-0.4.84.exe",
-  "downloadUrl": "https://github.com/Pondsi/WArmy/releases/download/v0.4.84/WArmy-Setup-0.4.84.exe",
-  "blockmapUrl": "https://github.com/Pondsi/WArmy/releases/download/v0.4.84/WArmy-Setup-0.4.84.exe.warmyblocks",
-  "sha256": "4d171b6b9349b5f39c9b6934718e775ecae1f0ca03b7648776171d1b0c8ec4bc",
-  "size": 379949116,
+  "version": "0.4.85",
+  "notes": "WArmy 0.4.85 — complete and error email notices are wired to the same sender × recipient fan-out as request notices.\r\n\r\n## Fixed\r\n\r\n- The complete / error switches under Settings → Notifications → Email previously only saved their state; they now enqueue real notifications at the same once-per-round trigger points as the completion / failure sounds. Subjects: \"WArmy complete <session id>\" and \"WArmy error <session id>\"; body is a short plain-text description (error notices include the failure reason when available).\r\n- The checkbox tooltip no longer claims the email feature is \"in development\"; it states the real rule in 27 languages: the switches choose which events notify, the master switch decides whether anything is sent, recipients come from the Receiving mailbox list.\r\n\r\n## Install\r\n\r\nDownload WArmy-Setup-0.4.85.exe from this release and run it. Existing WArmyData carries over. The installer is unsigned; Windows SmartScreen may ask for confirmation. The installer SHA-256 is listed in the Checksum section below.",
+  "url": "https://github.com/Pondsi/WArmy/releases/download/v0.4.85/WArmy-Setup-0.4.85.exe",
+  "downloadUrl": "https://github.com/Pondsi/WArmy/releases/download/v0.4.85/WArmy-Setup-0.4.85.exe",
+  "blockmapUrl": "https://github.com/Pondsi/WArmy/releases/download/v0.4.85/WArmy-Setup-0.4.85.exe.warmyblocks",
+  "sha256": "0fbc6a47fd4b7eddeac08c19a738c621e6f1604203a8e057dba42a8d4c8c4557",
+  "size": 379950472,
   "mandatory": false,
-  "publishedAt": "2026-12-04T07:39:50.058Z",
+  "publishedAt": "2026-12-04T08:05:50.694Z",
   "repo": "https://github.com/Pondsi/WArmy",
-  "releasePage": "https://github.com/Pondsi/WArmy/releases/tag/v0.4.84"
+  "releasePage": "https://github.com/Pondsi/WArmy/releases/tag/v0.4.85"
 }

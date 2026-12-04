@@ -3056,7 +3056,7 @@
   "settings.dshMk.sub": "A DSH közösségi bővítménypiac csak olvasható indexe; csak azok a bejegyzések telepíthetők WArmy skillekké, amelyek tárolója valóban tartalmaz SKILL.md fájlt.",
   "settings.dshMk.target": "Skillek telepítési helye",
   "settings.dshMk.unknown": "ismeretlen",
-  "settings.emailHint": "Az e-mail hamarosan érkezik — a kapcsolót elmentheti",
+  "settings.emailHint": "Kiválasztja, mely események küldenek e-mail értesítést (kész / kérés / hiba). A tényleges küldésről a főkapcsoló dönt; a címzettek a címzettlistán vannak.",
   "settings.emailNotify": "E-mail értesítések",
   "settings.emailNotifyHint": "Az értesítések minden küldő postaládából minden címre eljutnak a címzettlistán (minden feladó × minden címzett).",
   "settings.emailOnRequest": "E-mail kérésre",

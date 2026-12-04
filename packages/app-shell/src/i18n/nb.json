@@ -3056,7 +3056,7 @@
   "settings.dshMk.sub": "Skrivebeskyttet indeks over DSH-fellesskapets programtilleggsmarked; kun oppføringer hvis depot faktisk inneholder en SKILL.md kan installeres som WArmy-ferdigheter.",
   "settings.dshMk.target": "Ferdigheter installeres i",
   "settings.dshMk.unknown": "ukjent",
-  "settings.emailHint": "E-post kommer snart — du kan lagre bryteren",
+  "settings.emailHint": "Velger hvilke hendelser som sender e-postvarsel (fullført / forespørsel / feil). Om noe sendes avgjøres av hovedbryteren; mottakere står under Mottakerboks.",
   "settings.emailNotify": "E-postvarsler",
   "settings.emailNotifyHint": "Varsler sendes fra hver utgående postkasse til hver adresse i mottakerlisten (hver avsender × hver mottaker).",
   "settings.emailOnRequest": "E-post på forespørsel",

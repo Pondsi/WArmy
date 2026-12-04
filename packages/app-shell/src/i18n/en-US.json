@@ -3056,7 +3056,7 @@
   "settings.dshMk.sub": "Read-only index of the DSH community plugin market; only entries whose repository really ships a SKILL.md can be installed as WArmy skills.",
   "settings.dshMk.target": "Skills install to",
   "settings.dshMk.unknown": "unknown",
-  "settings.emailHint": "Email coming soon — you can save the toggle",
+  "settings.emailHint": "Choose which events send an email notice (complete / request / error). Whether anything is sent is decided by the master switch; recipients are listed under Receiving mailbox.",
   "settings.emailNotify": "Email notifications",
   "settings.emailNotifyHint": "Notifications are sent from every sending mailbox below to every address in the recipient list (every sender × every recipient).",
   "settings.emailOnRequest": "Email on request",

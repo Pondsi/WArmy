@@ -1126,6 +1126,8 @@ diagOpenFolder: () => ipcRenderer.invoke('warmy:zhenDuanWenJianJiaDaKai'), // R3
     testSheZhiHuoDongTs: (p) => ipcRenderer.invoke('warmy:testSheZhiHuoDongTs', p),
     /* R344：通知意图入队测试接缝（主进程仅 WARMY_TEST_HOOKS=1 时执行） */
     testYouJianTongZhiRuDui: (p) => ipcRenderer.invoke('warmy:testYouJianTongZhiRuDui', p),
+    /* R345：完成/错误 通知入队（总开关＋类别勾选在主进程把关） */
+    youJianTongZhiRuDui: (p) => ipcRenderer.invoke('warmy:youJianTongZhiRuDui', p),
     /* R298 自我改进治理：清单/提案/批准 */
     jinHuaQingDan: () => ipcRenderer.invoke('warmy:jinHuaQingDan'),
     jinHuaTiAn: (p) => ipcRenderer.invoke('warmy:jinHuaTiAn', p),

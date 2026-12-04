@@ -3056,7 +3056,7 @@
   "settings.dshMk.sub": "Indeks tylko do odczytu rynku wtyczek społeczności DSH; tylko wpisy, których repozytorium naprawdę zawiera SKILL.md, można zainstalować jako skille WArmy.",
   "settings.dshMk.target": "Lokalizacja instalacji skilli",
   "settings.dshMk.unknown": "nieznane",
-  "settings.emailHint": "E-mail wkrótce — możesz zapisać przełącznik",
+  "settings.emailHint": "Wybiera, które zdarzenia wysyłają powiadomienie e-mail (ukończono / żądanie / błąd). O wysyłce decyduje główny przełącznik; odbiorcy są na liście odbiorców.",
   "settings.emailNotify": "Powiadomienia e-mail",
   "settings.emailNotifyHint": "Powiadomienia są wysyłane z każdej skrzynki nadawczej na każdy adres z listy odbiorców (każdy nadawca × każdy odbiorca).",
   "settings.emailOnRequest": "E-mail na żądanie",

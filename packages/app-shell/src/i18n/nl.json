@@ -3056,7 +3056,7 @@
   "settings.dshMk.sub": "Alleen-lezen index van de DSH-communitypluginmarkt; alleen items waarvan de repository daadwerkelijk een SKILL.md bevat, kunnen worden geïnstalleerd als WArmy-skills.",
   "settings.dshMk.target": "Skills installeren in",
   "settings.dshMk.unknown": "onbekend",
-  "settings.emailHint": "E-mail binnenkort beschikbaar — u kunt de schakelaar al opslaan",
+  "settings.emailHint": "Kiest welke gebeurtenissen een e-mailmelding sturen (voltooid / verzoek / fout). Of er wordt verzonden beslist de hoofdschakelaar; ontvangers staan bij Ontvangstmailbox.",
   "settings.emailNotify": "E-mailmeldingen",
   "settings.emailNotifyHint": "Meldingen worden vanuit elke verzendmailbox naar elk adres in de ontvangerslijst gestuurd (elke afzender × elke ontvanger).",
   "settings.emailOnRequest": "E-mail op verzoek",

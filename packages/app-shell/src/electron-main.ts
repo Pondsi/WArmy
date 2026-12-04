@@ -32820,6 +32820,18 @@ chuliIpc('warmy:testYouJianTongZhiRuDui', (_e, p0?: { groupId?: string; text?: s
   emailQueue.push({ id: xinYouJianId(), to: '', notify: true, yiSong: [], subject: `WArmy request ${String(p0?.groupId || 'test')}`, text: String(p0?.text || '探针正文'), ts: Date.now(), tries: 0, nextAt: Date.now() });
   return { ok: true, pending: emailQueue.length };
 });
+/* R345：完成/错误 通知入队（渲染层在播完成/错误音的同一触发点调）；
+   总开关＋对应类别勾选都开才入队；收件展开与重试口径与请求类完全一致。 */
+chuliIpc('warmy:youJianTongZhiRuDui', (_e, p0?: { kind?: string; groupId?: string; text?: string }) => {
+  try {
+    const kind = p0?.kind === 'error' ? 'error' : p0?.kind === 'complete' ? 'complete' : '';
+    if (!kind) return { ok: false, error: 'bad-kind' };
+    const s = settingsStore?.load() as { emailNotifyEnabled?: boolean; emailNotify?: Record<string, boolean> } | undefined;
+    if (s?.emailNotifyEnabled !== true || s?.emailNotify?.[kind] !== true) return { ok: true, skipped: true };
+    emailQueue.push({ id: xinYouJianId(), to: '', notify: true, yiSong: [], subject: `WArmy ${kind} ${String(p0?.groupId || '')}`, text: String(p0?.text || '').slice(0, 500), ts: Date.now(), tries: 0, nextAt: Date.now() });
+    return { ok: true, pending: emailQueue.length };
+  } catch (e) { return { ok: false, error: xiJingCuoWu(e) }; }
+});
 
 /* ── R338：邮件通知队列消费者 —— 真正把邮件发出去 ──
  *  · 只在**总开关开启**时发（与设置勾选项 / 顶部邮件图标同一个键 `emailNotifyEnabled`）；

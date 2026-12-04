@@ -3056,7 +3056,7 @@
   "settings.dshMk.sub": "Skrivskyddat index över DSH:s gemenskapstilläggsmarknad; endast poster vars arkiv verkligen innehåller en SKILL.md kan installeras som WArmy-färdigheter.",
   "settings.dshMk.target": "Färdigheter installeras i",
   "settings.dshMk.unknown": "okänd",
-  "settings.emailHint": "E-post kommer snart — du kan spara växeln",
+  "settings.emailHint": "Väljer vilka händelser som skickar e-postavisering (klar / begäran / fel). Om något skickas avgörs av huvudströmbrytaren; mottagare finns under Mottagarlåda.",
   "settings.emailNotify": "E-postaviseringar",
   "settings.emailNotifyHint": "Aviseringar skickas från varje utgående brevlåda till varje adress i mottagarlistan (varje avsändare × varje mottagare).",
   "settings.emailOnRequest": "E-post på begäran",

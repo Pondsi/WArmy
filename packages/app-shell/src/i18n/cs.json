@@ -3056,7 +3056,7 @@
   "settings.dshMk.sub": "Index trhu s pluginy komunity DSH pouze pro čtení; jako dovednosti WArmy lze nainstalovat pouze položky, jejichž repozitář skutečně obsahuje SKILL.md.",
   "settings.dshMk.target": "Dovednosti se instalují do",
   "settings.dshMk.unknown": "neznámý",
-  "settings.emailHint": "E-mail již brzy — přepnutí můžete uložit",
+  "settings.emailHint": "Volí, které události pošlou e-mailové oznámení (dokončeno / žádost / chyba). O odeslání rozhoduje hlavní přepínač; příjemci jsou v seznamu příjemců.",
   "settings.emailNotify": "E-mailová oznámení",
   "settings.emailNotifyHint": "Oznámení se odesílají z každé odesílací schránky na každou adresu seznamu příjemců (každý odesílatel × každý příjemce).",
   "settings.emailOnRequest": "E-mail na vyžádání",

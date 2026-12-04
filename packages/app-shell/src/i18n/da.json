@@ -3056,7 +3056,7 @@
   "settings.dshMk.sub": "Skrivebeskyttet indeks over DSH's fællesskabs-plugin-marked; kun poster, hvis repository faktisk indeholder en SKILL.md, kan installeres som WArmy-skills.",
   "settings.dshMk.target": "Skills installeres i",
   "settings.dshMk.unknown": "ukendt",
-  "settings.emailHint": "E-mail kommer snart — du kan gemme kontakten",
+  "settings.emailHint": "Vælger hvilke hændelser der sender e-mail-notifikation (fuldført / anmodning / fejl). Om der sendes, afgøres af hovedkontakten; modtagere står under Modtagerboks.",
   "settings.emailNotify": "E-mail-notifikationer",
   "settings.emailNotifyHint": "Notifikationer sendes fra hver udgående postkasse til hver adresse på modtagerlisten (hver afsender × hver modtager).",
   "settings.emailOnRequest": "E-mail ved forespørgsel",

@@ -3056,7 +3056,7 @@
   "settings.dshMk.sub": "Schreibgeschützter Index des DSH-Community-Plugin-Markts; nur Einträge, deren Repository wirklich ein SKILL.md enthält, können als WArmy-Skills installiert werden.",
   "settings.dshMk.target": "Skills werden installiert nach",
   "settings.dshMk.unknown": "unbekannt",
-  "settings.emailHint": "E-Mail folgt in Kürze — Sie können den Schalter bereits speichern",
+  "settings.emailHint": "Wählt, welche Ereignisse eine E-Mail-Benachrichtigung auslösen (Abschluss / Anfrage / Fehler). Ob gesendet wird, entscheidet der Hauptschalter; Empfänger stehen unter Empfänger-Postfach.",
   "settings.emailNotify": "E-Mail-Benachrichtigungen",
   "settings.emailNotifyHint": "Benachrichtigungen werden von jedem Postausgang unten an jede Adresse der Empfängerliste gesendet (jeder Absender × jeder Empfänger).",
   "settings.emailOnRequest": "E-Mail auf Anfrage",
