@@ -181,8 +181,10 @@ import { chuangJianYuYinZhuanXie } from './ying-yong/yu-yin-zhuan-xie.js';
 import { chuangJianTtsChatShi } from './ying-yong/tts-chat-shi.js';
 import { chuangJianGuiDangHuiHua } from './ying-yong/gui-dang-hui-hua.js';
 /* R337 项4/21：手机浏览器通道（移动 Web 服务 + 宿主桥接） */
-import { chuangJianMobileServer, PROBE_CANONICAL_PREFIX, type MobileCard, type MobileAct } from './mobile-web/server.js';
+import { chuangJianMobileServer, PROBE_CANONICAL_PREFIX, rawPubBiaoZhun, type MobileCard, type MobileAct } from './mobile-web/server.js';
 import { chuangJianMobileHost, type HostBridge } from './mobile-web/host.js';
+/* R341：FWArmy Web 隧道 agent（回应 TO-WARMY-R177f：极小引导页 + 真外壳走隧道） */
+import { kaiFwTunnelAgent, type FwAgent } from './mobile-web/fw-tunnel.js';
 /* R338⑨：中继客户端接进主进程（`zhuanJiKeHu` 此前在整个仓库没有任何调用方） */
 import { zhuanJiKeHu, shengChengShenFen, jieFeng, fengZhuang, type ShenFen, type XinFeng } from './zhong-ji-ke-hu.js';
 import { DaiFaXiang } from './relay-outbox.js';
@@ -33946,6 +33948,117 @@ function yiDongBridge(): HostBridge {
   };
 }
 
+/* ══ R341：内置外壳读取 + FWArmy 隧道 agent ══
+ * 回应 TO-WARMY-R177f §2：采纳「极小引导页（CDN、版本钉死）+ 真外壳走隧道端到端密文」。
+ * 引导页哈希 bh 经 QR fragment 带外给手机；帧泵只转发不透明密文。 */
+const FW_BOOT_BASE = 'https://pondsi.github.io/WArmy/mobile-shell/boot.html';
+let fwAgent: FwAgent | null = null;
+let fwTid = '';
+let fwWsBase = '';
+let fwBh = '';
+
+function duNeiZhiWaiKe(): { html: string; version: string } | null {
+  const candidates = [
+    path.join(__dirname, 'renderer', 'mobile-shell', 'index.html'),
+    path.join(app.getAppPath(), 'mobile-shell', 'index.html'),
+    path.join(app.getAppPath(), 'packages', 'app-shell', 'mobile-shell', 'index.html'),
+  ];
+  for (const f of candidates) {
+    try { if (fs.existsSync(f)) return { html: fs.readFileSync(f, 'utf8'), version: app.getVersion() }; } catch { /* 试下一个 */ }
+  }
+  return null;
+}
+
+function tingZhiFwSuiDao(): void {
+  try { fwAgent?.close(); } catch { /* noop */ }
+  fwAgent = null; fwTid = ''; fwWsBase = ''; fwBh = '';
+}
+
+/** 手机经隧道的请求 → 桌面既有 mobile provider（不另开事实源） */
+async function fwOnReq(path: string, body: Uint8Array): Promise<{ status: number; body: Uint8Array }> {
+  const enc = (o: unknown, status = 200) => ({ status, body: new TextEncoder().encode(JSON.stringify(o)) });
+  const p = yiDongHost?.provider;
+  if (!p) return enc({ ok: false, error: 'not-running' }, 503);
+  const u = new URL(path, 'http://tunnel.local');
+  const seg = u.pathname;
+  const wen = body.length ? new TextDecoder().decode(body) : '';
+  let j: Record<string, unknown> = {};
+  try { j = wen ? JSON.parse(wen) as Record<string, unknown> : {}; } catch { /* 空体 */ }
+  if (seg === '/api/shell') {
+    const s = duNeiZhiWaiKe();
+    if (!s) return enc({ ok: false, state: 'none' }, 404);
+    return { status: 200, body: new TextEncoder().encode(s.html) };
+  }
+  if (seg === '/api/expand/identify') return enc({ ok: true, reachable: true, product: 'WArmy' });
+  if (seg === '/api/state') { const qu = p.channels; return enc({ ok: true, sessions: p.sessions(), channels: qu ? qu() : {}, version: app.getVersion() }); }
+  if (seg === '/api/messages') {
+    const since = Math.max(0, Number(u.searchParams.get('since')) || 0);
+    const limit = Math.max(1, Math.min(200, Number(u.searchParams.get('limit')) || 50));
+    const items = p.messages(String(u.searchParams.get('sessionId') || ''), since, limit);
+    return enc({ ok: true, items, maxSeq: items.reduce((m, x) => (x.seq > m ? x.seq : m), since) });
+  }
+  if (seg === '/api/cards') { const ka = p.cards; return enc({ ok: true, cards: ka ? ka() : [] }); }
+  if (seg === '/api/settings') {
+    const she = p.settings;
+    const bao = p.settingsSave;
+    if (j && Object.keys(j).length && bao) {
+      const r = await bao(j as Record<string, string | number | boolean>);
+      return enc(r, r.ok ? 200 : 403);
+    }
+    return enc({ ok: true, settings: she ? she() : {} });
+  }
+  if (seg === '/api/send') {
+    const fa = p.send;
+    if (!fa) return enc({ ok: false, error: 'send-unavailable' }, 501);
+    const r = await fa(String(j.sessionId || ''), String(j.text || ''));
+    return enc(r, r.ok ? 200 : 400);
+  }
+  if (seg === '/api/act') {
+    const zuo = p.act;
+    if (!zuo) return enc({ ok: false, error: 'act-unavailable' }, 501);
+    const r = await zuo(j as unknown as MobileAct);
+    return enc(r, r.ok ? 200 : 400);
+  }
+  return enc({ ok: false, error: 'unknown-path' }, 404);
+}
+
+async function qiDongFwSuiDao(): Promise<{ ok: boolean; error?: string }> {
+  try {
+    if (fwAgent) return { ok: true };
+    const net = (settingsStore?.load()?.net || {}) as { providers?: Array<{ id?: string; address?: string; leiXing?: string; hasCredential?: boolean }> };
+    const prov = (net.providers || []).find((x) => x && x.leiXing === 'fwarmy-relay' && x.address && x.hasCredential);
+    if (!prov) return { ok: false, error: 'no-relay-provider' };
+    const cred = secureKeys ? await secureKeys.load('net-provider:' + String(prov.id)) : null;
+    if (!cred) return { ok: false, error: 'no-credential' };
+    const addr = String(prov.address).replace(/^https?:\/\//i, '').replace(/^wss?:\/\//i, '').replace(/\/$/, '');
+    const base = 'http://' + addr;
+    const wsBase = 'ws://' + addr;
+    const spki = String(identityStore?.info()?.publicKey || '');
+    const agentPub = rawPubBiaoZhun(spki);
+    const signer = identityStore ? chuangjianShenfenQianmingzhe(identityStore) : null;
+    if (!agentPub || !signer || !signer.signReady()) return { ok: false, error: 'identity-locked' };
+    const shell = duNeiZhiWaiKe();
+    if (!shell) return { ok: false, error: 'no-builtin-shell' };
+    fwBh = crypto.createHash('sha256').update(shell.html, 'utf8').digest('hex');
+    const agent = await kaiFwTunnelAgent({
+      base, wsBase, credential: String(cred), agentPub,
+      sign: async (wen) => Buffer.from(await signer.sign(Buffer.from(wen, 'utf8'))).toString('base64'),
+      ttlSec: 3600,
+      onReq: fwOnReq,
+      onState: (s) => {
+        try { audit?.log('fw-tunnel.state', s); } catch { /* noop */ }
+        if (s.state === 'replaced' || s.state === 'closed') { fwAgent = null; fwTid = ''; fwWsBase = ''; }
+      },
+    });
+    fwAgent = agent; fwTid = agent.tid; fwWsBase = wsBase;
+    try { audit?.log('fw-tunnel.open', { tid: agent.tid, base }); } catch { /* noop */ }
+    return { ok: true };
+  } catch (e) {
+    try { audit?.log('fw-tunnel.open-failed', { error: String((e as Error)?.message || e) }); } catch { /* noop */ }
+    return { ok: false, error: String((e as Error)?.message || e) };
+  }
+}
+
 async function qiDongYiDongFuWu(port: number): Promise<{ ok: boolean; error?: string; port?: number }> {
   if (yiDongFuWu) return { ok: true, port: yiDongFuWuPort };
   try {
@@ -33954,30 +34067,23 @@ async function qiDongYiDongFuWu(port: number): Promise<{ ok: boolean; error?: st
     const srv = chuangJianMobileServer({
       host: '0.0.0.0', port, provider: host.provider,
       /* R338⑥：只给桌面端**内置**的那份外壳（不再联网取远端）。
-         依次找：打包态 dist/renderer/mobile-shell → 安装目录 → 开发态源码目录。 */
-      builtinShell: () => {
-        const candidates = [
-          path.join(__dirname, 'renderer', 'mobile-shell', 'index.html'),
-          path.join(app.getAppPath(), 'mobile-shell', 'index.html'),
-          path.join(app.getAppPath(), 'packages', 'app-shell', 'mobile-shell', 'index.html'),
-        ];
-        for (const f of candidates) {
-          try { if (fs.existsSync(f)) return { html: fs.readFileSync(f, 'utf8'), version: app.getVersion() }; } catch { /* 试下一个 */ }
-        }
-        return null;
-      },
+         R341：同一份也经 FWArmy 隧道给异地手机（引导页在 CDN，真外壳走隧道密文）。 */
+      builtinShell: () => duNeiZhiWaiKe(),
     });
     const r = await srv.start();
     push = (ev) => srv.push(ev);
     yiDongFuWu = srv; yiDongHost = host; yiDongFuWuPort = r.port;
     yiDongScanTimer = setInterval(() => { try { host.scan(); } catch { /* noop */ } }, 1200);
     try { audit?.log('mobile-web.start', { port: r.port }); } catch { /* noop */ }
+    /* R341：服务起来后尝试起 FWArmy 隧道 agent（没配中继服务商就如实不起） */
+    void qiDongFwSuiDao();
     return { ok: true, port: r.port };
   } catch (e) { return { ok: false, error: xiJingCuoWu(e) }; }
 }
 
 async function tingZhiYiDongFuWu(): Promise<{ ok: boolean }> {
   if (yiDongScanTimer) { clearInterval(yiDongScanTimer); yiDongScanTimer = null; }
+  tingZhiFwSuiDao();
   const s = yiDongFuWu;
   yiDongFuWu = null; yiDongHost = null; yiDongFuWuPort = 0;
   yiDongKaPian.clear();
@@ -33994,6 +34100,7 @@ chuliIpc('warmy:yiDongZhuangTai', () => ({
   pairLeftMs: yiDongFuWu?.pairCodeLeftMs() ?? 0,
   devices: (yiDongFuWu?.tokens() ?? []).map((t) => ({ device: t.device, createdAt: t.createdAt, lastUsedAt: t.lastUsedAt })),
   cards: [...yiDongKaPian.values()],
+  tunnel: fwAgent ? { tid: fwTid, wsBase: fwWsBase, bh: fwBh } : null,
 }));
 chuliIpc('warmy:yiDongKaiQi', async (_e, p0?: { port?: number }) => qiDongYiDongFuWu(Number(p0?.port) || YI_DONG_DEFAULT_PORT));
 chuliIpc('warmy:yiDongGuanBi', async () => tingZhiYiDongFuWu());
@@ -34011,14 +34118,22 @@ chuliIpc('warmy:yiDongGuanBi', async () => tingZhiYiDongFuWu());
 chuliIpc('warmy:yiDongPeiDuiXin', () => {
   if (!yiDongFuWu) return { ok: false, error: 'not-running' };
   const c = yiDongFuWu.newPairCode();
+  /* R341：配对码经 QR 带外给手机；agent 用同一码+tid 派生 E2E 密钥 */
+  if (fwAgent) void fwAgent.setCode(c.code);
   const urls = yiDongDiZhi();
   const links = {
     lan: urls.lan ? `${urls.lan}/m?code=${c.code}` : null,
     public: urls.public ? `${urls.public}/m?code=${c.code}` : null,
-    /** 中继通道：隧道未接通 ⇒ 如实为 null（界面会说明「中继尚未接通」） */
-    relay: null as string | null,
+    /** R341：隧道 agent 在 ⇒ 给 peer 入口；不在 ⇒ 如实 null */
+    relay: fwAgent ? `${fwWsBase}/api/tunnel/peer?tid=${encodeURIComponent(fwTid)}` : null as string | null,
   };
   const base = urls.lan || urls.public || '';
+  /** R341：二维码载荷——隧道可用时给**引导页 URL + fragment**（浏览器扫码直接能开）；
+   *  fragment 带 relay/tid/code/bh/lan/pub；bh = 真外壳 sha256（带外完整性校验，不经隧道自证）。 */
+  const qr = fwAgent
+    ? FW_BOOT_BASE + '#relay=' + encodeURIComponent(fwWsBase) + '&tid=' + encodeURIComponent(fwTid) + '&code=' + encodeURIComponent(c.code) + '&bh=' + fwBh
+      + (links.lan ? '&lan=' + encodeURIComponent(links.lan) : '') + (links.public ? '&pub=' + encodeURIComponent(links.public) : '')
+    : JSON.stringify({ v: 1, code: c.code, lan: links.lan, pub: links.public, relay: links.relay });
   return {
     ok: true,
     code: c.code,
@@ -34027,8 +34142,7 @@ chuliIpc('warmy:yiDongPeiDuiXin', () => {
     urls,
     links,
     url: base ? `${base}/m?code=${c.code}` : '',
-    /** 二维码载荷：三层通道 + 配对码（不含长期凭证） */
-    qr: JSON.stringify({ v: 1, code: c.code, lan: links.lan, pub: links.public, relay: links.relay }),
+    qr,
   };
 });
 /** 渲染层上报待批卡片（授权卡 / 选择卡）→ 投影给手机；状态变化时推给手机刷新 */
