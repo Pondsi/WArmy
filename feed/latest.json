@@ -1,13 +1,13 @@
 {
-  "version": "0.4.95",
-  "notes": "WArmy 0.4.95 — UI correctness round: the project/group avatar picker now always shows its three actions (use local image / confirm / cancel) inside the dialog body instead of a footer that could be hidden; background-image opacity fades gradually to invisible (sqrt easing, single strength application — the scene iframe no longer double-multiplies opacity with the fade layer, which previously made low slider values vanish abruptly); the mimic desktop overlay no longer receives the fullscreen background scene (mimic windows are excluded before scene injection and any injected frame is cleared); tool-dialect high-risk authorization now happens in a system-message approval card (Messages → System messages) rather than Settings → Security, which keeps only registry management. Chat error hints classify by HTTP status first (401/402/403-quota/403-permission/404/429/5xx) with high-confidence keyword fallback only, so a 503 rate-limit no longer tells users to top up. Verified by three consecutive differing-coverage runtime UI rounds (all pass) plus the full gate aggregate; README install version refreshed. Carries 0.4.94 unchanged (3626-key locale baseline, dead-key cleanup, release-notes root-cause fix).",
-  "url": "https://github.com/Pondsi/WArmy/releases/download/v0.4.95/WArmy-Setup-0.4.95.exe",
-  "downloadUrl": "https://github.com/Pondsi/WArmy/releases/download/v0.4.95/WArmy-Setup-0.4.95.exe",
-  "blockmapUrl": "https://github.com/Pondsi/WArmy/releases/download/v0.4.95/WArmy-Setup-0.4.95.exe.warmyblocks",
-  "sha256": "770ea1f8b98b7394ede6067338e310be947365fb9f3c3e4ed837de0a854cc6b6",
-  "size": 386924009,
+  "version": "0.4.96",
+  "notes": "WArmy 0.4.96 — UI completeness round: 30 preset workhorse avatars (was 10); the Settings → Security tool-dialect card is removed (high-risk authorization lives in the Messages → System messages approval card); every chat message shows its date and time without hovering; background images cap raised to 20 with right-click delete for local uploads and built-in scenes (removals persist across updates), plus a PNG fallback so selecting a PNG no longer shows an empty slot; mobile pairing now lists the public address (when detected and not behind NAT) and the two built-in relays instead of claiming none; enhanced-reply empty bubbles fall back to the normal markdown body; background opacity fades gradually (linear-light color-mix plus surface tint linked to strength) instead of vanishing abruptly; the 2D mimic logo gains sprite-stacking depth slices for a volumetric look; the eight chat error hints are now i18n keys (chat.errHint.*) across all 27 locales with a provider translator seam, brought under the standing key-set and language spot-check gates; built-in relay dht2.numumu.com verified online via TLS handshake. Verified by three consecutive differing-coverage runtime UI rounds plus the full gate aggregate. Carries 0.4.95 unchanged.",
+  "url": "https://github.com/Pondsi/WArmy/releases/download/v0.4.96/WArmy-Setup-0.4.96.exe",
+  "downloadUrl": "https://github.com/Pondsi/WArmy/releases/download/v0.4.96/WArmy-Setup-0.4.96.exe",
+  "blockmapUrl": "https://github.com/Pondsi/WArmy/releases/download/v0.4.96/WArmy-Setup-0.4.96.exe.warmyblocks",
+  "sha256": "f507e75e2f5c1e025a8d6de7117db67791514b67cee04d8ff5c081da8ce6580e",
+  "size": 386942368,
   "mandatory": false,
-  "publishedAt": "2026-12-05T16:47:36.920Z",
+  "publishedAt": "2026-12-05T18:34:50.794Z",
   "repo": "https://github.com/Pondsi/WArmy",
-  "releasePage": "https://github.com/Pondsi/WArmy/releases/tag/v0.4.95"
+  "releasePage": "https://github.com/Pondsi/WArmy/releases/tag/v0.4.96"
 }
