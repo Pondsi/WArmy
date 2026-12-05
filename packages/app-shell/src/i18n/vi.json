@@ -414,7 +414,7 @@
   "chat.xdReason": "Lý do",
   "chat.xdStart": "Bắt đầu",
   "chat.xdUpdated": "Đã cập nhật",
-  "chat.xuPaiCapped": "(Đã dừng: tác vụ này đã tự động tiếp tục {n} lần, giới hạn cho một tác vụ đơn lẻ, nên không tự động tiếp tục nữa để tránh lặp vô hạn. {left}Nhấp \"Tiếp tục / Thử lại\" bên dưới để tiếp tục.)",
+  "chat.xuPaiCapped": "(Đã dừng: tác vụ này đã tự động tiếp tục {n} lần, giới hạn cho một tác vụ đơn lẻ, nên không tự động tiếp tục nữa để tránh lặp vô hạn. Nhấp \"Tiếp tục / Thử lại\" bên dưới để tiếp tục.)",
   "checkpoints.assets": "Tài nguyên đã dùng",
   "checkpoints.biaoTi": "Điểm khôi phục",
   "checkpoints.changed": "Tệp đã sửa đổi",

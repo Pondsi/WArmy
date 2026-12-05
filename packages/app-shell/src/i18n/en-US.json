@@ -414,7 +414,7 @@
   "chat.xdReason": "Reason",
   "chat.xdStart": "Start",
   "chat.xdUpdated": "Updated",
-  "chat.xuPaiCapped": "(Stopped: this task has been auto-continued {n} times, the limit for a single task, so it no longer continues automatically to avoid endless repetition. {left}Click \"Continue / Retry\" below to carry on.)",
+  "chat.xuPaiCapped": "(Stopped: this task has been auto-continued {n} times, the limit for a single task, so it no longer continues automatically to avoid endless repetition. Click \"Continue / Retry\" below to carry on.)",
   "checkpoints.assets": "Assets used",
   "checkpoints.biaoTi": "Rollback points",
   "checkpoints.changed": "Modified files",

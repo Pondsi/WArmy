@@ -414,7 +414,7 @@
   "chat.xdReason": "Grund",
   "chat.xdStart": "Start",
   "chat.xdUpdated": "Aktualisiert",
-  "chat.xuPaiCapped": "(Gestoppt: Dieser Auftrag wurde {n}-mal automatisch fortgesetzt – das Limit für einen einzelnen Auftrag, damit es nicht zu endloser Wiederholung kommt. {left}Klicke unten auf „Weiter / Erneut versuchen“, um fortzufahren.)",
+  "chat.xuPaiCapped": "(Gestoppt: Dieser Auftrag wurde {n}-mal automatisch fortgesetzt – das Limit für einen einzelnen Auftrag, damit es nicht zu endloser Wiederholung kommt. Klicke unten auf „Weiter / Erneut versuchen“, um fortzufahren.)",
   "checkpoints.assets": "Verwendete Assets",
   "checkpoints.biaoTi": "Rollback-Punkte",
   "checkpoints.changed": "Geänderte Dateien",

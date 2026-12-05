@@ -766,9 +766,13 @@ export class DhtJieDian {
     /* R350④：直接通过包的对方⇒verified＋lastSeen=now；第三方转述⇒保持 unverified，
        lastSeen 沿用对方自报（缺省 0），**不盖当前时间**；已验证条目不被第三方降级。 */
     const jiu = this.table.get(contact.id);
-    const verified = zhiJie || !!(jiu && jiu.verified);
-    const lastSeen = zhiJie ? this.now() : (verified && jiu ? jiu.lastSeen : (contact.lastSeen || 0));
-    this.table.add({ ...contact, host, port, verified, lastSeen, addedAt: (jiu && jiu.addedAt) || this.now() });
+    /* R356（R177p §2/§3）：verified 两义分离——
+       ① 存储态 mergedVerified（可合并）只用于算 lastSeen；
+       ② 入站态 zhiJie（本次是否直接观察）传给 add() 作地址守卫判据。
+       旧写法把合并态传下去⇒老条目已验证时守卫恒真⇒转述可改写已验证地址（跨实现真 UDP 实证）。 */
+    const mergedVerified = zhiJie || !!(jiu && jiu.verified);
+    const lastSeen = zhiJie ? this.now() : (mergedVerified && jiu ? jiu.lastSeen : (contact.lastSeen || 0));
+    this.table.add({ ...contact, host, port, verified: zhiJie, lastSeen, addedAt: (jiu && jiu.addedAt) || this.now() });
     if (this.table.size > before) this.stats.nodesLearned += 1;
   }
 

@@ -414,7 +414,7 @@
   "chat.xdReason": "Reden",
   "chat.xdStart": "Start",
   "chat.xdUpdated": "Bijgewerkt",
-  "chat.xuPaiCapped": "(Gestopt: deze taak is {n} keer automatisch voortgezet, de limiet voor één taak, dus hij gaat niet meer automatisch door om eindeloze herhaling te voorkomen. {left}Klik hieronder op \"Doorgaan / Opnieuw proberen\" om door te gaan.)",
+  "chat.xuPaiCapped": "(Gestopt: deze taak is {n} keer automatisch voortgezet, de limiet voor één taak, dus hij gaat niet meer automatisch door om eindeloze herhaling te voorkomen. Klik hieronder op \"Doorgaan / Opnieuw proberen\" om door te gaan.)",
   "checkpoints.assets": "Gebruikte assets",
   "checkpoints.biaoTi": "Herstelpunten",
   "checkpoints.changed": "Gewijzigde bestanden",

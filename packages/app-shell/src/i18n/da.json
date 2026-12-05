@@ -414,7 +414,7 @@
   "chat.xdReason": "Årsag",
   "chat.xdStart": "Start",
   "chat.xdUpdated": "Opdateret",
-  "chat.xuPaiCapped": "(Stoppet: denne opgave er blevet automatisk fortsat {n} gange, grænsen for en enkelt opgave, så den fortsætter ikke længere automatisk for at undgå endeløs gentagelse. {left}Klik på \"Fortsæt / Prøv igen\" nedenfor for at fortsætte.)",
+  "chat.xuPaiCapped": "(Stoppet: denne opgave er blevet automatisk fortsat {n} gange, grænsen for en enkelt opgave, så den fortsætter ikke længere automatisk for at undgå endeløs gentagelse. Klik på \"Fortsæt / Prøv igen\" nedenfor for at fortsætte.)",
   "checkpoints.assets": "Anvendte assets",
   "checkpoints.biaoTi": "Tilbagerullingspunkter",
   "checkpoints.changed": "Ændrede filer",

@@ -414,7 +414,7 @@
   "chat.xdReason": "Raison",
   "chat.xdStart": "Début",
   "chat.xdUpdated": "Mis à jour",
-  "chat.xuPaiCapped": "(Arrêté : cette tâche a déjà été relancée automatiquement {n} fois, la limite pour une seule tâche ; pour éviter des répétitions sans fin, elle ne continue plus automatiquement. {left}Cliquez sur « Continuer / Réessayer » ci-dessous pour poursuivre.)",
+  "chat.xuPaiCapped": "(Arrêté : cette tâche a déjà été relancée automatiquement {n} fois, la limite pour une seule tâche ; pour éviter des répétitions sans fin, elle ne continue plus automatiquement. Cliquez sur « Continuer / Réessayer » ci-dessous pour poursuivre.)",
   "checkpoints.assets": "Ressources utilisées",
   "checkpoints.biaoTi": "Points de retour",
   "checkpoints.changed": "Fichiers modifiés",

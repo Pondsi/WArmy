@@ -414,7 +414,7 @@
   "chat.xdReason": "原因",
   "chat.xdStart": "開始",
   "chat.xdUpdated": "更新",
-  "chat.xuPaiCapped": "（已停下：這次任務已經自動續派了 {n} 次，到了單個任務的上限，為避免無休止地重複不再自動繼續。{left}點下面的「繼續 / 重試」可以接著做。）",
+  "chat.xuPaiCapped": "（已停下：這次任務已經自動續派了 {n} 次，到了單個任務的上限，為避免無休止地重複不再自動繼續。點下面的「繼續 / 重試」可以接著做。）",
   "checkpoints.assets": "已用資產",
   "checkpoints.biaoTi": "回退點",
   "checkpoints.changed": "已修改檔案",

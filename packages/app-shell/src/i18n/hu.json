@@ -414,7 +414,7 @@
   "chat.xdReason": "Ok",
   "chat.xdStart": "Kezdet",
   "chat.xdUpdated": "Frissítve",
-  "chat.xuPaiCapped": "(Leállítva: ez a feladat {n} alkalommal lett automatikusan folytatva, ami egy feladat limitje, ezért nem folytatódik többé automatikusan, hogy elkerüljük a végtelen ismétlést. {left}Kattints alul a \"Folytatás / Újra\" gombra a folytatáshoz.)",
+  "chat.xuPaiCapped": "(Leállítva: ez a feladat {n} alkalommal lett automatikusan folytatva, ami egy feladat limitje, ezért nem folytatódik többé automatikusan, hogy elkerüljük a végtelen ismétlést. Kattints alul a \"Folytatás / Újra\" gombra a folytatáshoz.)",
   "checkpoints.assets": "Felhasznált eszközök",
   "checkpoints.biaoTi": "Visszaállítási pontok",
   "checkpoints.changed": "Módosított fájlok",

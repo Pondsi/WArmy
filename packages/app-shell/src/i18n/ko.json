@@ -414,7 +414,7 @@
   "chat.xdReason": "이유",
   "chat.xdStart": "시작",
   "chat.xdUpdated": "업데이트",
-  "chat.xuPaiCapped": "(멈춤: 이 작업은 이미 {n}번 자동으로 이어졌고 작업 하나의 한도에 도달해, 끝없는 반복을 막기 위해 더 이상 자동으로 이어 가지 않습니다. {left}아래의 \"계속 / 재시도\"를 눌러 이어 갈 수 있습니다.)",
+  "chat.xuPaiCapped": "(멈춤: 이 작업은 이미 {n}번 자동으로 이어졌고 작업 하나의 한도에 도달해, 끝없는 반복을 막기 위해 더 이상 자동으로 이어 가지 않습니다. 아래의 \"계속 / 재시도\"를 눌러 이어 갈 수 있습니다.)",
   "checkpoints.assets": "사용된 에셋",
   "checkpoints.biaoTi": "롤백 지점",
   "checkpoints.changed": "수정된 파일",

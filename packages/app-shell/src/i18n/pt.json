@@ -414,7 +414,7 @@
   "chat.xdReason": "Motivo",
   "chat.xdStart": "Início",
   "chat.xdUpdated": "Atualizado",
-  "chat.xuPaiCapped": "(Parado: esta tarefa já foi continuada automaticamente {n} vezes, o limite para uma única tarefa, então não continua mais sozinha para evitar repetições sem fim. {left}Clique em «Continuar / Tentar de novo» abaixo para seguir.)",
+  "chat.xuPaiCapped": "(Parado: esta tarefa já foi continuada automaticamente {n} vezes, o limite para uma única tarefa, então não continua mais sozinha para evitar repetições sem fim. Clique em «Continuar / Tentar de novo» abaixo para seguir.)",
   "checkpoints.assets": "Recursos usados",
   "checkpoints.biaoTi": "Pontos de reversão",
   "checkpoints.changed": "Arquivos modificados",

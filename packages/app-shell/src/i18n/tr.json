@@ -414,7 +414,7 @@
   "chat.xdReason": "Neden",
   "chat.xdStart": "Başlangıç",
   "chat.xdUpdated": "Güncellendi",
-  "chat.xuPaiCapped": "(Durduruldu: bu görev {n} kez otomatik sürdürüldü; tek bir görev için sınır bu, sonsuz tekrarı önlemek için artık otomatik sürdürülmüyor. {left}Sürdürmek için aşağıdaki \"Devam / Yeniden Dene\"ye tıklayın.)",
+  "chat.xuPaiCapped": "(Durduruldu: bu görev {n} kez otomatik sürdürüldü; tek bir görev için sınır bu, sonsuz tekrarı önlemek için artık otomatik sürdürülmüyor. Sürdürmek için aşağıdaki \"Devam / Yeniden Dene\"ye tıklayın.)",
   "checkpoints.assets": "Kullanılan varlıklar",
   "checkpoints.biaoTi": "Geri alma noktaları",
   "checkpoints.changed": "Değiştirilen dosyalar",

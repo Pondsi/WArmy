@@ -414,7 +414,7 @@
   "chat.xdReason": "Powód",
   "chat.xdStart": "Start",
   "chat.xdUpdated": "Zaktualizowano",
-  "chat.xuPaiCapped": "(Zatrzymano: to zadanie zostało automatycznie kontynuowane {n} razy, co jest limitem dla pojedynczego zadania, więc nie jest już kontynuowane automatycznie, aby uniknąć nieskończonego powtarzania. {left}Kliknij „Kontynuuj / Ponów” poniżej, aby kontynuować.)",
+  "chat.xuPaiCapped": "(Zatrzymano: to zadanie zostało automatycznie kontynuowane {n} razy, co jest limitem dla pojedynczego zadania, więc nie jest już kontynuowane automatycznie, aby uniknąć nieskończonego powtarzania. Kliknij „Kontynuuj / Ponów” poniżej, aby kontynuować.)",
   "checkpoints.assets": "Użyte zasoby",
   "checkpoints.biaoTi": "Punkty przywracania",
   "checkpoints.changed": "Zmodyfikowane pliki",

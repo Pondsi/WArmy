@@ -414,7 +414,7 @@
   "chat.xdReason": "Alasan",
   "chat.xdStart": "Mulai",
   "chat.xdUpdated": "Diperbarui",
-  "chat.xuPaiCapped": "(Dihentikan: tugas ini telah dilanjutkan secara otomatis {n} kali, batas untuk satu tugas, sehingga tidak dilanjutkan otomatis lagi untuk menghindari pengulangan tanpa akhir. {left}Klik \"Lanjutkan / Coba lagi\" di bawah untuk melanjutkan.)",
+  "chat.xuPaiCapped": "(Dihentikan: tugas ini telah dilanjutkan secara otomatis {n} kali, batas untuk satu tugas, sehingga tidak dilanjutkan otomatis lagi untuk menghindari pengulangan tanpa akhir. Klik \"Lanjutkan / Coba lagi\" di bawah untuk melanjutkan.)",
   "checkpoints.assets": "Aset yang digunakan",
   "checkpoints.biaoTi": "Titik rollback",
   "checkpoints.changed": "Berkas yang diubah",

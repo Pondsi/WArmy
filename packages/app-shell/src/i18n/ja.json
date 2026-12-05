@@ -414,7 +414,7 @@
   "chat.xdReason": "理由",
   "chat.xdStart": "開始",
   "chat.xdUpdated": "更新",
-  "chat.xuPaiCapped": "（停止しました：このタスクはすでに {n} 回自動続行され、1 タスクあたりの上限に達したため、際限のない繰り返しを避けて自動続行を止めました。{left}下の「続行 / 再試行」で続けられます。）",
+  "chat.xuPaiCapped": "（停止しました：このタスクはすでに {n} 回自動続行され、1 タスクあたりの上限に達したため、際限のない繰り返しを避けて自動続行を止めました。下の「続行 / 再試行」で続けられます。）",
   "checkpoints.assets": "使用したアセット",
   "checkpoints.biaoTi": "ロールバックポイント",
   "checkpoints.changed": "変更されたファイル",

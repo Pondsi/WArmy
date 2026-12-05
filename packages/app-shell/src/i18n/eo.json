@@ -414,7 +414,7 @@
   "chat.xdReason": "Kaŭzo",
   "chat.xdStart": "Komenco",
   "chat.xdUpdated": "Ĝisdatigita",
-  "chat.xuPaiCapped": "(Haltis: ĉi tiu tasko jam estis aŭtomate daŭrigita {n} fojojn, la limo por unu tasko, do ĝi ne plu daŭras aŭtomate por eviti senfinan ripetadon. {left}Alklaku «Daŭrigi / Reprovi» sube por daŭrigi.)",
+  "chat.xuPaiCapped": "(Haltis: ĉi tiu tasko jam estis aŭtomate daŭrigita {n} fojojn, la limo por unu tasko, do ĝi ne plu daŭras aŭtomate por eviti senfinan ripetadon. Alklaku «Daŭrigi / Reprovi» sube por daŭrigi.)",
   "checkpoints.assets": "Uzitaj rimedoj",
   "checkpoints.biaoTi": "Retroiraj punktoj",
   "checkpoints.changed": "Modifitaj dosieroj",

@@ -620,7 +620,10 @@ function loadMainStrings(yuYan: string | undefined): Record<string, string> {
   const f = jiexiYuyan(yuYan);
   try {
     return JSON.parse(fs.readFileSync(path.join(__dirname, 'i18n', `${f}.json`), 'utf8'));
-  } catch {
+  } catch (e) {
+    /* R356（R177o §3.5-2 / R177p §6）：坏文件不再静默变空包——具名审计＋stderr，门禁层另有加载路径断言。 */
+    try { audit?.log('i18n.load-failed', { lang: f, error: String((e as Error)?.message || e).slice(0, 200) }); } catch { /* 审计不可用不挡启动 */ }
+    try { console.error('[i18n] load-failed', f, String((e as Error)?.message || e).slice(0, 200)); } catch { /* noop */ }
     return {};
   }
 }

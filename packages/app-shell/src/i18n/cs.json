@@ -414,7 +414,7 @@
   "chat.xdReason": "Důvod",
   "chat.xdStart": "Začátek",
   "chat.xdUpdated": "Aktualizováno",
-  "chat.xuPaiCapped": "(Zastaveno: tento úkol byl automaticky pokračován {n}krát, což je limit pro jeden úkol, takže se již automaticky nepokračuje, aby se předešlo nekonečnému opakování. {left}Klikněte níže na \"Pokračovat / Zkusit znovu\" a pokračujte.)",
+  "chat.xuPaiCapped": "(Zastaveno: tento úkol byl automaticky pokračován {n}krát, což je limit pro jeden úkol, takže se již automaticky nepokračuje, aby se předešlo nekonečnému opakování. Klikněte níže na \"Pokračovat / Zkusit znovu\" a pokračujte.)",
   "checkpoints.assets": "Použité prostředky",
   "checkpoints.biaoTi": "Body obnovení",
   "checkpoints.changed": "Upravené soubory",
