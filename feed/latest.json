@@ -1,13 +1,13 @@
 {
-  "version": "0.4.94",
-  "notes": "WArmy 0.4.94 — dead-key cleanup and release-notes root-cause fix: removed 1121 unreferenced locale keys across all 27 locales (4747 → 3626 keys per locale) after a five-item safety audit (full call-site classification 4197/4197, 53 concatenation-prefix families protected, conservative literal fallback); deletion verified by 27-way key-set equality, exact-deletion-set assertion, referenced-key projection deep-equal (97902 preserved values byte-identical), negative controls (live keys and console./persona./pool. families intact), post-deletion zero-dead-key audit, i18n gates and language-correctness spot-check all green; pre-deletion backup retained for rollback. Release notes no longer go stale: gh-publish now rejects notes that do not mention the current version, and the release chain writes per-round notes at bump time. Carries all 0.4.93 features unchanged (542-key i18n completion, short-memory summary getter fix, Gitee quota pre-check).",
-  "url": "https://github.com/Pondsi/WArmy/releases/download/v0.4.94/WArmy-Setup-0.4.94.exe",
-  "downloadUrl": "https://github.com/Pondsi/WArmy/releases/download/v0.4.94/WArmy-Setup-0.4.94.exe",
-  "blockmapUrl": "https://github.com/Pondsi/WArmy/releases/download/v0.4.94/WArmy-Setup-0.4.94.exe.warmyblocks",
-  "sha256": "c3c0d63c978ea01e884f8e826e4a4e109e18f1c6022ded7bb44d6b0e8ce269a8",
-  "size": 386917346,
+  "version": "0.4.95",
+  "notes": "WArmy 0.4.95 — UI correctness round: the project/group avatar picker now always shows its three actions (use local image / confirm / cancel) inside the dialog body instead of a footer that could be hidden; background-image opacity fades gradually to invisible (sqrt easing, single strength application — the scene iframe no longer double-multiplies opacity with the fade layer, which previously made low slider values vanish abruptly); the mimic desktop overlay no longer receives the fullscreen background scene (mimic windows are excluded before scene injection and any injected frame is cleared); tool-dialect high-risk authorization now happens in a system-message approval card (Messages → System messages) rather than Settings → Security, which keeps only registry management. Chat error hints classify by HTTP status first (401/402/403-quota/403-permission/404/429/5xx) with high-confidence keyword fallback only, so a 503 rate-limit no longer tells users to top up. Verified by three consecutive differing-coverage runtime UI rounds (all pass) plus the full gate aggregate; README install version refreshed. Carries 0.4.94 unchanged (3626-key locale baseline, dead-key cleanup, release-notes root-cause fix).",
+  "url": "https://github.com/Pondsi/WArmy/releases/download/v0.4.95/WArmy-Setup-0.4.95.exe",
+  "downloadUrl": "https://github.com/Pondsi/WArmy/releases/download/v0.4.95/WArmy-Setup-0.4.95.exe",
+  "blockmapUrl": "https://github.com/Pondsi/WArmy/releases/download/v0.4.95/WArmy-Setup-0.4.95.exe.warmyblocks",
+  "sha256": "770ea1f8b98b7394ede6067338e310be947365fb9f3c3e4ed837de0a854cc6b6",
+  "size": 386924009,
   "mandatory": false,
-  "publishedAt": "2026-12-05T11:05:55.066Z",
+  "publishedAt": "2026-12-05T16:34:26.202Z",
   "repo": "https://github.com/Pondsi/WArmy",
-  "releasePage": "https://github.com/Pondsi/WArmy/releases/tag/v0.4.94"
+  "releasePage": "https://github.com/Pondsi/WArmy/releases/tag/v0.4.95"
 }
