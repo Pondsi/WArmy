@@ -978,6 +978,13 @@ diagOpenFolder: () => ipcRenderer.invoke('warmy:zhenDuanWenJianJiaDaKai'), // R3
   /** R280：总结简报系统消息（合并未读、始终一条） */
   zongJieJianBao: (p) => ipcRenderer.invoke('warmy:zongJieJianBao', p),
   systemMessageAdd: (p) => ipcRenderer.invoke('warmy:xiTongXiaoXiTianJia', p),
+  /* R357：方言自驱表管理＋踩信号 */
+  fangYanLieBiao: () => ipcRenderer.invoke('warmy:fangYanLieBiao'),
+  fangYanPiZhun: (p) => ipcRenderer.invoke('warmy:fangYanPiZhun', p),
+  fangYanJuJue: (p) => ipcRenderer.invoke('warmy:fangYanJuJue', p),
+  fangYanShanChu: (p) => ipcRenderer.invoke('warmy:fangYanShanChu', p),
+  fangYanHuiFu: (p) => ipcRenderer.invoke('warmy:fangYanHuiFu', p),
+  fanKuiDianCai: (p) => ipcRenderer.invoke('warmy:fanKuiDianCai', p),
   systemMessageRead: (id) => ipcRenderer.invoke('warmy:xiTongXiaoXiYiDu', id),
   systemMessagesReadAll: () => ipcRenderer.invoke('warmy:xiTongXiaoXiQuanBuYiDu'),
   /* R318：模型能力定期核验（反馈⇒备忘录）＋RCI 自我改进状态 */

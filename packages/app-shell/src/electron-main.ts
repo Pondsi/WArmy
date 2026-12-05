@@ -323,7 +323,23 @@ import { jiHuaBiaoTiGuiYi, jiHuaBuKeBian, yanZhengJiHuaZhengJu } from './ying-yo
 import { chuangJianA2uiHuiFu } from './ying-yong/a2ui-hui-fu.js';
 import { chuangJianA2uiLiuLanQi } from './ying-yong/a2ui-liu-lan-qi.js';
 import { chuangJianBeiJingTu } from './ying-yong/bei-jing-tu.js';
-import { jieXiWenBenGongJu, qingChuGongJuWenBen } from './gong-ju-wen-ben.js';
+import { jieXiWenBenGongJu, qingChuGongJuWenBen, wenBenYuanShi } from './gong-ju-wen-ben.js';
+import { chuangJianFangYanBiao } from './gong-ju-fang-yan.js';
+/* R357：方言自驱扩表（方案C-with-guards）；懒构造保证 app/审计/系统消息模块就绪后才用。 */
+let fangYanBiaoShiLi: ReturnType<typeof chuangJianFangYanBiao> | null = null;
+function fangYan() {
+  if (!fangYanBiaoShiLi) {
+    fangYanBiaoShiLi = chuangJianFangYanBiao({
+      userData: app.getPath('userData'),
+      knownTools: () => [...workToolSpecs(), ...hostToolSpecs()].map((g) => g.function.name),
+      isHighRisk: (t) => t === 'run_shell' || isHostTool(t),
+      audit: (ev, d) => { try { audit?.log(ev, d); } catch { /* noop */ } },
+      notify: (title, body) => { try { jiXiTongXiaoXi('system', title, body); } catch { /* noop */ } },
+    });
+  }
+  return fangYanBiaoShiLi;
+}
+setInterval(() => { try { fangYan().zongJieTick(); } catch { /* noop */ } }, 60_000);
 /* R338：Inochi2D .inp 载入前归一化（2 点轴插中点，绕开 vendored 快照的退化） */
 import { guiYiHuaInp, kanInpTou, INP_ZUI_DA } from './ying-yong/inochi-gui-yi-hua.js';
 import { jieXiAiYuYan, aiYuYanTiShi, chuangJianYuYanJianCe, baoZhuangYuYan, yuYanLunYuJing, type YuYanLun, type YuYanCeJi } from './ying-yong/ai-yu-yan-yue-shu.js';
@@ -4682,13 +4698,15 @@ function baoZhuangLiuShi(
            识别不了则消毒为诚实提示，绝不把 markup 原文上屏（真事故：最终回复＝一段 tool_call XML）。 */
         const youWenBenGongJu = content.indexOf('<tool_call>') >= 0 || content.indexOf('<' + 'function=') >= 0;
         if (!gongJu.length && youWenBenGongJu) {
-          const jx = jieXiWenBenGongJu(content);
+          const jx = jieXiWenBenGongJu(content, fangYan().resolveMap());
           if (jx.calls.length) {
             for (const c of jx.calls) gongJu.push({ id: c.id, type: 'function', function: { name: c.name, arguments: c.arguments } });
             content = jx.clean;
             finishReason = 'tool_calls';
             audit?.log('chat.text-toolcalls-recovered', { model, n: jx.calls.length, names: jx.calls.map((c) => c.name).join(',') });
           } else {
+            /* R357：先观测原始方言＋参数键（消毒前），再消毒上屏 */
+            try { for (const y of wenBenYuanShi(content)) fangYan().recordBlocked(y.name, y.params, ''); } catch { /* noop */ }
             content = qingChuGongJuWenBen(content);
             audit?.log('chat.text-toolcalls-blocked', { model });
           }
@@ -37433,6 +37451,13 @@ chuliIpc('warmy:nmShiTuSheZhi', (_e, p0?: { id?: number; zongShiDing?: boolean; 
   } catch (e) { return { ok: false, cuo: xiJingCuoWu(e) }; }
 });
 chuliIpc('warmy:nmShiTuLieBiao', () => anQuanChuLi(() => ({ ok: true, chuangKou: nmShiTuLieBiao() }), { ok: false, chuangKou: [] }));
+/* R357：方言表管理 IPC（设置→安全→工具方言卡）＋踩信号 */
+chuliIpc('warmy:fangYanLieBiao', () => anQuanChuLi(() => ({ ok: true, lie: fangYan().list() }), { ok: false, lie: [] }));
+chuliIpc('warmy:fangYanPiZhun', (_e, p0?: { alias?: string }) => anQuanChuLi(() => ({ ok: fangYan().approve(String(p0?.alias || '')) }), { ok: false }));
+chuliIpc('warmy:fangYanJuJue', (_e, p0?: { alias?: string }) => anQuanChuLi(() => ({ ok: fangYan().reject(String(p0?.alias || '')) }), { ok: false }));
+chuliIpc('warmy:fangYanShanChu', (_e, p0?: { alias?: string }) => anQuanChuLi(() => ({ ok: fangYan().remove(String(p0?.alias || '')) }), { ok: false }));
+chuliIpc('warmy:fangYanHuiFu', (_e, p0?: { alias?: string; disabled?: boolean }) => anQuanChuLi(() => ({ ok: fangYan().setDisabled(String(p0?.alias || ''), p0?.disabled === true) }), { ok: false }));
+chuliIpc('warmy:fanKuiDianCai', (_e, p0?: { sessionId?: string }) => anQuanChuLi(() => ({ ok: true, paused: fangYan().markSessionProblem(String(p0?.sessionId || '')) }), { ok: false, paused: 0 }));
 /** 第 60 轮：工具栏「打开」——选文件后在**新窗口**打开（不覆盖当前窗口） */
 chuliIpc('warmy:nmDaKai', async () => {
   try {

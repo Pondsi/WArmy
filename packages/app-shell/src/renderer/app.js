@@ -1315,7 +1315,7 @@
       dongZuoJi.innerHTML = '';
       const queDing = document.createElement('button');
       queDing.className = 'anNiuXiao';
-      queDing.textContent = tOr('common.confirm', '确定');
+      queDing.textContent = tOr('common.ok', '确定');
       queDing.title = tOr('touXiang.confirmHint', '先点选一个预设头像再确定');
       queDing.onclick = () => {
         if (!xuanZhong) return;
@@ -3379,7 +3379,7 @@ async function langDuWenBen(text, btnEl) {
       const ziDingYi = '<button type="button" class="zhuTiZiDingYi" data-zdink="1" '
         + 'title="' + escapeHtml(tOr('settings.customColorTitle', '自定义颜色')) + '" '
         + 'aria-label="' + escapeHtml(tOr('settings.customColorTitle', '自定义颜色')) + '">'
-        + '<span>' + escapeHtml(tOr('settings.custom', '自定义')) + '</span></button>';
+        + '<span>' + escapeHtml(tOr('settings.themeCustom', '自定义')) + '</span></button>';
       heZi.innerHTML = ziDingYi
         + inkPalette()
           .map((lie) => `<button type="button" data-ink="${lie}" style="background:${lie}" title="${lie}"></button>`)
@@ -3445,7 +3445,7 @@ async function langDuWenBen(text, btnEl) {
       const ziDingYi = '<button type="button" class="zhuTiZiDingYi" data-zd="1" '
         + 'title="' + escapeHtml(tOr('settings.customColorTitle', '自定义主题色')) + '" '
         + 'aria-label="' + escapeHtml(tOr('settings.customColorTitle', '自定义主题色')) + '">'
-        + '<span>' + escapeHtml(tOr('settings.custom', '自定义')) + '</span></button>';
+        + '<span>' + escapeHtml(tOr('settings.themeCustom', '自定义')) + '</span></button>';
       heZi.innerHTML = ziDingYi
         + accentPalette()
           .map((lie) => `<button type="button" data-c="${lie}" style="background:${lie}" title="${lie}"></button>`)
@@ -4217,7 +4217,7 @@ async function langDuWenBen(text, btnEl) {
       if (!av.querySelector('.hangJiaoBiao.tingYong')) {
         const b = document.createElement('span');
         b.className = 'hangJiaoBiao tingYong';
-        b.title = escapeHtml(tOr('list.stoppedBadge', '已停用'));
+        b.title = escapeHtml(tOr('ctx.groupDisabledToast', '已停用'));
         b.innerHTML = '<svg viewBox="0 0 1024 1024" aria-hidden="true" fill="currentColor">'
           + '<path d="M62 512c0 245.455 204.545 450 450 450s450-204.545 450-450S757.455 62 512 62 62 266.545 62 512z m163.636 0c0-24.545 16.364-40.91 40.91-40.91h482.727c24.545 0 40.909 24.546 40.909 40.91 0 24.545-16.364 40.91-40.91 40.91H266.546C242 561.09 225.636 536.544 225.636 512z"/>'
           + '</svg>';
@@ -6497,7 +6497,9 @@ async function langDuWenBen(text, btnEl) {
           if (next === 'cancel') void window.warmy.zhiNengPeiZhiShanChu?.({ huiHua: hui, moXing: mo, wenTi: wt });
           else void window.warmy.zhiNengPeiZhiTian?.({ lei: 'user-vote', zanCai: next, moXing: mo, huiHua: hui, wenTi: wt });
         } catch { /* 记不上不影响点击 */ }
-        showToast(next === 'up' ? tOr('chat.votedUp', '已点赞') : next === 'down' ? tOr('chat.votedDown', '已点踩') : tOr('chat.voteCanceled', '已取消')); return;
+        showToast(next === 'up' ? tOr('chat.votedUp', '已点赞') : next === 'down' ? tOr('chat.votedDown', '已点踩') : tOr('chat.voteCanceled', '已取消'));
+        if (next === 'down') { try { void window.warmy.fanKuiDianCai?.({ sessionId: String((state.selectedChat && state.selectedChat.id) || '') }); } catch { /* noop */ } }
+        return;
       }
       const quote = e.target.closest('[data-quote]');
       if (quote) { e.preventDefault(); e.stopPropagation(); try { window.__sheYinYong?.(quote.getAttribute('data-quote') || ''); $('shuRu')?.focus(); } catch { /* noop */ } }
@@ -8107,8 +8109,8 @@ async function langDuWenBen(text, btnEl) {
       // 悬停 = 完整路径 + 大小 + 完整年月日时分秒（能拿到才写，不编）
       const shiJian = Number(a && (a.ts || a.mtime)) ? wanZhengShiJian(Number(a.ts || a.mtime)) : '';
       const ti = escapeHtml(abs || lu || ming)
-        + (zi ? '\n' + escapeHtml(tOr('usage.size', '大小')) + '：' + escapeHtml(renLeiDaXiao(zi)) + '（' + zi + ' B）' : '')
-        + (shiJian ? '\n' + escapeHtml(tOr('file.time', '时间')) + '：' + shiJian : '');
+        + (zi ? '\n' + escapeHtml(tOr('settings.fontSize', '大小')) + '：' + escapeHtml(renLeiDaXiao(zi)) + '（' + zi + ' B）' : '')
+        + (shiJian ? '\n' + escapeHtml(tOr('chat.tipTime', '时间')) + '：' + shiJian : '');
       return '<span class="attachChip huiFuFuJianChip" data-art-open="' + escapeHtml(abs || lu) + '" data-art-reveal="' + escapeHtml(abs || lu) + '" title="' + ti + '">'
         + (abs || lu ? wenJianIco(abs || lu) : '') + escapeHtml(ming) + (zi ? ' · ' + escapeHtml(renLeiDaXiao(zi)) : '') + '</span>';
     };
@@ -8794,6 +8796,8 @@ async function langDuWenBen(text, btnEl) {
               }
             } catch { /* 记不上不影响点击 */ }
             showToast(xin === 'up' ? tOr('chat.votedUp', '已点赞') : xin === 'down' ? tOr('chat.votedDown', '已点踩') : tOr('chat.voteCanceled', '已取消'));
+          /* R357：踩＝告诉总结该对话有问题⇒优先复核/暂停自驱方言 */
+          if (xin === 'down') { try { void window.warmy.fanKuiDianCai?.({ sessionId: String((state.selectedChat && state.selectedChat.id) || '') }); } catch { /* noop */ } }
             return;
           }
           const q = e.target.closest('[data-quote]');
@@ -10491,12 +10495,12 @@ async function langDuWenBen(text, btnEl) {
     return BZ_JIN_HUA_MING[id] || tOr('jh.itemFallback', '一项自我改进功能');
   }
   function bzJinHuaFengXian(p) {
-    if (p && p.niTai) return { deng: tOr('jh.risk.low', '低'), wen: tOr('jh.risk.nitai', '只调整互动的节奏和风格：不会扩大摄像头、麦克风或屏幕的采集范围，不会改动设备权限，也不会动你的文件和凭据。效果不合适时随时可以恢复。') };
+    if (p && p.niTai) return { deng: tOr('model.think.low', '低'), wen: tOr('jh.risk.nitai', '只调整互动的节奏和风格：不会扩大摄像头、麦克风或屏幕的采集范围，不会改动设备权限，也不会动你的文件和凭据。效果不合适时随时可以恢复。') };
     var lei = (p && p.tiAn && p.tiAn.leiXing) || 'improve';
     if (lei === 'redefine-positive') return { deng: tOr('jh.risk.midhigh', '中高'), wen: tOr('jh.risk.redef', '这条规则决定 AI 以后拿什么尺子判断“有没有变好”。标准改错时，后续自我优化可能朝你不想要的方向走，影响面比单项调整更大。') };
-    if (lei === 'add' || lei === 'remove') return { deng: tOr('jh.risk.mid', '中'), wen: tOr('jh.risk.inventory', '它改变的是“AI 可以自行调整哪些功能”的范围。范围扩大后，AI 自主决定的事情会变多；范围缩小则可能让某些功能不再自动变好。') };
-    if (lei === 'meta-improve') return { deng: tOr('jh.risk.mid', '中'), wen: tOr('jh.risk.meta', '它影响的是自我改进流程本身，会波及所有功能的优化节奏。程序对嵌套层数有上限和复核，但仍需你确认方向是否正确。') };
-    return { deng: tOr('jh.risk.low', '低'), wen: tOr('jh.risk.improve', '只调整这一项功能的运行参数，不改安全规则，不动你的文件、凭据和其他会话。效果不好时，下一轮复盘会自动回退或再调整。') };
+    if (lei === 'add' || lei === 'remove') return { deng: tOr('model.think.medium', '中'), wen: tOr('jh.risk.inventory', '它改变的是“AI 可以自行调整哪些功能”的范围。范围扩大后，AI 自主决定的事情会变多；范围缩小则可能让某些功能不再自动变好。') };
+    if (lei === 'meta-improve') return { deng: tOr('model.think.medium', '中'), wen: tOr('jh.risk.meta', '它影响的是自我改进流程本身，会波及所有功能的优化节奏。程序对嵌套层数有上限和复核，但仍需你确认方向是否正确。') };
+    return { deng: tOr('model.think.low', '低'), wen: tOr('jh.risk.improve', '只调整这一项功能的运行参数，不改安全规则，不动你的文件、凭据和其他会话。效果不好时，下一轮复盘会自动回退或再调整。') };
   }
   function bzJinHuaKa(p, qingDan, yiJue) {
     var tiAn = p.tiAn || {};
@@ -10624,7 +10628,7 @@ async function langDuWenBen(text, btnEl) {
     return m[zt] || zt;
   }
   function bzLeiWen(lei0) {
-    var m = { contact: tOr('help.kindContact', '联系人'), project: tOr('help.kindProject', '项目'), group: tOr('help.kindGroup', '群聊'), rc: tOr('rc.kindRc', '远程控制'), mobile: tOr('help.kindMobile', '移动端'), 'mobile-web': tOr('help.kindMobileWeb', '手机浏览器') };
+    var m = { contact: tOr('help.kindContact', '联系人'), project: tOr('help.kindProject', '项目'), group: tOr('help.kindGroup', '群聊'), rc: tOr('help.kindRemote', '远程控制'), mobile: tOr('help.kindMobile', '移动端'), 'mobile-web': tOr('help.kindMobileWeb', '手机浏览器') };
     return m[lei0] || lei0 || '';
   }
   async function bzXuanRanRequests() {
@@ -10972,7 +10976,7 @@ async function langDuWenBen(text, btnEl) {
           const s2 = Math.floor(ms / 1000), h = Math.floor(s2 / 3600), m = Math.floor((s2 % 3600) / 60), ss = s2 % 60;
           return String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0') + ':' + String(ss).padStart(2, '0');
         })() : '';
-        const tip = hao + '\n' + ren + '\n' + tOr('file.time', '时间') + '：' + wanZheng + '\n' + tOr('panel.plan.status', '状态') + '：' + jiHuaZhuangTaiWen(st) + (yiXing ? '\n' + tOr('panel.plan.elapsed', '已执行') + '：' + yiXing : '');
+        const tip = hao + '\n' + ren + '\n' + tOr('chat.tipTime', '时间') + '：' + wanZheng + '\n' + tOr('panel.plan.status', '状态') + '：' + jiHuaZhuangTaiWen(st) + (yiXing ? '\n' + tOr('panel.plan.elapsed', '已执行') + '：' + yiXing : '');
         const tipH = escapeHtml(tip);
         const wan = st === 'done' || st === 'verified' || st === 'deleted';
         /**
@@ -11258,8 +11262,8 @@ async function langDuWenBen(text, btnEl) {
         (r.v2 ? '<div class="jingYin" style="font-size:11px">' + escapeHtml(
           String((r.v2.action && r.v2.action.kind) || '') +
           ' · ' + tOr('panel.schedule.counters', '触发/尝试/成功/错过') + ' ' + [r.v2.counters.chuFa, r.v2.counters.changShi, r.v2.counters.chengGong, r.v2.counters.cuoGuo].join('/') +
-          ' · ' + (r.v2.zaiFei ? tOr('panel.schedule.running', '运行中') : r.v2.paiDui ? tOr('panel.schedule.waiting', '等待') : r.v2.zuiJin === 'unknown' ? tOr('panel.schedule.unknown', '结果不确定') : r.v2.zuiJin === 'failed' ? tOr('panel.schedule.failed', '上次失败') : tOr('panel.schedule.idle', '空闲')) +
-          (r.v2.shouQuan && r.v2.shouQuan.scope && r.v2.shouQuan.scope.length ? ' · ' + tOr('panel.schedule.scope', '授权') + ': ' + r.v2.shouQuan.scope.join('; ').slice(0, 120) : '') +
+          ' · ' + (r.v2.zaiFei ? tOr('container.inst.running', '运行中') : r.v2.paiDui ? tOr('op.wait', '等待') : r.v2.zuiJin === 'unknown' ? tOr('panel.schedule.unknown', '结果不确定') : r.v2.zuiJin === 'failed' ? tOr('panel.schedule.failed', '上次失败') : tOr('souSuo.indexIdle', '空闲')) +
+          (r.v2.shouQuan && r.v2.shouQuan.scope && r.v2.shouQuan.scope.length ? ' · ' + tOr('panel.auth.title', '授权') + ': ' + r.v2.shouQuan.scope.join('; ').slice(0, 120) : '') +
           (r.v2.planRef ? ' · ' + tOr('panel.schedule.planRef', '关联计划') + ' ' + String(r.v2.planRef.stepId || '') : '') +
           (r.v2.liShiCiShu ? ' · ' + tOr('panel.schedule.legacyCount', '历史执行') + ' ' + r.v2.liShiCiShu : '')
         ) + '</div>' : '') +
@@ -14823,7 +14827,7 @@ window.__keYiLiaoTian = keYiLiaoTian;
       if (!lie.length) return;
       const j = lie[0];
       const xuan = await kaiFaDuiHuaKuang(tOr('chat.refactorTitle', '结构重构建议（需你同意）'),
-        String(j.wenTi || '') + '\n' + tOr('chat.refactorPros', '优点') + ': ' + String(j.youDian || '') + '\n' + tOr('chat.refactorCons', '缺点') + ': ' + String(j.queDian || '') + '\n' + tOr('chat.refactorRisk', '风险') + ': ' + String(j.fengXian || '') + '\n' + tOr('chat.refactorScope', '影响范围') + ': ' + String(j.fanWei || '') + '\n' + tOr('chat.refactorVerify', '验证') + ': ' + String(j.yanZheng || '') + '\n' + tOr('chat.refactorRollback', '回滚') + ': ' + String(j.huiGun || ''),
+        String(j.wenTi || '') + '\n' + tOr('chat.refactorPros', '优点') + ': ' + String(j.youDian || '') + '\n' + tOr('chat.refactorCons', '缺点') + ': ' + String(j.queDian || '') + '\n' + tOr('shejiao.risk', '风险') + ': ' + String(j.fengXian || '') + '\n' + tOr('chat.refactorScope', '影响范围') + ': ' + String(j.fanWei || '') + '\n' + tOr('chat.refactorVerify', '验证') + ': ' + String(j.yanZheng || '') + '\n' + tOr('chat.refactorRollback', '回滚') + ': ' + String(j.huiGun || ''),
         [{ label: tOr('chat.refactorAgree', '同意重构'), value: 'agreed' }, { label: tOr('chat.refactorDefer', '暂缓'), value: 'deferred' }, { label: tOr('chat.refactorDecline', '不需要'), value: 'declined' }]);
       await window.warmy.kaiFaChongGouJueDing?.({ sid, id: j.id, jue: xuan });
     } catch { /* noop */ }
@@ -16400,7 +16404,7 @@ async function renderDashboard(host) {
     return xian.map((x) => {
       const i = lie.indexOf(x);
       return '<div class="sjHang"' + (x.qiYong === false ? ' data-off="1"' : '') + ' data-lei="' + escapeHtml(lei.k) + '" data-i="' + i + '">' +
-        '<label class="sjQiYong" title="' + escapeHtml(tOr('social.enable', '启用')) + '"><input type="checkbox" data-sj-qi="1"' + (x.qiYong === false ? '' : ' checked') + '/></label>' +
+        '<label class="sjQiYong" title="' + escapeHtml(tOr('archive.masterSwitchShort', '启用')) + '"><input type="checkbox" data-sj-qi="1"' + (x.qiYong === false ? '' : ' checked') + '/></label>' +
         lei.cols.map(([k, biao]) => '<input class="sjIn" data-sj-k="' + escapeHtml(k) + '" placeholder="' + escapeHtml(biao) + '" title="' + escapeHtml(biao) + '" value="' + escapeHtml(String(x[k] || '')) + '"/>').join('') +
         (lei.cols.length < 5 ? '<span class="sjKong"></span>' : '') +
         '<button class="anNiuXiao sjShan" data-sj-shan="1" title="' + escapeHtml(tOr('common.delete', '删除')) + '">×</button>' +
@@ -16415,7 +16419,7 @@ async function renderDashboard(host) {
       '<div class="sjTou"><b>' + escapeHtml(lei.biaoTi) + '</b>' +
       '<span class="jingYin" style="font-size:11px">' + lie.length + ' / ' + SHE_JIAO_ZUI_DA + '</span>' +
       (yaoGun ? '<input class="sjSou" data-sj-sou="1" placeholder="' + escapeHtml(tOr('social.search', '搜索 域名/账号/密码/备注')) + '"/>' : '') +
-      '<button class="anNiuXiao" data-sj-tian="1"' + (lie.length >= SHE_JIAO_ZUI_DA ? ' disabled' : '') + '>+ ' + escapeHtml(tOr('common.add', '添加')) + '</button>' +
+      '<button class="anNiuXiao" data-sj-tian="1"' + (lie.length >= SHE_JIAO_ZUI_DA ? ' disabled' : '') + '>+ ' + escapeHtml(tOr('board.addBtn', '添加')) + '</button>' +
       '</div>' +
       '<div class="sjGun" style="max-height:' + (SHE_JIAO_XIAN_GAO * 34) + 'px" data-sj-gun="' + escapeHtml(lei.k) + '">' + sheJiaoGunHtml(inst, lei, '') + '</div>' +
       '</div>';
@@ -16462,8 +16466,8 @@ async function renderDashboard(host) {
       '<div class="sjHang" data-lei="base" data-i="0">' +
       '<input class="sjIn" id="' + escapeHtml(p('sjNiCheng')) + '" placeholder="' + escapeHtml(tOr('social.niCheng', '社交昵称')) + '" value="' + escapeHtml(sj.niCheng) + '"/>' +
       '<span class="sjTxYuLan" id="' + escapeHtml(p('sjTxYuLan')) + '">' + (sj.touXiang ? '<img src="' + escapeHtml(sj.touXiang) + '" alt=""/>' : '<span class="jingYin">' + escapeHtml(tOr('social.noAvatar', '未设置')) + '</span>') + '</span>' +
-      '<button class="anNiuXiao" id="' + escapeHtml(p('sjTxShang')) + '">' + escapeHtml(tOr('social.uploadAvatar', '上传头像')) + '</button>' +
-      '<button class="anNiuXiao" id="' + escapeHtml(p('sjTxQing')) + '">' + escapeHtml(tOr('common.clear', '清除')) + '</button>' +
+      '<button class="anNiuXiao" id="' + escapeHtml(p('sjTxShang')) + '">' + escapeHtml(tOr('instances.avatarUpload', '上传头像')) + '</button>' +
+      '<button class="anNiuXiao" id="' + escapeHtml(p('sjTxQing')) + '">' + escapeHtml(tOr('ctx.clear', '清除')) + '</button>' +
       '</div></div>' +
       SHE_JIAO_LIE.map((lei) => sheJiaoLieHtml(inst, lei)).join('') +
       '</div>';
@@ -16807,7 +16811,7 @@ async function renderDashboard(host) {
 
           <!-- 当前模型（与第四列「模型管理」同一功能） -->
           <div class="modelZiXiang" id="iCurMoXingHang" ${String(inst.currentModel || '').trim() ? '' : 'style="display:none"'}>
-            <h4 title="${escapeHtml(tOr('model.currentHint', '本轮中途换过模型，之后这段对话一直用它；点右侧 × 恢复按调用链选择'))}">${escapeHtml(tOr('model.currentModel', '当前模型'))}</h4>
+            <h4 title="${escapeHtml(tOr('model.currentHint', '本轮中途换过模型，之后这段对话一直用它；点右侧 × 恢复按调用链选择'))}">${escapeHtml(tOr('chat.routeCurrent', '当前模型'))}</h4>
             <div class="mgrMoXingJi" id="iCurMoXingJi"></div>
           </div>
           <!-- 子项 1：可用模型（R269 项5：全部可用上移＋可用模型可折叠三角） -->
@@ -18838,7 +18842,7 @@ async function renderDashboard(host) {
                 <div class="sheZhiSection sheZhiKa" id="tongZhiYouJianKa">
           <h2 title="${escapeHtml(t('settings.emailNotifyHint'))}">${escapeHtml(t('settings.emailNotify'))}</h2>
           <!-- R338：总开关。勾选后才会有邮件通知功能；下面三项只决定「什么情况下」发，是否发由这里决定 -->
-          <div style="font-weight:600;font-size:13px;margin:10px 0 4px">${escapeHtml(tOr('settings.emailEnableTitle', '启用'))}</div>
+          <div style="font-weight:600;font-size:13px;margin:10px 0 4px">${escapeHtml(tOr('archive.masterSwitchShort', '启用'))}</div>
           <label title="${escapeHtml(tOr('settings.emailEnableHint', '勾选后才会有邮件通知功能。与窗口顶部的邮件图标是同一个开关。'))}"><input type="checkbox" id="emailNotifyEnabled" ${state.emailNotifyEnabled ? 'checked' : ''}/> ${escapeHtml(tOr('settings.emailEnable', '启用邮件通知'))}</label>
           <div class="jingYin" style="font-size:11px;margin:4px 0 8px">${escapeHtml(tOr('settings.emailEnableNote', '下面三项只决定「什么情况下」出现邮件通知；是否真的发送由上面这个开关决定。'))}</div>
           <div style="font-weight:600;font-size:13px;margin:10px 0 4px">${escapeHtml(t('settings.emailWhen'))}</div>
@@ -18969,7 +18973,7 @@ async function renderDashboard(host) {
             <button class="anNiuXiao" id="anNiuBenDiYinSeWenJianJia" type="button" title="${escapeHtml(tOr('audio.localFolderTip', '把音色文件放入这个文件夹就会自动识别到左侧下拉框。支持 wav / mp3 / flac / m4a / ogg / webm。点击打开文件夹。'))}" aria-label="${escapeHtml(tOr('audio.localFolderOpen', '打开本地音色文件夹'))}">
               <svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg>
             </button>
-            <button class="anNiuXiao" id="anNiuYinSeShiTing" type="button">${escapeHtml(tOr('audio.timbrePreview', '试听'))}</button>
+            <button class="anNiuXiao" id="anNiuYinSeShiTing" type="button">${escapeHtml(tOr('sound.try', '试听'))}</button>
             <span class="jingYin" id="yinSeShiTingXiaoXi"></span>
           </div>
           <!-- R326③/R333②：克隆音色——一行：名称/选文件(录制)/引擎下拉/开始克隆（灰显＋主题色原因）；下行：GPU/CPU 两安装按钮 -->
@@ -19102,7 +19106,7 @@ async function renderDashboard(host) {
         </div>
         <!-- R327⑦：能力白名单（自动提案）设置卡已删；提案改以系统消息呈现供用户校验。 -->
         <!-- 第 34 轮 项 4：信任文件夹独立成块，排在 音频设备 → 本地语音与文字互转 之后 -->
-        <div class="sheZhiSection sheZhiKa" id="xinRenWenJianJiaKa" data-sec="safe">
+        <div class="sheZhiSection sheZhiKa" id="xinRenWenJianJiaKa" data-sec="safe"><div class="sheZhiKa" id="fangYanKa" style="margin-top:10px"><h3 style="margin:0 0 6px">工具方言（自驱扩表）</h3><div class="jingYin" style="margin-bottom:6px">模型方言→既有工具的翻译层。自驱＝总结时自动登记（非高危＋参数匹配）；高危＝待授权提案，同意后才生效。点踩会暂停自驱条目待复核。高危工具生效后仍逐次授权。</div><div id="fangYanLie"></div></div>
           <h2 title="${escapeHtml(tOr('settings.trustedFoldersHint', '牛马可以读取这些文件夹及其子目录；写入和执行仍按安全档位审批。'))}">${escapeHtml(tOr('settings.trustedFoldersTitle', '信任文件夹'))}</h2>
           <div id="xinRenWenJianJiaJi"></div>
           <button class="anNiuXiao" id="xinRenWenJianJiaTianJia" style="margin-top:6px">${escapeHtml(tOr('settings.addTrustedFolder', '添加文件夹'))}</button>
@@ -19151,7 +19155,7 @@ async function renderDashboard(host) {
             <div class="jingYin" id="rcKongZhiBiaoTi" style="margin-bottom:6px"></div>
             <div class="shiLiHang" style="gap:6px;align-items:center;flex-wrap:wrap">
               <input id="rcKongZhiMingLing" style="flex:1;min-width:180px" placeholder="${escapeHtml(tOr('rc.cmdPlaceholder', '输入要在对方设备上执行的命令'))}"/>
-              <button class="anNiuXiao" id="rcKongZhiZhiXing" type="button">${escapeHtml(tOr('rc.exec', '执行'))}</button>
+              <button class="anNiuXiao" id="rcKongZhiZhiXing" type="button">${escapeHtml(tOr('container.console.run', '执行'))}</button>
               <button class="anNiuXiao" id="rcKongZhiPingMu" type="button">${escapeHtml(tOr('rc.screen', '屏幕'))}</button>
               <button class="anNiuXiao" id="rcKongZhiNianTie" type="button">${escapeHtml(tOr('rc.pasteText', '粘贴文字到对方'))}</button>
               <button class="anNiuXiao" id="rcKongZhiTuiChu" type="button">${escapeHtml(tOr('rc.exit', '退出控制'))}</button>
@@ -19195,7 +19199,7 @@ async function renderDashboard(host) {
           <div class="jingYin" style="margin-bottom:6px">${escapeHtml(tOr('sec.recycleNote', '只存放你手动删除的内容，保留 30 天后自动清理；牛马自己删除的内容不会进这里。'))}</div>
           <div id="huiShouZhanLieBiao"></div>
           <div class="shiLiHang" style="margin-top:8px;gap:8px;align-items:center">
-            <button type="button" class="anNiuXiao" id="huiShouZhanShuaXin">${escapeHtml(tOr('common.refresh', '刷新'))}</button>
+            <button type="button" class="anNiuXiao" id="huiShouZhanShuaXin">${escapeHtml(tOr('net.refresh', '刷新'))}</button>
             <button type="button" class="anNiuXiao" id="huiShouZhanQingKong">${escapeHtml(tOr('sec.recycleClear', '清空回收站'))}</button>
             <span class="jingYin" id="huiShouZhanXiaoXi"></span>
           </div>
@@ -19311,7 +19315,7 @@ async function renderDashboard(host) {
             <div class="shiLiHang" style="margin-top:6px;align-items:center">
               <input id="cordisPnpmShuRu" style="flex:1;min-width:120px" placeholder="${escapeHtml(tOr('settings.cordisPnpmPlaceholder', 'pnpm 包名，如 @scope/plugin'))}"/>
               <button class="anNiuXiao" id="anNiuCordisPnpm">${escapeHtml(tOr('settings.cordisInstallPnpm', 'pnpm 安装'))}</button>
-              <button class="anNiuXiao" id="anNiuCordisSaoMiao">${escapeHtml(tOr('settings.cordisScan', '目录扫描'))}</button>
+              <button class="anNiuXiao" id="anNiuCordisSaoMiao">${escapeHtml(tOr('projectFiles.source.dirFb', '目录扫描'))}</button>
             </div>
             <div id="cordisHouXuan" class="chaJianLieBiao" style="margin-top:6px"></div>
             <div id="cordisConfig" style="margin-top:6px"></div>
@@ -19404,7 +19408,7 @@ async function renderDashboard(host) {
                 </label>
                 <!-- R337 项13：无需确认右侧的端口输入框（只能数字与空格，最多 10 个；不填 = 59599） -->
                 <label class="wangLuoHostEnable" style="gap:6px">
-                  <span>${escapeHtml(tOr('net.host.ports', '监听端口'))}</span>
+                  <span>${escapeHtml(tOr('lan.port', '监听端口'))}</span>
                   <input id="wangLuoHostPorts" type="text" inputmode="numeric" spellcheck="false" autocomplete="off"
                          placeholder="59599" style="width:170px"
                          aria-label="${escapeHtml(tOr('net.host.portsAria', '主机模式监听端口：只能输入数字和空格，最多 10 个'))}"/>
@@ -19829,7 +19833,7 @@ async function renderDashboard(host) {
             <div id="mimicCiJi" class="mgrMoXingJi" style="margin:4px 0"></div>
             <div class="shiLiHang" style="align-items:center">
               <input id="mimicCiShuRu" style="flex:1;min-width:100px" placeholder="${escapeHtml(tOr('mimic.wakeWordsAdd', '输入关键词，回车或点添加'))}" maxlength="20"/>
-              <button class="anNiuXiao" id="anNiuMimicCiTianJia">${escapeHtml(tOr('common.add', '添加'))}</button>
+              <button class="anNiuXiao" id="anNiuMimicCiTianJia">${escapeHtml(tOr('board.addBtn', '添加'))}</button>
             </div>
           </div>
 
@@ -20197,10 +20201,10 @@ async function renderDashboard(host) {
             return;
           }
           const kindName = {
-            agent: tOr('trash.kind.agent', '我的牛马'),
-            contact: tOr('trash.kind.contact', '联系人'),
-            project: tOr('trash.kind.project', '项目'),
-            group: tOr('trash.kind.group', '群聊'),
+            agent: tOr('chat.sub.single', '我的牛马'),
+            contact: tOr('dashboard.cat.contact', '联系人'),
+            project: tOr('dashboard.cat.internal', '项目'),
+            group: tOr('chat.sub.group', '群聊'),
           };
           he.innerHTML = items.map((x) => `
             <div class="laJiHang" data-laji-id="${escapeHtml(String(x.id))}" data-laji-kind="${escapeHtml(String(x.kind))}" style="border-top:1px solid var(--line);padding:8px 0">
@@ -20901,7 +20905,7 @@ async function renderDashboard(host) {
           heZi.innerHTML = (lie || []).map((f, i) => '<div class="ctgHang">' +
             '<div style="font-weight:600">' + escapeHtml(f.name || f.id || '') + '</div>' +
             '<div class="jingYin">' + escapeHtml(f.desc || f.path || '') + '</div>' +
-            '<div style="margin-top:4px"><button class="anNiuXiao" data-cordis-load="' + i + '">' + escapeHtml(tOr('settings.cordisLoad', '加载')) + '</button></div></div>').join('') || '<div class="jingYin">—</div>';
+            '<div style="margin-top:4px"><button class="anNiuXiao" data-cordis-load="' + i + '">' + escapeHtml(tOr('checkpoints.load', '加载')) + '</button></div></div>').join('') || '<div class="jingYin">—</div>';
           heZi.querySelectorAll('[data-cordis-load]').forEach((el) => {
             el.onclick = async () => {
               const f = (lie || [])[Number(el.getAttribute('data-cordis-load'))];
@@ -20948,7 +20952,7 @@ async function renderDashboard(host) {
             if (!pkg) { shuo(tOr('settings.cordisNeedPkg', '先填 pnpm 包名')); return; }
             shuo(tOr('settings.cordisInstalling', '安装中…'));
             const r = await api.anZhuangPnpm(pkg);
-            shuo(r && r.ok ? tOr('settings.cordisInstalled', '已安装') : (r && r.error) || 'install-failed');
+            shuo(r && r.ok ? tOr('dsh.yiAnZhuang', '已安装') : (r && r.error) || 'install-failed');
           };
           const btnSao = $('anNiuCordisSaoMiao');
           if (btnSao) btnSao.onclick = async () => {
@@ -21550,7 +21554,7 @@ async function renderDashboard(host) {
             words = Array.isArray(r) ? r : [];
           } catch { /* noop */ }
           ci.innerHTML = words.length
-            ? words.map((w) => '<span class="moXingChip">' + escapeHtml(w) + '<button class="x" data-mimic-ci-del="' + escapeHtml(w) + '" title="' + escapeHtml(tOr('common.remove', '移除')) + '">×</button></span>').join('')
+            ? words.map((w) => '<span class="moXingChip">' + escapeHtml(w) + '<button class="x" data-mimic-ci-del="' + escapeHtml(w) + '" title="' + escapeHtml(tOr('chat.queueDelete', '移除')) + '">×</button></span>').join('')
             : '<span class="jingYin">' + escapeHtml(tOr('mimic.wakeWordsEmpty', '还没有关键词。添加后，语音里包含任一关键词就会唤醒拟态。')) + '</span>';
           ci.querySelectorAll('[data-mimic-ci-del]').forEach((b) => {
             b.onclick = () => {
@@ -21874,9 +21878,9 @@ async function renderDashboard(host) {
                 ? '<div class="ctgDim">' + escapeHtml(g.desc) + '</div><div class="ctgDim" style="font-family:monospace;font-size:11px;opacity:.75">' + escapeHtml(g.cmd) + '</div>'
                 : // 软门禁三件（名称/说明/命令）就地可编辑；自动发现登记的多一个来源标记
                   '<div class="ctgHang" style="gap:6px;flex-wrap:wrap">' +
-                  (g.auto ? '<span class="jingYin" style="align-self:center" title="' + escapeHtml(tOr('gate.scanAutoTitle', '由门禁自动发现目录扫描登记')) + '">' + escapeHtml(tOr('gate.scanAuto', '自动发现')) + '</span>' : '') +
-                  '<input class="sjIn" data-gate-k="name" placeholder="' + escapeHtml(tOr('gate.name', '名称')) + '" value="' + escapeHtml(g.name || '') + '"/>' +
-                  '<input class="sjIn" data-gate-k="desc" placeholder="' + escapeHtml(tOr('gate.desc', '说明')) + '" value="' + escapeHtml(g.desc || '') + '"/>' +
+                  (g.auto ? '<span class="jingYin" style="align-self:center" title="' + escapeHtml(tOr('gate.scanAutoTitle', '由门禁自动发现目录扫描登记')) + '">' + escapeHtml(tOr('settings.skillSourceDiscovered', '自动发现')) + '</span>' : '') +
+                  '<input class="sjIn" data-gate-k="name" placeholder="' + escapeHtml(tOr('instances.name', '名称')) + '" value="' + escapeHtml(g.name || '') + '"/>' +
+                  '<input class="sjIn" data-gate-k="desc" placeholder="' + escapeHtml(tOr('settings.hotkey.apiColDesc', '说明')) + '" value="' + escapeHtml(g.desc || '') + '"/>' +
                   '<input class="sjIn" data-gate-k="cmd" placeholder="node tools/my-gate.mjs" value="' + escapeHtml(g.cmd || '') + '"/>' +
                   '</div>') +
               (j ? '<pre class="ctgDim" style="white-space:pre-wrap;max-height:160px;overflow:auto">' + escapeHtml((j.ok ? 'PASS' : 'FAIL') + ' (code=' + j.code + ')\n' + String(j.out || '').slice(-1500)) + '</pre>' : '') +
@@ -22798,7 +22802,7 @@ async function renderDashboard(host) {
             const r = await window.warmy.trustedFoldersList?.();
             const fs = Array.isArray(r?.folders) ? r.folders : [];
             xinRenLie.innerHTML = fs.length
-              ? fs.map((p) => `<div class="shiLiHang"><code style="flex:1;word-break:break-all">${escapeHtml(p)}</code><button class="anNiuXiao" data-xinren-del="${escapeHtml(p)}">${escapeHtml(tOr('settings.trustedRemove', '移除'))}</button></div>`).join('')
+              ? fs.map((p) => `<div class="shiLiHang"><code style="flex:1;word-break:break-all">${escapeHtml(p)}</code><button class="anNiuXiao" data-xinren-del="${escapeHtml(p)}">${escapeHtml(tOr('chat.queueDelete', '移除'))}</button></div>`).join('')
               : `<div class="jingYin">${escapeHtml(tOr('settings.trustedEmpty', '尚未添加；受信任目录内文件只读，不降低写入与执行权限。'))}</div>`;
             xinRenLie.querySelectorAll('[data-xinren-del]').forEach((b) => b.addEventListener('click', async () => {
               try {
@@ -22861,7 +22865,7 @@ async function renderDashboard(host) {
                   const mb0 = list.find((x) => x.id === row.getAttribute('data-ssh-row'));
                   if (!mb0) return;
                   openContextMenu(e.clientX, e.clientY, [
-                    { biaoQian: tOr('rc.sshConnect', '连接'), onClick: () => {
+                    { biaoQian: tOr('shejiao.connect', '连接'), onClick: () => {
                       window.__rcKongZhiMuBiao = { type: 'ssh', id: mb0.id, ming: mb0.ming };
                       kaiQiRcKongZhiTiao();
                     } },
@@ -23042,9 +23046,9 @@ async function renderDashboard(host) {
               lie.innerHTML = devs.length
                 ? devs.map((d) => `<div class="shiLiHang" style="gap:8px;align-items:center;padding:5px 0;flex-wrap:wrap;border-bottom:1px solid var(--hover)">
                     <span style="min-width:160px;font-weight:600">${escapeHtml(d.ming || d.id)}</span>
-                    <span class="secSheBeiZhuangTai ${d.online ? 'on' : 'off'}">${d.online ? escapeHtml(tOr('sec.deviceOnline', '在线')) : escapeHtml(tOr('sec.deviceOffline', '离线'))}</span>
+                    <span class="secSheBeiZhuangTai ${d.online ? 'on' : 'off'}">${d.online ? escapeHtml(tOr('group.memberOnline', '在线')) : escapeHtml(tOr('group.memberOffline', '离线'))}</span>
                     <span class="jingYin" style="font-size:11px">${escapeHtml(String(d.id || '').slice(0, 24))}</span>
-                    ${d.online ? `<button class="anNiuXiao" data-sec-signout="${escapeHtml(d.id)}" type="button" style="color:var(--danger,#d9534f)">${escapeHtml(tOr('sec.signout', '退出'))}</button>` : ''}
+                    ${d.online ? `<button class="anNiuXiao" data-sec-signout="${escapeHtml(d.id)}" type="button" style="color:var(--danger,#d9534f)">${escapeHtml(tOr('ctx.leave', '退出'))}</button>` : ''}
                   </div>`).join('')
                 : `<div class="jingYin">${escapeHtml(tOr('sec.noDevices', '还没有配对过其他设备。可在「设置 → 功能 → 同步」里配对。'))}</div>`;
               lie.querySelectorAll('[data-sec-signout]').forEach((b) => b.addEventListener('click', async () => {
@@ -23075,7 +23079,7 @@ async function renderDashboard(host) {
               apiKey: asrYunMi?.value || '',
             });
             if (r?.ok && asrYunMi) asrYunMi.value = '';
-            if (asrYunTi) asrYunTi.textContent = r?.ok ? tOr('settings.asrCloudSaved', '已保存') : String(r?.error || t('common.error'));
+            if (asrYunTi) asrYunTi.textContent = r?.ok ? tOr('common.saved', '已保存') : String(r?.error || t('common.error'));
           } catch (e) {
             if (asrYunTi) asrYunTi.textContent = String(e && e.message || e);
           }
@@ -23557,7 +23561,7 @@ async function renderDashboard(host) {
         let cfg = { src: '', opacity: 80, mode: 'cover', tileSize: 160 };
         const huaLie = (d) => {
           if (!lie) return;
-          const xiang = (id, thumb, ming, xuan) => '<button type="button" class="bjtTu' + (xuan ? ' xuan' : '') + '" data-bjt="' + escapeHtml(id) + '" title="' + escapeHtml(ming) + '">' + (thumb ? '<img src="' + thumb + '" alt=""/>' : '<span class="bjtWu">' + escapeHtml(tOr('settings.bgNone', '无')) + '</span>') + '</button>';
+          const xiang = (id, thumb, ming, xuan) => '<button type="button" class="bjtTu' + (xuan ? ' xuan' : '') + '" data-bjt="' + escapeHtml(id) + '" title="' + escapeHtml(ming) + '">' + (thumb ? '<img src="' + thumb + '" alt=""/>' : '<span class="bjtWu">' + escapeHtml(tOr('list.none', '无')) + '</span>') + '</button>';
           lie.innerHTML = xiang('', '', tOr('settings.bgNone', '无背景'), !cfg.src)
             /* R350③：预设＝首启池 5 幕**动画场景**（live 小 iframe 缩略，真动图）；静态内置图不再列预设。 */
             + (d.scenes || []).map((s) => '<button type="button" class="bjtTu' + (cfg.src === s.id ? ' xuan' : '') + '" data-bjt="' + escapeHtml(s.id) + '" title="' + escapeHtml(s.ming + '（动图）') + '"><iframe src="firstrun-scenes/index.html?scenes=' + s.n + '" tabindex="-1" aria-hidden="true" style="width:100%;height:100%;border:0;pointer-events:none;display:block"></iframe></button>').join('')
@@ -23948,13 +23952,13 @@ async function renderDashboard(host) {
           const r = await window.warmy.specialModelsSet(cfg);
           const x = $('smXiaoXi');
           if (x) {
-            x.textContent = (r && r.ok) ? tOr('common.saved', '已保存') : tOr('common.saveFailed', '保存失败');
+            x.textContent = (r && r.ok) ? tOr('common.saved', '已保存') : tOr('knowledge.saveFail', '保存失败');
             setTimeout(() => { if (x) x.textContent = ''; }, 1600);
           }
         } catch (e) {
           const x = $('smXiaoXi');
           if (x) {
-            x.textContent = tOr('common.saveFailed', '保存失败') + '：' + String((e && e.message) || e);
+            x.textContent = tOr('knowledge.saveFail', '保存失败') + '：' + String((e && e.message) || e);
             setTimeout(() => { if (x) x.textContent = ''; }, 2400);
           }
         }
@@ -24221,7 +24225,7 @@ async function renderDashboard(host) {
           '<div style="font-weight:600;margin-bottom:10px">' + escapeHtml(tOr('settings.manualAddModel', '手动添加模型')) + ' · ' + escapeHtml(pr.biaoQian || pr.id) + '</div>' +
           '<div class="field" style="margin:8px 0"><label>' + escapeHtml(tOr('model.nameId', '模型名称 / id')) + '</label>' +
           '<input id="sdModelId" style="width:100%" placeholder="e.g. gpt-4o / qwen2.5:7b"/></div>' +
-          '<div class="field" style="margin:8px 0"><label>' + escapeHtml(tOr('model.ctxLen', '上下文长度')) + '</label>' +
+          '<div class="field" style="margin:8px 0"><label>' + escapeHtml(tOr('model.contextLen', '上下文长度')) + '</label>' +
           shuZiDaiDanWei('sdCtx', 'sdCtxU') + '</div>' +
           '<div class="field" style="margin:8px 0"><label>' + escapeHtml(tOr('model.outLen', '输出长度')) + '</label>' +
           shuZiDaiDanWei('sdOut', 'sdOutU') + '</div>' +
@@ -24229,7 +24233,7 @@ async function renderDashboard(host) {
           '<div>' + duoXuan('sdIn', ['text', 'image', 'audio', 'video'], ['text']) + '</div></div>' +
           '<div class="field" style="margin:8px 0"><label>' + escapeHtml(tOr('model.outTypes', '输出类型')) + '</label>' +
           '<div>' + duoXuan('sdOutT', ['text', 'image', 'audio', 'code'], ['text']) + '</div></div>' +
-          '<div class="field" style="margin:8px 0"><label>' + escapeHtml(tOr('model.caps', '能力')) + '</label>' +
+          '<div class="field" style="margin:8px 0"><label>' + escapeHtml(tOr('container.capLabel', '能力')) + '</label>' +
           '<div>' + duoXuan('sdCap', ['chat', 'tools', 'vision', 'embedding', 'asr', 'tts', 'reasoning'], ['chat']) + '</div></div>' +
           /**
            * **错误提示在「确定」按钮的正上方**（产品要求：用户要能第一时间看到）。
@@ -24299,7 +24303,7 @@ async function renderDashboard(host) {
             const queShao = [];
             if (!ins.length) queShao.push(tOr('model.inTypes', '输入类型'));
             if (!outs.length) queShao.push(tOr('model.outTypes', '输出类型'));
-            if (!caps.length) queShao.push(tOr('model.caps', '能力'));
+            if (!caps.length) queShao.push(tOr('container.capLabel', '能力'));
             if (queShao.length) {
               msg.textContent = tOr('model.pickAtLeastOne', '请至少各选一项：') + queShao.join(' / ');
               return;
@@ -24420,7 +24424,7 @@ async function renderDashboard(host) {
           (huo.laiYuanMoTai ? ' · ' + escapeHtml(String(huo.laiYuanMoTai)) : '') + '</div>' +
           /** 用户项 1「更紧凑」：窗口/输出一行、rpm/tpm 一行、能力标签一行；标签列改小、间距收紧 */
           '<div class="mqHang">' +
-          '<div class="field mqGe"><label>' + escapeHtml(tOr('model.ctxLen', '上下文长度')) + '</label>' + shuZiDaiDanWei('mqCtx', 'mqCtxU', zhi(dq.ctx, mr.ctx)) + '</div>' +
+          '<div class="field mqGe"><label>' + escapeHtml(tOr('model.contextLen', '上下文长度')) + '</label>' + shuZiDaiDanWei('mqCtx', 'mqCtxU', zhi(dq.ctx, mr.ctx)) + '</div>' +
           '<div class="field mqGe"><label>' + escapeHtml(tOr('model.outLen', '输出长度')) + '</label>' + shuZiDaiDanWei('mqOut', 'mqOutU', zhi(dq.out, mr.out)) + '</div>' +
           '</div>' +
           '<div class="mqHang">' +
@@ -30519,7 +30523,7 @@ async function renderDashboard(host) {
     const cwd = String((r && r.ok && r.dir) || dir || '');
     state.neiZhiKzt.dir = cwd;
     const zt = $('ctgKongZhiTaiZhuangTai');
-    if (zt) { zt.dataset.shellState = 'local'; zt.textContent = tOr('container.console.envLocal', '本机') + (cwd ? ' · ' + cwd : ''); }
+    if (zt) { zt.dataset.shellState = 'local'; zt.textContent = tOr('container.devEnv.host', '本机') + (cwd ? ' · ' + cwd : ''); }
     const note = $('ctgKongZhiTaiNote');
     if (note) { note.dataset.shellNote = 'local'; note.textContent = tOr('container.console.localNote', '命令在本机执行 · 目录限定会话工作区'); }
     const shuRu = $('ctgKongZhiTaiShuRu');
@@ -30561,7 +30565,7 @@ async function renderDashboard(host) {
     if (r && r.cwd) {
       st.dir = String(r.cwd);
       const zt = $('ctgKongZhiTaiZhuangTai');
-      if (zt) zt.textContent = tOr('container.console.envLocal', '本机') + ' · ' + st.dir;
+      if (zt) zt.textContent = tOr('container.devEnv.host', '本机') + ' · ' + st.dir;
     }
     if (r && r.ok) {
       if (r.shuChu) kztWrite(ansiHtml(String(r.shuChu)));
@@ -31754,7 +31758,7 @@ async function renderDashboard(host) {
         const v = await window.warmy.inviteVerify?.({ token: tok, groupId: gid, gongYao: pk }).catch(() => null);
         if (!v || v.ok !== true) {
           const code = String((v && (v.code || v.detail)) || 'bad-signature');
-          if (joinMsg) joinMsg.textContent = tOr('join.badInvite', '邀请无效或已过期') + '：' + code;
+          if (joinMsg) joinMsg.textContent = tOr('join.fail', '邀请无效或已过期') + '：' + code;
           return { ok: false, error: code };
         }
       }
@@ -33390,7 +33394,7 @@ async function renderDashboard(host) {
     const rank = (it) => {
       const b = String((it && it.biaoQian) || '');
       if (b === t('list.pin') || b === t('list.unpin')) return 1;
-      if (b === t('ctx.settings') || b === tOr('ctx.view', '查看')) return 2;
+      if (b === t('ctx.settings') || b === tOr('diag.view', '查看')) return 2;
       if (b === t('ctx.rename')) return 3;
       if (b.startsWith(tOr('ctx.autoDrive', '自驱'))) return 3.5;
       if (b.startsWith(t('ctx.autoArchive'))) return 4;
@@ -33413,7 +33417,7 @@ async function renderDashboard(host) {
     const match = (label, key, fb) => b === label || b.startsWith(label + ' ') || b.startsWith(label + '✓');
     if (match(t('list.pin'), 'ctx.tipPin', '置顶后会话固定在列表上方，方便快速找到。')) return tOr('ctx.tipPin', '置顶后会话固定在列表上方，方便快速找到。');
     if (match(t('list.unpin'), 'ctx.tipUnpin', '取消置顶，恢复按当前列表规则排序。')) return tOr('ctx.tipUnpin', '取消置顶，恢复按当前列表规则排序。');
-    if (b === t('ctx.settings') || b === tOr('ctx.view', '查看')) return tOr('ctx.tipSettings', '打开这个会话的设置与详细信息。');
+    if (b === t('ctx.settings') || b === tOr('diag.view', '查看')) return tOr('ctx.tipSettings', '打开这个会话的设置与详细信息。');
     if (b === t('ctx.rename')) return tOr('ctx.tipRename', '修改显示名称，不改变会话身份和已有内容。');
     if (b.startsWith(tOr('ctx.autoDrive', '自驱'))) return tOr('ctx.tipAutoDrive', '允许牛马在本会话中按计划主动继续工作；连续3次未获回复会自动取消，需重新勾选。');
     if (b.startsWith(t('ctx.autoArchive'))) return tOr('ctx.tipAutoArchive', '有新增内容且15分钟未变化后自动整理总结，只处理新增部分。');
@@ -33425,7 +33429,7 @@ async function renderDashboard(host) {
     if (b.startsWith(tOr('ctx.duijie', '对接'))) return tOr('ctx.tipDuijie', '在对端设备分组显示本机会话，用于跨设备查看与协作。');
     if (b === tOr('ctx.rebirth', '重生')) return tOr('ctx.tipRebirth', '清空聊天记录并重置规范，保留记忆、配置、成员、任务与工作区。');
     if (b === tOr('ctx.clear', '清除')) return tOr('ctx.tipClear', '永久清除本会话内容，执行前会要求确认。');
-    if (b === tOr('ctx.remoteControl', '远程控制')) return t('rc.hint');
+    if (b === tOr('help.kindRemote', '远程控制')) return t('rc.hint');
     if (b === tOr('ctx.viewProfile', '查看资料')) return [t('ctx.contactName'), t('ctx.contactId'), t('ctx.contactNote'), t('ctx.contactPreview')].join(' / ');
     if (b === tOr('ctx.note', '备注')) return t('ctx.notePrompt');
     if (b.startsWith(tOr('ctx.review', '总结'))) return t('archive.autoHint');
@@ -33914,9 +33918,9 @@ async function renderDashboard(host) {
           ? '<div class="jrgHe">' + escapeHtml(tOr('info.signedInvite', '签名邀请（绑定到人）')) + '</div>'
             + '<div class="shiLiHang" style="align-items:center;margin-top:4px">'
             + '<select id="jrSignSubject" style="flex:1;min-width:180px">'
-            + items.map((x) => '<option value="' + escapeHtml(String(x.zhiWen || '')) + '">' + escapeHtml(String(x.zhiWen || '').slice(0, 19) + (x.online ? ' · ' + tOr('info.online', '在线') : '')) + '</option>').join('')
+            + items.map((x) => '<option value="' + escapeHtml(String(x.zhiWen || '')) + '">' + escapeHtml(String(x.zhiWen || '').slice(0, 19) + (x.online ? ' · ' + tOr('group.memberOnline', '在线') : '')) + '</option>').join('')
             + '</select>'
-            + '<select id="jrSignRole" style="width:110px"><option value="member">' + escapeHtml(tOr('info.roleMember', '成员')) + '</option><option value="admin">' + escapeHtml(tOr('info.roleAdmin', '管理员')) + '</option></select>'
+            + '<select id="jrSignRole" style="width:110px"><option value="member">' + escapeHtml(tOr('chat.members', '成员')) + '</option><option value="admin">' + escapeHtml(tOr('info.roleAdmin', '管理员')) + '</option></select>'
             + '<button class="anNiuXiao" data-inline data-jr-sign="1">' + escapeHtml(tOr('info.signInvite', '生成签名邀请')) + '</button></div>'
             + '<div id="jrSignOut" class="jingYin" style="font-size:10px;margin-top:4px"></div>'
           : '<div class="jrgHe">' + escapeHtml(tOr('info.signedInvite', '签名邀请（绑定到人）')) + '</div>'
@@ -33928,7 +33932,7 @@ async function renderDashboard(host) {
     const manLiao = members.length >= shangXian;
     const pendHtml = localIsAdmin && pend.length
       ? `<div class="jrgHe">${escapeHtml(tOr('info.pendingTitle', '加入申请（可逐条审批）'))}${manLiao ? ` <span class="jingYin" style="font-size:10px">${escapeHtml(tOr('info.groupFullHint', '（群已满，需删除成员腾出位置后才能批准）'))}</span>` : ''}</div>`
-        + pend.map((x) => `<div class="jrHang"><span>${escapeHtml(String(x.ming || x.id || ''))}</span><span style="font-size:10px;color:var(--muted)">${escapeHtml(wanZhengShiJian(Number(x.ts) || Date.now()))}</span><button class="anNiuXiao" data-inline data-jr-id="${escapeHtml(String(x.id || ''))}" data-jr-action="agree"${manLiao ? ` disabled title="${escapeHtml(tOr('info.groupFullBtn', '群已满：删除成员腾出位置后才能批准'))}"` : ''}>${escapeHtml(tOr('info.approve', '批准'))}</button><button class="anNiuXiao" data-inline data-jr-id="${escapeHtml(String(x.id || ''))}" data-jr-action="reject">${escapeHtml(tOr('info.reject', '拒绝'))}</button></div>`).join('')
+        + pend.map((x) => `<div class="jrHang"><span>${escapeHtml(String(x.ming || x.id || ''))}</span><span style="font-size:10px;color:var(--muted)">${escapeHtml(wanZhengShiJian(Number(x.ts) || Date.now()))}</span><button class="anNiuXiao" data-inline data-jr-id="${escapeHtml(String(x.id || ''))}" data-jr-action="agree"${manLiao ? ` disabled title="${escapeHtml(tOr('info.groupFullBtn', '群已满：删除成员腾出位置后才能批准'))}"` : ''}>${escapeHtml(tOr('info.approve', '批准'))}</button><button class="anNiuXiao" data-inline data-jr-id="${escapeHtml(String(x.id || ''))}" data-jr-action="reject">${escapeHtml(tOr('approval.deny', '拒绝'))}</button></div>`).join('')
       : '';
     /**
      * 第 101 轮（用户要求）成员区：
@@ -33937,7 +33941,7 @@ async function renderDashboard(host) {
      *  · 先到先得：后操作的被丢弃并提示「已被他人先操作」（主进程按成员表现状判定）。
      */
     const jseMing = (m) => {
-      const jue = m.role === 'creator' ? tOr('info.roleCreator', '创建者') : (m.role === 'admin' ? tOr('info.roleAdmin2', '管理者') : tOr('info.roleMember', '成员'));
+      const jue = m.role === 'creator' ? tOr('kb.role.creator', '创建者') : (m.role === 'admin' ? tOr('info.roleAdmin2', '管理者') : tOr('chat.members', '成员'));
       let btns = '';
       if (localIsAdmin && m.role !== 'creator') {
         if (isCreator && m.role !== 'admin') {
@@ -33952,14 +33956,14 @@ async function renderDashboard(host) {
       }
       return `<div class="jrHang"><span>${escapeHtml(String(m.ming || m.id || '?'))} <span class="jingYin" style="font-size:10px">${escapeHtml(jue)}</span></span>${btns}</div>`;
     };
-    const membersHtml = '<div class="jrgHe">' + escapeHtml(tOr('info.members', '成员')) + ' · ' + (members.length || 0) + '</div>'
+    const membersHtml = '<div class="jrgHe">' + escapeHtml(tOr('chat.members', '成员')) + ' · ' + (members.length || 0) + '</div>'
       + (members.length ? members.map(jseMing).join('') : '<div class="jingYin" style="font-size:10px">' + escapeHtml(tOr('info.noMembers', '还没有成员')) + '</div>');
     /** 弹窗头部：头像（点击换头像）+ 名称（点击直接改名） */
     const touXiangHtml = `<div style="display:flex;align-items:center;gap:10px;margin:2px 0 8px">
       <img data-inline data-jr-avatar="1" src="${escapeHtml(groupAvatarSrc(g))}" alt="" style="width:44px;height:44px;border-radius:10px;cursor:pointer" title="${escapeHtml(tOr('info.clickAvatar', '点击更换头像'))}"/>
       <div style="flex:1;min-width:0">
         <div data-inline data-jr-rename="1" style="font-size:15px;font-weight:600;cursor:pointer;padding:2px 4px;border-radius:6px" title="${escapeHtml(tOr('info.clickRename', '点击改名'))}">${escapeHtml(g.name || g.id)}</div>
-        <div class="jingYin" style="font-size:10px">${escapeHtml(isProject ? tOr('info.project', '项目') : tOr('info.group', '群聊'))}</div>
+        <div class="jingYin" style="font-size:10px">${escapeHtml(isProject ? tOr('dashboard.cat.internal', '项目') : tOr('chat.sub.group', '群聊'))}</div>
       </div>
     </div>`;
     /** R325⑦：上下两部分——上左=图标+名称，上右=邀请链接/二维码；下=成员与加入申请。 */
@@ -33975,7 +33979,7 @@ async function renderDashboard(host) {
       + '</div>';
     /** 弹窗标题不再重复显示名称（头部那个名称点击即可改，标题只写类型+设置）
      *  R325⑨⑩：底部不再有关闭/解散/退出按钮，右上角 × 关闭（解散入口在右键菜单「删除」）。 */
-    await kaiXinXiKuang((isProject ? tOr('info.project', '项目') : tOr('info.group', '群聊')) + t('ctx.settings'), duiHua, [], async (b, e) => {
+    await kaiXinXiKuang((isProject ? tOr('dashboard.cat.internal', '项目') : tOr('chat.sub.group', '群聊')) + t('ctx.settings'), duiHua, [], async (b, e) => {
       if (b.hasAttribute('data-jr-avatar')) {
         const LieBiao = g.type === 'internal' ? PROJECT_AVATARS : GROUP_AVATARS;
         const r = await pickAvatar(LieBiao, Number(g.avatarPreset) || 0, (i) => biaoQianTouXiang(g.type === 'internal' ? 'project' : 'group', i));
@@ -34127,19 +34131,19 @@ async function renderDashboard(host) {
         return;
       }
       const hang = b.closest && b.closest('.jrHang');
-      if (hang) hang.innerHTML = `<span class="jingYin">${escapeHtml(action === 'agree' ? tOr('info.approved', '已批准并加入成员表') : tOr('info.rejected', '已拒绝'))}</span>`;
-      showToast(action === 'agree' ? tOr('info.approved', '已批准并加入成员表') : tOr('info.rejected', '已拒绝'));
+      if (hang) hang.innerHTML = `<span class="jingYin">${escapeHtml(action === 'agree' ? tOr('info.approved', '已批准并加入成员表') : tOr('help.stRejected', '已拒绝'))}</span>`;
+      showToast(action === 'agree' ? tOr('info.approved', '已批准并加入成员表') : tOr('help.stRejected', '已拒绝'));
     }, { noFooter: true, cha: true, className: 'qunSheZhi' });
   }
   async function kanLianXiRenKuang(c) {
     const duiHua = '<div class="xinXiKuangNei">'
-      + xinXiHang(tOr('info.note', '备注'), c.note || '—')
-      + xinXiHang(tOr('info.name', '名称'), c.name || c.ming || c.id)
-      + xinXiHang(tOr('info.email', '邮箱'), c.email || '—')
+      + xinXiHang(tOr('ctx.contactNote', '备注'), c.note || '—')
+      + xinXiHang(tOr('instances.name', '名称'), c.name || c.ming || c.id)
+      + xinXiHang(tOr('card.email', '邮箱'), c.email || '—')
       + xinXiHang(tOr('info.signature', '签名'), c.signature || c.qianMing || '—')
       + xinXiHang(tOr('info.joinedAt', '加入时间'), c.joinedAt ? TZ.loc(Number(c.joinedAt)) : '—')
       + '</div>';
-    const v = await kaiXinXiKuang(tOr('info.contact', '联系人') + ' · ' + (c.name || c.ming || c.id), duiHua, [{ ming: tOr('info.deleteContact', '删除联系人'), value: 'del', weixian: true }]);
+    const v = await kaiXinXiKuang(tOr('dashboard.cat.contact', '联系人') + ' · ' + (c.name || c.ming || c.id), duiHua, [{ ming: tOr('info.deleteContact', '删除联系人'), value: 'del', weixian: true }]);
     if (v !== 'del') return;
     if (!(await uiConfirm(tOr('info.delContactConfirm', '删除该联系人？48 小时内可在最近删除恢复。')))) return;
     const r = await window.warmy.sessionDelete?.({ id: c.id, kind: 'contact', mode: 'deferred', name: c.name || c.ming || c.id }).catch(() => null);
@@ -34400,7 +34404,7 @@ async function renderDashboard(host) {
       },
       /* R218：联系人远程控制（只有对方在线才可用） */
       {
-        biaoQian: tOr('ctx.remoteControl', '远程控制'),
+        biaoQian: tOr('help.kindRemote', '远程控制'),
         tipKey: 'rc.hint',
         disabled: !(window.__rcZaiXianJi && window.__rcZaiXianJi.has(String(c.id || '').toLowerCase())),
         onClick: async () => {
@@ -35901,10 +35905,10 @@ async function renderDashboard(host) {
       const caoZuo = f.op ? LeiXingMing(f.op) : (f.kind ? LeiXingMing(f.kind) : '');
       const who = String(f.by || f.who || '').trim() || whoMing();
       const tip = String(f.path || '')
-        + (wanZheng ? '\n' + tOr('file.time', '时间') + '：' + wanZheng : '')
+        + (wanZheng ? '\n' + tOr('chat.tipTime', '时间') + '：' + wanZheng : '')
         + (who ? '\n' + tOr('panel.auth.who', '谁') + '：' + who : '')
-        + (caoZuo ? '\n' + tOr('panel.auth.op', '操作') + '：' + caoZuo : '')
-        + (daXiaoWen ? '\n' + tOr('usage.size', '大小') + '：' + daXiaoWen : '');
+        + (caoZuo ? '\n' + tOr('settings.hotkey.apiColOp', '操作') + '：' + caoZuo : '')
+        + (daXiaoWen ? '\n' + tOr('settings.fontSize', '大小') + '：' + daXiaoWen : '');
       const tipHtml = escapeHtml(tip);
       const ming = jianMing(f.path);
       const mark = zuiJinMark(f);
@@ -35980,10 +35984,10 @@ async function renderDashboard(host) {
       const caoZuo = f.op ? LeiXingMing(f.op) : (f.kind ? LeiXingMing(f.kind) : '');
       const who = String(f.by || f.who || '').trim() || whoMing();
       const tip = abs
-        + (heShi ? '\n' + tOr('file.time', '时间') + '：' + faShengShiJian(f.ts) : '')
+        + (heShi ? '\n' + tOr('chat.tipTime', '时间') + '：' + faShengShiJian(f.ts) : '')
         + (who ? '\n' + tOr('panel.auth.who', '谁') + '：' + who : '')
-        + (caoZuo ? '\n' + tOr('panel.auth.op', '操作') + '：' + caoZuo : '')
-        + (daXiao ? '\n' + tOr('usage.size', '大小') + '：' + daXiao : '');
+        + (caoZuo ? '\n' + tOr('settings.hotkey.apiColOp', '操作') + '：' + caoZuo : '')
+        + (daXiao ? '\n' + tOr('settings.fontSize', '大小') + '：' + daXiao : '');
       const tipHtml = escapeHtml(tip);
       return '<div class="ctgHang pfHang pfHangKeDian" data-path="' + escapeHtml(abs) + '" data-kind="' + escapeHtml(f.kind || '') + '"' +
         (f.source ? ' data-source="' + escapeHtml(f.source) + '"' : '') + ' data-open="' + escapeHtml(abs) + '" title="' + tipHtml + '">' +
@@ -36086,8 +36090,8 @@ async function renderDashboard(host) {
             const shiFen = g.ts ? TZ.hm(Number(g.ts)) : '';
             const daXiaoWen = ziJie(g.bytes);
             const tip = (abs || luJing)
-              + '\n' + tOr('usage.size', '大小') + '：' + daXiaoWen + (Number(g.bytes) ? '（' + Number(g.bytes) + ' 字节）' : '')
-              + (wanZhengShi ? '\n' + tOr('file.time', '时间') + '：' + wanZhengShi : '');
+              + '\n' + tOr('settings.fontSize', '大小') + '：' + daXiaoWen + (Number(g.bytes) ? '（' + Number(g.bytes) + ' 字节）' : '')
+              + (wanZhengShi ? '\n' + tOr('chat.tipTime', '时间') + '：' + wanZhengShi : '');
             const tipHtml = escapeHtml(tip);
             /**
              * 图标按钮：**用和行内文件图标完全一样的那套 SVG**（同一个 `svg()` 形状 + 包在 `.pfIcoJi` 里）。
@@ -36303,7 +36307,7 @@ async function renderDashboard(host) {
     btn.dataset.env = huanJing;
     btn.classList.toggle('benJiHuanJing', huanJing === 'local');
     btn.classList.toggle('rongQiHuanJing', huanJing === 'container');
-    btn.title = (huanJing === 'local' ? tOr('container.console.envLocal', '本机') : tOr('container.console.envContainer', '容器'))
+    btn.title = (huanJing === 'local' ? tOr('container.devEnv.host', '本机') : tOr('container.biaoTi', '容器'))
       + ' · ' + tOr('container.console.tipBuiltin', '内置控制台：点击展开/收起')
       + (huanJing === 'container' && !menjin.openable ? ' · ' + t('container.console.' + menjin.reason) : '');
     const mianBan = $('ctgKongZhiTaiMianBan');
@@ -36917,11 +36921,11 @@ async function renderDashboard(host) {
       <div class="mgrTi">
         ${editable ? `<div class="mgrAddRow" style="display:flex;gap:6px;align-items:center;margin-bottom:8px">
           <select data-mgaddsel="${suoYin}" style="flex:1;min-width:0">${catalog.map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('')}</select>
-          <button type="button" class="anNiuXiao" data-mgadd="${suoYin}">${escapeHtml(tOr('model.addBtn', '添加'))}</button>
+          <button type="button" class="anNiuXiao" data-mgadd="${suoYin}">${escapeHtml(tOr('board.addBtn', '添加'))}</button>
         </div>` : ''}
         <label class="mgrLb" style="display:flex;align-items:center;gap:6px;cursor:pointer">
           <input type="checkbox" data-mgsmart="${suoYin}"${shiZhiNengMoShi(inst) ? ' checked' : ''}${dis}/>
-          <span>${escapeHtml(tOr('model.smartMode', '智能模式'))}</span>
+          <span>${escapeHtml(tOr('model.smart', '智能模式'))}</span>
         </label>
         ${
           /**
@@ -36930,7 +36934,7 @@ async function renderDashboard(host) {
            * 不留空壳，用户不会以为"应该有个东西却没显示"。
            */
           dangQian
-            ? `<label class="mgrLb">${escapeHtml(tOr('model.currentModel', '当前模型'))}</label><div class="mgrMoXingJi">${dangQianChip}</div>`
+            ? `<label class="mgrLb">${escapeHtml(tOr('chat.routeCurrent', '当前模型'))}</label><div class="mgrMoXingJi">${dangQianChip}</div>`
             : ''
         }
         <details class="mgrZhe${shiZhiNengMoShi(inst) ? ' mgrZheJinYong' : ''}" data-mgsec="${suoYin}:chain"${zheKai('chain')}>
@@ -37419,7 +37423,7 @@ async function renderDashboard(host) {
   function daoChuLeiMing(c) {
     return ({
       chat: tOr('export.cat.chat', '聊天与产物'),
-      knowledge: tOr('export.cat.knowledge', '知识库'),
+      knowledge: tOr('chat.kb', '知识库'),
       contacts: tOr('export.cat.contacts', '联系人 / 项目 / 群聊'),
       settings: tOr('export.cat.settings', '设置与提示词'),
       account: tOr('export.cat.account', '账号与凭据'),
@@ -37478,9 +37482,9 @@ async function renderDashboard(host) {
         zi += '<div class="shiLiHang daoChuQuanXuan">' +
           ['session', 'internal', 'private'].map((k) => '<label class="jingYin"><input type="checkbox" data-scope-kb="' + k + '" data-scope-child' +
             ((kbAll || kbSel.has(k)) ? ' checked' : '') + '/> ' + escapeHtml(({
-              session: tOr('export.kb.session', '会话知识库'),
-              internal: tOr('export.kb.internal', '项目知识库'),
-              private: tOr('export.kb.private', '私密知识库'),
+              session: tOr('kb.ceng.session', '会话知识库'),
+              internal: tOr('kb.ceng.internal', '项目知识库'),
+              private: tOr('kb.ceng.private', '私密知识库'),
             }[k] || k)) + '</label>').join('') + '</div>';
       }
       return '<details class="daoChuCat" data-scope-cat-box="' + c + '">' +
@@ -37673,8 +37677,8 @@ async function renderDashboard(host) {
       const d = Math.floor(s / 86400); s -= d * 86400;
       const h = Math.floor(s / 3600); s -= h * 3600;
       const m = Math.floor(s / 60); s -= m * 60;
-      return [d ? d + tOr('export.duration.day', '天') : '', h ? h + tOr('export.duration.hour', '小时') : '',
-        m ? m + tOr('export.duration.minute', '分') : '', s || (!d && !h && !m) ? s + tOr('export.duration.second', '秒') : ''].join('') || '0' + tOr('export.duration.second', '秒');
+      return [d ? d + tOr('export.duration.day', '天') : '', h ? h + tOr('chat.hourShort', '小时') : '',
+        m ? m + tOr('chat.minShort', '分') : '', s || (!d && !h && !m) ? s + tOr('chat.secShort', '秒') : ''].join('') || '0' + tOr('chat.secShort', '秒');
     };
     const intervalSec = Math.max(1, Math.round(Number(cfg.intervalMs || 86400000) / 1000));
     const cycles = Number(cfg.cycles) || 0;
@@ -37743,10 +37747,10 @@ async function renderDashboard(host) {
       row.className = 'shiLiHang';
       row.style.cssText = 'gap:6px;flex-wrap:wrap;border:1px solid var(--line);border-radius:8px;padding:6px';
       row.innerHTML =
-        '<label class="jingYin" style="display:flex;align-items:center;gap:4px"><input type="checkbox" data-dsc-loc-en' + (loc.enabled !== false ? ' checked' : '') + '/> ' + escapeHtml(tOr('export.locationEnabled', '启用')) + '</label>' +
+        '<label class="jingYin" style="display:flex;align-items:center;gap:4px"><input type="checkbox" data-dsc-loc-en' + (loc.enabled !== false ? ' checked' : '') + '/> ' + escapeHtml(tOr('archive.masterSwitchShort', '启用')) + '</label>' +
         '<input type="text" data-dsc-loc-path style="flex:1;min-width:180px" value="' + escapeHtml(String(loc.path || '')) + '" placeholder="' + escapeHtml(tOr('export.locationPath', '选择或填写导出目录 / 网络路径')) + '"/>' +
         '<button type="button" class="anNiuXiao" data-dsc-loc-pick>' + escapeHtml(tOr('export.pickLocation', '选择')) + '</button>' +
-        '<button type="button" class="anNiuXiao" data-dsc-loc-del>' + escapeHtml(tOr('common.remove', '移除')) + '</button>' +
+        '<button type="button" class="anNiuXiao" data-dsc-loc-del>' + escapeHtml(tOr('chat.queueDelete', '移除')) + '</button>' +
         '<div class="shiLiHang" style="gap:6px;flex-wrap:wrap;flex:1 1 100%">' +
         '<input type="text" data-dsc-loc-user style="width:160px" value="' + escapeHtml(String(loc.username || '')) + '" placeholder="' + escapeHtml(tOr('export.locationUser', '用户名（网络位置可填）')) + '" autocomplete="off"/>' +
         '<input type="password" data-dsc-loc-pass style="width:180px" autocomplete="new-password" placeholder="' +
@@ -37907,7 +37911,7 @@ async function renderDashboard(host) {
       ok.textContent = tOr('vault.importScopeOk', '按所选类别导入');
       ok.onclick = () => {
         const sel = cats.filter((c) => root.querySelector('[data-scope-cat-box="' + c + '"] [data-scope-cat]')?.checked);
-        if (!sel.length) { uiAlert(tOr('vault.importScopeEmpty', '至少勾选一类数据。')); return; }
+        if (!sel.length) { uiAlert(tOr('export.scopeEmpty', '至少勾选一类数据。')); return; }
         finish(sel);
       };
       dong.append(cancel, ok);
@@ -38311,16 +38315,16 @@ try {
           .sort((a, b) => b[1].n - a[1].n).slice(0, 8)
           .map(([k, v]) => '<div class="ctgHang" style="display:flex;gap:8px;flex-wrap:wrap">'
             + '<b style="flex:1;min-width:120px">' + escapeHtml(k) + '</b>'
-            + '<span class="jingYin">' + escapeHtml(String(v.n)) + ' ' + escapeHtml(tOr('tools.calls', '次')) + '</span>'
-            + '<span class="jingYin">' + escapeHtml(tOr('tools.okRate', '成功')) + ' ' + escapeHtml(String(Math.round((v.okRate || 0) * 100))) + '%</span>'
+            + '<span class="jingYin">' + escapeHtml(String(v.n)) + ' ' + escapeHtml(tOr('panel.schedule.times', '次')) + '</span>'
+            + '<span class="jingYin">' + escapeHtml(tOr('console.result.ok', '成功')) + ' ' + escapeHtml(String(Math.round((v.okRate || 0) * 100))) + '%</span>'
             + '<span class="jingYin">' + escapeHtml(String(v.avgMs || 0)) + 'ms</span>'
             + '</div>').join('');
         kuai.innerHTML =
           '<div class="ctgHangHead" style="margin-top:10px"><b>' + escapeHtml(tOr('tools.title', '工具调用'))
           + '</b><span class="jingYin" style="margin-left:8px">' + escapeHtml(tOr('tools.hint', '预算按「一条用户消息」算；超了就如实叫停、不再空转。')) + '</span></div>'
           + '<div class="diagGrid">'
-          + ge2(tOr('tools.calls', '次'), s.calls)
-          + ge2(tOr('tools.okRate', '成功'), Math.round((s.okRate || 0) * 100) + '%')
+          + ge2(tOr('panel.schedule.times', '次'), s.calls)
+          + ge2(tOr('console.result.ok', '成功'), Math.round((s.okRate || 0) * 100) + '%')
           + ge2(tOr('tools.avgMs', '平均耗时'), (s.avgMs || 0) + 'ms')
           + ge2(tOr('tools.p95', 'P95 耗时'), (s.p95Ms || 0) + 'ms')
           + ge2(tOr('tools.perLoop', '每轮平均'), s.avgCallsPerLoop)
@@ -38329,11 +38333,11 @@ try {
           + (lie ? '<div style="margin-top:6px">' + lie + '</div>' : '')
           + '<div class="ctgHang" style="margin-top:6px"><span class="jingYin">' + escapeHtml(tOr('tools.setBudget', '每轮工具次数上限')) + '</span>'
           + '<input id="gongJuYuSuanShuRu" type="number" min="1" max="400" value="' + escapeHtml(String(yuSuan)) + '" style="width:88px"/>'
-          + '<button class="anNiuXiao" id="anNiuGongJuYuSuan">' + escapeHtml(tOr('tools.save', '保存')) + '</button></div>';
+          + '<button class="anNiuXiao" id="anNiuGongJuYuSuan">' + escapeHtml(tOr('chat.queueSave', '保存')) + '</button></div>';
         kuai.querySelector('#anNiuGongJuYuSuan')?.addEventListener('click', async () => {
           const v = Number(kuai.querySelector('#gongJuYuSuanShuRu')?.value || 0);
           const rr = await window.warmy.toolBudgetSet?.(v);
-          showToast((rr && rr.ok) ? (tOr('tools.saved', '已保存') + '：' + String(rr.budget)) : tOr('tools.saveFail', '保存失败'));
+          showToast((rr && rr.ok) ? (tOr('common.saved', '已保存') + '：' + String(rr.budget)) : tOr('knowledge.saveFail', '保存失败'));
         });
       } catch { /* 统计拿不到不影响数据卡片本身 */ }
     })();
@@ -39140,7 +39144,7 @@ try {
         ceng.innerHTML = '<div style="background:var(--card);border-radius:12px;padding:16px 18px;max-width:320px;text-align:center">'
           + '<div style="font-weight:600;margin-bottom:8px">' + escapeHtml(tOr('shejiao.qrTitle', '用手机微信扫这个码')) + '</div>'
           + qrHtml
-          + '<div class="jingYin" data-qr-zt style="margin-top:8px">' + escapeHtml(tOr('shejiao.qrWait', '等待扫码…')) + '</div>'
+          + '<div class="jingYin" data-qr-zt style="margin-top:8px">' + escapeHtml(tOr('shejiao.qrwait', '等待扫码…')) + '</div>'
           + '<div data-qr-code-box hidden><label>' + escapeHtml(tOr('shejiao.qrVerifyCode', '微信验证码')) + '<input data-qr-code maxlength="64" autocomplete="one-time-code"/></label><button type="button" class="anNiuXiao" data-qr-submit>' + escapeHtml(tOr('common.confirm', '确认')) + '</button></div>'
           + '<button type="button" class="anNiuXiao" data-qr-guan style="margin-top:10px">' + escapeHtml(tOr('common.close', '关闭')) + '</button></div>';
         document.body.appendChild(ceng);
@@ -39191,7 +39195,7 @@ try {
             return;
           }
           codeBox.hidden = true;
-          let wen = tOr('shejiao.qrWait', '等待扫码…');
+          let wen = tOr('shejiao.qrwait', '等待扫码…');
           if (st === 'scaned' || st === 'scanned') { verifyCode = ''; wen = tOr('shejiao.qrScanned', '已扫码，请在手机上确认'); }
           else if (st === 'expired') wen = tOr('shejiao.qrExpired', '二维码已过期，请重新申请');
           else if (st === 'binded_redirect') wen = tOr('shejiao.qrAlreadyBound', '已绑定此应用，请关闭窗口，在已有账号旁点连接。');
@@ -39291,7 +39295,7 @@ try {
       const id = shiXinZeng ? '__new__' : String(x.id || '');
       const shiCustom = shiXinZeng || String(x.kind || '') === 'custom';
       return '<div class="ssHang" data-id="' + escapeHtml(id) + '">'
-        + '<input data-ming="' + escapeHtml(id) + '" value="' + escapeHtml(shiXinZeng ? '' : String(x.name || '')) + '" placeholder="' + escapeHtml(tOr('souSuo.colName', '名称')) + '" style="flex:1 1 110px;min-width:110px" title="' + escapeHtml(tOr('souSuo.colName', '名称')) + '"/>'
+        + '<input data-ming="' + escapeHtml(id) + '" value="' + escapeHtml(shiXinZeng ? '' : String(x.name || '')) + '" placeholder="' + escapeHtml(tOr('instances.name', '名称')) + '" style="flex:1 1 110px;min-width:110px" title="' + escapeHtml(tOr('instances.name', '名称')) + '"/>'
         + '<input data-diZhi="' + escapeHtml(id) + '" value="' + escapeHtml(shiXinZeng ? '' : String(x.url || '')) + '" placeholder="http(s)://…" style="width:136px" title="' + escapeHtml(tOr('souSuo.colUrl', '链接地址')) + '"/>'
         + '<input type="password" data-key="' + escapeHtml(id) + '" placeholder="' + escapeHtml(tOr('souSuo.colKey', 'Key（可留空）')) + '" style="width:108px" title="API Key"/>'
         + '<button type="button" class="anNiuXiao" data-save="' + escapeHtml(id) + '">' + escapeHtml(tOr('common.save', '保存')) + '</button>'
@@ -39778,6 +39782,41 @@ try {
     });
   }
   window.__renderSkillList = renderSkillList;
+  /* R357：工具方言卡渲染与操作委托 */
+  async function renderFangYanKa() {
+    const he = document.getElementById("fangYanLie");
+    if (!he) return;
+    const r = await window.warmy.fangYanLieBiao?.().catch(() => null);
+    const lie = (r && r.lie) || [];
+    he.innerHTML = lie.length ? lie.map((e) => {
+      const tag = e.pending ? "待授权" : e.source === "self" ? "自驱" : "已授权";
+      const zt = e.disabled ? "（已暂停）" : "";
+      const btns = e.pending
+        ? '<button class="anNiuXiao" data-fy-act="approve" data-fy="' + escapeHtml(e.alias) + '">同意</button><button class="anNiuXiao" data-fy-act="reject" data-fy="' + escapeHtml(e.alias) + '">拒绝</button>'
+        : '<button class="anNiuXiao" data-fy-act="toggle" data-fy="' + escapeHtml(e.alias) + '">' + (e.disabled ? "恢复" : "暂停") + '</button><button class="anNiuXiao" data-fy-act="remove" data-fy="' + escapeHtml(e.alias) + '">删除</button>';
+      return '<div class="shiLiHang" style="gap:6px;align-items:center"><b>' + escapeHtml(e.alias) + '</b>→' + escapeHtml(e.target) + '<span class="jingYin">' + tag + zt + ' · 命中' + (e.hits || 0) + '</span>' + btns + '</div>';
+    }).join("") : '<div class="jingYin">暂无自驱/提案条目。</div>';
+  }
+  window.__renderFangYanKa = renderFangYanKa;
+  document.addEventListener("click", async (e) => {
+    const b = e.target && e.target.closest ? e.target.closest("[data-fy-act]") : null;
+    if (!b) return;
+    const alias = b.getAttribute("data-fy") || "";
+    const act = b.getAttribute("data-fy-act");
+    try {
+      if (act === "approve") await window.warmy.fangYanPiZhun?.({ alias });
+      else if (act === "reject") await window.warmy.fangYanJuJue?.({ alias });
+      else if (act === "remove") await window.warmy.fangYanShanChu?.({ alias });
+      else if (act === "toggle") {
+        const r = await window.warmy.fangYanLieBiao?.();
+        const en = ((r && r.lie) || []).find((x) => x.alias === alias);
+        await window.warmy.fangYanHuiFu?.({ alias, disabled: !(en && en.disabled) });
+      }
+    } catch { /* noop */ }
+    void renderFangYanKa();
+  });
+  try { window.warmy.onDutyPending?.(() => {}); } catch { /* noop */ }
+  setTimeout(() => { try { void renderFangYanKa(); } catch { /* noop */ } }, 1500);
 
   async function refreshMembers() {
     const heZi = $('chengYuanJiHe');
@@ -40024,7 +40063,7 @@ try {
     $('duiHuaKuangTi').innerHTML = '<div class="jingYin" style="white-space:pre-wrap;word-break:break-word;max-height:40vh;overflow:auto">' + escapeHtml(msg) + '</div>';
     const dongZuoJi = $('duiHuaKuangDongZuoJi'); dongZuoJi.innerHTML = '';
     const fuZhi = document.createElement('button'); fuZhi.className = 'anNiuZhuYao'; fuZhi.textContent = tOr('common.copy', '复制');
-    fuZhi.onclick = () => { try { navigator.clipboard?.writeText(msg); } catch { /* noop */ } fuZhi.textContent = tOr('common.copied', '已复制'); };
+    fuZhi.onclick = () => { try { navigator.clipboard?.writeText(msg); } catch { /* noop */ } fuZhi.textContent = tOr('chat.copied', '已复制'); };
     const guan = document.createElement('button'); guan.className = 'anNiuXiao'; guan.textContent = tOr('common.close', '关闭');
     guan.onclick = () => root.classList.add('yinCang');
     dongZuoJi.appendChild(fuZhi); dongZuoJi.appendChild(guan);
@@ -41425,7 +41464,7 @@ try {
       const left = Math.max(0, expAt - Date.now());
       if (left <= 0) {
         daoJi.textContent = tOr('mobile.web.expired', '配对码已过期（5 分钟）。点「刷新配对码」重新生成。');
-        zheZhao(tOr('mobile.web.expiredShort', '已过期'));
+        zheZhao(tOr('group.cert.expired', '已过期'));
         if (timer) { clearInterval(timer); timer = null; }
         return;
       }
@@ -41486,7 +41525,7 @@ try {
         ? tOr('mobile.web.devices', '已配对设备：') + ds.map((d) => String(d.device || '未知设备').slice(0, 40)).join('、')
         : tOr('mobile.web.noDevice', '还没有配对设备');
       if (st.running && !expAt) { await shuaXin(); }
-      if (!st.running) { expAt = 0; url = ''; code = ''; qr.textContent = tOr('mobile.web.off', '未启用'); daoJi.textContent = ''; }
+      if (!st.running) { expAt = 0; url = ''; code = ''; qr.textContent = tOr('net.host.disabledState', '未启用'); daoJi.textContent = ''; }
     };
 
     kai.onchange = async () => {
@@ -41503,7 +41542,7 @@ try {
         await window.warmy.yiDongGuanBi?.().catch(() => null);
         expAt = 0; url = ''; code = '';
         if (timer) { clearInterval(timer); timer = null; }
-        msg.textContent = tOr('mobile.web.stopped', '已停用');
+        msg.textContent = tOr('ctx.groupDisabledToast', '已停用');
         await duZhuangTai();
       }
     };
@@ -41670,7 +41709,7 @@ try {
             + '<span style="flex:1;min-width:0">' + escapeHtml(LEI_MING[x.lei] || String(x.lei || '')) + '：' + escapeHtml(String(x.biaoTi || '(无标题)')) + '</span>'
             + '<span class="jingYin">' + escapeHtml(new Date(Number(x.shanChuAt) || 0).toLocaleString()) + '</span>'
             + '<button type="button" class="anNiuXiao" data-hs-hui="' + escapeHtml(String(x.id || '')) + '">' + escapeHtml(tOr('sec.recycleRestore', '恢复')) + '</button>'
-            + '<button type="button" class="anNiuXiao" data-hs-shan="' + escapeHtml(String(x.id || '')) + '">' + escapeHtml(tOr('sec.recyclePurge', '删除')) + '</button>'
+            + '<button type="button" class="anNiuXiao" data-hs-shan="' + escapeHtml(String(x.id || '')) + '">' + escapeHtml(tOr('common.delete', '删除')) + '</button>'
             + '</div>').join('')
         : '<div class="jingYin">' + escapeHtml(tOr('sec.recycleEmpty', '（回收站是空的）')) + '</div>';
       /* R343⑦：限高＝最多 10 条。行高实测（含折叠后的外边距），不写死像素，字号缩放后仍准。 */

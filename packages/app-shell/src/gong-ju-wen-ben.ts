@@ -20,8 +20,9 @@ const FN_RE = new RegExp('<' + 'function=([^>' + ']+)>' );
 const CAN_RE = new RegExp(CAN_KAI + '([^>' + ']+)>([\\s\\S]*?)' + CAN_BI, 'g');
 
 /** 解析文本工具调用；clean＝去掉 markup 后的剩余正文；had＝是否出现过 markup（含未闭合残段）。 */
-export function jieXiWenBenGongJu(text: string): { calls: WenBenGongJu[]; clean: string; had: boolean } {
+export function jieXiWenBenGongJu(text: string, extra?: Record<string, string>): { calls: WenBenGongJu[]; clean: string; had: boolean } {
   const s = String(text || '');
+  const BIE = { ...BIE_MING, ...(extra || {}) };
   const calls: WenBenGongJu[] = [];
   let had = false;
   let clean = s.replace(TOOL_RE, (_m, inner: string) => {
@@ -29,7 +30,7 @@ export function jieXiWenBenGongJu(text: string): { calls: WenBenGongJu[]; clean:
     const fn = FN_RE.exec(String(inner || ''));
     if (!fn) return '';
     const rawName = String(fn[1] || '').trim();
-    const name = BIE_MING[rawName.toLowerCase()] || rawName;
+    const name = BIE[rawName.toLowerCase()] || rawName;
     const args: Record<string, string> = {};
     let m: RegExpExecArray | null;
     CAN_RE.lastIndex = 0;
@@ -43,6 +44,24 @@ export function jieXiWenBenGongJu(text: string): { calls: WenBenGongJu[]; clean:
   const fnDuan = clean.indexOf('<' + 'function=');
   if (fnDuan >= 0) { had = true; clean = clean.slice(0, fnDuan); }
   return { calls, clean: clean.trim(), had };
+}
+
+/** R357：原始方言名＋参数键（供自驱扩表观测，不做归一）。 */
+export function wenBenYuanShi(text: string): Array<{ name: string; params: string[] }> {
+  const s = String(text || '');
+  const out: Array<{ name: string; params: string[] }> = [];
+  let m: RegExpExecArray | null;
+  TOOL_RE.lastIndex = 0;
+  while ((m = TOOL_RE.exec(s))) {
+    const fn = FN_RE.exec(String(m[1] || ''));
+    if (!fn) continue;
+    const params: string[] = [];
+    let cm: RegExpExecArray | null;
+    CAN_RE.lastIndex = 0;
+    while ((cm = CAN_RE.exec(String(m[1] || '')))) params.push(String(cm[1] || '').trim());
+    out.push({ name: String(fn[1] || '').trim(), params });
+  }
+  return out;
 }
 
 /** 显示边界消毒：有 markup 但解析不出可执行调用时，用诚实提示替代原文（不冒充已执行）。 */
