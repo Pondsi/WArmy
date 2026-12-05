@@ -15,7 +15,10 @@ export interface DuanJiYiShiJian { id?: string; biaoTi?: string; result?: string
 export interface DuanJiYiShiJianChuang { start: number; end: number; today: number; activeDays: number; capped: boolean }
 export interface DuanJiYiGuiNaYiLai {
   chatLogs: Map<string, Array<{ role?: string; content?: string; ts?: number; system?: boolean; hidden?: boolean }>>;
-  knowledge: { activeEventsIn: (layers: ZhishiCeng[]) => DuanJiYiShiJian[] } | null;
+  /** R364：知识库在启动后才赋值（electron-main 顶层装配时还是 null）——支持传 getter 惰性读活值；
+   *  对象/null 直传仍兼容（强差分门禁逐字注入对象）。 */
+  knowledge: { activeEventsIn: (layers: ZhishiCeng[]) => DuanJiYiShiJian[] } | null
+    | (() => { activeEventsIn: (layers: ZhishiCeng[]) => DuanJiYiShiJian[] } | null);
   guiFanLu: (sid: string) => string;
   fs: { existsSync: (p: string) => boolean; readFileSync: (p: string, enc: string) => string; mkdirSync: (p: string, o: { recursive: boolean }) => void; writeFileSync: (p: string, d: string, enc: string) => void };
   duanJiYiPinLu: (sid: string) => Record<string, DuanJiYiPin>;
@@ -75,13 +78,14 @@ export function chuangJianDuanJiYiGuiNa(yiLai: DuanJiYiGuiNaYiLai) {
   function guiNaDuanJiYi(sessionId: string): number {
     try {
       const sid = String(sessionId || '');
-      if (!sid || !yiLai.knowledge) return 0;
+      const knowledge = typeof yiLai.knowledge === 'function' ? yiLai.knowledge() : yiLai.knowledge;
+      if (!sid || !knowledge) return 0;
       const p = yiLai.guiFanLu(sid);
       let yuan = '';
       try { yuan = yiLai.fs.existsSync(p) ? yiLai.fs.readFileSync(p, 'utf8') : ''; } catch { yuan = ''; }
       const pin = yiLai.duanJiYiPinLu(sid);
       const layers = yiLai.kbLayersFor(sid);
-      const eventsAll = yiLai.knowledge.activeEventsIn(layers);
+      const eventsAll = knowledge.activeEventsIn(layers);
       const yaoDian = yiLai.duBenHuiHuaYaoDian(sid);
       const hs0 = yuan.split('\n');
       const yiYouNorm: string[] = [];
@@ -210,7 +214,8 @@ export function chuangJianDuanJiYiGuiNa(yiLai: DuanJiYiGuiNaYiLai) {
       const pin = yiLai.duanJiYiPinLu(sid);
       const hs = quan.split('\n');
       const chuang = yiLai.huiHuaShiJianChuang(sid);
-      const events = yiLai.knowledge ? yiLai.knowledge.activeEventsIn(yiLai.kbLayersFor(sid)) : [];
+      const knowledge = typeof yiLai.knowledge === 'function' ? yiLai.knowledge() : yiLai.knowledge;
+      const events = knowledge ? knowledge.activeEventsIn(yiLai.kbLayersFor(sid)) : [];
       type Tiao = { idx: number; key: string; text: string; score: number; last: number; kb: boolean };
       const tiao: Tiao[] = [];
       for (let i = 0; i < hs.length; i++) {

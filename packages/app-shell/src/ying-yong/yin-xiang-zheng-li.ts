@@ -22,7 +22,8 @@ export interface YinXiangZhengLiYiLai {
   tiShiXingWenBen: (ceng: 'shu' | 'yinXiang') => string[];
   qianYiTiShiDaoZhiShi: (wen: string, from: 'shu' | 'yinXiang', sid?: string) => boolean;
   yinXiangMaxChars: () => number;
-  knowledge: { allow?: (ceng: never) => unknown } | null;
+  /** R364：知识库启动后才赋值——支持 getter 惰性读活值；对象/null 直传仍兼容（强差分门禁）。 */
+  knowledge: { allow?: (ceng: never) => unknown } | null | (() => { allow?: (ceng: never) => unknown } | null);
   auditLog: (op: string, detail: unknown) => void;
   shiZhong: () => number;
   suiJi: () => number;
@@ -77,7 +78,8 @@ export function chuangJianYinXiangZhengLi(yiLai: YinXiangZhengLiYiLai) {
       if (minGan) {
         let zhuan = 'diu';
         try {
-          const ceng = yiLai.knowledge?.allow ? yiLai.knowledge!.allow('private' as never) : null;
+          const zhiShiKu = typeof yiLai.knowledge === 'function' ? yiLai.knowledge() : yiLai.knowledge;
+          const ceng = zhiShiKu?.allow ? zhiShiKu.allow('private' as never) : null;
           const add = (ceng as unknown as { addEvent?: (e: Record<string, unknown>) => unknown } | null)?.addEvent;
           if (typeof add === 'function') {
             add.call(ceng, {

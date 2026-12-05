@@ -22930,6 +22930,9 @@ chuliIpc('warmy:testKbXieRu', (_e, p0?: { ceng?: string; event?: Record<string, 
   if (!ZHISHI_CENG.includes(ceng)) return { ok: false, error: 'bad-layer' };
   const kb = knowledge.allow(ceng);
   const rx = kb.writeEvent((p0?.event || {}) as never);
+  /* R359：writeEvent 不带使用计数（使用统计走 noteUse）；测试种子需复现 useCount⇒补记 */
+  const n = Number((p0?.event as { useCount?: number } | undefined)?.useCount) || 0;
+  for (let i = 0; i < n; i++) { try { kb.noteUse([rx.event.id]); } catch { /* noop */ } }
   kb.flush();
   return { ok: true, action: rx.action, id: rx.event.id, quDaiIds: rx.quDaiIds, gengXinIds: rx.gengXinIds, nearDupOf: rx.nearDupOf || null };
 });
@@ -26200,7 +26203,11 @@ chuliIpc('warmy:testDuanJiYi', (_e, p0?: { sessionId?: string; action?: 'guiNa' 
     const action = String(p0?.action || 'compress');
     const added = action === 'guiNa' ? guiNaDuanJiYi(sid) : 0;
     const text = duGuiFan(sid);
-    return { ok: true, added, text, path: guiFanLu(sid), pin: duanJiYiPinLu(sid) };
+    /* R359 区分实验（仅测试接缝）：读层与候选事件数，供门禁定位 added=0 */
+    const dbgLayers = kbLayersFor(sid);
+    const dbgEv = knowledge ? knowledge.activeEventsIn(dbgLayers).length : -1;
+    const dbgUse = knowledge ? knowledge.activeEventsIn(dbgLayers).reduce((s, e) => s + (Number(e.useCount) || 0), 0) : -1;
+    return { ok: true, added, text, path: guiFanLu(sid), pin: duanJiYiPinLu(sid), dbgLayers, dbgEv, dbgUse };
   } catch (e) { return { ok: false, error: xiJingCuoWu(e) }; }
 });
 /** 第 93 轮测试接缝：即时记住 / 踩坑沉淀（仅 WARMY_TEST_HOOKS=1） */
@@ -26502,7 +26509,9 @@ function qianYiTiShiDaoZhiShi(wen: string, from: 'shu' | 'yinXiang', sid?: strin
 /* R287 P5-6：短记忆归纳唯一 owner 迁至 ying-yong/duan-ji-yi-gui-na（duanJiYiHuiHuaSuCai＋guiNaDuanJiYi 逐字保持，强差分 6000/6000）；
    纯助手复用 ji-chu/duan-ji-yi；状态/副作用窄注入；此处仅装配＋薄转发（调用点 24305 不动）。 */
 const duanJiYiGuiNaMo = chuangJianDuanJiYiGuiNa({
-  chatLogs, knowledge,
+  chatLogs,
+  /* R364：knowledge 启动后才赋值，顶层装配直传会永远捕获 null（归纳 added=0 根因）——改传 getter 读活值。 */
+  knowledge: () => knowledge,
   guiFanLu: (sid) => guiFanLu(sid),
   fs: { existsSync: (p) => fs.existsSync(p), readFileSync: (p, e) => fs.readFileSync(p, e as BufferEncoding), mkdirSync: (p, o) => fs.mkdirSync(p, o), writeFileSync: (p, d, e) => fs.writeFileSync(p, d, e as BufferEncoding) },
   duanJiYiPinLu: (sid) => duanJiYiPinLu(sid),
@@ -26543,7 +26552,8 @@ const yinXiangZhengLiMo = chuangJianYinXiangZhengLi({
   tiShiXingWenBen: (ceng) => tiShiXingWenBen(ceng),
   qianYiTiShiDaoZhiShi: (wen, from, sid) => qianYiTiShiDaoZhiShi(wen, from, sid),
   yinXiangMaxChars: () => yinXiangMaxChars(),
-  knowledge,
+  /* R364：同短记忆归纳——knowledge 启动后才赋值，改传 getter 读活值（否则敏感条永远投不进私密库）。 */
+  knowledge: () => knowledge,
   auditLog: (op, d) => { audit?.log(op, d); },
   shiZhong: () => Date.now(),
   suiJi: () => Math.random(),

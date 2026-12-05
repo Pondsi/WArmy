@@ -15,9 +15,6 @@
  * ⚠️ 本包**只许有类型**：memory-os 以子进程运行，运行时目录里没有本包（只拷了 memory-os/dist 顶层文件），
  * 任何值导出都会让子进程起不来。
  */
-
-/* ───────────────────────── 1. ACP 协议 ───────────────────────── */
-
 /**
  * 【未落地】数据面二进制帧（带版本、单帧 ≤ 64KiB）。
  * 现实：记忆服务与 dsh 运行时都走 Node `child_process` 的 IPC 通道（结构化克隆），没有自定义帧格式。
@@ -68,9 +65,6 @@ export interface AcpHuihuaLingpai {
     pipePath: string;
     expiresAt: number;
 }
-
-/* ───────────────────────── 2. 编排 Schema ───────────────────────── */
-
 /** 指令紧急度分级 */
 export type Jinji = 'P0' | 'P1' | 'P2' | 'P3' | 'P4';
 /** 值班者状态 */
@@ -113,9 +107,6 @@ export interface OrchestrationDecision {
     /** 是否需要排队等待 */
     shouldQueue: boolean;
 }
-
-/* ───────────────────────── 3. recall + retrieve 签名 ───────────────────────── */
-
 export type HuisuoLaiyuan = 'fts_uni' | 'fts_tri' | 'vector' | 'fused';
 /** recall：发现 → 索引卡（作用域先于相关性） */
 export interface HuisuoChaxun {
@@ -174,9 +165,6 @@ export interface JiansuoJieguo {
     /** 人类可读说明（分级回退时记录了上一级为何失败） */
     note?: string;
 }
-
-/* ───────────────────────── 4. JSONL 记录格式 ───────────────────────── */
-
 /**
  * 记录种类。现实在写的：`message`（会话消息）、`archive`（归档摘要，可召回）、
  * `blackboard`（任务黑板条目）、`worker`（执行者完整结论，超长蒸馏时的原文）。
@@ -238,9 +226,6 @@ export interface CompressedMarkerRecord extends JsonlRecordBase {
     summary: string;
     anchors: ZhengjuMaodian[];
 }
-
-/* ───────────────────────── 5. MemoryStore 接口 ───────────────────────── */
-
 export interface MemoryStoreWriteOptions {
     /**
      * 写入者身份。铁律：
@@ -276,9 +261,6 @@ export interface MemoryStore {
     /** 投影重建：从 JSONL 全量重建 SQLite */
     rebuildProjection(): Promise<unknown>;
 }
-
-/* ───────────────────────── 6. 错误分类表 ───────────────────────── */
-
 /**
  * 错误类别。v1.1 新增 `MODERATION_BLOCKED`：供应商风控把请求拦下、却以 200 + 一句样板话回来
  * （第 45 轮真机抓到的 MiMo "rejected … high risk"）——它既不是模型不可用、也不是上下文溢出。
@@ -292,9 +274,6 @@ export interface GuileiCuowu {
     recoverable: boolean;
     cause?: unknown;
 }
-
-/* ───────────────────────── 7. WorkerResult（执行者协议：输入 + 蒸馏返回） ───────────────────────── */
-
 export interface GongzuozheRenwuShuru {
     taskId: string;
     brief: string;
@@ -322,7 +301,6 @@ export interface GongzuozheJieguo {
     };
     /** 错误时非空 */
     error?: GuileiCuowu;
-    /* —— v1.1：真正的蒸馏（结构化，不是把最后一段正文原样当结论） —— */
     /** 关键事实（每条有上限、条数有上限） */
     facts?: string[];
     decisions?: ZhengLiuJueDing[];
@@ -335,9 +313,6 @@ export interface GongzuozheJieguo {
     /** 结构化程度：提交工具（最可靠）/ 正文 JSON 块 / 纯正文兜底 */
     laiYuan?: 'jiao_fu' | 'json' | 'zheng_wen';
 }
-
-/* ───────────────────────── 8. 状态差分（检查点） ───────────────────────── */
-
 /**
  * 检查点 = 会话日志截断点 + 文件状态快照（v1.1 = `app-shell/src/checkpoint.ts` 的真实形状）。
  * v1.0 写的 `checkpointId / fileStateRef{strategy:'cow'|'shadow-git', ref}` 没有实现：
@@ -356,9 +331,6 @@ export interface JianchadianZengliang {
     /** 会话级回滚用：属于哪个会话（老数据没有） */
     sessionId?: string;
 }
-
-/* ───────────────────────── 9. 缓存三层顺序 ───────────────────────── */
-
 /**
  * 注入上下文的渲染顺序（铁律：视图有界，与日志总长度解耦）
  * 1. in-history 系统提示（**冻结**，不随轮次变 ⇒ 不破坏 KV Cache）
@@ -372,9 +344,6 @@ export interface ShangxiawenXuanranCeng {
     /** 总注入预算 */
     totalBudgetTokens: number;
 }
-
-/* ───────────────────────── 10. EvidenceAnchor ───────────────────────── */
-
 export interface ZhengjuMaodian {
     /**
      * JSONL 存储名（相对**记忆数据目录**，例 `fast-memory.jsonl`；会话日志锚点用 `chat-log`）。
@@ -388,9 +357,6 @@ export interface ZhengjuMaodian {
     /** 可选：字节偏移，加速 seek */
     byteOffset?: number;
 }
-
-/* ───────────────────────── 11. BoardAction（看板） ───────────────────────── */
-
 /** 看板指令种类 */
 export type KanbanLingLei = 'create_task' | 'update_progress' | 'complete_task' | 'add_note' | 'block';
 /**
@@ -413,9 +379,6 @@ export interface KanbanShi extends KanbanLing {
     /** 解析来源：值班者从自然语言解析 */
     parsedFrom: string;
 }
-
-/* ───────────────────────── 12. GroupConfig ───────────────────────── */
-
 export type QunLei = 'internal' | 'external' | 'direct';
 export type QunJuese = 'creator' | 'admin' | 'member' | 'external_member';
 export type QuanxianMiyao = 'dissolve_group' | 'modify_settings' | 'appoint_admin' | 'invite_members' | 'approve_join' | 'approve_tool' | 'manage_allowlist' | 'view_knowledge' | 'talk_to_duty' | 'view_board';
@@ -444,9 +407,6 @@ export interface QunPeizhi {
     /** 检查点上限，默认 50 */
     checkpointLimit: number;
 }
-
-/* ───────────────────────── 13. 任务黑板（ADR000 P5 · SharedContext） ───────────────────────── */
-
 /**
  * 条目种类：事实 / 决定 / 产物 / 未决问题 / 回答（回答某条问题）。
  * **只追加**：改口不改旧条目，而是新写一条并用 `tiDai` 声明它替代哪条（LangGraph reducer 式的追加合并）。
@@ -478,11 +438,6 @@ export interface HeiBanTiao {
     /** 记忆库写成功才为 true（没落盘的条目不给 retrieve 指针，宁缺不假） */
     yiLuoPan: boolean;
 }
-
-/* ───────────────────────── R231 Harness² 借鉴：实验身份/收据/预算/证据/程序经验 ─────────────────────────
- * 方案：docs/HANDOFF-HARNESS2-借鉴与实施方案.md §5/§6/§7/§9/§11/§18。
- * 命名沿用拼音约定；类型只增不改既有契约。 */
-
 /** 实验臂：基线 / 候选（§11 固定 A/B） */
 export type ShiYanBi = 'baseline' | 'candidate';
 /** 执行终态（§5.3）；completed 只表示执行结束+清单完整，不等于验收 pass */
@@ -491,150 +446,161 @@ export type YunXingZhuangTai = 'planned' | 'running' | 'completed' | 'failed' | 
 export type YanShouJieLun = 'pass' | 'fail' | 'unknown' | 'not_applicable';
 /** 实验决策（§12.1）；keep_baseline 始终合法 */
 export type ShiYanJueCe = 'keep_baseline' | 'recommend_candidate' | 'inconclusive' | 'rejected' | 'aborted';
-
 export interface ShiYanShenFen {
-  campaignId: string;
-  experimentId: string;
-  taskId: string;
-  runId: string;
-  arm: ShiYanBi;
-  replicate: number;
-  harnessHash: string;
-  inputHash: string;
-  acceptanceHash: string;
-  environmentHash: string;
-  modelConfigHash: string;
+    campaignId: string;
+    experimentId: string;
+    taskId: string;
+    runId: string;
+    arm: ShiYanBi;
+    replicate: number;
+    harnessHash: string;
+    inputHash: string;
+    acceptanceHash: string;
+    environmentHash: string;
+    modelConfigHash: string;
 }
 export interface QingQiuShenFen {
-  requestId: string;
-  runId: string;
-  logicalCallId: string;
-  attempt: number;
-  parentRequestId?: string;
-  kind: 'model' | 'tool' | 'probe' | 'reflection';
+    requestId: string;
+    runId: string;
+    logicalCallId: string;
+    attempt: number;
+    parentRequestId?: string;
+    kind: 'model' | 'tool' | 'probe' | 'reflection';
 }
 /** 资源向量（§18.3）：token 三态 reported/bounded/unknown；金额用最小单位十进制字符串 */
 export interface ZiYuanZongLiang {
-  modelAttempts: number;
-  confirmedSent: number;
-  inDoubtPossibleSend: number;
-  conservativelyConsumedTickets: number;
-  toolCalls: number;
-  inputTokens: number | null;
-  generationTokens: number | null;
-  cachedInputTokens: number | null;
-  usageStatus: 'reported' | 'bounded' | 'unknown';
-  settledMoneyMinorUnits?: string;
-  unresolvedReservationMinorUnits?: string;
-  elapsedMs: number;
+    modelAttempts: number;
+    confirmedSent: number;
+    inDoubtPossibleSend: number;
+    conservativelyConsumedTickets: number;
+    toolCalls: number;
+    inputTokens: number | null;
+    generationTokens: number | null;
+    cachedInputTokens: number | null;
+    usageStatus: 'reported' | 'bounded' | 'unknown';
+    settledMoneyMinorUnits?: string;
+    unresolvedReservationMinorUnits?: string;
+    elapsedMs: number;
 }
 export interface YunXingShouJu {
-  runId: string;
-  state: Exclude<YunXingZhuangTai, 'planned' | 'running'>;
-  executionKey: string;
-  terminalEventId: string;
-  artifactManifestHash?: string;
-  resourceTotals: ZiYuanZongLiang;
-  reasonCode?: string;
+    runId: string;
+    state: Exclude<YunXingZhuangTai, 'planned' | 'running'>;
+    executionKey: string;
+    terminalEventId: string;
+    artifactManifestHash?: string;
+    resourceTotals: ZiYuanZongLiang;
+    reasonCode?: string;
 }
 export interface ShiYanYuSuan {
-  maxModelAttempts: number;
-  maxToolCalls: number;
-  maxInputTokensPerAttempt: number;
-  maxGenerationTokensPerAttempt: number;
-  maxWallMs: number;
-  maxEvidenceBytes: number;
-  money?: { currency: string; maxMinorUnits: string; pricingTableHash: string };
+    maxModelAttempts: number;
+    maxToolCalls: number;
+    maxInputTokensPerAttempt: number;
+    maxGenerationTokensPerAttempt: number;
+    maxWallMs: number;
+    maxEvidenceBytes: number;
+    money?: {
+        currency: string;
+        maxMinorUnits: string;
+        pricingTableHash: string;
+    };
 }
 /** 冻结模型身份（§11.2）：同名模型不同供应商不等价 */
 export interface DongJieMoXingPeiZhi {
-  providerProfileId: string;
-  protocol: string;
-  endpointConfigHash: string;
-  modelId: string;
-  parameters: Record<string, string | number | boolean | null>;
-  seedSupported: boolean;
-  providerAdapterHash: string;
-  toolSchemaHash: string;
+    providerProfileId: string;
+    protocol: string;
+    endpointConfigHash: string;
+    modelId: string;
+    parameters: Record<string, string | number | boolean | null>;
+    seedSupported: boolean;
+    providerAdapterHash: string;
+    toolSchemaHash: string;
 }
 export type ShiYanJieDuan = 'development' | 'screen' | 'confirmation';
 export interface ShiYanManifestBase {
-  schemaVersion: 1;
-  campaignId: string;
-  experimentId: string;
-  protocolVersion: string;
-  stage: ShiYanJieDuan;
-  linkedBaselineExperimentId?: string;
-  taskFamily: string;
-  datasetHash: string;
-  taskIds: string[];
-  baselineHash: string;
-  acceptanceHash: string;
-  environmentHash: string;
-  model: DongJieMoXingPeiZhi;
-  randomizationSeed: string;
-  replicatesPerArm: number;
-  budget: ShiYanYuSuan;
-  missingPolicy: string;
-  stoppingRule: string;
-  /** 宿主可信批准事件 ID（§11.1）；approvedBy 展示字段不构成授权 */
-  approvalEventId: string;
+    schemaVersion: 1;
+    campaignId: string;
+    experimentId: string;
+    protocolVersion: string;
+    stage: ShiYanJieDuan;
+    linkedBaselineExperimentId?: string;
+    taskFamily: string;
+    datasetHash: string;
+    taskIds: string[];
+    baselineHash: string;
+    acceptanceHash: string;
+    environmentHash: string;
+    model: DongJieMoXingPeiZhi;
+    randomizationSeed: string;
+    replicatesPerArm: number;
+    budget: ShiYanYuSuan;
+    missingPolicy: string;
+    stoppingRule: string;
+    /** 宿主可信批准事件 ID（§11.1）；approvedBy 展示字段不构成授权 */
+    approvalEventId: string;
 }
 /** E5 修正：candidate_evaluation 的 arms 必含 candidate、非空、去重（宿主校验） */
-export type ShiYanManifest = ShiYanManifestBase & (
-  | { mode: 'baseline_exploration'; arms: ['baseline'] }
-  | { mode: 'candidate_evaluation'; arms: ShiYanBi[]; candidateHash: string }
-);
+export type ShiYanManifest = ShiYanManifestBase & ({
+    mode: 'baseline_exploration';
+    arms: ['baseline'];
+} | {
+    mode: 'candidate_evaluation';
+    arms: ShiYanBi[];
+    candidateHash: string;
+});
 /** 证据引用（§7.3）：raw/模型可见/导出安全三视图分离 */
 export interface ZhengJuYinYong {
-  experimentId: string;
-  runId: string;
-  recordId: string;
-  contentHash: string;
-  byteRange?: { start: number; endExclusive: number };
-  origin: 'task_input' | 'executor' | 'tool' | 'verifier' | 'host';
-  view: 'raw_private' | 'model_visible' | 'export_safe';
+    experimentId: string;
+    runId: string;
+    recordId: string;
+    contentHash: string;
+    byteRange?: {
+        start: number;
+        endExclusive: number;
+    };
+    origin: 'task_input' | 'executor' | 'tool' | 'verifier' | 'host';
+    view: 'raw_private' | 'model_visible' | 'export_safe';
 }
 export interface JieDuanXinXi {
-  truncated: boolean;
-  originalBytes: number;
-  shownBytes: number;
-  reason?: 'view_budget' | 'capture_limit' | 'render_limit' | 'unsupported_format';
-  rawRef?: ZhengJuYinYong;
+    truncated: boolean;
+    originalBytes: number;
+    shownBytes: number;
+    reason?: 'view_budget' | 'capture_limit' | 'render_limit' | 'unsupported_format';
+    rawRef?: ZhengJuYinYong;
 }
 /** 程序经验生命周期（§9）：validated 只能宿主经可信验证/用户批准设置 */
 export type ChengXuZhuangTai = 'observed' | 'provisional' | 'validated' | 'rejected' | 'deprecated';
 export interface ChengXuFanWei {
-  taskFamily: string;
-  contractVersion: string;
-  inputSchemaHash: string;
-  providerProfileId?: string;
-  modelConfigHash?: string;
-  requiredCapabilities: string[];
+    taskFamily: string;
+    contractVersion: string;
+    inputSchemaHash: string;
+    providerProfileId?: string;
+    modelConfigHash?: string;
+    requiredCapabilities: string[];
 }
 export interface ChengXuJingYan {
-  state: ChengXuZhuangTai;
-  cue: string;
-  lesson: string;
-  preconditions: string[];
-  stopConditions: string[];
-  scope: ChengXuFanWei;
-  supportRefs: ZhengJuYinYong[];
-  counterexampleRefs: ZhengJuYinYong[];
-  candidateHash: string;
-  validationReportRef?: ZhengJuYinYong;
-  validationBasis?: 'engineering_screen' | 'statistical_confirmation' | 'explicit_user_review';
-  reviewBy?: string;
-  expiresAt?: number;
+    state: ChengXuZhuangTai;
+    cue: string;
+    lesson: string;
+    preconditions: string[];
+    stopConditions: string[];
+    scope: ChengXuFanWei;
+    supportRefs: ZhengJuYinYong[];
+    counterexampleRefs: ZhengJuYinYong[];
+    candidateHash: string;
+    validationReportRef?: ZhengJuYinYong;
+    validationBasis?: 'engineering_screen' | 'statistical_confirmation' | 'explicit_user_review';
+    reviewBy?: string;
+    expiresAt?: number;
 }
 /** 程序经验召回受权上下文（§9.4）：宿主认证，模型不可自填 */
 export interface ChengXuZhaoHuiShangXiaWen {
-  experimentId: string;
-  runId: string;
-  taskFamily: string;
-  contractVersion: string;
-  inputSchemaHash: string;
-  capabilities: string[];
-  /** 宿主授予的可见状态集；缺省仅 validated */
-  yunXuZhuangTai?: ChengXuZhuangTai[];
+    experimentId: string;
+    runId: string;
+    taskFamily: string;
+    contractVersion: string;
+    inputSchemaHash: string;
+    capabilities: string[];
+    /** 宿主授予的可见状态集；缺省仅 validated */
+    yunXuZhuangTai?: ChengXuZhuangTai[];
 }
+//# sourceMappingURL=index.d.ts.map
