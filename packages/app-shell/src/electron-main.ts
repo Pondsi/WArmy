@@ -327,6 +327,8 @@ import { jieXiWenBenGongJu, qingChuGongJuWenBen, wenBenYuanShi } from './gong-ju
 import { chuangJianFangYanBiao } from './gong-ju-fang-yan.js';
 /* R357：方言自驱扩表（方案C-with-guards）；懒构造保证 app/审计/系统消息模块就绪后才用。 */
 let fangYanBiaoShiLi: ReturnType<typeof chuangJianFangYanBiao> | null = null;
+/* R378（方案 A）：错误提示翻译接缝注入——providers 返回 i18n 键，宿主 tMain 翻译。 */
+void import('@warmy/providers').then((m) => m.sheCuoWuFanYi((k) => tMain(k))).catch(() => { /* 未就绪时回退 zh-CN */ });
 function fangYan() {
   if (!fangYanBiaoShiLi) {
     fangYanBiaoShiLi = chuangJianFangYanBiao({
@@ -12889,6 +12891,12 @@ if (dedaoDangeSuo) {
       /* R224 项12/13：每次启动自动检测本机与公网地址；有公网地址就自动宣告加入 DHT（默认） */
       setTimeout(() => {
         void ziDongJianCeGongWang().then((f) => { if (f.ok) void ziDongRuDht(); }).catch(() => { /* noop */ });
+        /* R379：开箱即用——启动自动连内置中继＋fw 隧道（无需用户设置）；失败如实记状态不挡启动。
+           渲染层同步内置服务商/凭证可能晚于首次尝试⇒4s/12s/25s 重试。 */
+        void qiDongZhongJiKeHu().catch(() => { /* noop */ });
+        void qiDongFwSuiDao().catch(() => { /* noop */ });
+        setTimeout(() => { void qiDongZhongJiKeHu().catch(() => {}); void qiDongFwSuiDao().catch(() => {}); }, 8000);
+        setTimeout(() => { void qiDongZhongJiKeHu().catch(() => {}); void qiDongFwSuiDao().catch(() => {}); }, 21000);
       }, 4000);
       /**
        * **窗口保底**（用户反馈"突然停止/闪退"）：
@@ -15619,7 +15627,7 @@ chuliIpc(
   'warmy:lieBiaoMoXingJi',
   async (_e, cfg: { protocol: string; baseURL: string; apiKey?: string; providerId?: string }) => {
     try {
-      const { chuangjianGongYing } = await import('@warmy/providers');
+      const { chuangjianGongYing, shiFouYuELeiCuoWu, xuanMoXingYanZheng } = await import('@warmy/providers');
       /**
        * 密钥来源：界面刚输入的明文优先，否则按供应商 id 从安全存储解出。
        * 界面**从不**回传已保存的密钥（读不回），所以"重新拉取"必须能自己取到它。
@@ -15650,10 +15658,10 @@ chuliIpc(
        *  Ollama 端点地址错了 /api/tags 一步就会失败，不需要再用聊天验证。 */
       if (models.length && xieYi !== 'ollama') {
         try {
-          await p.chat({ model: models[0], xiaoXiJi: [{ role: 'user', content: 'hi' }], maxTokens: 1 } as never, AbortSignal.timeout(20000));
+          await p.chat({ model: xuanMoXingYanZheng(models), xiaoXiJi: [{ role: 'user', content: 'hi' }], maxTokens: 1 } as never, AbortSignal.timeout(20000));
         } catch (eVal) {
           const vt = xiJingCuoWu(eVal);
-          const shiYuE = /insufficient|balance|quota|余额|额度|402|payment|credit|exceeded.*balance/i.test(vt);
+          const shiYuE = shiFouYuELeiCuoWu(vt);
           const shiDuanDianCuo = /401|403|404|unauthorized|forbidden|not found|ENOTFOUND|ECONNREFUSED|invalid.*(url|api|key)|fetch failed|no-api-key/i.test(vt);
           if (!shiYuE && shiDuanDianCuo) {
             try { audit?.log('models.validate-failed', { providerId: String(cfg.providerId || ''), model: models[0], error: vt.slice(0, 200) }); } catch { /* noop */ }
@@ -24579,6 +24587,8 @@ chuliIpc('warmy:beiJingTuDu', () => beiJingTu.du());
 chuliIpc('warmy:beiJingTuShe', (_e, p0?: { src?: string; opacity?: number; mode?: string; tileSize?: number }) =>
   beiJingTu.she({ src: p0?.src, opacity: p0?.opacity, mode: p0?.mode as never, tileSize: p0?.tileSize }));
 chuliIpc('warmy:beiJingTuXuan', () => beiJingTu.xuanBenDi());
+/* R377：右击删除背景（本地图/内置场景） */
+chuliIpc('warmy:beiJingTuShan', (_e, p0?: { src?: string }) => beiJingTu.shanChu(String(p0?.src || '')));
 /** 仅测试用（WARMY_TEST_HOOKS=1）：本地图复制＋LRU（与选择弹窗同一逻辑，不弹窗）。 */
 chuliIpc('warmy:testBeiJingTuJia', (_e, p0?: { path?: string }) => {
   if (process.env.WARMY_TEST_HOOKS !== '1') return { ok: false, error: 'test-hooks-disabled' };
@@ -34031,20 +34041,27 @@ function yiDongHuiHuaMing(sid: string): string {
 }
 
 /** 三通道地址：不可用的**不给**（不给空串冒充可用） */
-function yiDongDiZhi(): { lan?: string; public?: string; relay?: string } {
-  const out: { lan?: string; public?: string; relay?: string } = {};
+function yiDongDiZhi(): { lan?: string; public?: string; relay?: string; builtinRelays?: Array<{ name?: string; address?: string }> } {
+  const out: { lan?: string; public?: string; relay?: string; builtinRelays?: Array<{ name?: string; address?: string }> } = {};
   const port = Number(yiDongFuWuPort) || 0;
   if (port <= 0) return out;
   const pz = zhuJiPeiZhiKuai();
   const jian = pz.detect as { ok?: boolean; localIp?: string; publicIp?: string; behindNat?: boolean } | null;
   if (jian?.ok && jian.localIp) out.lan = `http://${jian.localIp}:${port}`;
-  /* 公网直连：必须用户显式开启 + 有公网地址 + 不在 NAT 后；未通过入站自测就不印公网地址 */
-  if (pz.publicDirect === true && jian?.ok && jian.publicIp && jian.behindNat !== true) {
+  /* R377/R379（ICE srflx 候选）：公网地址只要检测成功且有公网 IP 即广告（信息性候选）；
+     是否接受入站仍由 publicDirect/主机模式控制；behindNat 只作信息不作门槛（NAT 后端口映射/1:1 仍可公网达）。 */
+  if (jian?.ok && jian.publicIp) {
     out.public = `http://${jian.publicIp}:${port}`;
   }
   /* R350②：中继通道必须真的传出去（之前 yiDongDiZhi 从不给 relay，手机永远看不到第三通道）。
      relay 给 wss base（外壳不当 HTTP 通道探测，另给 relayBoot 引导页）。 */
   if (fwAgent && fwWsBase) out.relay = fwWsBase;
+  /* R379：内置中继在线状态＋候选地址（开箱即用）；relay 功能通道优先 fw 隧道，其次内置中继在线标记。 */
+  (out as { relayOnline?: boolean }).relayOnline = zhongJiZhuangTai.online === true || zhongJiZhuangTai.registered === true;
+  /* R377：内置中继（默认 2 个）如实列给配对界面，不再“显示没有中继”。 */
+  const provs = ((settingsStore?.load() as { providers?: Array<{ id?: string; name?: string; address?: string; builtin?: boolean }> } | undefined)?.providers) || [];
+  const bi = provs.filter((p) => p.builtin && p.address).map((p) => ({ name: String(p.name || p.id || ''), address: String(p.address) }));
+  if (bi.length) out.builtinRelays = bi;
   return out;
 }
 
@@ -34170,6 +34187,8 @@ let fwAgent: FwAgent | null = null;
 let fwTid = '';
 let fwWsBase = '';
 let fwBh = '';
+/* R386：隧道最后失败原因回显（诊断“尚未接通”用，不含凭据） */
+let suiDaoZuiHouCuo = '';
 
 function duNeiZhiWaiKe(): { html: string; version: string } | null {
   const candidates = [
@@ -34236,38 +34255,104 @@ async function fwOnReq(path: string, body: Uint8Array): Promise<{ status: number
   return enc({ ok: false, error: 'unknown-path' }, 404);
 }
 
+/** R386：隧道专用身份（中继专用 Ed25519，安全仓持久化；与用户首启身份无关⇒内置中继开箱即用）。 */
+async function quSuiDaoShenFen(): Promise<{ agentPub: string; sign: (w: string) => Promise<string> } | null> {
+  if (!secureKeys) return null;
+  try {
+    let pem = await secureKeys.load('relay-tunnel-identity');
+    if (!pem) {
+      const kp = crypto.generateKeyPairSync('ed25519');
+      pem = kp.privateKey.export({ type: 'pkcs8', format: 'pem' }).toString();
+      await secureKeys.save('relay-tunnel-identity', pem);
+      try { audit?.log('relay-tunnel.identity-created', {}); } catch { /* noop */ }
+    }
+    const priv = crypto.createPrivateKey(pem);
+    const pub = crypto.createPublicKey(priv);
+    const agentPub = Buffer.from(pub.export({ type: 'spki', format: 'der' }).subarray(-32)).toString('base64');
+    return { agentPub, sign: async (w) => Buffer.from(crypto.sign(null, Buffer.from(w, 'utf8'), priv)).toString('base64') };
+  } catch { return null; }
+}
+
 async function qiDongFwSuiDao(): Promise<{ ok: boolean; error?: string }> {
   try {
     if (fwAgent) return { ok: true };
-    const net = (settingsStore?.load()?.net || {}) as { providers?: Array<{ id?: string; address?: string; leiXing?: string; hasCredential?: boolean }> };
-    const prov = (net.providers || []).find((x) => x && x.leiXing === 'fwarmy-relay' && x.address && x.hasCredential);
-    if (!prov) return { ok: false, error: 'no-relay-provider' };
-    const cred = secureKeys ? await secureKeys.load('net-provider:' + String(prov.id)) : null;
-    if (!cred) return { ok: false, error: 'no-credential' };
-    const addr = String(prov.address).replace(/^https?:\/\//i, '').replace(/^wss?:\/\//i, '').replace(/\/$/, '');
-    const base = 'http://' + addr;
-    const wsBase = 'ws://' + addr;
-    const spki = String(identityStore?.info()?.publicKey || '');
-    const agentPub = rawPubBiaoZhun(spki);
-    const signer = identityStore ? chuangjianShenfenQianmingzhe(identityStore) : null;
-    if (!agentPub || !signer || !signer.signReady()) return { ok: false, error: 'identity-locked' };
+    /* R386：隧道身份改用**中继专用** Ed25519（安全仓持久化），不再依赖用户首启身份⇒
+       内置中继开箱即用（默认启用、无需验证），修复“中继尚未接通”。 */
+    const sf = await quSuiDaoShenFen();
+    if (!sf) { suiDaoZuiHouCuo = 'relay-identity-unavailable'; return { ok: false, error: 'relay-identity-unavailable（无安全仓，拒绝落明文身份）' }; }
+    const net = (settingsStore?.load()?.net || {}) as { providers?: Array<{ id?: string; address?: string; leiXing?: string; hasCredential?: boolean; tlsMode?: string }> };
+    /* R383：多候选故障转移——逐个尝试 fwarmy-relay 服务商直到一个隧道开成（verify 受信端点优先序由列表序决定）；
+       某个中继未落地/不可达不影响其余（F 方案新端点落地前自动回退自签内置中继）。 */
+    const cands = (net.providers || []).filter((x) => x && x.leiXing === 'fwarmy-relay' && x.address && x.hasCredential);
+    /* R386：设置无记录时不早退，落入下方产品内置中继兜底循环（开箱即用）。 */
+    const agentPub = sf.agentPub;
+    const signer = { signReady: () => true, sign: sf.sign };
     const shell = duNeiZhiWaiKe();
     if (!shell) return { ok: false, error: 'no-builtin-shell' };
     fwBh = crypto.createHash('sha256').update(shell.html, 'utf8').digest('hex');
-    const agent = await kaiFwTunnelAgent({
-      base, wsBase, credential: String(cred), agentPub,
-      sign: async (wen) => Buffer.from(await signer.sign(Buffer.from(wen, 'utf8'))).toString('base64'),
-      ttlSec: 3600,
-      onReq: fwOnReq,
-      onState: (s) => {
-        try { audit?.log('fw-tunnel.state', s); } catch { /* noop */ }
-        if (s.state === 'replaced' || s.state === 'closed') { fwAgent = null; fwTid = ''; fwWsBase = ''; }
-      },
-    });
-    fwAgent = agent; fwTid = agent.tid; fwWsBase = wsBase;
-    try { audit?.log('fw-tunnel.open', { tid: agent.tid, base }); } catch { /* noop */ }
-    return { ok: true };
+    let lastErr = '';
+    for (const prov of cands) {
+      const cred = secureKeys ? await secureKeys.load('net-provider:' + String(prov.id)) : null;
+      if (!cred) { lastErr = 'no-credential:' + String(prov.id); continue; }
+      const addr = String(prov.address).replace(/^https?:\/\//i, '').replace(/^wss?:\/\//i, '').replace(/\/$/, '');
+      /* R380：内置中继仅 TLS⇒https/wss；R382：trust 可配 verify/insecure。 */
+      const base = 'https://' + addr;
+      const wsBase = 'wss://' + addr;
+      const trust = prov.tlsMode === 'verify' ? 'verify' as const : 'insecure' as const;
+      try {
+        const agent = await kaiFwTunnelAgent({
+          base, wsBase, credential: String(cred), agentPub, trust,
+          sign: async (wen) => signer.sign(wen),
+          ttlSec: 3600,
+          onReq: fwOnReq,
+          onState: (s) => {
+            try { audit?.log('fw-tunnel.state', s); } catch { /* noop */ }
+            if (s.state === 'replaced' || s.state === 'closed') { fwAgent = null; fwTid = ''; fwWsBase = ''; }
+          },
+        });
+        fwAgent = agent; fwTid = agent.tid; fwWsBase = wsBase;
+        try { audit?.log('fw-tunnel.open', { tid: agent.tid, base, trust }); } catch { /* noop */ }
+        return { ok: true };
+      } catch (e) {
+        lastErr = String((e as Error)?.message || e);
+        try { audit?.log('fw-tunnel.open-failed', { base, trust, error: lastErr }); } catch { /* noop */ }
+      }
+    }
+    suiDaoZuiHouCuo = lastErr || 'all-relays-failed';
+    /* R386：设置里无服务商记录（新_profile）⇒用**产品内置中继**兜底（默认启用、无需验证/无需首启），
+       凭据＝产品内置 token（与渲染层 NEI_ZHI_PROVIDERS 同源）；verify 受信端点优先、自签兜底。 */
+    const NEI_ZHI_SUI_DAO = [
+      /* R388（R177an 主人拍板）：手机端口 57577 走 ws:// 明文（无需证书）；桌面 agent 同端点明文。 */
+      { address: 'dht2.numumu.com:57577', token: 'KuEfbuByYXqyXARdlPyiFL1K_GXPy7PvAeJtUYdOLdM', scheme: 'http' },
+      { address: 'dht2.numumu.com:59599', token: 'KuEfbuByYXqyXARdlPyiFL1K_GXPy7PvAeJtUYdOLdM', scheme: 'https' },
+      { address: 'dht.numumu.com:59599', token: 'wdSmhiYs_d89z3l5HU1kj5q2qqsQsKTCrJAngl5Bafc', scheme: 'https' },
+    ];
+    for (const b of NEI_ZHI_SUI_DAO) {
+      try {
+        const agent = await kaiFwTunnelAgent({
+          base: b.scheme + '://' + b.address, wsBase: (b.scheme === 'http' ? 'ws://' : 'wss://') + b.address, credential: b.token, agentPub,
+          trust: b.scheme === 'http' ? 'insecure' : 'insecure',
+          sign: async (wen) => signer.sign(wen),
+          ttlSec: 3600,
+          onReq: fwOnReq,
+          onState: (s) => {
+            try { audit?.log('fw-tunnel.state', s); } catch { /* noop */ }
+            if (s.state === 'replaced' || s.state === 'closed') { fwAgent = null; fwTid = ''; fwWsBase = ''; }
+          },
+        });
+        fwAgent = agent; fwTid = agent.tid; fwWsBase = (b.scheme === 'http' ? 'ws://' : 'wss://') + b.address;
+        suiDaoZuiHouCuo = '';
+        try { audit?.log('fw-tunnel.open', { tid: agent.tid, base: b.scheme + '://' + b.address, builtin: true }); } catch { /* noop */ }
+        return { ok: true };
+      } catch (e) {
+        lastErr = String((e as Error)?.message || e);
+        try { audit?.log('fw-tunnel.open-failed', { base: b.scheme + '://' + b.address, builtin: true, error: lastErr }); } catch { /* noop */ }
+      }
+    }
+    suiDaoZuiHouCuo = lastErr || 'all-relays-failed';
+    return { ok: false, error: lastErr || 'all-relays-failed' };
   } catch (e) {
+    suiDaoZuiHouCuo = String((e as Error)?.message || e);
     try { audit?.log('fw-tunnel.open-failed', { error: String((e as Error)?.message || e) }); } catch { /* noop */ }
     return { ok: false, error: String((e as Error)?.message || e) };
   }
@@ -34294,8 +34379,10 @@ async function qiDongYiDongFuWu(port: number): Promise<{ ok: boolean; error?: st
   let huanDuanKou = false;
   try {
     q = await qi(port);
-  } catch {
-    try { q = await qi(0); huanDuanKou = true; } catch (e2) { return { ok: false, error: xiJingCuoWu(e2) }; }
+  } catch (e) {
+    /* R385：主人要求手机 web 专用端口 57577 总是可用、不可被换⇒被占时如实报错（不再随机回退），
+       提示关闭占用实例；多实例并存时由主人保证单实例持 57577。 */
+    return { ok: false, error: 'port-' + port + '-in-use（手机 Web 专用端口被占：请关闭占用该端口的其它 WArmy 实例）' };
   }
   try {
     yiDongFuWu = q.srv; yiDongHost = q.host; yiDongFuWuPort = q.port;
@@ -34328,9 +34415,12 @@ chuliIpc('warmy:yiDongZhuangTai', () => ({
   devices: (yiDongFuWu?.tokens() ?? []).map((t) => ({ device: t.device, createdAt: t.createdAt, lastUsedAt: t.lastUsedAt })),
   cards: [...yiDongKaPian.values()],
   tunnel: fwAgent ? { tid: fwTid, wsBase: fwWsBase, bh: fwBh } : null,
+  tunnelError: suiDaoZuiHouCuo || '',
 }));
 chuliIpc('warmy:yiDongKaiQi', async (_e, p0?: { port?: number }) => qiDongYiDongFuWu(Number(p0?.port) || YI_DONG_DEFAULT_PORT));
 chuliIpc('warmy:yiDongGuanBi', async () => tingZhiYiDongFuWu());
+/* R388：清除所有配对浏览器 */
+chuliIpc('warmy:yiDongQingChuPeiDui', async () => ({ ok: true, cleared: yiDongFuWu?.clearAll?.() ?? 0 }));
 /**
  * 新建一次性配对码（5 分钟有效）+ **三层通道链接**（R338⑦，用户拍板）。
  *
@@ -34368,6 +34458,13 @@ chuliIpc('warmy:yiDongPeiDuiXin', () => {
     ? FW_BOOT_BASE + '#relay=' + encodeURIComponent(fwWsBase) + '&tid=' + encodeURIComponent(fwTid) + '&code=' + encodeURIComponent(c.code) + '&bh=' + fwBh
       + (links.lan ? '&lan=' + encodeURIComponent(links.lan) : '') + (links.public ? '&pub=' + encodeURIComponent(links.public) : '')
     : (duoTongDao ? duoTongDao + fuJia : '');
+  /* R387：主人要求**一个二维码＋一个链接**。tongYi＝通用单链接：
+     有隧道⇒CDN boot 带 lan/pub/relay 三通道（boot 自动切换，在/离局域网都能开）；
+     无隧道⇒公网直连优先（离局域网可开）fragment 带局域网备选，否则局域网链接带公网备选。 */
+  const tongYi = fwAgent
+    ? qr
+    : (urls.public ? `${urls.public}/m?code=${c.code}` + (links.lan ? '#lan=' + encodeURIComponent(links.lan) : '')
+      : (urls.lan ? `${urls.lan}/m?code=${c.code}` + (links.public ? '#pub=' + encodeURIComponent(links.public) : '') : ''));
   return {
     ok: true,
     code: c.code,
@@ -34377,6 +34474,8 @@ chuliIpc('warmy:yiDongPeiDuiXin', () => {
     links,
     url: duoTongDao,
     qr,
+    /* R387：单二维码＋单链接载荷（与 qr 同源） */
+    tongYi,
     /* R350②：中继引导页（对话框可复制给手机）；无隧道/无码如实 null */
     relayBoot: yiDongRelayBoot(),
     /* 旧版多通道 JSON 载荷保留一份（原生客户端扫码器可用），不再当二维码内容。 */

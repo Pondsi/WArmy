@@ -204,6 +204,21 @@ code{background:var(--bg);padding:1px 5px;border-radius:4px;font-size:12.5px;wor
   /* 二维码带全三层且中继可用时：默认直接走隧道（异地主路径），局域网/公网作为手动回落 */
   if (relay && tid && code && !lan && !pub) viaTunnel();
 })();
+/* R388（主人项2）：配对时若无公网/中继，之后桌面有了⇒自动补通道并自动切换，无需手动。
+   同源（WArmy 提供的 http 页）轮询 /api/channels；CDN 页同源不可达⇒跳过（靠 fragment）。 */
+setInterval(async function () {
+  try {
+    var r = await fetch('/api/channels', { credentials: 'include' });
+    if (!r.ok) return;
+    var j = await r.json();
+    var u = j.urls || j;
+    var gained = false;
+    if (u.lan && !lan) { lan = u.lan + '/m?code=' + encodeURIComponent(code); gained = true; }
+    if (u.public && !pub) { pub = u.public + '/m?code=' + encodeURIComponent(code); gained = true; }
+    if (u.relay && !relay) { relay = u.relay; gained = true; }
+    if (gained && relay && tid && code && !window.__warmyConnected) { try { viaTunnel(); } catch (e) { /* noop */ } }
+  } catch (e) { /* CDN 同源不可达⇒忽略 */ }
+}, 15000);
 </script>
 </body>
 </html>

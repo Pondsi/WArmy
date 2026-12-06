@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<title>WArmy 移动端 · 启动</title>
+<style>
+:root{--bg:#f6f7f9;--fg:#1c1f23;--sub:#6b7480;--card:#fff;--line:#e3e7ec;--acc:#2f6fed;--warn:#b3261e}
+@media (prefers-color-scheme:dark){:root{--bg:#14171a;--fg:#e8eaed;--sub:#9aa3ad;--card:#1d2126;--line:#2c3238;--acc:#6ea0ff;--warn:#ff8a80}}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.6 system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--fg)}
+#boot{max-width:560px;margin:0 auto;padding:24px 16px}
+h1{font-size:18px;margin:0 0 6px}
+.sub{color:var(--sub);font-size:13px}
+.pian{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin:12px 0}
+.pian b{display:block;margin-bottom:4px}
+a.btn,button{display:block;width:100%;text-align:center;padding:12px;border-radius:9px;border:1px solid var(--line);background:var(--card);color:var(--fg);font:inherit;text-decoration:none;margin-top:8px;cursor:pointer}
+a.btn.zhu,button.zhu{background:var(--acc);color:#fff;border-color:transparent}
+.err{color:var(--warn);font-size:13.5px}
+code{background:var(--bg);padding:1px 5px;border-radius:4px;font-size:12.5px;word-break:break-all}
+</style>
+</head>
+<body>
+<div id="boot">
+  <h1>正在连接你的电脑…</h1>
+  <div class="sub">这是 WArmy 的启动页（由 WArmy 自己的静态托管提供）。它只负责「找到你的电脑」，不含任何数据与密钥。</div>
+</div>
+<script>
+/* ════════════════════════════════════════════════════════════════════
+ * WArmy 启动页（boot.html）—— 放在 CDN（GitHub Pages / Gitee 仓库直链）
+ *
+ * 为什么需要它：手机浏览器必须先有一个页面才能跑 JS；而异地时手机连不上桌面端
+ * （局域网 IP 不可路由 / 无公网 IP），桌面端自己的引导页打不开 ⇒ 需要一个
+ * 手机一定能打开的入口。
+ *
+ * 它做什么（仅此而已）：
+ *  1. 从 URL **fragment**（`#` 之后，浏览器不会发给任何服务器）读出三层通道信息；
+ *  2. 尝试**中继**（WSS）—— 这是异地唯一可用的通道；
+ *  3. 中继不可用时，给出**局域网 / 公网直连**的跳转链接
+ *     （HTTPS 页面不能自动请求 HTTP，但**用户主动点击导航**是允许的）。
+ *
+ * 安全边界：
+ *  · 本页**不含任何密钥、不含任何业务逻辑、不含任何数据**；
+ *  · 密钥/配对码只走 fragment，任何服务器（CDN / 中继站）都看不到；
+ *  · 真正的外壳与数据都从**桌面端**取，且经端到端加密通道（中继站只转发密文）。
+ *
+ * fragment 格式（由桌面端二维码生成）：
+ *   #relay=<ws base>&tid=<tid>&code=<配对码>&bh=<外壳sha256hex>&lan=<http url>&pub=<http url>
+ *
+ * R341（回应 TO-WARMY-R177f §2/§7）：采纳「极小引导页 + 真外壳走隧道」。
+ *  · 本页极小、版本钉死、不含业务逻辑；真外壳字节经 **FWArmy 隧道端到端密文** 从桌面取；
+ *  · 外壳完整性哈希 `bh` 经 **QR fragment 带外** 给本页，注入前校验，不经隧道自证；
+ *  · 分片是**应用层**的：每块 ≤16000B 密文 + 明文头 {mid,i,n}，每块一条独立 FIN=1 掩码 WS 消息；
+ *  · 隧道模式下实时推送降级为 3s 轮询（EventSource 由本页 polyfill），如实告知。
+ * ════════════════════════════════════════════════════════════════════ */
+(function () {
+  'use strict';
+  var boot = document.getElementById('boot');
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+
+  /* ── 解析 fragment（不用 search：fragment 不发给服务器） ── */
+  var frag = String(location.hash || '').replace(/^#/, '');
+  var q = {};
+  frag.split('&').forEach(function (kv) {
+    var i = kv.indexOf('=');
+    if (i > 0) { try { q[decodeURIComponent(kv.slice(0, i))] = decodeURIComponent(kv.slice(i + 1)); } catch (e) { /* 坏段忽略 */ } }
+  });
+  var relay = q.relay || '';
+  var tid = q.tid || '';
+  var code = q.code || '';
+  var lan = q.lan || '';
+  var pub = q.pub || '';
+  var bh = String(q.bh || '').toLowerCase();
+
+  /* ── R341：隧道工具（与桌面 fw-tunnel.ts 同口径） ── */
+  function unb64(s) { var b = atob(s); var o = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) o[i] = b.charCodeAt(i); return o; }
+  function b64(u) { var s = ''; for (var i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); }
+  function hex(u) { var s = ''; for (var i = 0; i < u.length; i++) s += (u[i] < 16 ? '0' : '') + u[i].toString(16); return s; }
+  function keyOf() { return crypto.subtle.digest('SHA-256', new TextEncoder().encode(code + '|' + tid)).then(function (d) { return crypto.subtle.importKey('raw', d, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']); }); }
+  function jia(key, plain) { var iv = crypto.getRandomValues(new Uint8Array(12)); return crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv }, key, plain).then(function (ct) { var o = new Uint8Array(12 + ct.byteLength); o.set(iv, 0); o.set(new Uint8Array(ct), 12); return o; }); }
+  function jie(key, blob) { return crypto.subtle.decrypt({ name: 'AES-GCM', iv: blob.subarray(0, 12) }, key, blob.subarray(12)).then(function (p) { return new Uint8Array(p); }); }
+  function qie(mi, mid) { var chu = []; var n = Math.max(1, Math.ceil(mi.length / 16000)); for (var i = 0; i < n; i++) { var k = mi.subarray(i * 16000, (i + 1) * 16000); var t = new TextEncoder().encode(JSON.stringify({ mid: mid, i: i, n: n })); var o = new Uint8Array(4 + t.length + k.length); o[0] = 0x57; o[1] = 0x54; o[2] = 1; o[3] = t.length; o.set(t, 4); o.set(k, 4 + t.length); chu.push(o); } return chu; }
+  /* R343④（回应 R177g §3）：明文头 mid 用随机数，不承载语义。 */
+  function suiMid() { var a = crypto.getRandomValues(new Uint8Array(8)); return Array.from(a, function (x) { return x.toString(16).padStart(2, '0'); }).join(''); }
+  function zuQi() { var buf = {}; return function (k) { if (k.length < 5 || k[0] !== 0x57 || k[1] !== 0x54) return null; var tl = k[3]; var t; try { t = JSON.parse(new TextDecoder().decode(k.subarray(4, 4 + tl))); } catch (e) { return null; } var mid = String(t.mid || ''), i = t.i | 0, n = t.n | 0; if (!mid || n < 1 || n > 4096 || i < 0 || i >= n) return null; var r = buf[mid] || (buf[mid] = { n: n, got: {} }); if (r.n !== n) return null; r.got[i] = k.subarray(4 + tl); var c = Object.keys(r.got).length; if (c !== n) return null; var z = 0; for (var j = 0; j < n; j++) z += r.got[j].length; var o = new Uint8Array(z); var off = 0; for (j = 0; j < n; j++) { o.set(r.got[j], off); off += r.got[j].length; } delete buf[mid]; return o; }; }
+
+  /* ── 隧道 peer：取外壳 → 校验 bh → 注入（fetch/EventSource shim 走隧道） ── */
+  function viaTunnel() {
+    boot.innerHTML = '<h1>正在经中继连接你的电脑…</h1><div class="sub">隧道端到端加密；中继站只转发密文。外壳完整性哈希经二维码带外校验。</div>';
+    var wsUrl = relay.replace(/\/$/, '') + '/api/tunnel/peer?tid=' + encodeURIComponent(tid);
+    var ws;
+    try { ws = new WebSocket(wsUrl); } catch (e) { boot.innerHTML = '<h1>中继地址不可用</h1><div class="err">' + esc(String(e && e.message || e)) + '</div>'; return; }
+    ws.binaryType = 'arraybuffer';
+    var zu = zuQi();
+    var key = null;
+    var pend = {};
+    var seq = 0;
+    var dai = 0;
+    function fa(o) { if (ws.readyState === 1) ws.send(o); }
+    function req(path, body) {
+      return keyOf().then(function (k) { key = k; var id = 'p' + (++seq); return jia(k, new TextEncoder().encode(JSON.stringify({ t: 'req', id: id, path: path, body: body ? b64(body) : '' }))).then(function (mi) { return new Promise(function (res, rej) { pend[id] = { res: res, rej: rej }; var to = setTimeout(function () { delete pend[id]; rej(new Error('tunnel-timeout')); }, 20000); pend[id].to = to; qie(mi, suiMid()).forEach(fa); }); }); });
+    }
+    ws.onmessage = function (ev) {
+      var mi = zu(new Uint8Array(ev.data));
+      if (!mi || !key) return;
+      jie(key, mi).then(function (ming) {
+        var x; try { x = JSON.parse(new TextDecoder().decode(ming)); } catch (e) { return; }
+        if (x.t === 'res' && pend[x.id]) { var p = pend[x.id]; delete pend[x.id]; clearTimeout(p.to); p.res({ status: x.status | 0, bytes: x.body ? unb64(x.body) : new Uint8Array(0) }); }
+      }).catch(function () { /* 密文坏块忽略 */ });
+    };
+    ws.onclose = function (ev) { boot.innerHTML = '<h1>中继连接断开</h1><div class="err">关闭码 ' + (ev.code || '?') + '。请回到电脑端刷新配对码后重新扫码。</div>' + fallbackLinks(); };
+    ws.onerror = function () { /* onclose 会报 */ };
+    ws.onopen = function () {
+      req('/api/shell', null).then(function (r) {
+        if (r.status !== 200) throw new Error('shell-status-' + r.status);
+        return crypto.subtle.digest('SHA-256', r.bytes).then(function (d) {
+          var got = hex(new Uint8Array(d));
+          if (bh && got !== bh) throw new Error('shell-hash-mismatch（二维码与桌面外壳不一致，请重新扫码）');
+          var html = new TextDecoder().decode(r.bytes);
+          /* shim：同源 /api/* 走隧道；EventSource 用 3s 轮询 polyfill（如实降级） */
+          window.__WARMY_TUNNEL__ = { req: req };
+          var yuanFetch = window.fetch ? window.fetch.bind(window) : null;
+          window.fetch = function (u, opt) {
+            var s = String(u && u.url ? u.url : u);
+            if (s.indexOf('/api/') === 0 || s.indexOf(location.origin + '/api/') === 0) {
+              var path = s.replace(location.origin, '');
+              var body = opt && opt.body ? new TextEncoder().encode(String(opt.body)) : null;
+              return req(path, body).then(function (r2) {
+                return new Response(r2.bytes, { status: r2.status, headers: { 'content-type': 'application/json' } });
+              });
+            }
+            return yuanFetch ? yuanFetch(u, opt) : Promise.reject(new Error('no-fetch'));
+          };
+          window.EventSource = function (url) {
+            var self = this; self.listeners = {}; self.readyState = 1;
+            var m = /since=(\d+)/.exec(String(url)); var since = m ? parseInt(m[1], 10) : 0;
+            self.addEventListener = function (t, f) { (self.listeners[t] = self.listeners[t] || []).push(f); };
+            self.close = function () { clearInterval(self._t); self.readyState = 2; };
+            self._t = setInterval(function () {
+              req('/api/messages?sessionId=&since=' + since + '&limit=200', null).then(function (r2) {
+                if (r2.status !== 200) return;
+                var j = JSON.parse(new TextDecoder().decode(r2.bytes));
+                (j.items || []).forEach(function (it) {
+                  if (it.seq > since) since = it.seq;
+                  (self.listeners['message'] || []).forEach(function (f) { f({ data: JSON.stringify({ type: 'message', seq: it.seq, data: it }) }); });
+                });
+              }).catch(function () { /* 轮询失败下一轮再试 */ });
+            }, 3000);
+          };
+          document.open(); document.write(html); document.close();
+        });
+      }).catch(function (e) {
+        boot.innerHTML = '<h1>经中继取外壳失败</h1><div class="err">' + esc(String(e && e.message || e)) + '</div>' + fallbackLinks();
+      });
+    };
+  }
+  function fallbackLinks() {
+    var h = '';
+    if (lan) h += '<a class="btn zhu" href="' + esc(lan) + '">改走局域网</a>';
+    if (pub) h += '<a class="btn" href="' + esc(pub) + '">改走公网直连</a>';
+    return h;
+  }
+
+  if (!lan && !pub && !relay) {
+    boot.innerHTML = '<h1>缺少连接信息</h1>'
+      + '<div class="err">这个链接里没有电脑的连接信息。请回到电脑端「设置 → 网络 → 手机浏览器访问」，点「刷新配对码」后重新扫描二维码。</div>'
+      + '<div class="sub" style="margin-top:12px">二维码有效期 5 分钟。</div>';
+    return;
+  }
+
+  /* ── 界面：三层入口 ── */
+  var html = '<h1>选择连接方式</h1>'
+    + '<div class="sub">你的电脑可能在家里、也可能在外面。选一个能连上的方式；配对码 <code>' + esc(code || '（无）') + '</code></div>';
+
+  /* 中继：R341 已接通隧道 ⇒ 真走隧道取外壳；不再如实标注「尚未接通」 */
+  html += '<div class="pian"><b>通过中继连接（异地可用）</b>'
+    + '<div class="sub">' + (relay ? '中继地址：<code>' + esc(relay) + '</code>' : '二维码里没有中继地址') + '</div>';
+  if (relay && tid && code) {
+    html += '<button class="zhu" id="goRelay" style="margin-top:8px">经中继连接</button>';
+  } else {
+    html += '<div class="err" style="margin-top:8px">未配置中继服务器或二维码缺 tid/配对码。</div>';
+  }
+  html += '</div>';
+
+  if (lan) {
+    html += '<div class="pian"><b>通过局域网连接（同一 Wi-Fi）</b>'
+      + '<div class="sub">手机和电脑在同一个 Wi-Fi 时用这个，最快。</div>'
+      + '<a class="btn zhu" href="' + esc(lan) + '">连接局域网</a></div>';
+  }
+  if (pub) {
+    html += '<div class="pian"><b>通过公网直连</b>'
+      + '<div class="sub">电脑有公网 IP 且已开启「公网直连」时用这个。注意是明文 HTTP，建议只在信任的网络用。</div>'
+      + '<a class="btn" href="' + esc(pub) + '">连接公网直连</a></div>';
+  }
+  if (!lan && !pub) {
+    html += '<div class="pian"><div class="err">二维码里没有局域网 / 公网地址（电脑可能没检测到可用地址）。</div></div>';
+  }
+
+  html += '<div class="sub" style="margin-top:14px">连不上？请确认电脑端「设置 → 网络 → 手机浏览器访问」已启用，且配对码未过期（5 分钟）。</div>';
+  boot.innerHTML = html;
+  var go = document.getElementById('goRelay');
+  if (go) go.onclick = viaTunnel;
+  /* 二维码带全三层且中继可用时：默认直接走隧道（异地主路径），局域网/公网作为手动回落 */
+  if (relay && tid && code && !lan && !pub) viaTunnel();
+})();
+/* R388（主人项2）：配对时若无公网/中继，之后桌面有了⇒自动补通道并自动切换，无需手动。
+   同源（WArmy 提供的 http 页）轮询 /api/channels；CDN 页同源不可达⇒跳过（靠 fragment）。 */
+setInterval(async function () {
+  try {
+    var r = await fetch('/api/channels', { credentials: 'include' });
+    if (!r.ok) return;
+    var j = await r.json();
+    var u = j.urls || j;
+    var gained = false;
+    if (u.lan && !lan) { lan = u.lan + '/m?code=' + encodeURIComponent(code); gained = true; }
+    if (u.public && !pub) { pub = u.public + '/m?code=' + encodeURIComponent(code); gained = true; }
+    if (u.relay && !relay) { relay = u.relay; gained = true; }
+    if (gained && relay && tid && code && !window.__warmyConnected) { try { viaTunnel(); } catch (e) { /* noop */ } }
+  } catch (e) { /* CDN 同源不可达⇒忽略 */ }
+}, 15000);
+</script>
+</body>
+</html>

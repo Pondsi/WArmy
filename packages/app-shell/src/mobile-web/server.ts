@@ -188,6 +188,8 @@ export interface MobileServer {
   /** 桌面端拒绝某码（申请记录里点「拒绝」） */
   rejectPair(code: string): void;
   tokens(): SessionToken[];
+  /** R388：清除所有配对浏览器（吊销全部 token＋断全部 SSE）⇒需重新配对 */
+  clearAll(): number;
   /** R350②：当前未用且有效的配对码；没有返回 null */
   currentPairCode(): string | null;
   /** 当前配对码剩余毫秒（桌面端二维码倒计时用；没有有效码返回 0） */
@@ -379,7 +381,7 @@ export function chuangJianMobileServer(o: ServerOptions): MobileServer {
         tokens.set(tk.token, tk);
         const c = codes.get(code);
         if (c) c.used = true;
-        json(res, 200, { ok: true, approved: true, token: tk.token }, { 'set-cookie': `warmy_m=${tk.token}; HttpOnly; SameSite=Lax; Path=/` });
+        json(res, 200, { ok: true, approved: true, token: tk.token }, { 'set-cookie': `warmy_m=${tk.token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=604800` });
         return;
       }
 
@@ -533,6 +535,14 @@ export function chuangJianMobileServer(o: ServerOptions): MobileServer {
       codes.delete(k);
     },
     tokens() { return [...tokens.values()]; },
+    /* R388：清除所有配对（图标回文字色）；吊销 token＋断 SSE，旧浏览器下次请求 401 回引导页 */
+    clearAll() {
+      const n = tokens.size;
+      tokens.clear();
+      approved.clear();
+      for (const sub of [...subs]) { try { sub.res.end(); } catch { /* noop */ } subs.delete(sub); }
+      return n;
+    },
     /** R350②：当前未用且有效的配对码（中继引导页 fragment 用）；没有如实 null。 */
     currentPairCode() {
       qingLi();

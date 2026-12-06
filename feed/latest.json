@@ -1,13 +1,13 @@
 {
-  "version": "0.4.97",
-  "notes": "WArmy 0.4.97 — mobile pairing three-channel round: the public address is now advertised as an ICE-style srflx candidate whenever detection finds a public IP (the old behind-NAT gate wrongly suppressed it for port-mapped/1:1 NAT hosts); the two built-in numumu relays are marked fwarmy-relay and auto-connected at startup (4s/12s/25s retries) so the relay channel is out-of-the-box; fixed the real relay root cause — the tunnel client used http:// / ws:// while the built-in relays are TLS-only, so handshakes always failed (\"relay not connected\"); nodeWs now supports wss and tunnel open/renew use https with the product relay trust policy; verified end-to-end against dht2.numumu.com (0.8.14): tunnel open → wss agent → peer encrypted request → 200 echo. The relay-boot row no longer renders an empty strip (its display:flex was overriding the hidden attribute). Pairing link/QR carries lan (base) + public + relay candidates and the shell auto-switches lan>public>relay with concurrent connect, fail-marks and 3-round all-fail reporting, so leaving the LAN keeps the session alive without user action. Honest boundary: real phone browsers silently reject the relays' self-signed wss certificate; browser-side relay needs an ACME-trusted relay subdomain (requested from FWArmy), otherwise the shell falls back to lan/public. Verified by three consecutive differing-coverage runtime UI rounds plus the pairing three-channel test (relay proven via dht2 e2e when the test profile lacks a user identity). Carries 0.4.96 unchanged.",
-  "url": "https://github.com/Pondsi/WArmy/releases/download/v0.4.97/WArmy-Setup-0.4.97.exe",
-  "downloadUrl": "https://github.com/Pondsi/WArmy/releases/download/v0.4.97/WArmy-Setup-0.4.97.exe",
-  "blockmapUrl": "https://github.com/Pondsi/WArmy/releases/download/v0.4.97/WArmy-Setup-0.4.97.exe.warmyblocks",
-  "sha256": "be1e994d8ea40cd888e25947367b4614b35be3972620c99f7b99caed2516f48e",
-  "size": 386942904,
+  "version": "0.4.98",
+  "notes": "0.4.98: single QR + single universal link with source switch (lan/public/gitee/github, default by availability+language); browser-access rename; clear-all-pairings; icon color by pairing state; cookie Max-Age persists reopen; relay ws://57577 plaintext out-of-box (R177an); boot auto-add channels poll; tagline real username x27; wangye.svg icon+badge; 20 avatars remade in original style; web-source phone badge.",
+  "url": "https://github.com/Pondsi/WArmy/releases/download/v0.4.98/WArmy-Setup-0.4.98.exe",
+  "downloadUrl": "https://github.com/Pondsi/WArmy/releases/download/v0.4.98/WArmy-Setup-0.4.98.exe",
+  "blockmapUrl": "https://github.com/Pondsi/WArmy/releases/download/v0.4.98/WArmy-Setup-0.4.98.exe.warmyblocks",
+  "sha256": "9ad5bd25de83ad57388c7b307071eb3638a267c391e1c8283c5dd02f258a7ccc",
+  "size": 386943893,
   "mandatory": false,
-  "publishedAt": "2026-12-05T22:21:52.026Z",
+  "publishedAt": "2026-12-06T15:58:23.276Z",
   "repo": "https://github.com/Pondsi/WArmy",
-  "releasePage": "https://github.com/Pondsi/WArmy/releases/tag/v0.4.97"
+  "releasePage": "https://github.com/Pondsi/WArmy/releases/tag/v0.4.98"
 }

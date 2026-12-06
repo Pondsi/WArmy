@@ -155,7 +155,7 @@
      */
     shortcuts: {},
     attachments: [],
-    profile: { loggedIn: false, username: 'nav.touXiang', avatarDataUrl: '', email: '', deviceId: '', avatarPreset: 0 },
+    profile: { loggedIn: false, username: '', avatarDataUrl: '', email: '', deviceId: '', avatarPreset: 0 },
     queues: {},
     board: {
       /**
@@ -1209,7 +1209,7 @@
    * 也塞进了这个数组（preset-11 / preset-12）⇒ 用户在给牛马挑头像时看到了自己的头像。
    * 现在两套彻底分开：牛马只用 preset-1..10；用户默认头像独立成一个文件，不进任何可选列表。
    */
-  const PRESET_AVATARS = Array.from({ length: 10 }, (_, i) => `./icons/avatars/preset-${i + 1}.svg`);
+  const PRESET_AVATARS = Array.from({ length: 30 }, (_, i) => `./icons/avatars/preset-${i + 1}.svg`);
   /**
    * 用户默认头像：**新做的抽象人** `user-default.svg`（圆头 + 半圆肩 + 夜蓝渐变，无性别/年龄/种族/职业线索）。
    *
@@ -1338,8 +1338,13 @@
         root.classList.add('yinCang');
         resolve(null);
       };
-      /* R337 项15：底部按钮顺序 = 选择本地图片 → 确定 → 取消 */
-      dongZuoJi.append(localBtn, queDing, cancel);
+      /* R376：底部三按钮改放弹窗 body 内（保证可见，不受 footer 显隐/裁剪影响）；footer 清空隐藏 */
+      const dongZuoRow = document.createElement('div');
+      dongZuoRow.style.cssText = 'display:flex;gap:8px;justify-content:flex-end;margin-top:12px;flex-wrap:wrap';
+      dongZuoRow.append(localBtn, queDing, cancel);
+      duiHuaTi.appendChild(dongZuoRow);
+      dongZuoJi.innerHTML = '';
+      dongZuoJi.style.display = 'none';
       biaoJi();
       root.classList.remove('yinCang');
     });
@@ -3515,6 +3520,8 @@ async function langDuWenBen(text, btnEl) {
     }
   }
 
+  /* R388：标语用户名＝我的界面真实名字；占位符/未设⇒空（不泄露 i18n 键） */
+  function pinPaiMing() { const u = String((state.profile && state.profile.username) || ''); return (u && u !== 'nav.touXiang') ? u : ''; }
   function applyI18n() {
     document.querySelectorAll('[data-i18n]').forEach((yuanSu) => {
       yuanSu.textContent = t(yuanSu.getAttribute('data-i18n'));
@@ -3533,7 +3540,7 @@ async function langDuWenBen(text, btnEl) {
     $('logoFu').textContent = t('brand.fu');
     // Owner rule: top-left biaoTiLan line = localized product name + tagline ONLY.
     if ($('biaoTiLanMing')) $('biaoTiLanMing').textContent = displayName();
-    if ($('biaoTiLanPinPai')) $('biaoTiLanPinPai').textContent = t('brand.tagline') || t('about.tagline');
+    if ($('biaoTiLanPinPai')) $('biaoTiLanPinPai').textContent = (t('brand.tagline') || t('about.tagline')).replace('{name}', pinPaiMing());
     if (typeof updateListWatermark === 'function') updateListWatermark();
         applyAvatar();
     /**
@@ -5993,6 +6000,8 @@ async function langDuWenBen(text, btnEl) {
       if (!window.warmyA2uiInline || typeof window.warmyA2uiInline.render !== 'function') throw new Error('a2ui-inline-missing');
       const rd = window.warmyA2uiInline.render(host, r.jsonl, { onAction: (p) => window.warmy.a2uiAction?.(p) });
       entry.dispose = rd && rd.dispose;
+      /* R377：内联 render “成功”但产出空内容（内容只在马头详情）⇒ 视同失败回退正文，不留空气泡 */
+      if (!String(host.textContent || '').trim() && !host.querySelector('img,canvas,svg,input,button,select,textarea')) throw new Error('a2ui-inline-empty');
       /* R324②：异步挂载后高度变化 ⇒ 重放本次渲染的滚动目标（与 renderChat 尾部补滚同一套）。 */
       chatGunDongBuZui(sid);
     }).catch(() => {
@@ -8498,7 +8507,10 @@ async function langDuWenBen(text, btnEl) {
       if (i === dingWeiThem) div.setAttribute('data-fuhe-anchor', '1');
       // 我方头像 = 「我的」页设的头像（自定义图 > 人物头像 > 默认），不再用「主」字占位
       const woTou = personAvatarSrc(state.profile);
-      const av = `<img class="touXiangTuPian" src="${woTou}" alt=""/>`;
+      /* R385：web 来源消息＝用户头像右上角小手机徽标（桌面端可见消息来自手机 Web） */
+      const av = m.via === 'web'
+        ? '<span style="position:relative;display:inline-block"><img class="touXiangTuPian" src="' + woTou + '" alt=""/><span title="此消息来自手机 Web" style="position:absolute;top:-5px;right:-5px;width:15px;height:15px;border-radius:50%;background:var(--accent,#A87654);display:flex;align-items:center;justify-content:center"><svg viewBox="0 0 1024 1024" width="9" height="9" fill="#fff" aria-hidden="true"><path d="M787.2 102.4H236.8C140.8 102.4 64 179.2 64 275.2v473.6c0 96 76.8 172.8 172.8 172.8h550.4c96 0 172.8-76.8 172.8-172.8V275.2c0-96-76.8-172.8-172.8-172.8z m-550.4 64h550.4c57.6 0 108.8 51.2 108.8 108.8v57.6H128V275.2c0-57.6 51.2-108.8 108.8-108.8z m550.4 691.2H236.8c-57.6 0-108.8-51.2-108.8-108.8v-352h768v352c0 57.6-51.2 108.8-108.8 108.8zM512 524.8H236.8c-19.2 0-32 12.8-32 32s12.8 32 32 32H512c19.2 0 32-12.8 32-32s-12.8-32-32-32z m-134.4 153.6H236.8c-19.2 0-32 12.8-32 32s12.8 32 32 32H384c19.2 0 32-12.8 32-32s-19.2-32-38.4-32z m-172.8-416a38.4 38.4 0 1 0 76.8 0 38.4 38.4 0 1 0-76.8 0z m115.2 0a38.4 38.4 0 1 0 76.8 0 38.4 38.4 0 1 0-76.8 0z m108.8 0a38.4 38.4 0 1 0 76.8 0 38.4 38.4 0 1 0-76.8 0z"/></svg></span></span>'
+        : `<img class="touXiangTuPian" src="${woTou}" alt=""/>`;
       /* R317：群/项目里每条回复用该牛马自己的头像（我的牛马），而非群/项目头像。 */
       const senderInst = (cur.kind === 'internal' || cur.kind === 'extgroup')
         ? (state.instances || []).find((x) => x && String(x.id) === String(m.instId || m.from || m.senderId || m.by || ''))
@@ -9470,7 +9482,7 @@ async function langDuWenBen(text, btnEl) {
        */
       const duan = (Array.isArray(opts && opts.reasoningDuan) && opts.reasoningDuan.length)
         ? opts.reasoningDuan : siKaoQuDuan(chatId);
-      yuanYou.push({ id: (opts && opts.id) || '', instId: (opts && opts.instId) || '', a2ui: (opts && opts.a2ui) || null, role, text, ts: Number(opts && opts.ts) || Date.now(), reasoning: (opts && opts.reasoning) || '', reasoningDuan: duan, zhongJian: (opts && Array.isArray(opts.zhongJian)) ? opts.zhongJian : [], system: !!(opts && opts.system), stopped: !!(opts && opts.stopped), moXing: (opts && opts.moXing) || '', moXingJiangJi: (opts && opts.moXingJiangJi) || null, artifacts: (opts && opts.artifacts) || [], promptTokens: uYong && uYong.promptTokens || 0, completionTokens: uYong && uYong.completionTokens || 0, cachedTokens: uYong && uYong.cacheHitTokens || 0, cacheReported: uYong ? uYong.cacheReported !== false : undefined });
+      yuanYou.push({ id: (opts && opts.id) || '', instId: (opts && opts.instId) || '', a2ui: (opts && opts.a2ui) || null, role, text, ts: Number(opts && opts.ts) || Date.now(), reasoning: (opts && opts.reasoning) || '', reasoningDuan: duan, zhongJian: (opts && Array.isArray(opts.zhongJian)) ? opts.zhongJian : [], system: !!(opts && opts.system), stopped: !!(opts && opts.stopped), moXing: (opts && opts.moXing) || '', moXingJiangJi: (opts && opts.moXingJiangJi) || null, artifacts: (opts && opts.artifacts) || [], via: (opts && opts.via) || '', promptTokens: uYong && uYong.promptTokens || 0, completionTokens: uYong && uYong.completionTokens || 0, cachedTokens: uYong && uYong.cacheHitTokens || 0, cacheReported: uYong ? uYong.cacheReported !== false : undefined });
       /** 多条回复按时间排；同一毫秒保持到达顺序（稳定排序） */
       yuanYou.sort((a, b) => (Number(a.ts) || 0) - (Number(b.ts) || 0));
       /**
@@ -10704,7 +10716,13 @@ async function langDuWenBen(text, btnEl) {
     var jhBlock = (youPiZhun || youYiJue) ? '<div data-bz-jinhua-card="1" class="bz-xiaoXi' + (piZhunWeiDu ? ' weiDu' : '') + '" style="border:1px solid var(--accent)"><div class="bz-xiaoXiTou"><span class="bz-leiBie">' + escapeHtml(tOr('help.kindSystem', '系统')) + '</span><span class="bz-xiaoXiBiao">' + escapeHtml(youPiZhun ? tOr('chat.jinHuaShenPiTitle', '自我改进申请（需你批准）') : tOr('jh.decidedTitle', '自我改进申请（你已处理）')) + '</span></div>'
       + '<div class="bz-jhList">' + pending.map(function (p) { return bzJinHuaKa(p, jh && jh.qingDan, null); }).join('') + yiJue.map(function (x) { return bzJinHuaKa(x.p, jh && jh.qingDan, x.y); }).join('') + '</div></div>' : '';
     const r307Items = (await window.warmy.resumeCardList?.({ system: true }).catch(() => null))?.items || [];
-    x.innerHTML = head + spBlock + jhBlock + (!xianShiJiLu.length && !youPiZhun && !youYiJue && !r307Items.length ? '<div class="bz-kong">' + escapeHtml(tOr('help.sysEmpty', '（暂无系统消息）')) + '</div>' : '') + xianShiJiLu.map(function (m) {
+    /* R376：工具方言高危授权改在系统消息内批准（不在设置→安全）；读 pending 集供按钮显隐 */
+    var fyR = await window.warmy.fangYanLieBiao?.().catch(function () { return null; });
+    var fyPendingSet = {}; var fyPendingArr = (((fyR && fyR.lie) || [])).filter(function (e) { return e.pending; });
+    fyPendingArr.forEach(function (e) { fyPendingSet[e.alias] = 1; });
+    /* R376：方言待授权卡独立于提案事件消息（存量 pending 也显示），授权在系统消息内完成 */
+    var fyCard = fyPendingArr.length ? '<div class="bz-xiaoXi weiDu" style="border:1px solid var(--accent)"><div class="bz-xiaoXiTou"><span class="bz-leiBie">' + escapeHtml(tOr('help.kindSystem', '系统')) + '</span><span class="bz-xiaoXiBiao">' + escapeHtml(tOr('mimic.card.authorization', '授权卡')) + ' · ' + escapeHtml(tOr('help.agree', '同意')) + '/' + escapeHtml(tOr('help.reject', '拒绝')) + '</span></div><div class="bz-jhList">' + fyPendingArr.map(function (e) { return '<div class="shiLiHang" style="gap:6px;align-items:center;padding:4px 0"><b>' + escapeHtml(e.alias) + '</b>→' + escapeHtml(e.target) + '<button class="anNiuZhuYao" data-fy-act="approve" data-fy="' + escapeHtml(e.alias) + '">' + escapeHtml(tOr('help.agree', '同意')) + '</button><button class="anNiuXiao" data-fy-act="reject" data-fy="' + escapeHtml(e.alias) + '">' + escapeHtml(tOr('help.reject', '拒绝')) + '</button></div>'; }).join('') + '</div></div>' : '';
+    x.innerHTML = head + spBlock + jhBlock + fyCard + (!xianShiJiLu.length && !youPiZhun && !youYiJue && !r307Items.length && !fyPendingArr.length ? '<div class="bz-kong">' + escapeHtml(tOr('help.sysEmpty', '（暂无系统消息）')) + '</div>' : '') + xianShiJiLu.map(function (m) {
       /* R286：未知模型标签询问⇒勾选种类＋确定＋授权联网 */
       var labelBlock = '';
       if (String(m.title || '').indexOf('未知模型标签：') === 0) {
@@ -18627,6 +18645,7 @@ async function renderDashboard(host) {
         if (v && v !== state.profile.username) {
           state.profile.username = v;
           nameDisp.textContent = v;
+          try { applyI18n(); } catch { /* noop */ }
           /**
            * 真事故：这里以前只改内存和界面，没调 profileSave ⇒ 牛马提示词读的是
            * profile.json 里的旧名字（用户把界面改成「列   表」，牛马仍叫「老板」）。
@@ -19106,7 +19125,8 @@ async function renderDashboard(host) {
         </div>
         <!-- R327⑦：能力白名单（自动提案）设置卡已删；提案改以系统消息呈现供用户校验。 -->
         <!-- 第 34 轮 项 4：信任文件夹独立成块，排在 音频设备 → 本地语音与文字互转 之后 -->
-        <div class="sheZhiSection sheZhiKa" id="xinRenWenJianJiaKa" data-sec="safe"><div class="sheZhiKa" id="fangYanKa" style="margin-top:10px"><h3 style="margin:0 0 6px">工具方言（自驱扩表）</h3><div class="jingYin" style="margin-bottom:6px">模型方言→既有工具的翻译层。自驱＝总结时自动登记（非高危＋参数匹配）；高危＝待授权提案，同意后才生效。点踩会暂停自驱条目待复核。高危工具生效后仍逐次授权。</div><div id="fangYanLie"></div></div>
+        <div class="sheZhiSection sheZhiKa" id="xinRenWenJianJiaKa" data-sec="safe">
+          <!-- R377：工具方言卡整体移除（主人指示）；高危授权在 消息→系统消息 授权卡，登记管理不再占设置面。 -->
           <h2 title="${escapeHtml(tOr('settings.trustedFoldersHint', '牛马可以读取这些文件夹及其子目录；写入和执行仍按安全档位审批。'))}">${escapeHtml(tOr('settings.trustedFoldersTitle', '信任文件夹'))}</h2>
           <div id="xinRenWenJianJiaJi"></div>
           <button class="anNiuXiao" id="xinRenWenJianJiaTianJia" style="margin-top:6px">${escapeHtml(tOr('settings.addTrustedFolder', '添加文件夹'))}</button>
@@ -19414,6 +19434,12 @@ async function renderDashboard(host) {
                          aria-label="${escapeHtml(tOr('net.host.portsAria', '主机模式监听端口：只能输入数字和空格，最多 10 个'))}"/>
                 </label>
                 <span class="jingYin" id="wangLuoHostPortsMsg" role="status" aria-live="polite"></span>
+                <!-- R385：手机 Web 专用端口固定 57577（默认添加、总是可用、不可删除/停用）；只读展示 -->
+                <div class="shiLiHang" style="gap:6px;align-items:center;margin-top:6px">
+                  <span class="jingYin">手机 Web 专用端口</span>
+                  <input type="text" value="57577" readonly disabled aria-label="手机 Web 专用端口 57577（固定，不可删除或停用）" style="width:90px;padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--muted)"/>
+                  <span class="jingYin">固定・不可删除/停用・反代与手机 web 同端口</span>
+                </div>
                 <!-- R338：多端口**实际监听**回显（真绑上的 / 绑不上的，不拿配置愿望冒充） -->
                 <span class="jingYin" id="wangLuoHostPortsShiJi" role="status" aria-live="polite"></span>
               </div>
@@ -19955,7 +19981,7 @@ async function renderDashboard(host) {
             <div class="aboutPinPaiWenBen">
               <div class="aboutMing">${escapeHtml(t('brand.name'))}</div>
               <div class="aboutFu">${escapeHtml(t('brand.fu'))}</div>
-              <div class="aboutTagline">${escapeHtml(t('brand.tagline') || t('about.tagline'))}</div>
+              <div class="aboutTagline">${escapeHtml((t('brand.tagline') || t('about.tagline')).replace('{name}', pinPaiMing()))}</div>
               <div class="aboutVerXian">
                 <span class="jingYin aboutVer" id="aboutVersion">—</span>
                 <button class="anNiuXiao" id="anNiuAboutGengXin">${escapeHtml(t('about.checkUpdate'))}</button>
@@ -23571,6 +23597,16 @@ async function renderDashboard(host) {
               const r = await window.warmy.beiJingTuShe?.({ src: b.getAttribute('data-bjt') || '' }).catch(() => null);
               if (r && r.ok) { cfg = r.cfg; void chongHua(); } else if (r) showToast(String(r.error || t('common.error')));
             };
+            /* R377：右击删除背景（本地图＋内置场景）；“无背景”不可删 */
+            b.oncontextmenu = async (ev) => {
+              const id = b.getAttribute('data-bjt') || '';
+              if (!id) return;
+              ev.preventDefault();
+              const okDel = await uiConfirm(tOr('settings.bgDeleteConfirm', '删除该背景图？内置场景删除后不会随更新重新添加。'), tOr('settings.bgDelete', '删除背景'));
+              if (!okDel) return;
+              const r = await window.warmy.beiJingTuShan?.({ src: id }).catch(() => null);
+              if (r && r.ok) { cfg = r.cfg; void chongHua(); } else if (r) showToast(String(r.error || t('common.error')));
+            };
           });
         };
         const huaZhi = () => {
@@ -25590,6 +25626,9 @@ async function renderDashboard(host) {
   const NEI_ZHI_PROVIDERS = [
     { id: 'np-numumu-zhuji2', name: 'numumu主机2', address: 'dht2.numumu.com:59599', token: 'KuEfbuByYXqyXARdlPyiFL1K_GXPy7PvAeJtUYdOLdM' },
     { id: 'np-numumu-zhuji', name: 'numumu主机', address: 'dht.numumu.com:59599', token: 'wdSmhiYs_d89z3l5HU1kj5q2qqsQsKTCrJAngl5Bafc' },
+    /* R383（F 方案）：受信通配证书＋自定义端口中继（不走 443/80）；tlsMode=verify（域名＋系统 CA）。
+       端点待 FWArmy 落地；落地前多候选故障转移自动回退自签内置中继。 */
+    { id: 'np-numumu-verify', name: 'numumu受信中继', address: 'dht2.numumu.com:57577', token: 'KuEfbuByYXqyXARdlPyiFL1K_GXPy7PvAeJtUYdOLdM', tlsMode: 'verify' },
   ];
   function queBaoYuSheProvider() {
     const arr = netState.providers || (netState.providers = []);
@@ -25598,10 +25637,12 @@ async function renderDashboard(host) {
     for (const nz of NEI_ZHI_PROVIDERS) {
       let rec = arr.find((p) => p && String(p.id) === nz.id);
       if (!rec) {
-        rec = { id: nz.id, name: nz.name, address: nz.address, hasCredential: true, credentialState: 'stored', invalidAddress: false, addressPending: false, builtin: true };
+        rec = { id: nz.id, name: nz.name, address: nz.address, hasCredential: true, credentialState: 'stored', invalidAddress: false, addressPending: false, builtin: true, leiXing: 'fwarmy-relay', tlsMode: nz.tlsMode || 'insecure' };
         arr.unshift(rec);
       }
       rec.builtin = true;
+      /* R379：内置中继开箱即用——标为 fwarmy-relay 使主进程启动自动开 fw 隧道（无需用户设置） */
+      if (!rec.leiXing) rec.leiXing = 'fwarmy-relay';
       if (!rec.name) rec.name = nz.name;
       if (!rec.address) { rec.address = nz.address; rec.addressPending = false; rec.invalidAddress = false; }
       try {
@@ -32955,6 +32996,7 @@ async function renderDashboard(host) {
     beiJingTuDu: '()',
     beiJingTuShe: '(payload: {src?,opacity?,mode?,tileSize?})',
     beiJingTuXuan: '()',
+    beiJingTuShan: '(payload: {src})',
     a2uiQuXiao: '(payload: {sessionId})',
     chatSend: '(xiaoXi: {sessionId,content,urgency?,attachments?})',
     checkpointCreate: '(phase?: string)',
@@ -39792,7 +39834,7 @@ try {
       const tag = e.pending ? "待授权" : e.source === "self" ? "自驱" : "已授权";
       const zt = e.disabled ? "（已暂停）" : "";
       const btns = e.pending
-        ? '<button class="anNiuXiao" data-fy-act="approve" data-fy="' + escapeHtml(e.alias) + '">同意</button><button class="anNiuXiao" data-fy-act="reject" data-fy="' + escapeHtml(e.alias) + '">拒绝</button>'
+        ? ''
         : '<button class="anNiuXiao" data-fy-act="toggle" data-fy="' + escapeHtml(e.alias) + '">' + (e.disabled ? "恢复" : "暂停") + '</button><button class="anNiuXiao" data-fy-act="remove" data-fy="' + escapeHtml(e.alias) + '">删除</button>';
       return '<div class="shiLiHang" style="gap:6px;align-items:center"><b>' + escapeHtml(e.alias) + '</b>→' + escapeHtml(e.target) + '<span class="jingYin">' + tag + zt + ' · 命中' + (e.hits || 0) + '</span>' + btns + '</div>';
     }).join("") : '<div class="jingYin">暂无自驱/提案条目。</div>';
@@ -41382,23 +41424,15 @@ try {
         + '<div style="flex:1;min-width:200px"><div id="yiDongWebDaoJi" class="jingYin" style="min-height:18px"></div>'
         + '<div id="yiDongWebDiZhi" style="font-size:12px;word-break:break-all;margin-top:4px"></div>'
         + '<div id="yiDongWebSheBei" class="jingYin" style="margin-top:6px"></div>'
-        /* R350②：中继引导页（第三通道的正确入口）可复制给手机 */
-        + '<div class="ownLinkHang" id="yiDongRelayHang" style="min-height:30px;margin-top:6px" hidden><span class="ownLinkWenBen" id="yiDongRelayUrl" style="word-break:break-all;font-size:11px"></span><button type="button" class="anNiuXiao" id="yiDongRelayCopy">' + escapeHtml(tOr('mobile.relayCopy', '复制中继引导页')) + '</button></div>'
-        + '<div class="ownLinkHang" style="min-height:34px;margin-top:6px"><span class="ownLinkWenBen" id="yiDongPairLink" style="word-break:break-all;font-size:11px"></span><button type="button" class="anNiuXiao" id="yiDongPairCopy">' + escapeHtml(tOr('contact.mineCopy', '复制')) + '</button></div>'
+        /* R387：一个二维码＋一个通用链接（boot 三通道自动切换）；不再并列两条链接 */
+        + '<div class="ownLinkHang" style="min-height:34px;margin-top:6px"><span class="ownLinkWenBen" id="yiDongTongYiLianJie" style="word-break:break-all;font-size:11px"></span><button type="button" class="anNiuXiao" id="yiDongTongYiCopy">' + escapeHtml(tOr('contact.mineCopy', '复制')) + '</button></div>'
+        /* R388：源切换（局域网直连/公网直连/Gitee/GitHub）＋清除所有配对浏览器 */
+        + '<div style="display:flex;gap:6px;align-items:center;margin-top:6px;flex-wrap:wrap"><span class="jingYin">' + escapeHtml(tOr('mobile.source', '链接源')) + '</span><select id="yiDongYuanXuanZe" style="padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--text)"></select><button type="button" class="anNiuXiao" id="yiDongQingChu">' + escapeHtml(tOr('mobile.clearAll', '清除所有配对浏览器')) + '</button></div>'
         + '<div class="jingYin" id="yiDongPairXiaoXi" style="font-size:11px;margin-top:6px;min-height:16px"></div>'
         + '</div></div>'
         + '<div style="display:flex;justify-content:flex-end;margin-top:10px"><button class="anNiuXiao" id="yiDongPairGuan">' + escapeHtml(tOr('common.close', '关闭')) + '</button></div>';
       document.body.appendChild(zhe); document.body.appendChild(tan);
       const web = bindYiDongWebMianBan(tan);
-      /* R350②：中继引导页行 */
-      const relayHang = tan.querySelector('#yiDongRelayHang');
-      const relayUrl = tan.querySelector('#yiDongRelayUrl');
-      const relayCopy = tan.querySelector('#yiDongRelayCopy');
-      if (relayCopy) relayCopy.onclick = async () => {
-        const u = String(relayUrl && relayUrl.textContent || '');
-        if (!u) return;
-        try { await navigator.clipboard.writeText(u); showToast(tOr('join.copied', '已复制')); } catch { showToast(tOr('qr.copyFail', '复制失败')); }
-      };
       const stopWeb = web.stop;
       /* R347②：打开即自动启用（未运行才启），保证扫码/粘贴立刻可用；只有一个二维码。 */
       const zt0 = await window.warmy.yiDongZhuangTai?.().catch(() => null);
@@ -41406,20 +41440,36 @@ try {
       if (kai0 && !(zt0 && zt0.running)) { kai0.checked = true; kai0.dispatchEvent(new Event('change', { bubbles: true })); }
       /* R337 项20：打开期间手机按钮变主题色；关闭即恢复字体色（再次点击同一个按钮 = 关闭）。 */
       an.style.color = 'var(--accent)';
-      const lk = tan.querySelector('#yiDongPairLink');
+      /* R388：图标色由配对状态决定：有配对浏览器⇒主题色；配对中（有有效码未配对）⇒主题/文字闪烁；无⇒文字色 */
+      let blinkOn = false;
+      const iconTimer = setInterval(async () => {
+        const z = await window.warmy.yiDongZhuangTai?.().catch(() => null);
+        if (!z) { an.style.color = ''; return; }
+        const paired = (z.devices || []).length > 0;
+        const pending = !paired && (z.pairLeftMs || 0) > 0;
+        if (paired) an.style.color = 'var(--accent)';
+        else if (pending) { blinkOn = !blinkOn; an.style.color = blinkOn ? 'var(--accent)' : ''; }
+        else an.style.color = '';
+      }, 1200);
+      const lk = tan.querySelector('#yiDongTongYiLianJie');
       const xx = tan.querySelector('#yiDongPairXiaoXi');
       const shuaLian = () => { if (lk) lk.textContent = web.url() || tOr('mobile.web.noUrl', '没有可用地址（需先检测本机地址）'); };
       shuaLian();
       const lianJi = setInterval(shuaLian, 1000);
-      const close = () => { try { clearInterval(lianJi); } catch { /* noop */ } try { stopWeb(); } catch { /* noop */ } try { zhe.remove(); tan.remove(); } catch { /* noop */ } an.style.color = ''; yiDongTanGuanBi = null; };
+      const close = () => { try { clearInterval(lianJi); } catch { /* noop */ } try { clearInterval(iconTimer); } catch { /* noop */ } try { stopWeb(); } catch { /* noop */ } try { zhe.remove(); tan.remove(); } catch { /* noop */ } an.style.color = ''; yiDongTanGuanBi = null; };
       yiDongTanGuanBi = close;
       tan.querySelector('#yiDongPairGuan').onclick = close;
       zhe.onclick = close;
-      tan.querySelector('#yiDongPairCopy').onclick = async () => {
+      tan.querySelector('#yiDongTongYiCopy').onclick = async () => {
         const u = web.url();
         if (!u) { if (xx) xx.textContent = tOr('mobile.web.noUrl', '没有可用地址（需先检测本机地址）'); return; }
         try { await navigator.clipboard.writeText(u); if (xx) xx.textContent = tOr('join.copied', '已复制'); }
         catch { if (xx) xx.textContent = tOr('qr.copyFail', '复制失败'); }
+      };
+      /* R388：清除所有配对浏览器 */
+      tan.querySelector('#yiDongQingChu').onclick = async () => {
+        const r = await window.warmy.yiDongQingChuPeiDui?.().catch(() => null);
+        if (xx) xx.textContent = tOr('mobile.cleared', '已清除所有配对浏览器，需重新配对') + ' (' + ((r && r.cleared) || 0) + ')';
       };
     };
   })();
@@ -41480,8 +41530,12 @@ try {
       const hang = [];
       if (l.lan || u.lan) hang.push('局域网 ' + (l.lan || u.lan));
       if (l.public || u.public) hang.push('公网直连 ' + (l.public || u.public));
-      /* R338⑦：中继通道未接通 ⇒ 如实说明，不给一个连不上的地址 */
-      hang.push(l.relay ? '中继 ' + l.relay : '中继（尚未接通）');
+      /* R377：内置中继如实列出（默认 2 个），不再“显示没有中继” */
+      if (Array.isArray(u.builtinRelays) && u.builtinRelays.length) hang.push('内置中继 ' + u.builtinRelays.map((b) => (b.name || '') + '(' + (b.address || '') + ')').join(', '));
+      /* R338⑦：中继通道未接通 ⇒ 如实说明；R379：内置中继在线时如实列地址（开箱即用），不再一律“尚未接通” */
+      if (l.relay) hang.push('中继 ' + l.relay);
+      else if (u.relayOnline && Array.isArray(u.builtinRelays) && u.builtinRelays.length) hang.push('中继（内置在线） ' + u.builtinRelays.map((b) => (b.address || '')).join(', '));
+      else hang.push('中继（尚未接通）');
       diZhi.textContent = hang.join(' ／ ');
     };
 
@@ -41495,17 +41549,24 @@ try {
         return;
       }
       code = r.code;
-      /* R350②：中继引导页同步刷新（弹窗在 DOM 里，直接查） */
-      const rh = document.getElementById('yiDongRelayHang');
-      const ru = document.getElementById('yiDongRelayUrl');
-      if (rh && ru) {
-        const rb = String(r.relayBoot || '');
-        rh.hidden = !rb;
-        ru.textContent = rb;
+      /* R388：单链接按所选源生成；默认＝局域网直连（有则）→公网→语言 CDN（zh→gitee 否则 github）。
+         R177an 硬约束：引导页须 http 才能连 ws://⇒局域网/公网直连（WArmy 提供 http 页）为功能默认；CDN 为 https 仅备选中继 wss 场景。 */
+      const frag = String(r.qr || '').split('#')[1] || '';
+      const mk = (b) => (b ? b + (frag ? '#' + frag : '') : '');
+      const sel = document.getElementById('yiDongYuanXuanZe');
+      if (sel && !sel.options.length) {
+        const hasPub = !!(r.urls && r.urls.public);
+        sel.innerHTML = '<option value="lan">' + escapeHtml(tOr('mobile.srcLan', '局域网直连')) + '</option>'
+          + '<option value="public"' + (hasPub ? '' : ' disabled') + '>' + escapeHtml(tOr('mobile.srcPub', '公网直连')) + '</option>'
+          + '<option value="gitee">Gitee</option><option value="github">GitHub</option>';
+        sel.value = state.yiDongYuan || ((r.urls && r.urls.lan) ? 'lan' : hasPub ? 'public' : (state.yuYan === 'zh-CN' ? 'gitee' : 'github'));
+        sel.onchange = () => { state.yiDongYuan = sel.value; shuaXin(); };
       }
-      /* R348②：二维码载荷＝**普通 URL**（局域网优先）＋fragment 带公网/中继备选＋同一个一次性配对码。
-         手机相机/浏览器扫了直接能开，复制到地址栏也能用；外壳读 fragment 做通道切换。 */
-      url = r.qr || r.url || '';
+      const yuan = (sel && sel.value) || state.yiDongYuan || 'lan';
+      const GITEE_BOOT = 'https://gitee.com/pondsi/WArmy/raw/gh-pages/mobile-shell/boot.html';
+      url = yuan === 'lan' ? mk(r.links && r.links.lan) : yuan === 'public' ? mk(r.links && r.links.public) : yuan === 'gitee' ? (GITEE_BOOT + '#' + frag) : String(r.qr || '');
+      const tl = document.getElementById('yiDongTongYiLianJie');
+      if (tl) tl.textContent = url;
       expAt = Number(r.exp) || 0;
       msg.textContent = '';
       huaQr();
@@ -41603,15 +41664,15 @@ try {
               for (const item of replies) {
                 if (item && item.reply) { try { tuisongXiaoxi(sid, 'them', String(item.reply), { id: item.messageId || '', instId: item.dutyId || '', moXing: item.model, usage: item.usage, reasoning: item.reasoning || '' }); } catch { /* noop */ } }
               }
-              try { tuisongXiaoxi(sid, 'user', text); } catch { /* noop */ }
+              try { tuisongXiaoxi(sid, 'user', text, { via: 'web' }); } catch { /* noop */ }
               hui(true);
               return;
             }
-            const r = await window.warmy.chatSend({ sessionId: sid, content: text, evolve: false, insertMode: 'outer', urgency: 'P2' });
+            const r = await window.warmy.chatSend({ sessionId: sid, content: text, evolve: false, insertMode: 'outer', urgency: 'P2', via: 'web' });
             const err = r && (r.error || (r.ok === false ? 'send-failed' : ''));
             if (err) { hui(false, String(err)); return; }
             try { await window.warmy.chatNetSend?.({ sessionId: sid, text }); } catch { /* 网络会话尽力而为 */ }
-            try { tuisongXiaoxi(sid, 'user', text); } catch { /* 本地气泡尽力而为 */ }
+            try { tuisongXiaoxi(sid, 'user', text, { via: 'web' }); } catch { /* 本地气泡尽力而为 */ }
             hui(true);
             return;
           }
@@ -42847,7 +42908,7 @@ try {
       await loadI18n(bootLocale);
     } catch {
       state.yuYan = 'zh-CN';
-      state.t = { 'yingYong.zhName': '无限牛马', 'yingYong.enName': 'WArmy', 'yingYong.subtitle': 'Workhorse Army', 'yingYong.displayName': '无限牛马', 'brand.name': '无限牛马', 'brand.fu': 'WArmy（Workhorse Army）', 'brand.tagline': '属于你的军团', 'about.tagline': '多智能体群聊桌面应用' };
+      state.t = { 'yingYong.zhName': '无限牛马', 'yingYong.enName': 'WArmy', 'yingYong.subtitle': 'Workhorse Army', 'yingYong.displayName': '无限牛马', 'brand.name': '无限牛马', 'brand.fu': 'WArmy（Workhorse Army）', 'brand.tagline': '属于 {name} 的军团', 'about.tagline': '多智能体群聊桌面应用' };
       applyI18n();
     }
     // 第 66 轮 项 20：助记词账号门禁——每次启动必须先登录/注册/确认助记词
