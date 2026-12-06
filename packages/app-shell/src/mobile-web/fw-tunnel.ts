@@ -22,6 +22,36 @@
  */
 
 import * as http from 'node:http';
+import * as https from 'node:https';
+
+/* R380：内置中继自签 TLS；open/renew 用 https.request 放宽校验（业务凭据＋E2E 加密仍保障）。
+   R382：trust 可配——'verify'＝域名＋系统 CA 校验（D/F 受信端点前提）；'insecure'＝自签内置中继现状。 */
+export type ZhongJiXinRen = 'verify' | 'insecure';
+/* R388：随 0.4.98 推送（trust 可配已含于本文件）。 */
+function postJson(url: string, body: unknown, headers: Record<string, string>, trust: ZhongJiXinRen = 'insecure'): Promise<{ status: number; j: Record<string, unknown> }> {
+  return new Promise((resolve, reject) => {
+    const u = new URL(url);
+    const isTls = u.protocol === 'https:';
+    const mod = isTls ? https : http;
+    const shu = JSON.stringify(body);
+    const req = mod.request({
+      hostname: u.hostname, port: Number(u.port) || (isTls ? 443 : 80), path: u.pathname + u.search, method: 'POST',
+      headers: { 'content-type': 'application/json', ...headers, 'content-length': Buffer.byteLength(shu) },
+      ...(isTls ? { rejectUnauthorized: trust === 'verify' } : {}),
+    }, (res) => {
+      const chunks: Buffer[] = [];
+      res.on('data', (c) => chunks.push(c as Buffer));
+      res.on('end', () => {
+        let j: Record<string, unknown> = {};
+        try { j = JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch { /* noop */ }
+        resolve({ status: res.statusCode || 0, j });
+      });
+    });
+    req.on('error', reject);
+    req.setTimeout(15000, () => req.destroy(new Error('tunnel-http-timeout')));
+    req.end(shu);
+  });
+}
 
 /** 密钥类型不依赖 DOM lib（CI typecheck 无 DOM）：从 subtle.importKey 推 */
 export type MiYao = Awaited<ReturnType<typeof crypto.subtle.importKey>>;
@@ -153,6 +183,8 @@ export interface FwAgentXuanXiang {
   /** 手机请求 → 桌面响应（body 为 base64 字节） */
   onReq: (path: string, body: Uint8Array) => Promise<{ status: number; body: Uint8Array }>;
   onState?: (s: { tid: string; state: 'open' | 'closed' | 'replaced'; code?: number }) => void;
+  /** R382：证书校验模式（verify＝域名＋系统 CA；insecure＝自签内置中继现状） */
+  trust?: ZhongJiXinRen;
 }
 
 export interface FwAgent {
@@ -174,15 +206,19 @@ interface WsLike {
   close(code?: number, reason?: string): void;
   addEventListener(t: string, f: (ev: { data?: ArrayBuffer; code?: number }) => void): void;
 }
-function nodeWs(url: string, extraHeaders?: Record<string, string>): Promise<WsLike> {
+function nodeWs(url: string, extraHeaders?: Record<string, string>, trust: ZhongJiXinRen = 'insecure'): Promise<WsLike> {
   return new Promise((resolve, reject) => {
     const u = new URL(url);
     const key = Buffer.from(crypto.getRandomValues(new Uint8Array(16))).toString('base64');
-    const req = http.request({
-      hostname: u.hostname, port: Number(u.port) || 80, path: u.pathname + u.search, method: 'GET',
+    /* R380：支持 wss（内置中继仅 TLS）；内置产品中继走 trust-on-first-use/pin，这里对自签放宽校验（业务凭据＋E2E 加密仍保障）。 */
+    const isTls = u.protocol === 'wss:';
+    const mod = isTls ? https : http;
+    const req = mod.request({
+      hostname: u.hostname, port: Number(u.port) || (isTls ? 443 : 80), path: u.pathname + u.search, method: 'GET',
       /* R347③：agent 升级必须带业务凭据（真实例鉴权）；mock 旧不查⇒漏了该头 */
       headers: { connection: 'Upgrade', upgrade: 'websocket', 'sec-websocket-key': key, 'sec-websocket-version': '13', ...(extraHeaders || {}) },
-    });
+      ...(isTls ? { rejectUnauthorized: trust === 'verify' } : {}),
+    } as never);
     const listeners: Record<string, Array<(ev: { data?: ArrayBuffer; code?: number }) => void>> = {};
     const emit = (t: string, ev: { data?: ArrayBuffer; code?: number }) => { for (const f of listeners[t] || []) f(ev); };
     let sock: import('node:net').Socket | null = null;
@@ -260,18 +296,14 @@ export async function kaiFwTunnelAgent(o: FwAgentXuanXiang): Promise<FwAgent> {
   const ts = Date.now();
   const ttl = Math.max(60, Math.min(86400 * 7, Math.round(o.ttlSec ?? 3600)));
   const sigOpen = await o.sign(FW_OPEN_CANONICAL + `${o.agentPub}|${ttl}|${ts}`);
-  const res = await fetch(o.base.replace(/\/$/, '') + '/api/tunnel/open', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', authorization: 'Bearer ' + o.credential },
-    body: JSON.stringify({ agentPub: o.agentPub, ttlSec: ttl, ts, sig: sigOpen }),
-  });
-  const j = (await res.json().catch(() => ({}))) as FwTunnelOpenJieGuo & { tid?: string };
-  if (!res.ok || !j.tid) throw Object.assign(new Error(j.error || 'tunnel-open-failed'), { status: res.status });
+  const res = await postJson(o.base.replace(/\/$/, '') + '/api/tunnel/open', { agentPub: o.agentPub, ttlSec: ttl, ts, sig: sigOpen }, { authorization: 'Bearer ' + o.credential }, o.trust || 'insecure');
+  const j = res.j as unknown as FwTunnelOpenJieGuo & { tid?: string };
+  if (res.status < 200 || res.status >= 300 || !j.tid) throw Object.assign(new Error(j.error || 'tunnel-open-failed'), { status: res.status });
   const tid = j.tid;
   const ts2 = Date.now();
   const sigAgent = await o.sign(FW_AGENT_CANONICAL + `${tid}|${ts2}`);
   const wsUrl = o.wsBase.replace(/\/$/, '') + `/api/tunnel/agent?tid=${encodeURIComponent(tid)}&ts=${ts2}&sig=${encodeURIComponent(sigAgent)}`;
-  const ws: WsLike = zaiNode ? await nodeWs(wsUrl, { authorization: 'Bearer ' + o.credential }) : new WebSocket(wsUrl);
+  const ws: WsLike = zaiNode ? await nodeWs(wsUrl, { authorization: 'Bearer ' + o.credential }, o.trust || 'insecure') : new WebSocket(wsUrl);
   ws.binaryType = 'arraybuffer';
   const zu = chongZuQi();
   let key: MiYao | null = null;
@@ -327,13 +359,9 @@ export async function kaiFwTunnelAgent(o: FwAgentXuanXiang): Promise<FwAgent> {
     async renew(ttlSec) {
       const ts3 = Date.now();
       const sig = await o.sign(FW_RENEW_CANONICAL + `${tid}|${ttlSec}|${ts3}`);
-      const r = await fetch(o.base.replace(/\/$/, '') + '/api/tunnel/renew', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', authorization: 'Bearer ' + o.credential },
-        body: JSON.stringify({ tid, agentPub: o.agentPub, ttlSec, ts: ts3, sig }),
-      });
-      const jj = (await r.json().catch(() => ({}))) as FwTunnelOpenJieGuo;
-      return { ...jj, ok: r.ok && jj.ok !== false, status: r.status };
+      const r = await postJson(o.base.replace(/\/$/, '') + '/api/tunnel/renew', { tid, agentPub: o.agentPub, ttlSec, ts: ts3, sig }, { authorization: 'Bearer ' + o.credential }, o.trust || 'insecure');
+      const jj = r.j as unknown as FwTunnelOpenJieGuo;
+      return { ...jj, ok: r.status >= 200 && r.status < 300 && jj.ok !== false, status: r.status };
     },
   };
 }
