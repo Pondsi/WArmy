@@ -154,7 +154,7 @@ export async function qingQiuJson<T>(
           await new Promise((r) => setTimeout(r, deng));
           continue;
         }
-        throw new Error(`HTTP ${res.status}: ${text.slice(0, 300)}`);
+        throw new Error(`HTTP ${res.status}: ${text.slice(0, 300)}` + (chatCuoWuTiShi(`HTTP ${res.status}: ${text}`) ? ' ' + chatCuoWuTiShi(`HTTP ${res.status}: ${text}`) : ''));
       }
       return JSON.parse(text) as T;
     } catch (e) {
@@ -165,7 +165,10 @@ export async function qingQiuJson<T>(
         await new Promise((r) => setTimeout(r, Math.min(8000, ci * 1500)));
         continue;
       }
-      throw e;
+      /* R371：网络/超时等 catch 重抛也加对应提示（用户取消不加） */
+      if (init.signal?.aborted) throw e;
+      const tiShi = chatCuoWuTiShi(msg);
+      throw tiShi ? new Error(msg + ' ' + tiShi) : e;
     } finally {
       clearTimeout(jiShiQi);
     }
@@ -190,6 +193,59 @@ export function guiFanBaseURL(u: string): string {
     return s0 + '/v1';
   }
   return s0;
+}
+
+/**
+ * R370：额度/余额类错误识别。OpenRouter 密钥月度额度超限时回 **403 "Key limit exceeded (monthly limit)"**，
+ * 属额度类（不应判端点/鉴权错而阻止添加供应商）；旧正则只认 402/insufficient/balance/quota，漏了 key/monthly/spend limit。
+ */
+export function shiFouYuELeiCuoWu(vt: string): boolean {
+  return /insufficient|balance|quota|余额|额度|402|payment|credit|exceeded.*balance|key limit|monthly limit|spend limit|limit exceeded|rate.?limit/i.test(String(vt || ''));
+}
+
+/**
+ * R370：拉取后最小聊天验证的模型选择：优先免费模型（OpenRouter id 以 ':free' 结尾），
+ * 避免拿付费/stealth 首模型做验证（付费模型额度超限会 403、stealth 模型可能无端点），既不耗用户额度也不误判。
+ */
+export function xuanMoXingYanZheng(models: string[]): string {
+  const list = models || [];
+  const free = list.find((m) => /:free$/i.test(String(m)));
+  return free || list[0] || '';
+}
+
+/** R378（方案 A）：错误提示翻译接缝——宿主注入 t()；未注入时回退 zh-CN 文案（纯函数/单测可用）。 */
+let cuoWuFanYi: ((k: string) => string) | null = null;
+export function sheCuoWuFanYi(fn: (k: string) => string): void { cuoWuFanYi = fn; }
+const fanYi = (k: string, zh: string): string => (cuoWuFanYi ? (cuoWuFanYi(k) || zh) : zh);
+/**
+ * R371：聊天错误（401/402/403/404/429/5xx/网络/超时）→ 对应友好提示。
+ * 追加在原始错误消息后（保留 HTTP xxx 前缀供上层正则判别），界面即能看到对应提示。
+ * 顺序：401 鉴权 → 402/额度（含 OpenRouter 403 key-limit）→ 403 权限 → 404 → 429 → 5xx → 超时 → 网络。
+ */
+export function chatCuoWuTiShi(msg: string): string {
+  const m = String(msg || '');
+  /* R372（答 R177ad §4.1）：先锚定 HTTP 状态码按码查表，避免裸子串误判（模型名含 401/402、503 限流被误判额度等）；
+   * 关键词仅作无状态码时的兜底，且不用裸数字/跨类歧义词（limit exceeded 须带 key/monthly/spend 上下文）。 */
+  const st = (m.match(/(?:HTTP|stream)\s*(\d{3})/) || m.match(/(?:^|[\s:])(\d{3}):/) || [])[1];
+  if (st) {
+    const code = Number(st);
+    if (code === 401) return fanYi('chat.errHint.auth', '【401 鉴权失败】API Key 无效或与站点不匹配：请到 设置→模型 核对该供应商的 Key 与接口地址。');
+    if (code === 402) return fanYi('chat.errHint.quota', '【402/额度不足】供应商余额或密钥额度超限：请充值/提额或更换密钥（OpenRouter 月度额度在其控制台调整）。');
+    if (code === 403) return /\b(key limit|monthly limit|spend(?:ing)? limit|balance|quota|credit|payment|funds)\b/i.test(m) ? fanYi('chat.errHint.quota', '【402/额度不足】供应商余额或密钥额度超限：请充值/提额或更换密钥（OpenRouter 月度额度在其控制台调整）。') : fanYi('chat.errHint.forbidden', '【403 拒绝访问】密钥权限不足或受区域/策略限制：请检查密钥权限与账户限制。');
+    if (code === 404) return fanYi('chat.errHint.notFound', '【404 模型/端点不存在】模型 id 或接口地址有误（是否缺 /v1、模型是否已下架）。');
+    if (code === 429) return fanYi('chat.errHint.rateLimit', '【429 限流】请求过频：已自动退避重试仍超限，请稍后再试或降低并发。');
+    if (code >= 500 && code <= 599) return fanYi('chat.errHint.server', '【5xx 供应商服务端错误】对方服务异常：请稍后重试。');
+    return '';
+  }
+  /* R374（答 R177af §2.3 采纳）：歧义类（额度 402/权限 403）只由状态码判；无码兜底只留高置信低歧义关键词，
+   * 额度/权限无码时不给提示（返回空）而非猜——“无提示”比“错误处置建议”危害小。终结补正则循环。 */
+  if (/unauthorized|invalid[\s_-]?api[\s_-]?key|incorrect[\s_-]?api[\s_-]?key|authentication failed/i.test(m)) return fanYi('chat.errHint.auth', '【401 鉴权失败】API Key 无效或与站点不匹配：请到 设置→模型 核对该供应商的 Key 与接口地址。');
+  if (/not found|no endpoints/i.test(m)) return fanYi('chat.errHint.notFound', '【404 模型/端点不存在】模型 id 或接口地址有误（是否缺 /v1、模型是否已下架）。');
+  if (/rate limit|too many requests/i.test(m)) return fanYi('chat.errHint.rateLimit', '【429 限流】请求过频：已自动退避重试仍超限，请稍后再试或降低并发。');
+  if (/server error|bad gateway|overloaded|internal error|service unavailable/i.test(m)) return fanYi('chat.errHint.server', '【5xx 供应商服务端错误】对方服务异常：请稍后重试。');
+  if (/timeout|超时|ETIMEDOUT/i.test(m)) return fanYi('chat.errHint.timeout', '【超时】请求超时：网络或供应商响应慢，请重试。');
+  if (/ENOTFOUND|ECONNREFUSED|fetch failed|ECONNRESET|socket hang up|network/i.test(m)) return fanYi('chat.errHint.network', '【网络错误】无法连接供应商：请检查网络/接口地址/代理。');
+  return '';
 }
 
 export abstract class JichuGongYing implements MoxingGongYing {

@@ -117,6 +117,10 @@ packages/app-shell/scripts/verify-local-search.mjs
 packages/app-shell/scripts/*
 !packages/app-shell/scripts/check-syntax.mjs
 !packages/app-shell/scripts/copy-assets.mjs
+# R370：无死键守卫被 tracked 的 fix-i18n-debt.mjs 依赖，必须入库；两历史门禁的废止跳过判据需版本化供跨实现审计
+!packages/app-shell/scripts/i18n-nodead-guard.mjs
+!packages/app-shell/scripts/verify-tasks-4563.mjs
+!packages/app-shell/scripts/verify-tasks-6666.mjs
 # R287：保持经典脚本入口的渲染模块打包器（构建必需）
 !packages/app-shell/scripts/gou-jian-xuan-ran.mjs
 # R162：增量更新的分块账生成器是**发布产物必需**（.warmyblocks 要随 Release 上传），

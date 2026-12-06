@@ -12,11 +12,11 @@ export interface BeiJingTuPeiZhi { src: string; opacity: number; mode: BeiJingTu
 export interface BeiJingTuJiLu { name: string; ming: string; ts: number }
 
 export const BJT_MO_REN: BeiJingTuPeiZhi = { src: '', opacity: 50, mode: 'cover', tileSize: 160 };
-/** R353⑤：滑块→有效强度映射。旧线性刻度下 80% 很淡、60% 几乎看不见；
- *  现把「旧 85% 的观感」钉在滑块 50%，两端 0/100 不变（分段线性：0→0、50→85、100→100）。 */
+/** R353⑤→R376：滑块→有效强度映射。旧分段线性低值段斜率 1.7 下降过快；
+ *  现改 sqrt 缓动曲线（0→0、100→100，中段抬高），往左滑逐渐变淡、到 0 才完全看不见。 */
 export const bjtHuaRu = (v: number): number => {
   const n = Math.max(0, Math.min(100, Number(v) || 0));
-  return n <= 50 ? (n * 85) / 50 : 85 + ((n - 50) * 15) / 50;
+  return 100 * Math.sqrt(n / 100);
 };
 /** R350③：预设＝首启候选池的 5 幕**动画场景**（金殿/天关/云桥/潮汐/花野），
  *  以 live iframe 渲染（真动图），不再用静态 PNG 预设。本地上传仍支持静态＋动图。 */
@@ -29,7 +29,7 @@ export const BJT_CHANG_JING: ReadonlyArray<{ n: number; ming: string }> = [
 ];
 export const shiChangJingSrc = (s: string): boolean => /^scene:(3|5|7|8|10)$/.test(String(s || ''));
 const MO_SHI: BeiJingTuMoShi[] = ['cover', 'tile', 'stretch', 'contain'];
-const ZUI_DA_BEN_DI = 5;
+const ZUI_DA_BEN_DI = 20;
 const ZUI_DA_ZI_JIE = 12 * 1024 * 1024;
 /** 动图（gif/webp/apng）按**原字节**内联，单张上限 8 MiB（base64 后约 10.7 MiB 的 CSS 字符串） */
 const DONG_TU_ZUI_DA_ZI_JIE = 8 * 1024 * 1024;
@@ -78,16 +78,26 @@ export function chuangJianBeiJingTu(yiLai: BeiJingTuYiLai) {
     }
     return '';
   }
+  /** R377：PNG 兜底——nativeImage 解不开时按原字节 data URL（保留 alpha/动图），避免“选了 PNG 却显示无”。 */
+  function rawPng(src: string): string {
+    const lu = wenJianLu(src);
+    if (!lu || !fs.existsSync(lu)) return '';
+    try {
+      const buf = fs.readFileSync(lu);
+      if (!buf.length || buf.length > DONG_TU_ZUI_DA_ZI_JIE) return '';
+      return 'data:image/png;base64,' + buf.toString('base64');
+    } catch { return ''; }
+  }
   /** 读图→限宽→JPEG dataUrl（缩略图/背景层共用；SVG 不支持故内置图为 PNG）。 */
   function tuPian(src: string, kuan: number): string {
     const lu = wenJianLu(src);
     if (!lu || !fs.existsSync(lu)) return '';
     try {
       let img = nativeImage.createFromPath(lu);
-      if (img.isEmpty()) return '';
+      if (img.isEmpty()) return path.extname(lu).toLowerCase() === '.png' ? rawPng(src) : '';
       if (img.getSize().width > kuan) img = img.resize({ width: kuan });
       return 'data:image/jpeg;base64,' + img.toJPEG(kuan > 400 ? 82 : 70).toString('base64');
-    } catch { return ''; }
+    } catch { return path.extname(lu).toLowerCase() === '.png' ? rawPng(src) : ''; }
   }
 
   /**
@@ -107,7 +117,8 @@ export function chuangJianBeiJingTu(yiLai: BeiJingTuYiLai) {
         const mime = ext === '.gif' ? 'image/gif' : ext === '.webp' ? 'image/webp' : 'image/apng';
         return `data:${mime};base64,${buf.toString('base64')}`;
       }
-      return tuPian(src, 1920);
+      const jp = tuPian(src, 1920);
+      return jp || (ext === '.png' ? rawPng(src) : '');
     } catch { return ''; }
   }
 
@@ -177,7 +188,7 @@ export function chuangJianBeiJingTu(yiLai: BeiJingTuYiLai) {
       const tu: string[] = []; const fu: string[] = []; const chi: string[] = []; const wei: string[] = []; const chong: string[] = [];
       const tui = (tuXiang: string, fuX: string, chiX: string, weiX: string, chongX: string) => { tu.push(tuXiang); fu.push(fuX); chi.push(chiX); wei.push(weiX); chong.push(chongX); };
       if (tintPct > 0) tui(ping(`color-mix(in srgb, ${tintBase} ${tintPct}%, transparent)`), 'fixed', 'auto', '0 0', 'repeat');
-      tui(ping(`color-mix(in srgb, ${diSe} ${fadePct}%, transparent)`), 'fixed', 'auto', '0 0', 'repeat');
+      tui(ping(`color-mix(in srgb-linear, ${diSe} ${fadePct}%, transparent)`), 'fixed', 'auto', '0 0', 'repeat');
       /* R350③：动画场景模式下表面**不带图也不带不透明底**—— live iframe 在 z=-1 真动画，
          表面只留 tint/fade 半透明层保证文字对比；静态图模式仍走四层栈。 */
       if (!changJing) {
@@ -203,7 +214,10 @@ export function chuangJianBeiJingTu(yiLai: BeiJingTuYiLai) {
       ? xuan.split(',').map((s) => `html[data-theme="dark"] ${s.trim()}`).join(',')
       : xuan;
     const zuGuiZe = (zu: BiaoMianZu, shen: boolean): string => {
-      const pct = suanTint(shen ? youXiaoAn : youXiaoLiang, shen ? zu.anJi : zu.liangJi, shen ? zu.anMu : zu.liangMu, zu.xia, zu.shang);
+      /* R377：表面 tint 上限随强度 a 联动——低滑块时表面同步变透，整窗渐隐而非“表面挡图骤隐”；
+         混合改 srgb-linear（线性光）避免 sRGB 非线性混合的感知突变（GPU Gems ch.24 / linear alpha blending）。 */
+      const shangEff = Math.min(zu.shang, 0.2 + 0.7 * a);
+      const pct = suanTint(shen ? youXiaoAn : youXiaoLiang, shen ? zu.anJi : zu.liangJi, shen ? zu.anMu : zu.liangMu, zu.xia, shangEff);
       return `${qianZhui(zu.xuan, shen)}{${zhan(pct, zu.ji)}}`;
     };
     /** 真半透明浮层：表面色带 alpha＋霜化背后真实界面；深浅主题各给一个安全比例。 */
@@ -290,19 +304,21 @@ export function chuangJianBeiJingTu(yiLai: BeiJingTuYiLai) {
     try {
       if (!win || win.isDestroyed()) return;
       const cfg = peiOf();
+      const u = win.webContents.getURL();
+      /* R376：拟态相关窗口排除**前置**——旧版场景 iframe 注入在排除检查之前，
+         导致化形后全屏透明覆盖窗被注入背景动画（整屏出现背景图）。现先排除并清除已注入 iframe。 */
+      const shiMimic = /(^|\/)(mimic\.html|mimic-menu\.html|desktop-anim\.html)([?#]|$)/.test(u);
       const changJing = shiChangJingSrc(cfg.src);
       const url = cfg.src && !changJing ? beiJingCengUrl(cfg.src) : '';
       const old = chaCao.get(win);
       if (old) { chaCao.delete(win); try { void win.webContents.removeInsertedCSS(old).catch(() => {}); } catch { /* noop */ } }
+      if (shiMimic) { try { void win.webContents.executeJavaScript(changJingKuangJs('', 0)).catch(() => {}); } catch { /* noop */ } return; }
       const sceneSrc = changJing
         ? pathToFileURL(path.join(yiLai.neiZhiMuLu, '..', '..', 'firstrun-scenes', 'index.html')).href + '?scenes=' + cfg.src.slice(6)
         : '';
-      try { void win.webContents.executeJavaScript(changJingKuangJs(sceneSrc, bjtHuaRu(cfg.opacity) / 100)).catch(() => {}); } catch { /* noop */ }
+      /* R376：场景 iframe 恒不透明（op=1），强度统一由 fade 层控制，避免 iframe opacity×fade 双重乘算(a²)致低值骤隐。 */
+      try { void win.webContents.executeJavaScript(changJingKuangJs(sceneSrc, 1)).catch(() => {}); } catch { /* noop */ }
       if (!url && !changJing) return;
-      const u = win.webContents.getURL();
-      /* R324⑭：拟态相关窗口（本体/独立菜单/桌面动画）不铺背景图——拟态必须保持透明；
-         其余窗口（主界面/独立会话窗/nm 查看器与编辑器/其它独立窗）照常铺。 */
-      if (/(^|\/)(mimic\.html|mimic-menu\.html|desktop-anim\.html)([?#]|$)/.test(u)) return;
       const kind = /nm-viewer\.html/.test(u) ? 'nm' : /index\.html/.test(u) ? 'main' : 'other';
       void win.webContents.insertCSS(cssFor(url, cfg, kind)).then((k) => { if (!win.isDestroyed()) chaCao.set(win, k); }).catch(() => {});
     } catch { /* 背景失败不影响窗口 */ }
@@ -321,13 +337,42 @@ export function chuangJianBeiJingTu(yiLai: BeiJingTuYiLai) {
   }
 
   function suoLue() {
+    const removed = shanChuScenes();
     return {
       ok: true as const,
       cfg: peiOf(),
-      /* R351③：预设只余首启池 5 幕动画场景（随包 firstrun-scenes 引擎渲染）；静态内置图已删。 */
-      scenes: BJT_CHANG_JING.map((s) => ({ id: 'scene:' + s.n, n: s.n, ming: s.ming })),
+      /* R350③：预设只余首启池 5 幕动画场景；R377：用户删过的内置场景持久移除（不随更新重新添加）。 */
+      scenes: BJT_CHANG_JING.filter((s) => !removed.includes(s.n)).map((s) => ({ id: 'scene:' + s.n, n: s.n, ming: s.ming })),
       recents: jiLuOf().map((r) => ({ id: 'local:' + r.name, ming: r.ming, thumb: tuPian('local:' + r.name, 240) })),
     };
+  }
+  /** R377：已删除的内置场景编号（持久于 settings，更新不复活）。 */
+  function shanChuScenes(): number[] {
+    const s = yiLai.duSheZhi() as { beiJingTuRemovedScenes?: unknown };
+    return Array.isArray(s?.beiJingTuRemovedScenes) ? (s.beiJingTuRemovedScenes as unknown[]).map(Number).filter((n) => Number.isFinite(n)) : [];
+  }
+  /** R377：右击删除背景（本地图删文件＋记录；内置场景记入持久移除列表）；当前选中被删则回落到无背景。 */
+  function shanChu(src: string): { ok: boolean; cfg?: BeiJingTuPeiZhi; error?: string } {
+    const s = String(src || '');
+    const cur = peiOf();
+    const next = cur.src === s ? { ...cur, src: '' } : cur;
+    if (s.startsWith('local:')) {
+      const name = s.slice(6);
+      if (!/^[A-Za-z0-9._-]+$/.test(name)) return { ok: false, error: 'bad-src' };
+      const recents = jiLuOf().filter((r) => r.name !== name);
+      try { fs.rmSync(path.join(muLu, name), { force: true }); } catch { /* 删不掉不挡 */ }
+      yiLai.xieSheZhi({ beiJingTu: next, beiJingTuRecents: recents });
+    } else {
+      const m = /^scene:(\d+)$/.exec(s);
+      if (!m) return { ok: false, error: 'bad-src' };
+      const n = Number(m[1]);
+      const rem = shanChuScenes();
+      if (!rem.includes(n)) rem.push(n);
+      yiLai.xieSheZhi({ beiJingTu: next, beiJingTuRemovedScenes: rem });
+    }
+    yingYongQuanBu();
+    try { yiLai.guangBo('warmy:beiJingTuBian', { cfg: next }); } catch { /* noop */ }
+    return { ok: true, cfg: next };
   }
   function cun(cfg: BeiJingTuPeiZhi, recents?: BeiJingTuJiLu[]): void {
     yiLai.xieSheZhi(recents ? { beiJingTu: cfg, beiJingTuRecents: recents } : { beiJingTu: cfg });
@@ -390,5 +435,5 @@ export function chuangJianBeiJingTu(yiLai: BeiJingTuYiLai) {
     }
   }
 
-  return { du: suoLue, she, xuanBenDi, jiaBenDi, guaChuangKou, yingYongQuanBu };
+  return { du: suoLue, she, xuanBenDi, jiaBenDi, shanChu, guaChuangKou, yingYongQuanBu };
 }

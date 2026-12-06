@@ -1,4 +1,4 @@
-import { JichuGongYing, kongYongLiang, qingQiuJson, pinJieUrl, guiFanYongLiang, FEI_LIU_CHAT_MS, shiYanFaSongXuKe } from './base.js';
+import { JichuGongYing, kongYongLiang, qingQiuJson, pinJieUrl, guiFanYongLiang, FEI_LIU_CHAT_MS, shiYanFaSongXuKe, chatCuoWuTiShi } from './base.js';
 import type { LiaoTianPian, LiaoTianXiaoXi, LiaoTianQingQiu, LiaoTianXiangYing, GongYingRenZheng } from './types.js';
 
 function chaiXiTong(xiaoXiJi: LiaoTianXiaoXi[]): { system?: string; qiYu: LiaoTianXiaoXi[] } {
@@ -187,7 +187,7 @@ export class AnthropicGongYing extends JichuGongYing {
     });
     if (!res.ok || !res.body) {
       const text = await res.text().catch(() => '');
-      throw new Error(`anthropic stream ${res.status}: ${text.slice(0, 200)}`);
+      throw new Error(`anthropic stream ${res.status}: ${text.slice(0, 200)}` + (chatCuoWuTiShi(`HTTP ${res.status}: ${text}`) ? ' ' + chatCuoWuTiShi(`HTTP ${res.status}: ${text}`) : ''));
     }
     const duQuQi = res.body.getReader();
     const jieMaQi = new TextDecoder();

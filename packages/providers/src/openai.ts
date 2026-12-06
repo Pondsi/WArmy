@@ -7,6 +7,7 @@ import {
   guiFanYongLiang,
   FEI_LIU_CHAT_MS,
   shiYanFaSongXuKe,
+  chatCuoWuTiShi,
 } from './base.js';
 import { chouNengLiCongDuanDian, moXingNengLi } from './mo-xing-neng-li.js';
 import type { LiaoTianPian, LiaoTianQingQiu, LiaoTianXiangYing, GongYingRenZheng } from './types.js';
@@ -105,7 +106,7 @@ export class JianrongOpenAIGongYing extends JichuGongYing {
       const text = await res.text().catch(() => '');
       /** 这个中转不吃 `stream_options` ⇒ 记进黑名单，之后的流式不再带（宁可少一次用量，不许打挂对话） */
       if (!res.ok && /stream_options/i.test(text)) BU_YAO_STREAM_OPTIONS.add(this.baseURL);
-      throw new Error(`stream HTTP ${res.status}: ${text.slice(0, 200)}`);
+      throw new Error(`stream HTTP ${res.status}: ${text.slice(0, 200)}` + (chatCuoWuTiShi(`HTTP ${res.status}: ${text}`) ? ' ' + chatCuoWuTiShi(`HTTP ${res.status}: ${text}`) : ''));
     }
     const duQuQi = res.body.getReader();
     const jieMaQi = new TextDecoder();

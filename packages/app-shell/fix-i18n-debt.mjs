@@ -5,8 +5,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { snapshotI18n, assertNoDeadKeys, deprecatedKeys } from './scripts/i18n-nodead-guard.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+/* R369：防复发——跳过 R367 已废止键（不再写回）＋写盘后无死键守卫 */
+const __root = path.resolve(__dirname, '..', '..');
+const __i18n = path.join(__dirname, 'src', 'i18n');
+const DEP = deprecatedKeys(__root);
+const __bak = snapshotI18n(__i18n);
 
 const LOCALES = ['zh-CN', 'zh-TW', 'en-US', 'ja', 'ko', 'ru', 'es', 'fr', 'pt', 'eo'];
 
@@ -80,6 +86,7 @@ for (const loc of LOCALES) {
   // ② 补缺键（按语言取译文）
   const li = LOCALES.indexOf(loc);
   for (const [k, arr] of Object.entries(FILL)) {
+    if (DEP.has(k)) continue;   /* R367 已废止键：不写回 */
     if (!obj[k] || !String(obj[k]).trim()) { obj[k] = arr[li] || arr[0]; tian += 1; }
   }
   // ③ 超长截短
@@ -88,4 +95,5 @@ for (const loc of LOCALES) {
   }
   fs.writeFileSync(p, JSON.stringify(obj, null, 2) + '\n', 'utf8');
 }
+assertNoDeadKeys(__i18n, __bak, __root);
 console.log('trim/fix:', xiu, 'filled:', tian);

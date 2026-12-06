@@ -1,4 +1,4 @@
-import { JichuGongYing, pinJieUrl, guiFanYongLiang, FEI_LIU_CHAT_MS, shiYanFaSongXuKe } from './base.js';
+import { JichuGongYing, pinJieUrl, guiFanYongLiang, FEI_LIU_CHAT_MS, shiYanFaSongXuKe, chatCuoWuTiShi } from './base.js';
 import type { LiaoTianPian, LiaoTianQingQiu, LiaoTianXiangYing, GongYingRenZheng } from './types.js';
 
 /** 只放行 PNG / JPEG 的 base64：一张解不开的图会让 Ollama 整个请求 400/500，连同截图一起丢 */
@@ -340,7 +340,7 @@ export class OllamaGongYing extends JichuGongYing {
       });
       if (!res.ok) {
         const text = await res.text().catch(() => '');
-        cuoWu = `ollama HTTP ${res.status}: ${text.slice(0, 200)}`;
+        cuoWu = `ollama HTTP ${res.status}: ${text.slice(0, 200)}` + (chatCuoWuTiShi(`HTTP ${res.status}: ${text}`) ? ' ' + chatCuoWuTiShi(`HTTP ${res.status}: ${text}`) : '');
         // 500 多是 runner 加载中/瞬时崩：同一档先重发一次，仍失败才降档（别一次 500 就把图丢了）
         if (res.status === 500 && !chong500) { chong500 = true; await new Promise((r) => setTimeout(r, 2000)); ci--; continue; }
         chong500 = false;
@@ -406,7 +406,7 @@ export class OllamaGongYing extends JichuGongYing {
       raw: json,
     };
     }
-    throw new Error('ollama retry exhausted');
+    throw new Error('ollama retry exhausted' + (chatCuoWuTiShi(cuoWu || '') ? ' ' + chatCuoWuTiShi(cuoWu || '') : ''));
   }
 
   async *chatStream(Qiu: LiaoTianQingQiu, signal?: AbortSignal): AsyncIterable<LiaoTianPian> {
@@ -431,7 +431,7 @@ export class OllamaGongYing extends JichuGongYing {
       break;
     }
     if (!res || !res.body) {
-      throw new Error(cuoWu || 'ollama stream failed');
+      throw new Error((cuoWu || 'ollama stream failed') + (chatCuoWuTiShi(cuoWu || '') ? ' ' + chatCuoWuTiShi(cuoWu || '') : ''));
     }
     const duQuQi = res.body.getReader();
     const jieMaQi = new TextDecoder();

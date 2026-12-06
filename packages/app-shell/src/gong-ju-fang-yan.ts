@@ -64,7 +64,7 @@ export function chuangJianFangYanBiao(yiLai: FangYanYiLai) {
         entry.pending = true;
         lie.push(entry);
         yiLai.audit('fangyan.proposal', { alias, target });
-        yiLai.notify('工具方言授权提案', `模型方言「${alias}」拟译为高危工具 ${target}（参数匹配）。请到 设置→安全→工具方言 点「同意」后才生效；未授权前仍走诚实提示。`);
+        yiLai.notify('工具方言授权提案', `模型方言「${alias}」拟译为高危工具 ${target}（参数匹配）。请在 消息→系统消息 的授权卡点「同意」后才生效；未授权前仍走诚实提示。`);
       } else {
         lie.push(entry);
         yiLai.audit('fangyan.self-add', { alias, target });

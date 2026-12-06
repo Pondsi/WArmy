@@ -1031,6 +1031,30 @@
       hou.style.transform = 'translateX(' + (-s * 6).toFixed(2) + '%) scaleX(' + (-fan * bao * 0.97).toFixed(4) + ')';
       hou.style.opacity = sheetZt ? '0' : String(Math.pow(1 - ke, 1.6) * 0.9);
     }
+    /* R377（sprite-stacking）：前后两片纸之间插 5 层深度切片，按视角视差逐层偏移＋微缩＋透明度渐变
+       ⇒ 伪 3D 体积感（参考 danielwh2/sprite-stacking / VitSoonYoung/SpriteStack2D 的 stacked-slices 思路）。 */
+    let stack = document.getElementById('cengStack');
+    if (!stack) {
+      stack = document.createElement('div');
+      stack.id = 'cengStack';
+      stack.style.cssText = 'position:absolute;inset:0;pointer-events:none';
+      qian.parentNode.insertBefore(stack, hou || null);
+      for (let i = 1; i <= 5; i++) {
+        const im = document.createElement('img');
+        im.className = 'cengStackPian';
+        im.alt = '';
+        im.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:contain';
+        stack.appendChild(im);
+      }
+    }
+    const src = qian.getAttribute('src') || '';
+    stack.querySelectorAll('.cengStackPian').forEach((im, idx) => {
+      const d = idx + 1;                       // 深度 1..5（前 0 → 后 6）
+      const off = 3.2 * s + (d / 6) * (-6 * s - 3.2 * s);
+      if (im.getAttribute('src') !== src) im.src = src;
+      im.style.transform = 'translateX(' + off.toFixed(2) + '%) scaleX(' + (fan * bao * (1 - d * 0.006)).toFixed(4) + ')';
+      im.style.opacity = sheetZt ? '0' : String((0.16 + 0.5 * Math.pow(1 - ke, 1.4)) * (1 - d * 0.09));
+    });
     if (bian) bian.style.opacity = String(Math.pow(1 - ke, 2.4));
   }
   function xuanZhuan2DBy(dx, dy) {
