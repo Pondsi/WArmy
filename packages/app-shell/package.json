@@ -20,11 +20,11 @@
     "dev": "node scripts/dev-restart.mjs"
   },
   "dependencies": {
-    "@a2ui/agent": "0.2.1",
-    "@a2ui/lit": "0.16.0",
-    "@a2ui/web_core": "0.16.1",
+    "@a2ui/agent": "0.3.0",
+    "@a2ui/lit": "0.17.0",
+    "@a2ui/web_core": "0.17.0",
     "@duckdb/node-api": "2.0.0-r.1",
-    "@pixiv/three-vrm": "3.5.5",
+    "@pixiv/three-vrm": "3.6.1",
     "@warmy/asset-governance": "workspace:*",
     "@warmy/board": "workspace:*",
     "@warmy/ccr-compressor": "workspace:*",
@@ -37,12 +37,12 @@
     "@warmy/sync-protocol": "workspace:*",
     "diwen": "https://registry.npmjs.org/diwen/-/diwen-8.19.0.tgz",
     "franc-all": "7.2.0",
-    "hash-wasm": "4.12.0",
+    "hash-wasm": "4.13.0",
     "pinyin-pro": "3.29.5",
     "three": "0.187.0"
   },
   "optionalDependencies": {
-    "sherpa-onnx-node": "1.13.8"
+    "sherpa-onnx-node": "2.0.3"
   },
   "devDependencies": {
     "@types/node": "24.9.0",
