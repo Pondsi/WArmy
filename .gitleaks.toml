@@ -1,0 +1,15 @@
+# Gitleaks 配置（R407）
+#
+# 背景：security/secrets 作业（gitleaks-action）把以下字符串判为 generic-api-key。
+# 它们是**产品内置的公开中继接入 token**：按设计随客户端源码与安装包分发给每一个用户
+# （见 electron-main.ts NEI_ZHI_SUI_DAO / 渲染层 NEI_ZHI_PROVIDERS，R386/R388 口径），
+# 不是私有凭据、不授予任何私有资源访问权；泄露它们不构成安全事故。
+# 因此按"设计内公开常量"加入 allowlist，并在本文件留痕说明；其余规则保持全量扫描。
+title = "WArmy gitleaks config"
+
+[allowlist]
+description = "intentional public built-in relay tokens shipped in every client (not private secrets)"
+regexes = [
+  '''KuEfbuByYXqyXARdlPyiFL1K_GXPy7PvAeJtUYdOLdM''',
+  '''wdSmhiYs_d89z3l5HU1kj5q2qqsQsKTCrJAngl5Bafc''',
+]
