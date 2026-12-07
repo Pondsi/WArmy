@@ -65,6 +65,9 @@ export interface A2uiYiLai {
   duMoBan: () => string;
   duRuntime: () => string;
   auditLog?: (op: string, data: unknown) => void;
+  /** R398：判断规则文件读/写（自我改进：判断时学习、总结时完善） */
+  judgeRulesDu?: () => string;
+  judgeRulesXie?: (txt: string) => void;
   now?: () => number;
   randomId?: () => string;
 }
@@ -324,11 +327,36 @@ export function chuangJianA2uiHuiFu(yiLai: A2uiYiLai) {
     force?: boolean;
   }): Promise<A2uiZhuangTai> {
     const sid = String(input.sessionId || ''), mid = String(input.messageId || '');
+    zuiHouKuaiZhao = { model: input.model, provider: input.provider, providerConfig: input.providerConfig };
+    if (input.force && cha(sid, mid)?.status === 'cancelled') guanCha.push({ mid, need: false, override: true });
     if ((!yiLai.peizhi(sid).a2uiReplyEnabled && !input.force) || !sid || !mid || !String(input.reply || '').trim()) {
       return { sessionId: sid, messageId: mid, artifactId: mid, status: 'cancelled', ts: now() };
     }
     const old = cha(sid, mid);
     if (old?.status === 'ready' && !input.force) { bao(old); return old; }
+    /* R397：勾选回复增强后不再必定生成——先由模型判断是否有必要生成交互式内容；
+       不必（无交互要素/简单回复/文字已足够/交互增加理解成本/交互更差）⇒不生成；force（手动）跳过判断。
+       判断失败⇒维持旧行为生成（fail-open）并留痕。 */
+    if (!input.force) {
+      try {
+        const pan = await yiLai.shengCheng({
+          model: input.model, provider: input.provider, providerConfig: input.providerConfig,
+          system: '你是交互必要性判断器。只输出 JSON：{"need":true|false,"reason":"简短中文理由"}。判据：回复含可操作/可选择/可填写/多步骤/结构化对比/需用户决策的内容⇒need=true；纯文字已能很好表达、简单答复、无交互要素、交互会增加理解成本或体验更差⇒need=false。\n【判断规则文件（学习用，优先遵循）】\n' + String(yiLai.judgeRulesDu?.() || '').slice(0, 3000),
+          user: '【用户问题】\n' + String(input.userText || '').slice(0, 2000) + '\n【普通回复】\n' + String(input.reply || '').slice(0, 8000),
+          signal: AbortSignal.timeout(20000), attempt: 0,
+        });
+        const t = typeof pan === 'string' ? pan : pan.text;
+        const m = t.match(/\{[\s\S]*\}/);
+        const j = m ? JSON.parse(m[0]) as { need?: boolean; reason?: string } : null;
+        if (j && j.need === false) {
+          guanCha.push({ mid, need: false });
+          try { yiLai.auditLog?.('a2ui.judged-unnecessary', { sessionId: sid, messageId: mid, reason: String(j.reason || '').slice(0, 200) }); } catch { /* noop */ }
+          return { sessionId: sid, messageId: mid, artifactId: mid, status: 'cancelled', ts: now() };
+        }
+      } catch (e) {
+        try { yiLai.auditLog?.('a2ui.judge-failed', { sessionId: sid, messageId: mid, error: String((e as Error)?.message || e) }); } catch { /* noop */ }
+      }
+    }
     /* R301：任务键＝会话+消息。进化双臂/连续回复互不取消；quXiao 仍按会话整批取消。 */
     const taskKey = keyOf(sid, mid);
     if (old?.status === 'generating' && renWu.has(taskKey)) return old;
@@ -347,7 +375,8 @@ export function chuangJianA2uiHuiFu(yiLai: A2uiYiLai) {
         + '\n\n【普通回复，互动内容必须与它一致】\n' + String(input.reply || '').slice(0, 16000)
         + '\n\n【本次目标】surfaceId 必须严格为 ' + JSON.stringify(mid) + '；catalogId 必须为 ' + JSON.stringify(A2UI_CATALOG_ID) + '。';
       let messages: AgentToRendererMessage[] = [], feedback = '';
-      for (let attempt = 0; attempt < 3; attempt++) {
+      const kaiShiMs = Date.now();
+      for (let attempt = 0; attempt < 3 && Date.now() - kaiShiMs < 150000; attempt++) {
         attempts = attempt + 1; stage = 'request';
         const response = await yiLai.shengCheng({
           model: input.model, provider: input.provider, providerConfig: input.providerConfig,
@@ -379,6 +408,7 @@ export function chuangJianA2uiHuiFu(yiLai: A2uiYiLai) {
           feedback = '\n【校验反馈】' + code + '。重新生成更简洁的完整合法 JSON；不要更改目标 ID、catalog 或安全目录。只使用本次问题和普通回复，不执行工具。';
         }
       }
+      if (!messages.length) throw new Error('a2ui-budget');
       if (ctrl.signal.aborted) throw new Error('a2ui-cancelled');
       stage = 'write';
       const { dir, manifest } = luJing(sid, mid);
@@ -404,6 +434,7 @@ export function chuangJianA2uiHuiFu(yiLai: A2uiYiLai) {
       index.items[mid] = ready;
       xieYuanZi(indexFile, JSON.stringify(index, null, 2));
       bao(ready);
+      guanCha.push({ mid, need: true, opened: false });
       try { yiLai.auditLog?.('a2ui.ready', { sessionId: sid, messageId: mid, components: messages.length, fallback }); } catch { /* noop */ }
       return ready;
     } catch (e) {
@@ -414,6 +445,7 @@ export function chuangJianA2uiHuiFu(yiLai: A2uiYiLai) {
       };
       try { xieYuanZi(luJing(sid, mid).manifest, JSON.stringify(failed, null, 2)); } catch { /* 无目录也要保留内存状态 */ }
       bao(failed);
+      guanCha.push({ mid, need: true, failed: true });
       try { yiLai.auditLog?.('a2ui.failed', failed); } catch { /* 失败状态已经持久化 */ }
       return failed;
     } finally {
@@ -475,6 +507,8 @@ export function chuangJianA2uiHuiFu(yiLai: A2uiYiLai) {
 
   function daKai(sid: string, mid: string): { ok: boolean; path?: string; nmAvailable?: boolean; error?: string } {
     const { html: _html, runtime: _runtime, jsonl: _jsonl, ...result } = duKuaiZhao(sid, mid);
+    const o = guanCha.find((x) => x.mid === mid && x.need === true);
+    if (o) o.opened = true;
     return result;
   }
 
@@ -483,5 +517,34 @@ export function chuangJianA2uiHuiFu(yiLai: A2uiYiLai) {
     return [{ type: 'text', text: '互动内容已生成：' + s.entryPath }];
   }
 
-  return { kaiShi, cha, quXiao, wangJi, daKai, duKuaiZhao, tuPian };
+  /* R398：判断文件自我改进——观察累积；总结时 refine：只追加有证据（≥2）的新规则，不删不改旧规则⇒正向改进；失败留痕不动文件。 */
+  const guanCha: Array<{ mid: string; need: boolean; override?: boolean; opened?: boolean; failed?: boolean }> = [];
+  let zuiHouKuaiZhao: { model: string; provider: string; providerConfig?: A2uiProviderPeiZhi } | null = null;
+  async function refineJudgeRules(): Promise<{ ok: boolean; appended?: number }> {
+    if (guanCha.length < 4 || !yiLai.judgeRulesDu || !yiLai.judgeRulesXie || !zuiHouKuaiZhao) return { ok: false };
+    const cur = String(yiLai.judgeRulesDu() || '');
+    try {
+      const resp = await yiLai.shengCheng({
+        model: zuiHouKuaiZhao.model, provider: zuiHouKuaiZhao.provider, providerConfig: zuiHouKuaiZhao.providerConfig,
+        system: '你是回复增强必要性判断规则的改进器。只输出 JSON {"append":[{"rule":"简短中文可判定规则","evidence":整数}]}。只追加能被观察证据支持的新规则（evidence≥2）；不得删除或修改旧规则；无可靠新规则⇒append=[]。',
+        user: '【现有规则】\n' + cur.slice(0, 4000) + '\n【观察（need=判断结果；override=用户手动强制生成推翻自动不生成；opened=用户打开过交互面；failed=生成失败）】\n' + JSON.stringify(guanCha.slice(-40)),
+        signal: AbortSignal.timeout(30000), attempt: 0,
+      });
+      const t = typeof resp === 'string' ? resp : resp.text;
+      const m = t.match(/\{[\s\S]*\}/);
+      const j = m ? JSON.parse(m[0]) as { append?: Array<{ rule?: string; evidence?: number }> } : null;
+      const add = (j?.append || []).filter((x) => typeof x.rule === 'string' && x.rule.trim() && Number(x.evidence) >= 2);
+      if (add.length) {
+        yiLai.judgeRulesXie(cur + add.map((x) => '\n- ' + String(x.rule).trim() + '（证据' + Number(x.evidence) + '）').join(''));
+        try { yiLai.auditLog?.('a2ui.judge-rules-refined', { appended: add.length }); } catch { /* noop */ }
+      }
+      guanCha.length = 0;
+      return { ok: true, appended: add.length };
+    } catch (e) {
+      try { yiLai.auditLog?.('a2ui.judge-rules-refine-failed', { error: String((e as Error)?.message || e) }); } catch { /* noop */ }
+      return { ok: false };
+    }
+  }
+
+  return { kaiShi, cha, quXiao, wangJi, daKai, duKuaiZhao, tuPian, refineJudgeRules };
 }

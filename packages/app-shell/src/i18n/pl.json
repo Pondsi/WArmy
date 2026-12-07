@@ -114,7 +114,7 @@
   "board.queue": "W kolejce",
   "brand.fu": "Armia wołów roboczych",
   "brand.name": "WArmy",
-  "brand.tagline": "legion {name}",
+  "brand.tagline": "legion{name}",
   "card.email": "E-mail",
   "chat.actFail": "Niepowodzenie",
   "chat.actOk": "Gotowe",

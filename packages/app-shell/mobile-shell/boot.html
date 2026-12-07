@@ -88,7 +88,19 @@ code{background:var(--bg);padding:1px 5px;border-radius:4px;font-size:12.5px;wor
   /* ── 隧道 peer：取外壳 → 校验 bh → 注入（fetch/EventSource shim 走隧道） ── */
   function viaTunnel() {
     boot.innerHTML = '<h1>正在经中继连接你的电脑…</h1><div class="sub">隧道端到端加密；中继站只转发密文。外壳完整性哈希经二维码带外校验。</div>';
-    var wsUrl = relay.replace(/\/$/, '') + '/api/tunnel/peer?tid=' + encodeURIComponent(tid);
+    var base = relay.replace(/\/$/, '') + '/api/tunnel/peer?tid=' + encodeURIComponent(tid);
+    /* R391：证书可选——先探 wss（有受信证书则全 TLS）；不通⇒回退 ws 明文（无证书也正常使用） */
+    var wssU = base.replace(/^ws:/, 'wss:');
+    var probe = null; try { probe = new WebSocket(wssU); } catch (e) { probe = null; }
+    if (!probe) { startTunnel(base); return; }
+    var done = false;
+    var fin = function (u) { if (done) return; done = true; clearTimeout(to); try { probe.close(); } catch (e) { /* noop */ } startTunnel(u); };
+    var to = setTimeout(function () { fin(base); }, 2500);
+    probe.addEventListener('open', function () { fin(wssU); });
+    probe.addEventListener('error', function () { fin(base); });
+    probe.addEventListener('close', function () { fin(base); });
+  }
+  function startTunnel(wsUrl) {
     var ws;
     try { ws = new WebSocket(wsUrl); } catch (e) { boot.innerHTML = '<h1>中继地址不可用</h1><div class="err">' + esc(String(e && e.message || e)) + '</div>'; return; }
     ws.binaryType = 'arraybuffer';
@@ -211,7 +223,7 @@ setInterval(async function () {
     var r = await fetch('/api/channels', { credentials: 'include' });
     if (!r.ok) return;
     var j = await r.json();
-    var u = j.urls || j;
+    var u = j.channels || j.urls || j;
     var gained = false;
     if (u.lan && !lan) { lan = u.lan + '/m?code=' + encodeURIComponent(code); gained = true; }
     if (u.public && !pub) { pub = u.public + '/m?code=' + encodeURIComponent(code); gained = true; }

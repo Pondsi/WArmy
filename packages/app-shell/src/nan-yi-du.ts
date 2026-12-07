@@ -16,6 +16,15 @@
  */
 import { nanYiDuYueShu } from './yu-ce-yue-shu.js';
 
+/* R400：值班轻重急缓判断规则文件（自我改进）——判断时读取学习；总结时由主进程 refine 追加。
+   规则格式：- /关键词或正则/ => nan|za|ji|importance±N */
+let jiDuGuiZe = '';
+export function sheJiDuGuiZe(t: string): void { jiDuGuiZe = String(t || ''); }
+export function duJiDuGuiZe(): string { return jiDuGuiZe; }
+export interface JiDuGuanCha { snippet: string; nan: number; za: number; ji: number; ok?: boolean; override?: 'up' | 'down'; }
+export const jiDuGuanCha: JiDuGuanCha[] = [];
+export function jiDuGuanChaPush(o: JiDuGuanCha): void { jiDuGuanCha.push(o); if (jiDuGuanCha.length > 60) jiDuGuanCha.shift(); }
+
 export type NanDang = 1 | 2 | 3 | 4 | 5;
 export type ZaDang = 1 | 2 | 3 | 4 | 5;
 export type JiDang = 1 | 2 | 3 | 4 | 5;
@@ -223,9 +232,20 @@ export function guSuanZhongYaoFuZa(content: string, urgency?: string): NanYiDuJi
   za = qie(za);
 
   /** 急缓：P 档为底；文字里的“马上/立刻”抬一档，“不急/慢慢/有空”压一档 */
-  const ji = jiCongWenBen(urgency, s);
+  let ji = jiCongWenBen(urgency, s);
 
-  const importance = qie(2 + (gongJu ? 1 : 0) + (gaoFeng ? 2 : 0));
+  let importance = qie(2 + (gongJu ? 1 : 0) + (gaoFeng ? 2 : 0));
+  /* R400：值班判断规则文件（自我改进）追加的关键词加减档；只追加不删改⇒正向改进 */
+  let jiTiao = 0;
+  for (const line of jiDuGuiZe.split(/\r?\n/)) {
+    const m = line.match(/^-\s*\/(.+)\/\s*=>\s*(nan|za|ji|importance)\s*([+-]\d+)/);
+    if (!m) continue;
+    let hit = false; try { hit = new RegExp(String(m[1]), 'i').test(s); } catch { hit = false; }
+    if (!hit) continue;
+    const d = parseInt(String(m[3]), 10) || 0;
+    if (m[2] === 'nan') nan += d; else if (m[2] === 'za') za += d; else if (m[2] === 'ji') jiTiao += d; else importance += d;
+  }
+  nan = qie(nan); za = qie(za); ji = qie(Number(ji) + jiTiao) as JiDang; importance = qie(importance);
   const confidence = gaoFeng ? 0.9 : (duoBu >= 2 || guanLian ? 0.7 : 0.6);
   return panDuanNanZa(
     nan, za, importance, confidence, urgency,

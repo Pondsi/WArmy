@@ -3521,7 +3521,7 @@ async function langDuWenBen(text, btnEl) {
   }
 
   /* R388：标语用户名＝我的界面真实名字；占位符/未设⇒空（不泄露 i18n 键） */
-  function pinPaiMing() { const u = String((state.profile && state.profile.username) || ''); return (u && u !== 'nav.touXiang') ? u : ''; }
+  function pinPaiMing() { const u = String((state.profile && state.profile.username) || ''); if (u && u !== 'nav.touXiang') return u; return String(t('yingYong.displayName') || t('brand.name') || 'WArmy'); }
   function applyI18n() {
     document.querySelectorAll('[data-i18n]').forEach((yuanSu) => {
       yuanSu.textContent = t(yuanSu.getAttribute('data-i18n'));
@@ -16023,6 +16023,19 @@ async function renderDashboard(host) {
      */
     let tokenTotal = 0;
     let cacheSummary = null;
+    /* R389：大数单位（中文×10^4／非中文×10^3，floor 不显小数） */
+    const ZH_DAN_WEI = ['', '万', '亿', '兆', '京', '垓', '秭', '穰', '沟', '涧', '正', '载', '极', '恒河沙', '阿僧祇', '那由他', '不可思议', '无量', '大数'];
+    const EN_DAN_WEI = ['', 'K', 'M', 'B', 'T', 'P', 'E', 'Z', 'Y', 'Octillion', 'Nonillion', 'Decillion'];
+    const daShuWen = (n) => {
+      const v = Math.floor(Number(n) || 0);
+      const zh = /^zh/i.test(state.yuYan || 'zh-CN');
+      const base = zh ? 10000 : 1000;
+      if (v < base) return String(v);
+      const dan = zh ? ZH_DAN_WEI : EN_DAN_WEI;
+      let x = v, i = 0;
+      while (x >= base && i < dan.length - 1) { x /= base; i++; }
+      return Math.floor(x) + dan[i];
+    };
     window.__costData = [];
     try {
       const sum = await window.warmy.metricsSummary?.();
@@ -16048,6 +16061,7 @@ async function renderDashboard(host) {
             /* R292：缓存命中词元（metricsTurns 已带 cacheHitTokens）——使用量表「输入（缓存）」与命中率列用 */
             huan: Number(x.cacheHitTokens || 0),
             reported: x.cacheReported !== false,
+            ts: Number(x.ts || x.at || 0),
             tokens: (x.promptTokens || 0) + (x.completionTokens || 0),
           }));
       }
@@ -16060,7 +16074,7 @@ async function renderDashboard(host) {
         <div class="dashKa"><div class="jingYin">${escapeHtml(t('dashboard.runningInstances'))}</div><div class="stat">${escapeHtml(String(running))}</div></div>
         <div class="dashKa"><div class="jingYin">${escapeHtml(t('dashboard.pendingDecisions'))}</div><div class="stat">${escapeHtml(String(pendingCount))}</div></div>
         <div class="dashKa"><div class="jingYin">${escapeHtml(tOr('dashboard.scheduled', '定时任务'))}</div><div class="stat">${escapeHtml(String(dingShi.length))}</div></div>
-        <div class="dashKa"><div class="jingYin">${escapeHtml(tOr('dashboard.tokenCost', '词元消耗'))}</div><div class="stat">${escapeHtml(String(tokenTotal))}</div></div>      </div>
+        <div class="dashKa"><div class="jingYin">${escapeHtml(tOr('dashboard.tokenCost', '词元消耗'))}</div><div class="stat">${escapeHtml(daShuWen(tokenTotal))}</div></div>      </div>
       <!-- 等待决策（默认折叠） -->
       <details class="dashKa" id="dashDaiJueCe" style="margin:12px 0">
         <summary style="cursor:pointer;font-weight:600">${escapeHtml(t('dashboard.pendingDecisions'))} · ${escapeHtml(String(pendingCount))}</summary>
@@ -16073,7 +16087,7 @@ async function renderDashboard(host) {
       </details>
       <!-- 产品要求：**删掉单独的「成本」卡片**；明细叫「使用量」，只按词元消耗排 -->
       <details class="dashKa" id="dashChengBen" style="margin:12px 0">
-        <summary style="cursor:pointer;font-weight:600">${escapeHtml(tOr('dashboard.usage', '使用量'))} · ${escapeHtml(String(tokenTotal))} ${escapeHtml(tOr('usage.grandTotal', '总计'))}</summary>
+        <summary style="cursor:pointer;font-weight:600">${escapeHtml(tOr('dashboard.usage', '使用量'))} · ${escapeHtml(daShuWen(tokenTotal))} ${escapeHtml(tOr('usage.grandTotal', '总计'))}</summary>
         <!-- 排序：直接点表头（产品要求：去掉按钮） -->
         <div id="costList" style="margin-top:8px"></div>
       </details>
@@ -16196,7 +16210,23 @@ async function renderDashboard(host) {
       if (!list) return;
       let sort = 'window';
       let asc = true;
-      const data = () => { try { return (window.__costData || []); } catch { return []; } };
+      let shaiXuan = 'all'; let qiRi = ''; let zhiRi = '';
+      const fanWei = () => {
+        const now = new Date();
+        if (shaiXuan === 'today') { const s = new Date(now); s.setHours(0, 0, 0, 0); return [s.getTime(), now.getTime()]; }
+        if (shaiXuan === 'week') { const s = new Date(now); s.setHours(0, 0, 0, 0); s.setDate(s.getDate() - ((s.getDay() + 6) % 7)); return [s.getTime(), now.getTime()]; }
+        if (shaiXuan === 'month') { const s = new Date(now); s.setHours(0, 0, 0, 0); s.setDate(1); return [s.getTime(), now.getTime()]; }
+        if (shaiXuan === 'range' && qiRi && zhiRi) {
+          const s = new Date(qiRi + 'T00:00:00'); let e = new Date(zhiRi + 'T23:59:59.999');
+          if (isNaN(s.getTime()) || isNaN(e.getTime())) return null;
+          const SHI_NIAN = Math.floor(10 * 365.25 * 24 * 3600 * 1000);
+          if (e.getTime() - s.getTime() > SHI_NIAN) e = new Date(s.getTime() + SHI_NIAN);
+          if (e < s) return null;
+          return [s.getTime(), e.getTime()];
+        }
+        return null;
+      };
+      const data = () => { try { const all = (window.__costData || []); const f = fanWei(); return f ? all.filter((r) => (r.ts || 0) >= f[0] && (r.ts || 0) <= f[1]) : all; } catch { return []; } };
       /** 同一（窗口,供应商,模型）合并成一行 */
       const heBing = () => {
         const m = new Map();
@@ -16228,15 +16258,25 @@ async function renderDashboard(host) {
         const heJi = rows.reduce((a, r) => ({ ru: a.ru + r.ru, chu: a.chu + r.chu, huan: a.huan + (r.reported ? r.huan : 0), tokens: a.tokens + r.tokens, reported: a.reported + (r.reported ? 1 : 0) }), { ru: 0, chu: 0, huan: 0, tokens: 0, reported: 0 });
         const reportedRu = rows.filter((r) => r.reported).reduce((s, r) => s + r.ru, 0);
         /* R292/R329：未反馈缓存的轮次不计入命中率，避免把“不知道”当成 0% 命中。 */
-        const lvWen = (ru, huan, reported = true) => !reported ? '—' : ru > 0 ? (huan / ru * 100).toFixed(1) + '%' : '—';
+        const lvWen = (ru, huan, reported = true) => !reported ? '—' : ru > 0 ? Math.floor(huan / ru * 100) + '%' : '—';
         const feedback = rows.length ? (heJi.reported + '/' + rows.length + ' 轮') : '0/0 轮';
-        list.innerHTML = '<div class="jingYin" style="font-size:11px;margin-bottom:6px">' + escapeHtml(tOr('usage.cacheFeedback', '缓存反馈覆盖：{n}；未反馈轮次不参与命中率。').replace('{n}', feedback)) + (cacheSummary && Number(cacheSummary.cacheFeedbackRate) >= 0 && Number(cacheSummary.cacheFeedbackRate) < 1 ? ' ' + escapeHtml(tOr('usage.cacheFeedbackPartial', '当前命中率仅代表已反馈轮次。')) : '') + '</div>'
+        const sel = (v, wen) => '<option value="' + v + '"' + (shaiXuan === v ? ' selected' : '') + '>' + escapeHtml(wen) + '</option>';
+        const shaiHtml = '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:6px">'
+          + '<select id="usageShai" style="padding:2px 6px;border-radius:6px;border:1px solid var(--line2, #555);background:var(--surface2, #222);color:inherit">' + sel('all', tOr('usage.filter.all', '全部')) + sel('today', tOr('usage.filter.today', '今日')) + sel('week', tOr('usage.filter.week', '本周')) + sel('month', tOr('usage.filter.month', '本月')) + sel('range', tOr('usage.filter.range', '日历')) + '</select>'
+          + (shaiXuan === 'range' ? '<input type="date" id="usageQi" value="' + escapeHtml(qiRi) + '"> → <input type="date" id="usageZhi" value="' + escapeHtml(zhiRi) + '">' : '')
+          + '</div>';
+        list.innerHTML = shaiHtml + '<div class="jingYin" style="font-size:11px;margin-bottom:6px">' + escapeHtml(tOr('usage.cacheFeedback', '缓存反馈覆盖：{n}；未反馈轮次不参与命中率。').replace('{n}', feedback)) + (cacheSummary && Number(cacheSummary.cacheFeedbackRate) >= 0 && Number(cacheSummary.cacheFeedbackRate) < 1 ? ' ' + escapeHtml(tOr('usage.cacheFeedbackPartial', '当前命中率仅代表已反馈轮次。')) : '') + '</div>'
           + '<table class="usageBiao"><thead><tr>'
           + th(tOr('usage.window', '窗口'), 'window') + th(tOr('usage.provider', '供应商'), 'provider') + th(tOr('usage.model', '模型'), 'model')
           + th(tOr('usage.inputCache', '输入（缓存）'), 'ru', true) + th(tOr('usage.output', '输出'), 'chu', true) + th(tOr('usage.cacheRate', '缓存命中率'), 'lv', true) + th(tOr('usage.grandTotal', '总计'), 'tokens', true)
           + '</tr></thead><tbody>'
-          + rows.map((r) => '<tr>' + td(r.window) + td(r.provider) + td(r.model) + td(r.ru + ' (' + (r.reported ? r.huan : '—') + ')', true) + td(r.chu, true) + td(lvWen(r.ru, r.huan, r.reported), true) + td(r.tokens, true) + '</tr>').join('')
-          + '</tbody><tfoot><tr>' + td(tOr('usage.total', '合计')) + td('') + td('') + td(heJi.ru + ' (' + heJi.huan + ')', true) + td(heJi.chu, true) + td(lvWen(reportedRu, heJi.huan), true) + td(heJi.tokens, true) + '</tr></tfoot></table>';
+          + rows.map((r) => '<tr>' + td(r.window) + td(r.provider) + td(r.model) + td(daShuWen(r.ru) + ' (' + (r.reported ? daShuWen(r.huan) : '—') + ')', true) + td(daShuWen(r.chu), true) + td(lvWen(r.ru, r.huan, r.reported), true) + td(daShuWen(r.tokens), true) + '</tr>').join('')
+          + '</tbody><tfoot><tr>' + td(tOr('usage.total', '合计')) + td('') + td('') + td(daShuWen(heJi.ru) + ' (' + daShuWen(heJi.huan) + ')', true) + td(daShuWen(heJi.chu), true) + td(lvWen(reportedRu, heJi.huan), true) + td(daShuWen(heJi.tokens), true) + '</tr></tfoot></table>';
+        const shaiEl = list.querySelector('#usageShai');
+        if (shaiEl) shaiEl.onchange = () => { shaiXuan = shaiEl.value; render(); };
+        const qiEl = list.querySelector('#usageQi'), zhiEl = list.querySelector('#usageZhi');
+        if (qiEl) qiEl.onchange = () => { qiRi = qiEl.value; render(); };
+        if (zhiEl) zhiEl.onchange = () => { zhiRi = zhiEl.value; render(); };
         // 表头点击 = 排序（产品要求）
         list.querySelectorAll('[data-sort-h]').forEach((h) => {
           h.onclick = () => {
@@ -18990,7 +19030,7 @@ async function renderDashboard(host) {
             <select id="yinSeXuanZe" style="min-width:200px"></select>
             <!-- R333③：本地音色直接并入第一个下拉（每次点开重新拉取）；文件夹按钮永远显示在试听左边，带文件夹图标 -->
             <button class="anNiuXiao" id="anNiuBenDiYinSeWenJianJia" type="button" title="${escapeHtml(tOr('audio.localFolderTip', '把音色文件放入这个文件夹就会自动识别到左侧下拉框。支持 wav / mp3 / flac / m4a / ogg / webm。点击打开文件夹。'))}" aria-label="${escapeHtml(tOr('audio.localFolderOpen', '打开本地音色文件夹'))}">
-              <svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg>
+              <svg class="ico" viewBox="0 0 24 24" style="width:16px;height:16px;flex:none;display:block" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg>
             </button>
             <button class="anNiuXiao" id="anNiuYinSeShiTing" type="button">${escapeHtml(tOr('sound.try', '试听'))}</button>
             <span class="jingYin" id="yinSeShiTingXiaoXi"></span>
@@ -18999,11 +19039,12 @@ async function renderDashboard(host) {
           <div class="shiLiHang" style="align-items:center;gap:10px;margin-top:10px;flex-wrap:wrap">
             <span class="jingYin" style="min-width:160px;display:inline-flex;align-items:center;gap:4px">${escapeHtml(tOr('audio.cloneTitle', '克隆音色'))}</span>
             <input id="keLongMingCheng" style="min-width:160px" placeholder="${escapeHtml(tOr('audio.cloneNamePh', '音色名称（必填，不可与本地音色同名）'))}"/>
-            <button class="anNiuXiao" id="anNiuKeLongXuanWenJian" type="button" title="${escapeHtml(tOr('audio.clonePickTip', '选择一个音频文件作为克隆样本（wav/mp3/flac/m4a/ogg/webm）'))}">
+            <button class="anNiuXiao" id="anNiuKeLongXuanWenJian" type="button" title="${escapeHtml(tOr('audio.clonePickTip', '添加一个音频文件作为克隆样本（wav/mp3/flac/m4a/ogg/webm）；建议 5～30 秒纯人声、无背景音乐与噪音'))}">
               <svg class="ico" viewBox="0 0 24 24" style="width:14px;height:14px;flex:none" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 19h16"/></svg>
-              ${escapeHtml(tOr('audio.clonePick', '选择音频文件'))}
+              ${escapeHtml(tOr('audio.clonePick', '添加音频文件'))}
             </button>
-            <button class="anNiuXiao" id="anNiuKeLongLuZhi" type="button">${escapeHtml(tOr('audio.cloneRecord', '录制'))}</button>
+            <span class="jingYin">${escapeHtml(tOr('common.or', '或'))}</span>
+            <button class="anNiuXiao" id="anNiuKeLongLuZhi" type="button">${escapeHtml(tOr('audio.cloneRecord', '录制声音'))}</button>
             <select id="keLongYinQingXuanZe" style="min-width:150px" title="${escapeHtml(tOr('audio.cloneEngineSelTip', 'GPU＝本机显卡加速（DirectML，支持 NVIDIA/AMD/Intel）；CPU＝内置离线引擎（含中文）。两者都无需配置服务地址。'))}">
               <option value="gpu">${escapeHtml(tOr('audio.cloneEngineGpu', 'GPU声音克隆'))}</option>
               <option value="cpu">${escapeHtml(tOr('audio.cloneEngineCpu', 'CPU声音克隆'))}</option>
@@ -19327,7 +19368,7 @@ async function renderDashboard(host) {
         </div>
         <div class="sheZhiSection" data-sec="cap"><h2 style="color:var(--accent)">${escapeHtml(t('settings.tabPlugins'))}</h2></div>
         <div class="sheZhiSection sheZhiKa" id="chaJianKa">
-          <h2 title="${escapeHtml(tOr('settings.cordisHint', '一切皆插件：pnpm 安装或目录扫描发现 → 加载 → Config 设置。插件工具经宿主授权网关执行。'))}" style="margin:0">${escapeHtml(t('settings.chaJianJi'))}</h2>
+          <h2 title="${escapeHtml(tOr('settings.cordisHint', '一切皆插件：pnpm 安装或目录扫描发现 → 加载 → Config 设置。插件工具经宿主授权网关执行。'))}" style="display:none"></h2>
           <div class="shiLiHang" style="margin-top:8px"><button class="anNiuXiao" id="anNiuChaJianShiChang" type="button" title="${escapeHtml(tOr('settings.pluginMarketHint', '插件市场与管理：已装插件启用/设置/更新/卸载与确定性扩展点，发现页浏览索引源并安装。'))}">${escapeHtml(tOr('settings.pluginMarketManage', '插件市场与管理'))}</button></div>
           <!-- R218：cordis 插件（运行时）移到插件列表上面（用户要求） -->
           <div class="jinengSaoMiaoKuai" style="margin-top:10px">
@@ -19653,7 +19694,7 @@ async function renderDashboard(host) {
 
         <div class="sheZhiSection" data-sec="cap"><h2 style="color:var(--accent)">${escapeHtml(t('settings.tabSkills'))}</h2></div>
         <div class="sheZhiSection sheZhiKa" id="jinengJiKa">
-          <h2 title="${escapeHtml(t('settings.skillsHint'))}&#10;${escapeHtml(tOr('settings.skillsHotReload', '技能支持热拔插：导入或「扫描本机」后立即入库，下一轮对话即可被 find_skill / 按步骤调用，无需重启应用或会话。'))}&#10;${escapeHtml(t('settings.skillsScanHint'))}">${escapeHtml(tOr('settings.skillsTitle', 'AI 技能'))}</h2>
+          <h2 title="${escapeHtml(t('settings.skillsHint'))}&#10;${escapeHtml(tOr('settings.skillsHotReload', '技能支持热拔插：导入或「扫描本机」后立即入库，下一轮对话即可被 find_skill / 按步骤调用，无需重启应用或会话。'))}&#10;${escapeHtml(t('settings.skillsScanHint'))}" style="display:none"></h2>
           <div id="jinengLieBiao" class="jingYin">${escapeHtml(t('settings.skillsEmpty'))}</div>
           <div class="jinengSaoMiaoKuai" style="margin-top:10px">
             <div class="jinengSaoMiaoBiaoTi">${escapeHtml(t('settings.skillsScanTitle'))}</div>
@@ -19738,7 +19779,7 @@ async function renderDashboard(host) {
         <!-- 「工具」：AI 要用的工具都在这里（与技能同款：可停用/启用、手动安装/导入、自动发现目录） -->
         <div class="sheZhiSection" data-sec="cap"><h2 style="color:var(--accent)">${escapeHtml(tOr('settings.tabTools', '工具'))}</h2></div>
         <div class="sheZhiSection sheZhiKa" id="gongJuKa">
-          <h2 title="${escapeHtml(tOr('gongJu.hint', '模型能调用的工具都在这里。停用后模型就看不到它；已装的工具可手动安装/导入，也可添加自动发现的目录。'))}&#10;${escapeHtml(tOr('gongJu.scanHint', '目录下含 TOOL.json 的子目录（或目录本身）会被自动发现为工具包；最多 10 个。无效路径会如实标注。'))}">${escapeHtml(tOr('gongJu.title', 'AI 工具'))}</h2>
+          <h2 title="${escapeHtml(tOr('gongJu.hint', '模型能调用的工具都在这里。停 用后模型就看不到它；已装的工具可手动安装/导入，也可添加自动发现的目录。'))}&#10;${escapeHtml(tOr('gongJu.scanHint', '目录下含 TOOL.json 的子目录（或目录本身）会被自动发现为工具包；最多 10 个。无效路径会如实标注。'))}" style="display:none"></h2>
           <div id="gongJuLieBiao" class="jingYin">${escapeHtml(tOr('gongJu.empty', '暂无工具'))}</div>
           <div class="jinengSaoMiaoKuai" style="margin-top:10px">
             <div class="jinengSaoMiaoBiaoTi">${escapeHtml(tOr('gongJu.scanTitle', '自动发现目录'))}</div>
@@ -20357,33 +20398,7 @@ async function renderDashboard(host) {
            */
           if (key === 'cap') {
             try { void renderSkillScanDirs(); void renderSkillList(); } catch { /* noop */ }
-            /* R326⑧：能力分区三个块（技能/工具/插件）默认折叠，点标题展开。 */
-            try {
-              ['jinengJiKa', 'gongJuKa', 'chaJianKa'].forEach((id) => {
-                const ka = document.getElementById(id);
-                if (!ka || ka.dataset.capFold) return;
-                ka.dataset.capFold = '1';
-                const h2 = ka.querySelector('h2');
-                const ti = document.createElement('div');
-                ti.className = 'capZheDieTi';
-                while (ka.children.length > 1) ti.appendChild(ka.children[1]);
-                ti.style.display = 'none';
-                ka.appendChild(ti);
-                if (h2) {
-                  h2.style.cursor = 'pointer';
-                  const jian = document.createElement('span');
-                  jian.className = 'capJianTou';
-                  jian.textContent = '▸';
-                  jian.style.cssText = 'margin-right:6px;color:var(--accent)';
-                  h2.prepend(jian);
-                  h2.addEventListener('click', () => {
-                    const open = ti.style.display !== 'none';
-                    ti.style.display = open ? 'none' : '';
-                    jian.textContent = open ? '▸' : '▾';
-                  });
-                }
-              });
-            } catch { /* noop */ }
+            /* R406：能力分区三个大标题（插件/技能/工具）按主人要求移除；不再折叠，内容直接展开。 */
           }
           /** 心跳分区：**进分区就要主动拉一次状态**（与 skill/hotkey 同一课：不主动渲染就是空面板） */
           // 第 36 轮【项 2】：社交接入已搬到「牛马管理局 → 单只牛马设置」，这里不再渲染

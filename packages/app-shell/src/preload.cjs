@@ -377,6 +377,7 @@ contextBridge.exposeInMainWorld('warmy', {
   onAuthUpdated: (cb) => { const h = (_e, d) => cb(d); ipcRenderer.on('warmy:shouQuanUpdated', h); return () => ipcRenderer.removeListener('warmy:shouQuanUpdated', h); },
   mimicStart: (p) => ipcRenderer.invoke('warmy:mimicStart', p),
   mimicStop: () => ipcRenderer.invoke('warmy:mimicStop'),
+  jiDuFanKui: (p) => ipcRenderer.invoke('warmy:jiDuFanKui', p),
   mimicState: () => ipcRenderer.invoke('warmy:mimicZhuangTai'),
   mimicSay: (p) => ipcRenderer.invoke('warmy:mimicShuo', p),
   mimicDot: (p) => ipcRenderer.invoke('warmy:mimicDian', p),

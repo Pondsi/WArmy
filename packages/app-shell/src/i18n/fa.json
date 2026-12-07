@@ -114,7 +114,7 @@
   "board.queue": "در صف",
   "brand.fu": "ارتش بارکش‌ها",
   "brand.name": "WArmy",
-  "brand.tagline": "لژیون {name}",
+  "brand.tagline": "لژیون{name}",
   "card.email": "ایمیل",
   "chat.actFail": "ناموفق",
   "chat.actOk": "انجام شد",

@@ -38,10 +38,10 @@ export function panDingYingHeXingZiGai(tiAn: ZiGaiTiAn): YingHePanJue {
 export interface QingLiXiaoXi { kind?: string; ts?: number }
 
 /**
- * 时效清理：反谄媚系统消息中，**早于最新 10 条**（不在最近 10 条内）**且超过 30 天**的删除。
+ * 时效清理：反谄媚系统消息中，**早于最新 10 条**（不在最近 10 条内）**且超过 1 年**的删除（R389 主人：过期消息保留 1 年）。
  * 返回清理后的消息数组与删除数（按模型观点处理＝删除后不再待裁决）。
  */
-export function qingLiGuoQiXiaoXi<T extends QingLiXiaoXi>(messages: T[], now: number, maxKeep = 10, maxAgeMs = 30 * 86400 * 1000): { messages: T[]; removed: number } {
+export function qingLiGuoQiXiaoXi<T extends QingLiXiaoXi>(messages: T[], now: number, maxKeep = 10, maxAgeMs = 365 * 86400 * 1000): { messages: T[]; removed: number } {
   const n = (messages || []).length;
   const keepFrom = Math.max(0, n - maxKeep);
   const out: T[] = [];

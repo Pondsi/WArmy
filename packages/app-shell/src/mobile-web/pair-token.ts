@@ -4,16 +4,18 @@
  * 口径（用户拍板）：
  *  · 桌面端打开二维码/链接 → 生成**一次性配对码**，**5 分钟有效**，用一次即作废；
  *  · 桌面端同意后，浏览器拿到**会话 token**（HttpOnly cookie 或 WS ticket）；
- *  · **持续操作就不会过期**（每次使用刷新 lastUsedAt），**最长 2 年**后强制过期；
- *  · **超过 72 小时没有任何操作** ⇒ token 失效，必须重新配对。
+ *  · **持续操作就不会过期**（每次使用刷新 lastUsedAt），**闲置 7 天**才断；
+ *  · **最长 2 年**硬上限；到上限后**并非立即断**，而是再闲置 10 分钟才断（R389 主人拍板）。
  */
 import crypto from 'node:crypto';
 
 export const PAIR_CODE_TTL_MS = 5 * 60_000;
-export const TOKEN_IDLE_TTL_MS = 72 * 3600_000;
+/* R389：闲置 7 天断开；使用中自动延长；2 年硬上限到后再闲置 10 分钟才断 */
+export const TOKEN_IDLE_TTL_MS = 7 * 24 * 3600_000;
 export const TOKEN_MAX_TTL_MS = 2 * 365 * 24 * 3600_000;
-/** 配对码长度：8 位无歧义字符（手输可读；安全性靠 5 分钟 + 一次性 + 限速，不靠长度） */
-export const PAIR_CODE_LEN = 8;
+export const TOKEN_POST_CAP_IDLE_MS = 10 * 60_000;
+/** R389：配对码＝5 位纯数字（网页端显示＋桌面申请记录核对） */
+export const PAIR_CODE_LEN = 5;
 
 export interface PairCode {
   code: string;
@@ -34,9 +36,9 @@ export interface SessionToken {
 
 const suiJi = (n = 24): string => crypto.randomBytes(n).toString('base64url');
 
-/** 无歧义字符集：去掉 O/I/L（与 0/1 混淆），保留 0/1 本身，共 34 个 */
-const MA = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
-/** 256 以内 34 的最大整倍数 —— 只取这个范围的值才能无偏（256 % 34 ≠ 0） */
+/** R389：5 位纯数字字符集 */
+const MA = '0123456789';
+/** 256 以内 10 的最大整倍数 —— 只取这个范围的值才能无偏 */
 const WU_PIAN_SHANG = Math.floor(256 / MA.length) * MA.length;
 
 /** 生成一次性配对码（5 分钟有效） */
@@ -50,13 +52,9 @@ export function chuangJianPairCode(now: number): PairCode {
   return { code: s, createdAt: now, exp: now + PAIR_CODE_TTL_MS, used: false };
 }
 
-/** 手输归一化：去空白与连字符、转大写、把易混的 O/I/L 归到 0/1 */
+/** 手输归一化：只留数字 */
 export function guiFanPairCode(raw: unknown): string {
-  return String(raw ?? '')
-    .toUpperCase()
-    .replace(/[\s\-_]/g, '')
-    .replace(/O/g, '0')
-    .replace(/[IL]/g, '1');
+  return String(raw ?? '').replace(/\D/g, '');
 }
 
 /** 配对码是否仍可用（未用且未过期） */
@@ -78,11 +76,11 @@ export function huanFaHuiHuaToken(c: PairCode, device: string, now: number): { o
   };
 }
 
-/** token 是否有效：闲置 ≤72h 且未过 2 年硬上限 */
+/** token 是否有效：闲置 ≤7 天；2 年硬上限到后再闲置 10 分钟才断 */
 export function tokenYouXiao(t: SessionToken | null | undefined, now: number): { ok: boolean; why?: string } {
   if (!t) return { ok: false, why: 'not-found' };
-  if (now > t.expiresAt) return { ok: false, why: 'max-age-expired' };
   if (now - t.lastUsedAt > TOKEN_IDLE_TTL_MS) return { ok: false, why: 'idle-expired' };
+  if (now > t.expiresAt && now - t.lastUsedAt > TOKEN_POST_CAP_IDLE_MS) return { ok: false, why: 'max-age-expired' };
   return { ok: true };
 }
 

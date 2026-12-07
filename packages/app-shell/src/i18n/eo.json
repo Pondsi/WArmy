@@ -114,7 +114,7 @@
   "board.queue": "Atendovico",
   "brand.fu": "Legio de laborsklavoj",
   "brand.name": "WArmy",
-  "brand.tagline": "la legio de {name}",
+  "brand.tagline": "la legio de{name}",
   "card.email": "Email",
   "chat.actFail": "Malsukcesa",
   "chat.actOk": "Farita",

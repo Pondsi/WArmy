@@ -114,7 +114,7 @@
   "board.queue": "In Warteschlange",
   "brand.fu": "Arbeitstier-Armee",
   "brand.name": "WArmy",
-  "brand.tagline": "die Legion von {name}",
+  "brand.tagline": "die Legion von{name}",
   "card.email": "E-Mail",
   "chat.actFail": "Fehlgeschlagen",
   "chat.actOk": "Fertig",

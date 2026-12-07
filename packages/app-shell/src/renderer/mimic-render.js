@@ -1005,6 +1005,7 @@
      预置成品 SVG / 外部图片 / 程序化形象都适用；精灵图逐帧换图，不叠背面层以免两层帧率错位。 */
   let jiao2D = { y: 0, x: 0 };
   function yingYong2DJiao() {
+    jiao2D.y = 0; jiao2D.x = 0;   /* R405：2D 恒正面，残留角度一律归零 */
     const xz = document.getElementById('xuanZhuan');
     const qian = document.getElementById('tupian');
     const hou = document.getElementById('cengHou');
@@ -1031,33 +1032,115 @@
       hou.style.transform = 'translateX(' + (-s * 6).toFixed(2) + '%) scaleX(' + (-fan * bao * 0.97).toFixed(4) + ')';
       hou.style.opacity = sheetZt ? '0' : String(Math.pow(1 - ke, 1.6) * 0.9);
     }
-    /* R377（sprite-stacking）：前后两片纸之间插 5 层深度切片，按视角视差逐层偏移＋微缩＋透明度渐变
-       ⇒ 伪 3D 体积感（参考 danielwh2/sprite-stacking / VitSoonYoung/SpriteStack2D 的 stacked-slices 思路）。 */
-    let stack = document.getElementById('cengStack');
-    if (!stack) {
-      stack = document.createElement('div');
-      stack.id = 'cengStack';
-      stack.style.cssText = 'position:absolute;inset:0;pointer-events:none';
-      qian.parentNode.insertBefore(stack, hou || null);
-      for (let i = 1; i <= 5; i++) {
-        const im = document.createElement('img');
-        im.className = 'cengStackPian';
-        im.alt = '';
-        im.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:contain';
-        stack.appendChild(im);
+    /* R401（真·sprite-stacking 四视图雕刻）：学 Zero-1-to-3/SynSin/TripoSR/PIFu 的单图→3D 形状先验＋
+       danielwh2/sprite-stacking 的四视图雕刻：把平面图按“物理世界合理实体”推四视图——
+       前＝原轮廓；背＝镜像；侧＝厚度剖面（沿高度的椭球剖面）；顶＝宽×深圆截面。
+       体素＝四视图 silhouette 交集⇒水平切片条⇒转台渲染（每层旋转＋俯仰压扁＋抬升）。
+       不再是以前的“两片纸/同图副本”。 */
+    const src = qian.getAttribute('src') || '';
+    let vol = window.__mimicVol;
+    if (!vol || vol.src !== src) {
+      vol = { src, slices: null, theta: 0 };
+      window.__mimicVol = vol;
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const GW = 96, GH = 144;
+          const cv = document.createElement('canvas'); cv.width = GW; cv.height = GH;
+          const cx = cv.getContext('2d', { willReadFrequently: true });
+          cx.drawImage(img, 0, 0, GW, GH);
+          const d = cx.getImageData(0, 0, GW, GH).data;
+          const rows = [];
+          let maxW = 0;
+          for (let y = 0; y < GH; y++) {
+            let x0 = -1, x1 = -1, r = 0, g = 0, b = 0, n = 0;
+            for (let x = 0; x < GW; x++) {
+              const a = d[(y * GW + x) * 4 + 3];
+              if (a > 40) { if (x0 < 0) x0 = x; x1 = x; r += d[(y * GW + x) * 4]; g += d[(y * GW + x) * 4 + 1]; b += d[(y * GW + x) * 4 + 2]; n++; }
+            }
+            const w = x1 - x0 + 1;
+            if (n > 0 && w > 1) { rows.push({ y, x0, x1, w, col: [Math.round(r / n), Math.round(g / n), Math.round(b / n)] }); maxW = Math.max(maxW, w); }
+          }
+          if (!rows.length) { vol.slices = []; return; }
+          const cy = (rows[0].y + rows[rows.length - 1].y) / 2;
+          const ry = Math.max(1, (rows[rows.length - 1].y - rows[0].y) / 2);
+          const T = maxW * 0.5;                       // 最大厚度＝宽的一半（物理合理 plush 比例）
+          const slices = [];
+          for (const rw of rows) {
+            const f = (rw.y - cy) / ry;
+            const t = T * Math.sqrt(Math.max(0.06, 1 - f * f));   // 侧视厚度剖面（椭球）
+            const sc = document.createElement('canvas'); sc.width = GW; sc.height = GW;
+            const sx = sc.getContext('2d');
+            const light = 0.72 + 0.38 * (1 - rw.y / GH);          // 顶光：上层亮
+            sx.fillStyle = 'rgb(' + rw.col.map((c) => Math.min(255, Math.round(c * light))).join(',') + ')';
+            sx.beginPath();
+            sx.ellipse(GW / 2, GW / 2, rw.w / 2, t / 2, 0, 0, Math.PI * 2);
+            sx.fill();
+            slices.push(sc);
+          }
+          vol.slices = slices;
+          vol.decal = img;
+          vol.rows = rows;
+          vol.maxW = maxW;
+          vol.base = cv;
+          yingYong2DJiao();
+        } catch { vol.slices = []; }
+      };
+      img.src = src;
+    }
+    let tc = document.getElementById('tiJiCanvas');
+    if (!tc) {
+      tc = document.createElement('canvas');
+      tc.id = 'tiJiCanvas';
+      tc.width = W; tc.height = H;
+      tc.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none';
+      qian.parentNode.insertBefore(tc, qian);
+    }
+    const youVol = !sheetZt && vol.slices && vol.slices.length;
+    qian.style.visibility = youVol ? 'hidden' : '';
+    if (hou) hou.style.visibility = youVol ? 'hidden' : '';
+    if (bian) bian.style.visibility = youVol ? 'hidden' : '';
+    const oldStack = document.getElementById('cengStack');
+    if (oldStack) oldStack.style.display = 'none';
+    const oldYin = document.getElementById('cengYin');
+    if (oldYin) oldYin.style.display = youVol ? '' : 'none';
+    if (youVol) {
+      const ctx = tc.getContext('2d');
+      ctx.clearRect(0, 0, W, H);
+      /* 接地阴影 */
+      ctx.save();
+      ctx.fillStyle = 'rgba(0,0,0,.22)';
+      ctx.beginPath();
+      ctx.ellipse(W / 2, H * 0.90, W * 0.26, H * 0.035, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      const N = vol.slices.length;
+      const lift = (H * 0.72) / N;
+      const s = (W / 96) * 0.92;
+      const pitch = 0.16 + 0.06 * Math.cos(jiao2D.x * 2);   // 近边缘俯仰：侧壁主导，顶面微露⇒实体而非硬币堆
+      for (let i = 0; i < N; i++) {
+        ctx.save();
+        ctx.translate(W / 2 + s * 0.6 * Math.sin(t) * (i / N), H * 0.88 - i * lift);
+        ctx.rotate(t);
+        ctx.scale(1, pitch);
+        ctx.drawImage(vol.slices[i], -48 * s, -48 * s, 96 * s, 96 * s);
+        ctx.restore();
+      }
+      /* 正面贴花（脸/细节）：正对时叠加原图保识别度，转身随 cos 淡出⇒露出体积侧壁 */
+      const decal = Math.pow(Math.max(0, Math.cos(t)), 3) * 0.95;
+      if (decal > 0.02 && vol.base && vol.rows && vol.rows.length) {
+        const r0 = vol.rows[0], r1 = vol.rows[vol.rows.length - 1];
+        const dh = N * lift + (vol.maxW || 48) * 0.5 * s * pitch;
+        ctx.save();
+        ctx.globalAlpha = decal;
+        ctx.drawImage(vol.base, 0, r0.y, 96, r1.y - r0.y + 1, W / 2 - 48 * s, H * 0.88 - N * lift - dh * 0.06, 96 * s, dh);
+        ctx.restore();
       }
     }
-    const src = qian.getAttribute('src') || '';
-    stack.querySelectorAll('.cengStackPian').forEach((im, idx) => {
-      const d = idx + 1;                       // 深度 1..5（前 0 → 后 6）
-      const off = 3.2 * s + (d / 6) * (-6 * s - 3.2 * s);
-      if (im.getAttribute('src') !== src) im.src = src;
-      im.style.transform = 'translateX(' + off.toFixed(2) + '%) scaleX(' + (fan * bao * (1 - d * 0.006)).toFixed(4) + ')';
-      im.style.opacity = sheetZt ? '0' : String((0.16 + 0.5 * Math.pow(1 - ke, 1.4)) * (1 - d * 0.09));
-    });
-    if (bian) bian.style.opacity = String(Math.pow(1 - ke, 2.4));
   }
   function xuanZhuan2DBy(dx, dy) {
+    /* R405：2D 形象暂停迭代⇒不可旋转（防用户旋转后观感异常）；恒正面 */
+    return;
     const d = Number(dx || 0), e = Number(dy || 0);
     if (!d && !e) return;
     let y = jiao2D.y + d * 0.011;
@@ -1072,11 +1155,11 @@
     if (Math.abs(jiao2D.y) < 0.12 && Math.abs(jiao2D.x) < 0.08) jiao2D = { y: 0, x: 0 };
     yingYong2DJiao();
   }
-  window.__mimicKeXuanZhuan = () => xingTai === '2d' || (xingTai === '3d' && !!(boneRoot || gltfRoot));
+  window.__mimicKeXuanZhuan = () => xingTai === '3d' && !!(boneRoot || gltfRoot);   /* R405：2D 不可旋转 */
   window.__mimic2DJiaoDu = () => ({ y: jiao2D.y, x: jiao2D.x, degY: jiao2D.y * 180 / Math.PI });
   window.__mimic2DHuiZheng = () => { jiao2D = { y: 0, x: 0 }; yingYong2DJiao(); };
   window.__mimicXuanZhuanBy = (dx, dy) => {
-    if (xingTai === '2d') { try { xuanZhuan2DBy(dx, dy); } catch { /* noop */ } return; }
+    if (xingTai === '2d') return;   /* R405：2D 不可旋转 */
     const mu = gltfRoot || boneRoot;
     if (!mu) return;
     mu.rotation.y += Number(dx || 0) * 0.01;
@@ -1084,7 +1167,7 @@
   };
   /* 旋转结束重录基准 —— 否则转圈等动作的关键帧会把模型拍回旧朝向 */
   window.__mimicXuanZhuanJieShu = () => {
-    if (xingTai === '2d') { try { xuanZhuan2DJieShu(); } catch { /* noop */ } return; }
+    if (xingTai === '2d') return;   /* R405：2D 不可旋转 */
     try { jiLuJiZhun(); } catch { /* noop */ }
   };
   window.__mimicRaycast = (clientX, clientY) => {

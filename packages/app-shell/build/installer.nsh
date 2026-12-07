@@ -26,6 +26,55 @@
 ; WArmyData is NEVER touched here.
 ; ---------------------------------------------------------------------------
 !macro customInit
+  ; R405 根因修复：StdUtils.GetParameter 按空格截断 /D=⇒含空格/中文路径被截成父目录
+  ; （曾致 INSTDIR=工作区根，升级时 uninstallOldVersion+customRemoveFiles 清掉整个工作区）。
+  ; 纯 NSIS 逐字符扫描 **GetCommandLine 原始串**（$CMDLINE 已被核心消费掉 /D=）找 "/D="，
+  ; 取其后全部剩余字符（去首尾引号）；kernel32 STDCALL 编组安全，不用 shlwapi。
+  System::Call 'kernel32::GetCommandLine() t .s'
+  Pop $0
+  StrLen $1 $0
+  StrCpy $2 0
+  warmy_d_scan:
+    IntCmp $2 $1 warmy_d_done warmy_d_step warmy_d_done
+  warmy_d_step:
+    StrCpy $3 $0 3 $2
+    StrCmp $3 "/D=" warmy_d_found
+    IntOp $2 $2 + 1
+    Goto warmy_d_scan
+  warmy_d_found:
+    IntOp $2 $2 + 3
+    StrCpy $1 $0 "" $2
+    StrLen $3 $1
+    ${If} $3 > 0
+      StrCpy $2 $1 1
+      ${If} $2 == '"'
+        IntOp $3 $3 - 1
+        StrCpy $1 $1 $3 1
+      ${EndIf}
+    ${EndIf}
+    StrLen $3 $1
+    ${If} $3 > 0
+      IntOp $4 $3 - 1
+      StrCpy $2 $1 1 $4
+      ${If} $2 == '"'
+        StrCpy $1 $1 $4
+      ${EndIf}
+    ${EndIf}
+    ${If} $1 != ""
+      StrCpy $INSTDIR $1
+      ; R405：回写注册表⇒模板宏无论先后读到的都是完整路径（$CMDLINE 已被核心消费掉 /D=，StdUtils 不会再截断）
+      WriteRegStr SHCTX "${INSTALL_REGISTRY_KEY}" "InstallLocation" "$1"
+    ${EndIf}
+  warmy_d_done:
+  ; 空 INSTDIR 绝不允许（相对路径 RMDir 会落到进程 cwd）
+  ${If} $INSTDIR == ""
+    StrCpy $INSTDIR "$LOCALAPPDATA\Programs\${APP_FILENAME}"
+  ${EndIf}
+  ; 盘根/过短路径拒绝（防误清整盘）
+  StrLen $2 $INSTDIR
+  ${If} $2 < 4
+    StrCpy $INSTDIR "$LOCALAPPDATA\Programs\${APP_FILENAME}"
+  ${EndIf}
   ; /T takes the children with it (the memory service runs on the bundled node.exe
   ; spawned by WARMY.exe). No broad "node.exe" kill — that would take out unrelated
   ; processes on the user's machine.
@@ -53,6 +102,8 @@
 ; To opt out manually, delete <install dir>\WArmyData\updates\base.
 ; ---------------------------------------------------------------------------
 !macro customInstall
+  ; R405：显式回写 InstallLocation（silent+assisted 组合下原模板可能写空⇒下次升级丢目录）
+  WriteRegStr SHCTX "${INSTALL_REGISTRY_KEY}" "InstallLocation" "$INSTDIR"
   CreateDirectory "$INSTDIR\WArmyData\updates\base"
   ClearErrors
   CopyFiles /SILENT "$EXEPATH" "$INSTDIR\WArmyData\updates\base\WArmy-Setup-${VERSION}.exe"
@@ -73,6 +124,11 @@
 ; after an uninstall would strand a quarter of a gigabyte on disk.
 ; ---------------------------------------------------------------------------
 !macro customRemoveFiles
+  ; R405 安全闸：INSTDIR 为空/盘根/过短⇒一律不清（防相对路径或误指整盘）
+  StrCmp $INSTDIR "" warmy_un_done
+  StrLen $0 $INSTDIR
+  IntCmp $0 4 warmy_un_done warmy_un_done warmy_un_go
+  warmy_un_go:
   RMDir /r "$INSTDIR\WArmyData\updates"
   FindFirst $0 $1 "$INSTDIR\*.*"
   warmy_un_loop:

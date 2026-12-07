@@ -2,7 +2,7 @@
  * 社交 IM 接入适配器（第 31 轮 项 6/7）。
  * 出站长连接优先；iLink 作个人微信实验通道；不做协议逆向。
  */
-import { randomUUID } from 'node:crypto';
+import { randomUUID, createHmac } from 'node:crypto';
 
 export interface SheJiaoXiaoXi {
   pingTai: string;
@@ -914,8 +914,68 @@ export class MockSheJiaoAdapter implements SheJiaoAdapter {
   }
 }
 
+/** R397：群机器人 Webhook 适配器（企微/飞书/Lark/Slack）——只出站推送（webhook 机器人无入站），
+ *  连接＝发一条连接测试消息验证 URL/签名；学 MiMo Desktop「消息机器人」做法。 */
+export class WebhookRobotAdapter implements SheJiaoAdapter {
+  readonly pingTai: string;
+  private cb: ((msg: SheJiaoXiaoXi) => void | Promise<void>) | null = null;
+  private online = false;
+  private url: string;
+  private secret: string;
+  constructor(pingTai: string, zheng: SheJiaoPingZheng) {
+    this.pingTai = pingTai;
+    const z = zheng as Record<string, unknown>;
+    this.url = String(z.webhookUrl || '').trim();
+    this.secret = String(z.webhookSecret || '').trim();
+    if (!/^https:\/\//.test(this.url) && !/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?\//.test(this.url)) throw new Error('bad-webhook-url');
+  }
+  shouXiaoXi(cb: (msg: SheJiaoXiaoXi) => void | Promise<void>): void { this.cb = cb; }
+  zhuangTai(): { status: string; zaiXian: boolean; cuoWu: string; receiveMode: 'webhook-outbound-only' } {
+    return { status: this.online ? 'connected' : 'disconnected', zaiXian: this.online, cuoWu: '', receiveMode: 'webhook-outbound-only' };
+  }
+  zaiXian(): boolean { return this.online; }
+  duanKai(): void { this.online = false; }
+  private tiShi(): Record<string, unknown> {
+    if (this.pingTai === 'wecom') return { msgtype: 'text', text: { content: '' } };
+    if (this.pingTai === 'slack') return { text: '' };
+    const body: Record<string, unknown> = { msg_type: 'text', content: { text: '' } };
+    if (this.secret) {
+      const ts = Math.floor(Date.now() / 1000);
+      const sign = createHmac('sha256', ts + '\n' + this.secret).update('').digest('base64');
+      body.timestamp = String(ts); body.sign = sign;
+    }
+    return body;
+  }
+  async faSong(_huiHuaId: string, wenBen: string): Promise<boolean> {
+    if (!this.online) return false;
+    const body = this.tiShi();
+    if (this.pingTai === 'wecom') (body.text as { content: string }).content = wenBen;
+    else if (this.pingTai === 'slack') body.text = wenBen;
+    else (body.content as { text: string }).text = wenBen;
+    try {
+      const r = await fetch(this.url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(15000) });
+      if (!r.ok) return false;
+      const j = await r.json().catch(() => null) as Record<string, unknown> | null;
+      if (this.pingTai === 'wecom') return Number(j?.errcode ?? 0) === 0;
+      if (this.pingTai === 'feishu' || this.pingTai === 'lark') return Number(j?.code ?? j?.StatusCode ?? 0) === 0;
+      return true; // slack 返回 'ok' 文本或非 JSON 均视为成功（HTTP 200）
+    } catch { return false; }
+  }
+  async lianJie(): Promise<void> {
+    this.online = true;
+    const ok = await this.faSong('', 'WArmy 连接测试：群机器人 Webhook 已接通。');
+    if (!ok) { this.online = false; throw new Error('webhook-test-failed'); }
+  }
+}
+
 export function chuangJianSheJiao(pingTai: string, zheng: SheJiaoPingZheng): SheJiaoAdapter {
-  switch (String(pingTai || '').toLowerCase()) {
+  const pt = String(pingTai || '').toLowerCase();
+  /* R397：群机器人 Webhook 优先（学 MiMo Desktop 消息机器人）：填了 webhookUrl 就走 webhook 模式，
+     不需应用凭据/长连接/入站服务器；未填⇒回退原有应用凭据适配器。 */
+  if ((pt === 'wecom' || pt === 'feishu' || pt === 'lark' || pt === 'slack') && String((zheng as Record<string, unknown>).webhookUrl || '').trim()) {
+    return new WebhookRobotAdapter(pt, zheng);
+  }
+  switch (pt) {
     case 'wecom': case 'weixin': case 'work-weixin': return new WeiXinAdapter(zheng);
     case 'telegram': case 'tg': return new TelegramAdapter(zheng);
     case 'feishu': case 'lark': return new FeiShuAdapter(zheng);

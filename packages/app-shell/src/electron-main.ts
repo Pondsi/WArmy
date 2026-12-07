@@ -69,7 +69,7 @@ import { CcrGateway } from '@warmy/ccr-compressor';
 import { KnowledgeBase, ZhishiCang, ZHISHI_CENG, sheMingSouSuoFen, guiYiKey, type ZhishiCeng } from '@warmy/knowledge-base';
 import { paiFaZiYuanJian, panDuanPaiFa } from './pai-fa-pan-ding.js';
 import { McpGuanWang } from './mcp-gateway.js';
-import { guSuanZhongYaoFuZa, panDuanNanZa, jiCongWenBen, type NanYiDuJieGuo } from './nan-yi-du.js';
+import { guSuanZhongYaoFuZa, panDuanNanZa, jiCongWenBen, jiDuGuanCha, jiDuGuanChaPush, sheJiDuGuiZe, type NanYiDuJieGuo } from './nan-yi-du.js';
 import { jiaoYanYuCe } from './yu-ce-yue-shu.js';
 import { shenHeShenSu } from './men-jin-shen-su.js';
 import { gouJianTuPu, tuPuKuoZhan } from './ji-yi-tu-pu.js';
@@ -24504,6 +24504,37 @@ chuliIpc('warmy:yuYanZhiLiPiZhun', (_e, p0?: { id?: string; agreed?: boolean }) 
     return { ok: true, zhuangTai: c.zhuangTai };
   } catch (e) { return { ok: false, error: xiJingCuoWu(e) }; }
 });
+/* R392/R400：两套自我改进判断文件（回复增强 a2ui-judge-rules.md ／值班 zhiBan-judge-rules.md）；只追加证据≥2 规则、不删改 */
+const A2UI_JUDGE_WEN = () => path.join(app.getPath('userData'), 'a2ui-judge-rules.md');
+const ZHIBAN_JUDGE_WEN = () => path.join(app.getPath('userData'), 'zhiBan-judge-rules.md');
+const JUDGE_ZHONG_ZI = '# 判断规则（自我改进・append-only）\n格式：`- /正则/ => nan|za|ji|importance±N`\n只追加证据≥2 的规则；不删改已有规则。\n';
+function judgeRulesDuWen(lu: string): string { try { return fs.readFileSync(lu, 'utf8'); } catch { return ''; } }
+function judgeRulesXieWen(lu: string, txt: string): void { try { fs.mkdirSync(path.dirname(lu), { recursive: true }); fs.writeFileSync(lu, txt, 'utf8'); } catch { /* 失败留痕不动文件 */ } }
+function judgeRulesZhongZi(lu: string): void { try { if (!fs.existsSync(lu)) judgeRulesXieWen(lu, JUDGE_ZHONG_ZI); } catch { /* noop */ } }
+judgeRulesZhongZi(A2UI_JUDGE_WEN()); judgeRulesZhongZi(ZHIBAN_JUDGE_WEN());
+sheJiDuGuiZe(judgeRulesDuWen(ZHIBAN_JUDGE_WEN()));
+const JUDGE_RULE_RX = /^-\s*\/(.+)\/\s*=>\s*(nan|za|ji|importance)\s*([+-]\d+)\s*$/;
+async function refineJiDuGuiZeWenJian(): Promise<{ ok: boolean; appended?: number; error?: string }> {
+  try {
+    if (jiDuGuanCha.length < 4) return { ok: false };
+    const cur = judgeRulesDuWen(ZHIBAN_JUDGE_WEN());
+    const zheng = jiDuGuanCha.slice(-40).map((o) => JSON.stringify(o)).join('\n');
+    const txt = await wenTeShuMoXing('safety', [
+      { role: 'system', content: '你是值班分诊规则审查器。根据观察台账提议 append-only 关键词加减档规则；只输出格式 `- /正则/ => nan|za|ji|importance±N` 的规则行（最多 3 行），每行尾注证据条数（证据≥2 才允许）；无可靠证据输出空。' },
+      { role: 'user', content: '现有规则：\n' + cur + '\n观察台账（snippet/nan/za/ji/ok/override）：\n' + zheng },
+    ], 400);
+    const lines = String(txt || '').split(/\r?\n/).map((s) => s.trim()).filter((s) => s.startsWith('- /'));
+    const heFa = lines.filter((s) => JUDGE_RULE_RX.test(s) && /证据\s*[≥>=]\s*2|evidence\s*[≥>=]\s*2/i.test(s));
+    if (!heFa.length) return { ok: false };
+    judgeRulesXieWen(ZHIBAN_JUDGE_WEN(), cur + (cur.endsWith('\n') ? '' : '\n') + heFa.join('\n') + '\n');
+    sheJiDuGuiZe(judgeRulesDuWen(ZHIBAN_JUDGE_WEN()));
+    try { audit?.log('zhiban.judge-rules-refine', { appended: heFa.length }); } catch { /* noop */ }
+    return { ok: true, appended: heFa.length };
+  } catch (e) {
+    try { audit?.log('zhiban.judge-rules-refine-fail', { error: xiJingCuoWu(e).slice(0, 160) }); } catch { /* noop */ }
+    return { ok: false, error: xiJingCuoWu(e) };
+  }
+}
 const a2uiHuiFu = chuangJianA2uiHuiFu({
   workspaceDir: (sid) => workspaceDirOf(app.getPath('userData'), sid),
   peizhi: (sid?: string) => {
@@ -24519,13 +24550,22 @@ const a2uiHuiFu = chuangJianA2uiHuiFu({
     if (!apiModel) throw new Error('a2ui-model-missing');
     const p = congYuSheChuangJian(cfg.presetId, { apiKey: cfg.apiKey, baseURL: cfg.baseURL, protocol: cfg.protocol } as never, cfg.protocol);
     let sends = 0;
-    const r = await p.chat({ model: apiModel, maxTokens: 5000,
-      shiYanGuanCha: { yunXu: () => sends++ === 0 },
-      xiaoXiJi: [{ role: 'system', content: system }, { role: 'user', content: user }] }, signal);
-    return { text: neiRongWenBen(r.choices?.[0]?.message?.content || ''), finishReason: String(r.choices?.[0]?.finishReason || '') };
+    /* R406：互动面二次调用原有 maxTokens 5000＋无单请求超时⇒慢供应商/长思考时单次可拖数分钟；
+       现缩短到 1600 并加 90s 硬超时（与任务级 120s 超时叠加，避免白等）。 */
+    const zong = new AbortController();
+    const shou = setTimeout(() => { try { zong.abort(); } catch { /* noop */ } }, 90000);
+    const xin = signal ? AbortSignal.any([signal, zong.signal]) : zong.signal;
+    try {
+      const r = await p.chat({ model: apiModel, maxTokens: 1600,
+        shiYanGuanCha: { yunXu: () => sends++ === 0 },
+        xiaoXiJi: [{ role: 'system', content: system }, { role: 'user', content: user }] }, xin);
+      return { text: neiRongWenBen(r.choices?.[0]?.message?.content || ''), finishReason: String(r.choices?.[0]?.finishReason || '') };
+    } finally { clearTimeout(shou); }
   },
   guangBo: (channel, data) => broadcastToWindows(channel, data),
   nmKeYong: () => nmChaJianQiYong(),
+  judgeRulesDu: () => judgeRulesDuWen(A2UI_JUDGE_WEN()),
+  judgeRulesXie: (t) => judgeRulesXieWen(A2UI_JUDGE_WEN(), t),
   duMoBan: () => fs.readFileSync(path.join(__dirname, 'renderer', 'a2ui-view.html'), 'utf8'),
   duRuntime: () => fs.readFileSync(path.join(__dirname, 'renderer', 'a2ui-view.js'), 'utf8'),
   /* R301：互动文案语言校验与协议修复共用 owner 的两次重生成额度。 */
@@ -24544,13 +24584,23 @@ const a2uiHuiFu = chuangJianA2uiHuiFu({
       };
       walk(messages);
       if (!wen.length) return true;
-      const flags = await yuYanJianCe.check([wen.join('\n')], muBiao, duYuYanZhiLi().policy);
-      return flags[0] !== 'mismatch';
+      const flags = await Promise.race([
+        yuYanJianCe.check([wen.join('\n')], muBiao, duYuYanZhiLi().policy),
+        new Promise<null>((r) => setTimeout(() => r(null), 8000)),
+      ]);
+      return !flags || flags[0] !== 'mismatch';
     } catch { return true; }
   },
   auditLog: (op, data) => { try { audit?.log(op, data); } catch { /* noop */ } },
 });
 chuliIpc('warmy:a2uiZhuangTaiCha', (_e, p0?: { sessionId?: string; messageId?: string }) => ({ ok: true, state: a2uiHuiFu.cha(String(p0?.sessionId || ''), String(p0?.messageId || '')) }));
+/* R400：用户队列手动升/降档反馈⇒进观察台账，总结时 refine 值班判断文件 */
+chuliIpc('warmy:jiDuFanKui', (_e, p0?: { snippet?: string; nan?: number; za?: number; ji?: number; override?: 'up' | 'down' }) => {
+  try {
+    jiDuGuanChaPush({ snippet: String(p0?.snippet || '').slice(0, 200), nan: Number(p0?.nan) || 3, za: Number(p0?.za) || 3, ji: Number(p0?.ji) || 3, override: p0?.override === 'up' || p0?.override === 'down' ? p0.override : undefined });
+    return { ok: true };
+  } catch (e) { return { ok: false, error: xiJingCuoWu(e) }; }
+});
 chuliIpc('warmy:a2uiDaKai', (_e, p0?: { sessionId?: string; messageId?: string }) => a2uiHuiFu.daKai(String(p0?.sessionId || ''), String(p0?.messageId || '')));
 /** R310①：内联互动面只取完整性校验后的 surface.jsonl 快照（不暴露裸路径）。 */
 function a2uiHuiFuQiYong(sid: string): boolean {
@@ -34322,16 +34372,18 @@ async function qiDongFwSuiDao(): Promise<{ ok: boolean; error?: string }> {
     /* R386：设置里无服务商记录（新_profile）⇒用**产品内置中继**兜底（默认启用、无需验证/无需首启），
        凭据＝产品内置 token（与渲染层 NEI_ZHI_PROVIDERS 同源）；verify 受信端点优先、自签兜底。 */
     const NEI_ZHI_SUI_DAO = [
-      /* R388（R177an 主人拍板）：手机端口 57577 走 ws:// 明文（无需证书）；桌面 agent 同端点明文。 */
-      { address: 'dht2.numumu.com:57577', token: 'KuEfbuByYXqyXARdlPyiFL1K_GXPy7PvAeJtUYdOLdM', scheme: 'http' },
-      { address: 'dht2.numumu.com:59599', token: 'KuEfbuByYXqyXARdlPyiFL1K_GXPy7PvAeJtUYdOLdM', scheme: 'https' },
-      { address: 'dht.numumu.com:59599', token: 'wdSmhiYs_d89z3l5HU1kj5q2qqsQsKTCrJAngl5Bafc', scheme: 'https' },
+      /* R391/R404：证书可选双栈——wss(verify) 优先⇒ws 明文⇒wss 自签(insecure) 兜底；短超时快速失败。 */
+      { address: 'dht2.numumu.com:57577', token: 'KuEfbuByYXqyXARdlPyiFL1K_GXPy7PvAeJtUYdOLdM', scheme: 'https', trust: 'verify' as const },
+      { address: 'dht2.numumu.com:57577', token: 'KuEfbuByYXqyXARdlPyiFL1K_GXPy7PvAeJtUYdOLdM', scheme: 'http', trust: 'insecure' as const },
+      { address: 'dht2.numumu.com:59599', token: 'KuEfbuByYXqyXARdlPyiFL1K_GXPy7PvAeJtUYdOLdM', scheme: 'https', trust: 'insecure' as const },
+      { address: 'dht.numumu.com:59599', token: 'wdSmhiYs_d89z3l5HU1kj5q2qqsQsKTCrJAngl5Bafc', scheme: 'https', trust: 'insecure' as const },
     ];
     for (const b of NEI_ZHI_SUI_DAO) {
       try {
         const agent = await kaiFwTunnelAgent({
           base: b.scheme + '://' + b.address, wsBase: (b.scheme === 'http' ? 'ws://' : 'wss://') + b.address, credential: b.token, agentPub,
-          trust: b.scheme === 'http' ? 'insecure' : 'insecure',
+          trust: b.trust,
+          timeoutMs: 5000,
           sign: async (wen) => signer.sign(wen),
           ttlSec: 3600,
           onReq: fwOnReq,
@@ -43166,6 +43218,9 @@ zongJieXunCha = chuangJianZongJieXunCha({
     if (id.startsWith('decision:')) return r307DecisionZongJie(id.slice(9), ctx);
     if (id.startsWith('session:')) {
       const r = await zongJieJianBaoZhai(id.slice(8), ctx);
+      /* R392/R400：总结时两套判断文件自我改进（fire-and-forget 不阻断总结；失败留痕不动文件） */
+      void a2uiHuiFu.refineJudgeRules().catch(() => { /* noop */ });
+      void refineJiDuGuiZeWenJian().catch(() => { /* noop */ });
       /* R331：总结后维护名称组（未使用组<2 补一组；顺带周检查风格）。fire-and-forget 不阻断总结。 */
       void mingChengZuZongJieWeiHu().then(() => mingChengZuZhouJianCha()).catch(() => { /* noop */ });
       return r;

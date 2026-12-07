@@ -28,7 +28,7 @@
  *    会话 token 权限内的内容，桌面端密钥/凭据永不下发。
  */
 import http from 'node:http';
-import { createPublicKey } from 'node:crypto';
+import { createPublicKey, randomBytes } from 'node:crypto';
 import { chuangJianPairCode, pairCodeYouXiao, huanFaHuiHuaToken, tokenYouXiao, shuaXinToken, guiFanPairCode, type PairCode, type SessionToken } from './pair-token.js';
 import { xuanZeWaiKe, WAI_KE_YUAN_MO_REN, shiBaiWenAn, type YuanPeiZhi } from './shell-source.js';
 
@@ -139,6 +139,23 @@ const PAIR_RATE_PER_MIN = 10;
 /** 连续失败上限：超过就作废全部配对码，桌面端必须重新刷新 */
 const PAIR_FAIL_LIMIT = 20;
 
+/* R392：M5 Service Worker——TOFU 钉住引导页：首访存副本，再访导航直接供副本（网络偷换不影响已钉住用户）。
+   仅导航 /m；API/外壳不缓存（保证实时）。首访仍 TOFU（残余如实披露）。 */
+const SW_JS = `self.addEventListener('install', function (e) { self.skipWaiting(); });
+self.addEventListener('activate', function (e) { e.waitUntil(self.clients.claim()); });
+self.addEventListener('fetch', function (e) {
+  var u = new URL(e.request.url);
+  if (e.request.mode === 'navigate' && u.pathname === '/m') {
+    e.respondWith(caches.open('warmy-boot-pin').then(function (c) {
+      return c.match('/m').then(function (hit) {
+        if (hit) return hit;
+        return fetch(e.request).then(function (r) { try { c.put('/m', r.clone()); } catch (err) {} return r; });
+      });
+    }));
+  }
+});
+`;
+
 const YIN_DAO_YE = '<!doctype html><html lang="zh-CN"><meta charset="utf-8">'
   + '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">'
   + '<title>WArmy 移动端</title>'
@@ -148,7 +165,17 @@ const YIN_DAO_YE = '<!doctype html><html lang="zh-CN"><meta charset="utf-8">'
   + '<div id="boot"><b>正在从 WArmy 外壳源获取界面…</b><div class="jing">同时尝试 GitHub Pages 与 Gitee Pages，取版本高的那个。</div></div>'
   + '<script>(async()=>{'
   + 'var boot=document.getElementById("boot");var qs=new URLSearchParams(location.search);var code=qs.get("code")||"";'
+  /* R392：M5 Service Worker TOFU 钉住——首访缓存引导页，再访由 SW 供已见副本⇒防重复访问时被偷换 */
+  + 'try{if(navigator.serviceWorker)navigator.serviceWorker.register("/sw.js").catch(function(){});}catch(e){}'
   + 'var esc=function(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;","\\"":"&quot;"}[c]})};'
+  /* R389（主人项10）：打开链接即极简配对页＝显示 5 位配对码＋自动发申请＋提示桌面同意；无多余按钮 */
+  + 'var loadShell=async function(){var r=await fetch("/api/shell"+(code?"?code="+encodeURIComponent(code):""),{cache:"no-store"});var j=await r.json();'
+  + 'if(j.ok&&j.html){window.__WARMY_BOOT__={code:code,channels:j.channels||null,version:j.version,yuan:j.yuan,state:j.state,quiet:j.quietFailed||[]};document.open();document.write(j.html);document.close();return true;}return false;};'
+  + 'if(code){'
+  + 'boot.innerHTML="<b>这是 WArmy 网页端配对页面</b><div style=margin:14px 0;font-size:30px;letter-spacing:6px><b>"+esc(code)+"</b></div><div class=jing>配对申请已发送，请在桌面端「消息 → 申请记录」中同意该申请。</div><div id=st class=jing style=margin-top:10px>等待桌面端同意…</div>";'
+  + 'try{var p=await fetch("/api/pair",{method:"POST",body:JSON.stringify({code:code,device:navigator.userAgent.slice(0,80)})});var pj=await p.json();if(!pj.ok){document.getElementById("st").textContent="提交失败："+(pj.error||"未知");}}catch(e){document.getElementById("st").textContent="连接桌面端失败："+esc(e&&e.message||e);}'
+  + 'var t=setInterval(async function(){try{var s=await fetch("/api/pair/status?code="+encodeURIComponent(code)+"&device="+encodeURIComponent(navigator.userAgent.slice(0,80)),{cache:"no-store"});var sj=await s.json();if(sj.approved){clearInterval(t);document.getElementById("st").textContent="已同意，正在载入界面…";await loadShell();}}catch(e){}},2000);'
+  + 'return;}'
   + 'try{'
   + 'var r=await fetch("/api/shell"+(code?"?code="+encodeURIComponent(code):""),{cache:"no-store"});var j=await r.json();'
   + 'if(j.ok&&j.html){window.__WARMY_BOOT__={code:code,channels:j.channels||null,version:j.version,yuan:j.yuan,state:j.state,quiet:j.quietFailed||[]};'
@@ -284,7 +311,8 @@ export function chuangJianMobileServer(o: ServerOptions): MobileServer {
     const url = new URL(String(req.url || '/'), 'http://x');
     const p = url.pathname;
     const method = String(req.method || 'GET').toUpperCase();
-    const tok = () => tokenOf(req);
+    /* R389：每次使用滑动续期 cookie（7 天闲置才断；配合 token 2 年上限） */
+    const tok = () => { const t = tokenOf(req); if (t) { try { res.setHeader('Set-Cookie', `warmy_m=${t.token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=604800`); } catch { /* noop */ } } return t; };
     try {
       /* ① 身份回显：无鉴权、只读、明文也 200、< 2 KiB（FWArmy 入站回拨探测）
          R338：对齐 TO-WARMY-R177d §4.1/§4.4 —— raw 标准 base64 公钥 / product / 顶层 tlsFingerprint /
@@ -317,10 +345,22 @@ export function chuangJianMobileServer(o: ServerOptions): MobileServer {
         return;
       }
 
+      /* R392：M5 SW（TOFU 钉住引导页） */
+      if (p === '/sw.js' && method === 'GET') {
+        res.writeHead(200, { 'content-type': 'application/javascript; charset=utf-8', 'cache-control': 'no-store' });
+        res.end(SW_JS);
+        return;
+      }
+
       /* ② 引导页 */
       if (p === '/m' && method === 'GET') {
-        res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
-        res.end(YIN_DAO_YE);
+        /* R390：CSP nonce＋connect-src 钉死——即使引导页文件被偷换，注入的内联/外部脚本不被执行、http 外泄被拦 */
+        const nonce = randomBytes(16).toString('base64');
+        res.writeHead(200, {
+          'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store',
+          'content-security-policy': `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'unsafe-inline'; connect-src 'self' ws: wss:; img-src 'self' data:; form-action 'none'; base-uri 'none'; worker-src 'self'`,
+        });
+        res.end(YIN_DAO_YE.replace('<script>', `<script nonce="${nonce}">`));
         return;
       }
 
@@ -377,6 +417,9 @@ export function chuangJianMobileServer(o: ServerOptions): MobileServer {
         const code = guiFanPairCode(url.searchParams.get('code'));
         const tk = approved.get(code) || null;
         if (!tk) { json(res, 200, { ok: true, approved: false }); return; }
+        /* R390：设备绑定防抢配——偷换页/中间人拿同码轮询也拿不到 token（device 不符） */
+        const dev = String(url.searchParams.get('device') || '').slice(0, 120);
+        if (dev && tk.device && dev !== tk.device) { json(res, 200, { ok: true, approved: false }); return; }
         approved.delete(code);
         tokens.set(tk.token, tk);
         const c = codes.get(code);

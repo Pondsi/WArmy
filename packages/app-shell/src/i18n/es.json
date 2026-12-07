@@ -114,7 +114,7 @@
   "board.queue": "En cola",
   "brand.fu": "Ejército de bestias de carga",
   "brand.name": "WArmy",
-  "brand.tagline": "la legión de {name}",
+  "brand.tagline": "la legión de{name}",
   "card.email": "Correo electrónico",
   "chat.actFail": "Fallido",
   "chat.actOk": "Hecho",

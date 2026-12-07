@@ -8,7 +8,7 @@ import { GroupChatRouter, DEFAULT_PERMISSIONS } from '@warmy/group-router';
 import { KanbanCang, JieLing } from '@warmy/board';
 import { yunxingDuanCunhuoZhixingqi, type zhixingqiJieguo } from './executor.js';
 import { xuYaoJieLi } from './pai-fa-pan-ding.js';
-import { guSuanZhongYaoFuZa } from './nan-yi-du.js';
+import { guSuanZhongYaoFuZa, jiDuGuanChaPush } from './nan-yi-du.js';
 import { paiFaZhiXingZhe, paiFaXianHou, zhiBanKeZiXing, yongHuYaoQiuZhiBanZiZuo, yongHuJinZhiZhiBanZiZuo, type PaiFaJiHua, type ZhiXingFenPei } from './zhi-ban-pai-fa.js';
 import { ZHAN_BEN_DAN_TIAO_ZI_SHANG_XIAN } from './executor.js';
 import { CcrGateway } from '@warmy/ccr-compressor';
@@ -500,6 +500,8 @@ async function paiFaZhiXingZheLun(
       deps.onExecutorEnd?.(p.groupId, zxId);
     }
     try {
+      /* R400：真实判断＋执行效果观察→总结时自我改进判断文件 */
+      try { jiDuGuanChaPush({ snippet: String(p.brief || '').slice(0, 80), nan: p.nanYi?.nan ?? 0, za: p.nanYi?.za ?? 0, ji: p.nanYi?.ji ?? 0, ok: !jg.error }); } catch { /* noop */ }
       deps.audit?.('group.executor-done', {
         groupId: p.groupId, zxId, ming, model: usedCfg.model || '', provider: usedCfg.presetId || '',
         attempts, thinkLevel: fp.thinkLevel, interrupt: fp.interrupt,

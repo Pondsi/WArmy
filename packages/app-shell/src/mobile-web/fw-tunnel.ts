@@ -28,7 +28,7 @@ import * as https from 'node:https';
    R382：trust 可配——'verify'＝域名＋系统 CA 校验（D/F 受信端点前提）；'insecure'＝自签内置中继现状。 */
 export type ZhongJiXinRen = 'verify' | 'insecure';
 /* R388：随 0.4.98 推送（trust 可配已含于本文件）。 */
-function postJson(url: string, body: unknown, headers: Record<string, string>, trust: ZhongJiXinRen = 'insecure'): Promise<{ status: number; j: Record<string, unknown> }> {
+function postJson(url: string, body: unknown, headers: Record<string, string>, trust: ZhongJiXinRen = 'insecure', timeoutMs = 15000): Promise<{ status: number; j: Record<string, unknown> }> {
   return new Promise((resolve, reject) => {
     const u = new URL(url);
     const isTls = u.protocol === 'https:';
@@ -48,7 +48,7 @@ function postJson(url: string, body: unknown, headers: Record<string, string>, t
       });
     });
     req.on('error', reject);
-    req.setTimeout(15000, () => req.destroy(new Error('tunnel-http-timeout')));
+    req.setTimeout(timeoutMs, () => req.destroy(new Error('tunnel-http-timeout')));
     req.end(shu);
   });
 }
@@ -185,6 +185,8 @@ export interface FwAgentXuanXiang {
   onState?: (s: { tid: string; state: 'open' | 'closed' | 'replaced'; code?: number }) => void;
   /** R382：证书校验模式（verify＝域名＋系统 CA；insecure＝自签内置中继现状） */
   trust?: ZhongJiXinRen;
+  /** R396：候选探测短超时快速失败（公网偶发丢 SYN ~3s 抖动不当作不可用）；默认 15s */
+  timeoutMs?: number;
 }
 
 export interface FwAgent {
@@ -206,7 +208,7 @@ interface WsLike {
   close(code?: number, reason?: string): void;
   addEventListener(t: string, f: (ev: { data?: ArrayBuffer; code?: number }) => void): void;
 }
-function nodeWs(url: string, extraHeaders?: Record<string, string>, trust: ZhongJiXinRen = 'insecure'): Promise<WsLike> {
+function nodeWs(url: string, extraHeaders?: Record<string, string>, trust: ZhongJiXinRen = 'insecure', timeoutMs = 15000): Promise<WsLike> {
   return new Promise((resolve, reject) => {
     const u = new URL(url);
     const key = Buffer.from(crypto.getRandomValues(new Uint8Array(16))).toString('base64');
@@ -285,7 +287,7 @@ function nodeWs(url: string, extraHeaders?: Record<string, string>, trust: Zhong
     req.on('response', (res) => { reject(Object.assign(new Error('ws-upgrade-refused'), { status: res.statusCode })); });
     req.on('error', (e) => reject(e));
     req.end();
-    setTimeout(() => { if (like.readyState === 0) reject(new Error('node-ws-timeout')); }, 15000);
+    setTimeout(() => { if (like.readyState === 0) reject(new Error('node-ws-timeout')); }, timeoutMs);
   });
 }
 const zaiNode = typeof process !== 'undefined' && !!process.versions?.node;
@@ -296,14 +298,14 @@ export async function kaiFwTunnelAgent(o: FwAgentXuanXiang): Promise<FwAgent> {
   const ts = Date.now();
   const ttl = Math.max(60, Math.min(86400 * 7, Math.round(o.ttlSec ?? 3600)));
   const sigOpen = await o.sign(FW_OPEN_CANONICAL + `${o.agentPub}|${ttl}|${ts}`);
-  const res = await postJson(o.base.replace(/\/$/, '') + '/api/tunnel/open', { agentPub: o.agentPub, ttlSec: ttl, ts, sig: sigOpen }, { authorization: 'Bearer ' + o.credential }, o.trust || 'insecure');
+  const res = await postJson(o.base.replace(/\/$/, '') + '/api/tunnel/open', { agentPub: o.agentPub, ttlSec: ttl, ts, sig: sigOpen }, { authorization: 'Bearer ' + o.credential }, o.trust || 'insecure', o.timeoutMs || 15000);
   const j = res.j as unknown as FwTunnelOpenJieGuo & { tid?: string };
   if (res.status < 200 || res.status >= 300 || !j.tid) throw Object.assign(new Error(j.error || 'tunnel-open-failed'), { status: res.status });
   const tid = j.tid;
   const ts2 = Date.now();
   const sigAgent = await o.sign(FW_AGENT_CANONICAL + `${tid}|${ts2}`);
   const wsUrl = o.wsBase.replace(/\/$/, '') + `/api/tunnel/agent?tid=${encodeURIComponent(tid)}&ts=${ts2}&sig=${encodeURIComponent(sigAgent)}`;
-  const ws: WsLike = zaiNode ? await nodeWs(wsUrl, { authorization: 'Bearer ' + o.credential }, o.trust || 'insecure') : new WebSocket(wsUrl);
+  const ws: WsLike = zaiNode ? await nodeWs(wsUrl, { authorization: 'Bearer ' + o.credential }, o.trust || 'insecure', o.timeoutMs || 15000) : new WebSocket(wsUrl);
   ws.binaryType = 'arraybuffer';
   const zu = chongZuQi();
   let key: MiYao | null = null;
@@ -341,7 +343,7 @@ export async function kaiFwTunnelAgent(o: FwAgentXuanXiang): Promise<FwAgent> {
     await new Promise<void>((res2, rej2) => {
       ws.addEventListener('open', () => res2());
       ws.addEventListener('error', () => rej2(new Error('tunnel-agent-ws-error')));
-      setTimeout(() => rej2(new Error('tunnel-agent-ws-timeout')), 15000);
+      setTimeout(() => rej2(new Error('tunnel-agent-ws-timeout')), o.timeoutMs || 15000);
     });
   }
   /* 应用层 ping（30s）：帧泵把任何帧当活动；undici/浏览器客户端发不了 WS ping，用应用层消息 */

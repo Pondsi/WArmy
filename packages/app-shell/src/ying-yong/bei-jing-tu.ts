@@ -12,11 +12,19 @@ export interface BeiJingTuPeiZhi { src: string; opacity: number; mode: BeiJingTu
 export interface BeiJingTuJiLu { name: string; ming: string; ts: number }
 
 export const BJT_MO_REN: BeiJingTuPeiZhi = { src: '', opacity: 50, mode: 'cover', tileSize: 160 };
-/** R353⑤→R376：滑块→有效强度映射。旧分段线性低值段斜率 1.7 下降过快；
- *  现改 sqrt 缓动曲线（0→0、100→100，中段抬高），往左滑逐渐变淡、到 0 才完全看不见。 */
+/** R353⑤→R376→R406：滑块→**感知强度**映射（0→纯色界面，100→图最清晰）。
+ *  R406：旧实现把滑块直接当 alpha 用，而浏览器合成在 sRGB 编码域进行（gamma 不正确合成）⇒
+ *  感知强度≈alpha^2.2（50% 看起来只有 ~15%），与用户实测一致。现分两步：
+ *   · 滑块→感知强度 V（CIE L* 均匀，感知亮度近似对数/幂律；50%⇒0.54、30%⇒0.34）；
+ *   · V→合成权重 w＝sRGB 逆传递预补偿（w=V^(1/2.4)），使最终线性可见度≈V。 */
 export const bjtHuaRu = (v: number): number => {
   const n = Math.max(0, Math.min(100, Number(v) || 0));
-  return 100 * Math.sqrt(n / 100);
+  return 100 * Math.pow(n / 100, 0.9);
+};
+/** sRGB 传递函数（线性→编码）；用于把目标线性可见度换算成编码域合成权重 */
+export const srgbBianMa = (x: number): number => {
+  const v = Math.max(0, Math.min(1, x));
+  return v <= 0.0031308 ? v * 12.92 : 1.055 * Math.pow(v, 1 / 2.4) - 0.055;
 };
 /** R350③：预设＝首启候选池的 5 幕**动画场景**（金殿/天关/云桥/潮汐/花野），
  *  以 live iframe 渲染（真动图），不再用静态 PNG 预设。本地上传仍支持静态＋动图。 */
@@ -170,8 +178,9 @@ export function chuangJianBeiJingTu(yiLai: BeiJingTuYiLai) {
        R348①：浮层改**真透明**——半透明表面色＋backdrop-filter 霜化，透出的是**背后真实界面**（模糊后），
          不再是「只融合裁剪图」的假透明；不支持 backdrop-filter 的环境退回不透明裁剪图栈（@supports）。
        R348①：悬停元信息（模型/时间/操作）＝霜面信息条＋两圈光晕描边（地图标注 text-halo 口径）。 */
-    const a = bjtHuaRu(cfg.opacity) / 100;
-    const fadePct = Math.round((1 - a) * 100);
+    const V = bjtHuaRu(cfg.opacity) / 100;          /* 感知强度 0..1 */
+    const w = srgbBianMa(V);                      /* 编码域合成权重（gamma 预补偿） */
+    const fadePct = Math.round((1 - w) * 100);    /* 画布（无表面色）用的 fade */
     const changJing = shiChangJingSrc(cfg.src);
     const imgSize = cfg.mode === 'cover' ? 'cover'
       : cfg.mode === 'contain' ? 'contain'
@@ -183,12 +192,12 @@ export function chuangJianBeiJingTu(yiLai: BeiJingTuYiLai) {
       : kind === 'nm' ? 'var(--panel-bg, #ffffff)'
         : 'var(--chat-bg, var(--panel-bg, #ffffff))';
     const ping = (se: string) => `linear-gradient(${se},${se})`;
-    /** 背景栈：tintPct=0 表示画布（无表面色层）。 */
-    const zhan = (tintPct: number, tintBase: string): string => {
+    /** 背景栈：tintPct=0 表示画布（无表面色层）；fade 为该表面 fade 百分比 */
+    const zhan = (tintPct: number, tintBase: string, fade = fadePct): string => {
       const tu: string[] = []; const fu: string[] = []; const chi: string[] = []; const wei: string[] = []; const chong: string[] = [];
       const tui = (tuXiang: string, fuX: string, chiX: string, weiX: string, chongX: string) => { tu.push(tuXiang); fu.push(fuX); chi.push(chiX); wei.push(weiX); chong.push(chongX); };
       if (tintPct > 0) tui(ping(`color-mix(in srgb, ${tintBase} ${tintPct}%, transparent)`), 'fixed', 'auto', '0 0', 'repeat');
-      tui(ping(`color-mix(in srgb-linear, ${diSe} ${fadePct}%, transparent)`), 'fixed', 'auto', '0 0', 'repeat');
+      tui(ping(`color-mix(in srgb-linear, ${diSe} ${fade}%, transparent)`), 'fixed', 'auto', '0 0', 'repeat');
       /* R350③：动画场景模式下表面**不带图也不带不透明底**—— live iframe 在 z=-1 真动画，
          表面只留 tint/fade 半透明层保证文字对比；静态图模式仍走四层栈。 */
       if (!changJing) {
@@ -201,8 +210,8 @@ export function chuangJianBeiJingTu(yiLai: BeiJingTuYiLai) {
     const diSeLiang = kind === 'nm' ? 245 : 237;
     const diSeAn = kind === 'nm' ? 37 : 30;
     const tuLiang = tuLiangDu(cfg.src);
-    const youXiaoLiang = a * tuLiang + (1 - a) * diSeLiang;
-    const youXiaoAn = a * tuLiang + (1 - a) * diSeAn;
+    const youXiaoLiang = w * tuLiang + (1 - w) * diSeLiang;
+    const youXiaoAn = w * tuLiang + (1 - w) * diSeAn;
     /** 解 tint%：tint·底色 + (1-tint)·有效图亮度 = 目标亮度。 */
     const suanTint = (youXiao: number, ji: number, mu: number, xia: number, shang: number): number => {
       const cha = ji - youXiao;
@@ -214,11 +223,13 @@ export function chuangJianBeiJingTu(yiLai: BeiJingTuYiLai) {
       ? xuan.split(',').map((s) => `html[data-theme="dark"] ${s.trim()}`).join(',')
       : xuan;
     const zuGuiZe = (zu: BiaoMianZu, shen: boolean): string => {
-      /* R377：表面 tint 上限随强度 a 联动——低滑块时表面同步变透，整窗渐隐而非“表面挡图骤隐”；
-         混合改 srgb-linear（线性光）避免 sRGB 非线性混合的感知突变（GPU Gems ch.24 / linear alpha blending）。 */
-      const shangEff = Math.min(zu.shang, 0.2 + 0.7 * a);
+      /* R406：tint 上限随感知强度 V 联动（0.15 → 0.5），且按「净可见度=w」反解该表面的 fade：
+         w_net = (1-tint)·(1-fade) ⇒ fade = 1 - w/(1-tint)。这样滑杆在任何表面都是同一个可感知量。 */
+      const shangEff = Math.min(zu.shang, 0.15 + 0.35 * V);
       const pct = suanTint(shen ? youXiaoAn : youXiaoLiang, shen ? zu.anJi : zu.liangJi, shen ? zu.anMu : zu.liangMu, zu.xia, shangEff);
-      return `${qianZhui(zu.xuan, shen)}{${zhan(pct, zu.ji)}}`;
+      const tintA = Math.max(0, Math.min(1, pct / 100));
+      const fadeBen = Math.round(Math.max(0, Math.min(1, 1 - (tintA >= 0.999 ? 0 : w / (1 - tintA)))) * 100);
+      return `${qianZhui(zu.xuan, shen)}{${zhan(pct, zu.ji, fadeBen)}}`;
     };
     /** 真半透明浮层：表面色带 alpha＋霜化背后真实界面；深浅主题各给一个安全比例。 */
     const boLi = (shen: boolean): string => {

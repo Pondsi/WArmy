@@ -114,7 +114,7 @@
   "board.queue": "Ve frontě",
   "brand.fu": "Armáda soumarů",
   "brand.name": "WArmy",
-  "brand.tagline": "legie {name}",
+  "brand.tagline": "legie{name}",
   "card.email": "E-mail",
   "chat.actFail": "Selhalo",
   "chat.actOk": "Hotovo",

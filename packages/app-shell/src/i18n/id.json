@@ -114,7 +114,7 @@
   "board.queue": "Dalam antrean",
   "brand.fu": "Pasukan kuda beban",
   "brand.name": "WArmy",
-  "brand.tagline": "legiun {name}",
+  "brand.tagline": "legiun{name}",
   "card.email": "Email",
   "chat.actFail": "Gagal",
   "chat.actOk": "Selesai",
