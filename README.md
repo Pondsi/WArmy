@@ -12,7 +12,7 @@ WArmy is a local-first desktop workspace for people carrying a project from brie
 
 [Download for Windows](https://github.com/Pondsi/WArmy/releases) · [Gitee mirror](https://gitee.com/pondsi/WArmy/releases) · [Chinese manual](./说明.md) · [Acknowledgments](#acknowledgments) · [License](#documentation-and-license)
 
-> Gitee caps release attachments at 100 MB, so the Windows installer is published there as **three split volumes** (`.001/.002/.003`, ≤95 MB each) plus `合并安装包.bat`: put all four files in one folder and double-click the bat — it merges them, verifies the SHA-256 of the reassembled installer and only then launches it. The single-file installer remains on GitHub.
+> Gitee caps release attachments at 100 MB, so the Windows installer is published there as **three split volumes** (`.001/.002/.003`, ≤95 MB each) plus `merge-installer.bat`: put all four files in one folder and double-click the bat — it merges them, verifies the SHA-256 of the reassembled installer and only then launches it. The single-file installer remains on GitHub.
 
 [![Release](https://img.shields.io/github/v/release/Pondsi/WArmy)](https://github.com/Pondsi/WArmy/releases)
 [![License](https://img.shields.io/badge/license-Pondsi%20Attribution-blue)](./LICENSE)
