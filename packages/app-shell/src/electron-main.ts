@@ -163,6 +163,7 @@ import { baoZhuangZongJieProvider, zongJieYuJing } from './ying-yong/zong-jie-qi
 import { chuangJianZongJieXunCha, zongJieKuai, type ZongJieRenWu } from './ying-yong/zong-jie-xun-cha.js';
 import { chuangJianRciGaiJin } from './ying-yong/rci-gai-jin.js';
 import { chuangJianMoXingNengLiShenJi, type MoXingNengLiTanCeJieGuo } from './ying-yong/mo-xing-neng-li-shen-ji.js';
+import { chuangJianGuanFangTan } from './ying-yong/mo-xing-guan-fang-tan.js';
 import { chuangJianLuYouYuCe } from './ying-yong/lu-you-yu-ce.js';
 import { chuangJianHarnessZiJinHua } from './ying-yong/harness-zi-jin-hua.js';
 import { chuangJianHuiHuaXieRu } from './ying-yong/hui-hua-xie-ru.js';
@@ -43221,6 +43222,9 @@ zongJieXunCha = chuangJianZongJieXunCha({
       /* R392/R400：总结时两套判断文件自我改进（fire-and-forget 不阻断总结；失败留痕不动文件） */
       void a2uiHuiFu.refineJudgeRules().catch(() => { /* noop */ });
       void refineJiDuGuiZeWenJian().catch(() => { /* noop */ });
+      /* R409：总结时按既有频率核验模型信息（含思考级别/官网登记）；新模型立即全量检 */
+      void moXingNengLiShenJi.maybePaoXinMo().catch(() => { /* noop */ });
+      void moXingNengLiShenJi.maybePao().catch(() => { /* noop */ });
       /* R331：总结后维护名称组（未使用组<2 补一组；顺带周检查风格）。fire-and-forget 不阻断总结。 */
       void mingChengZuZongJieWeiHu().then(() => mingChengZuZhouJianCha()).catch(() => { /* noop */ });
       return r;
@@ -44052,6 +44056,9 @@ xiTongXiaoXiMoKuai.zhuCeIpc(chuliIpc);
 /* R318：模型能力定期自动核验——实测缓存命中/余额/语言等接口参数；变化经系统消息（带反馈框）告知；备忘录纠偏。 */
 async function tanCeMoXingNengLi(providerId: string, model: string): Promise<MoXingNengLiTanCeJieGuo> {
   const out: MoXingNengLiTanCeJieGuo = {};
+  /* R409：拉取时已存下的思考档位先作为实测来源（端点元数据/已知表） */
+  const yiZhiLevels = modelThinkMeta.get(model);
+  if (yiZhiLevels && yiZhiLevels.length) out.thinkLevels = yiZhiLevels;
   const s = settingsStore?.load() as { providers?: Array<{ id?: string; protocol?: string; baseURL?: string; apiKey?: string }> } | undefined;
   const prov = (s?.providers || []).find((x) => x.id === providerId)
     || (String(providerCfg.presetId || '') === providerId ? { protocol: providerCfg.protocol, baseURL: providerCfg.baseURL, apiKey: providerCfg.apiKey } : undefined);
@@ -44084,6 +44091,11 @@ async function tanCeMoXingNengLi(providerId: string, model: string): Promise<MoX
   }
   return out;
 }
+/* R409：官网来源登记（专文件）——记下权威网址后下次核验不再重新搜索 */
+const guanFangTan = chuangJianGuanFangTan({
+  wenJianLu: path.join(app.getPath('userData'), 'model-official-sources.json'),
+  audit: (op, d) => { try { audit?.log(op, d as Record<string, unknown>); } catch { /* noop */ } },
+});
 const moXingNengLiShenJi = chuangJianMoXingNengLiShenJi({
   wenJianLu: path.join(app.getPath('userData'), 'model-capability-audit.json'),
   peiZhi: () => {
@@ -44092,6 +44104,11 @@ const moXingNengLiShenJi = chuangJianMoXingNengLiShenJi({
     return list;
   },
   tanCe: tanCeMoXingNengLi,
+  guanFangTan: (p, m) => guanFangTan.tan(p, m),
+  yingYongThink: (_p, m, levels) => {
+    modelThinkMeta.set(m, levels);
+    try { modelDangWeiAnShe.set(m, gouJianDangWeiAnShe(levels)); } catch { /* noop */ }
+  },
   jiXiTong: (title, body) => xiTongXiaoXiMoKuai.jiXiTongXiaoXi('capability-audit', title, body),
   audit: (op, d) => { try { audit?.log(op, d as Record<string, unknown>); } catch { /* noop */ } },
 });

@@ -23,6 +23,9 @@ export interface MoXingNengLiTiaoMu {
   tpm?: number;
   inputTypes?: string[];
   outputTypes?: string[];
+  /** R409：思考档位（端点⇒官网⇒受限搜索；只认明确来源） */
+  thinkLevels?: string[];
+  officialUrl?: string;
   /** 接口实际传递/回报的参数（实测验证后才置 true） */
   params?: { cacheHit?: boolean; balance?: boolean; language?: boolean; tags?: boolean };
   balanceEndpoint?: string;
@@ -48,6 +51,7 @@ export interface MoXingNengLiTanCeJieGuo {
   tpm?: number;
   inputTypes?: string[];
   outputTypes?: string[];
+  thinkLevels?: string[];
 }
 export interface MoXingNengLiShenJiYiLai {
   wenJianLu: string;
@@ -55,6 +59,10 @@ export interface MoXingNengLiShenJiYiLai {
   peiZhi: () => Array<{ id: string; models?: Array<Record<string, unknown>> }>;
   /** 实测：小请求看 usage/响应字段；余额端点真探；返回只含验证过的字段 */
   tanCe: (providerId: string, model: string) => Promise<MoXingNengLiTanCeJieGuo>;
+  /** R409：官网权威核验（登记优先⇒官方文档表⇒受限搜索）；取不到返回空 */
+  guanFangTan?: (providerId: string, model: string) => Promise<{ thinkLevels?: string[]; contextLen?: number; rpm?: number; tpm?: number; url?: string }>;
+  /** R409：思考档位变化时同步进程序映射表 */
+  yingYongThink?: (providerId: string, model: string, levels: string[]) => void;
   jiXiTong: (title: string, body: string) => void;
   audit?: (op: string, d: unknown) => void;
   now?: () => number;
@@ -132,6 +140,58 @@ export function chuangJianMoXingNengLiShenJi(yiLai: MoXingNengLiShenJiYiLai) {
     try { yiLai.audit?.('capability.memo-feedback', { removed }); } catch { /* noop */ }
     return { ok: true, removed };
   }
+  /** R409：单模型全量核验（live 实测⇒官网兜底）；思考级别/上下文/限速都查。 */
+  async function heYiGe(provId: string, mo: Record<string, unknown>, st: MoXingNengLiShenJiZhuangTai, changes: string[]): Promise<void> {
+    const model = String(mo.id || mo.name || '');
+    if (!model) return;
+    const key = provId + '|' + model;
+    const old = st.models[key] || {};
+    let tan: MoXingNengLiTanCeJieGuo = {};
+    try { tan = (await yiLai.tanCe(provId, model)) || {}; } catch { tan = {}; }
+    let gf: { thinkLevels?: string[]; contextLen?: number; rpm?: number; tpm?: number; url?: string } = {};
+    const queThink = !(Array.isArray(mo.thinkLevels) && (mo.thinkLevels as string[]).length) && !(tan.thinkLevels && tan.thinkLevels.length);
+    const queXianSu = mo.rpm === undefined && tan.rpm === undefined;
+    if ((queThink || queXianSu) && yiLai.guanFangTan) {
+      try { gf = (await yiLai.guanFangTan(provId, model)) || {}; } catch { gf = {}; }
+    }
+    const { jinZhi, huaiYiGuanFang } = jieXiBeiWangJinZhi(st.memo, key, model);
+    const xin: MoXingNengLiTiaoMu = { ...old };
+    const yuanShu = (k: keyof MoXingNengLiTiaoMu, v: unknown) => {
+      if (v === undefined || v === null) return;
+      if (JSON.stringify(old[k]) !== JSON.stringify(v)) { (xin as Record<string, unknown>)[k] = v; changes.push(key + ' ' + String(k) + '→' + JSON.stringify(v).slice(0, 80)); }
+    };
+    if (!huaiYiGuanFang) {
+      let tags = Array.isArray(mo.tags) ? (mo.tags as string[]) : (Array.isArray(tan.tags) ? tan.tags : undefined);
+      if (tags) tags = tags.filter((tag) => !jinZhi.some((j) => tag.includes(j) || j.includes(tag)));
+      yuanShu('tags', tags);
+    }
+    yuanShu('contextLen', mo.contextLen ?? tan.contextLen ?? gf.contextLen);
+    yuanShu('outputLen', mo.outputLen ?? tan.outputLen);
+    yuanShu('rpm', mo.rpm ?? tan.rpm ?? gf.rpm);
+    yuanShu('tpm', mo.tpm ?? tan.tpm ?? gf.tpm);
+    yuanShu('inputTypes', mo.inputTypes ?? tan.inputTypes);
+    yuanShu('outputTypes', mo.outputTypes ?? tan.outputTypes);
+    let levels = (Array.isArray(mo.thinkLevels) ? (mo.thinkLevels as string[]) : (tan.thinkLevels && tan.thinkLevels.length ? tan.thinkLevels : gf.thinkLevels));
+    if (levels) levels = levels.filter((l) => !jinZhi.some((j) => l.includes(j) || j.includes(l)));
+    const qianLevels = JSON.stringify(old.thinkLevels || []);
+    yuanShu('thinkLevels', levels);
+    if (gf.url) xin.officialUrl = gf.url;
+    const params = { ...(old.params || {}) };
+    const shiCe = (k: 'cacheHit' | 'balance' | 'language', v: boolean | undefined, lu0?: string) => {
+      if (v === undefined) return;
+      if (params[k] !== v) { params[k] = v; changes.push(key + ' 接口' + k + '→' + (v ? '有' : '无')); }
+      if (lu0) xin.balanceEndpoint = lu0;
+    };
+    shiCe('cacheHit', tan.cacheHit);
+    shiCe('balance', tan.balance, tan.balanceEndpoint);
+    shiCe('language', tan.language);
+    if (Array.isArray(xin.tags) && xin.tags.length) params.tags = true;
+    xin.params = params;
+    if (changes.length || !st.models[key]) { xin.updatedAt = now(); xin.source = gf.url ? 'official+probe' : 'live-probe'; st.models[key] = xin; }
+    if (levels && levels.length && JSON.stringify(levels) !== qianLevels) {
+      try { yiLai.yingYongThink?.(provId, model, levels); } catch { /* noop */ }
+    }
+  }
   /** 到点才跑；返回本次是否执行与变更摘要。 */
   async function maybePao(force = false): Promise<{ ran: boolean; changes: string[] }> {
     const st = du();
@@ -139,56 +199,39 @@ export function chuangJianMoXingNengLiShenJi(yiLai: MoXingNengLiShenJiYiLai) {
     if (!force && st.nextCheckAt && n < st.nextCheckAt) return { ran: false, changes: [] };
     const changes: string[] = [];
     for (const prov of yiLai.peiZhi() || []) {
-      for (const mo of prov.models || []) {
-        const model = String(mo.id || mo.name || '');
-        if (!model) continue;
-        const key = prov.id + '|' + model;
-        const old = st.models[key] || {};
-        let tan: MoXingNengLiTanCeJieGuo = {};
-        try { tan = (await yiLai.tanCe(prov.id, model)) || {}; } catch { tan = {}; }
-        const { jinZhi, huaiYiGuanFang } = jieXiBeiWangJinZhi(st.memo, key, model);
-        const xin: MoXingNengLiTiaoMu = { ...old };
-        /* 元数据（标签/上下文/输出/限速/输入输出类型）：程序配置为准；有变化才更新 */
-        const yuanShu = (k: keyof MoXingNengLiTiaoMu, v: unknown) => {
-          if (v === undefined || v === null) return;
-          if (JSON.stringify(old[k]) !== JSON.stringify(v)) { (xin as Record<string, unknown>)[k] = v; changes.push(key + ' ' + String(k) + '→' + JSON.stringify(v).slice(0, 80)); }
-        };
-        if (!huaiYiGuanFang) {
-          let tags = Array.isArray(mo.tags) ? (mo.tags as string[]) : (Array.isArray(tan.tags) ? tan.tags : undefined);
-          if (tags) tags = tags.filter((tag) => !jinZhi.some((j) => tag.includes(j) || j.includes(tag)));
-          yuanShu('tags', tags);
-        }
-        yuanShu('contextLen', mo.contextLen ?? tan.contextLen);
-        yuanShu('outputLen', mo.outputLen ?? tan.outputLen);
-        yuanShu('rpm', mo.rpm ?? tan.rpm);
-        yuanShu('tpm', mo.tpm ?? tan.tpm);
-        yuanShu('inputTypes', mo.inputTypes ?? tan.inputTypes);
-        yuanShu('outputTypes', mo.outputTypes ?? tan.outputTypes);
-        /* 接口参数：只认实测 */
-        const params = { ...(old.params || {}) };
-        const shiCe = (k: 'cacheHit' | 'balance' | 'language', v: boolean | undefined, lu0?: string) => {
-          if (v === undefined) return;
-          if (params[k] !== v) { params[k] = v; changes.push(key + ' 接口' + k + '→' + (v ? '有' : '无')); }
-          if (lu0) xin.balanceEndpoint = lu0;
-        };
-        shiCe('cacheHit', tan.cacheHit);
-        shiCe('balance', tan.balance, tan.balanceEndpoint);
-        shiCe('language', tan.language);
-        if (Array.isArray(xin.tags) && xin.tags.length) params.tags = true;
-        xin.params = params;
-        if (changes.length || !st.models[key]) { xin.updatedAt = n; xin.source = 'live-probe'; st.models[key] = xin; }
-      }
+      for (const mo of prov.models || []) await heYiGe(prov.id, mo, st, changes);
     }
     st.lastCheckAt = n;
     st.nextCheckAt = n + st.intervalMs;
     cun(st);
     if (changes.length) {
       try {
-        yiLai.jiXiTong('模型能力核验更新', '实测发现变化：\n' + changes.slice(0, 12).join('\n') + '\n（无变化项维持不变。如有改错，请在下方输入反馈，将写入备忘录并立即纠正。）');
+        yiLai.jiXiTong('模型能力核验更新', '实测/官网核验发现变化：\n' + changes.slice(0, 12).join('\n') + '\n（无变化项维持不变。如有改错，请在下方输入反馈，将写入备忘录并立即纠正。）');
       } catch { /* noop */ }
       try { yiLai.audit?.('capability.audit-changed', { changes: changes.slice(0, 20) }); } catch { /* noop */ }
     }
     return { ran: true, changes };
   }
-  return { du, cun, tiaoZhengJianGe, fanKui, maybePao };
+  /** R409：新添加的模型不等周期——下次总结立即全量检一遍（含思考级别/官网登记）。 */
+  async function maybePaoXinMo(): Promise<{ ran: boolean; changes: string[] }> {
+    const st = du();
+    const changes: string[] = [];
+    let youXin = false;
+    for (const prov of yiLai.peiZhi() || []) {
+      for (const mo of prov.models || []) {
+        const model = String(mo.id || mo.name || '');
+        if (!model || st.models[prov.id + '|' + model]) continue;
+        youXin = true;
+        await heYiGe(prov.id, mo, st, changes);
+      }
+    }
+    if (!youXin) return { ran: false, changes: [] };
+    cun(st);
+    if (changes.length) {
+      try { yiLai.jiXiTong('新模型信息核验', '新添加模型已立即核验：\n' + changes.slice(0, 12).join('\n')); } catch { /* noop */ }
+      try { yiLai.audit?.('capability.new-model-checked', { changes: changes.slice(0, 20) }); } catch { /* noop */ }
+    }
+    return { ran: true, changes };
+  }
+  return { du, cun, tiaoZhengJianGe, fanKui, maybePao, maybePaoXinMo };
 }
