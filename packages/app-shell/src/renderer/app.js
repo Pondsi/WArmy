@@ -352,6 +352,18 @@
       try {
         const r = await window.warmy.settingsGet();
         const s = r && r.settings;
+        /* R408：启动（auth-ready）就要读 profile 并刷新标语——原来只在设置页初始化里读，
+           主窗口启动时 username 还是空 ⇒ 标语停在回退产品名。放在 settings 判空之前，首启无设置也要读。 */
+        try {
+          const p = await window.warmy.profileGet();
+          if (p && p.profile) {
+            state.profile.username = p.profile.username || state.profile.username;
+            state.profile.email = p.profile.email || '';
+            state.profile.avatarDataUrl = p.profile.avatarDataUrl || '';
+            state.profile.deviceId = p.profile.deviceId || '';
+            shuaXinBiaoYu();
+          }
+        } catch { /* 读不到不挡界面 */ }
         if (!s) return;
         if (Array.isArray(s.instances)) state.instances = s.instances;
         if (Array.isArray(s.providers)) state.providers = s.providers.map(providerRecordOf);
@@ -3522,6 +3534,12 @@ async function langDuWenBen(text, btnEl) {
 
   /* R388：标语用户名＝我的界面真实名字；占位符/未设⇒空（不泄露 i18n 键） */
   function pinPaiMing() { const u = String((state.profile && state.profile.username) || ''); if (u && u !== 'nav.touXiang') return u; return String(t('yingYong.displayName') || t('brand.name') || 'WArmy'); }
+  /* R408：标语随用户名实时刷新——profile 异步加载/改名后必须重绘，否则停留在启动时的回退名 */
+  function shuaXinBiaoYu() {
+    const wen = (t('brand.tagline') || t('about.tagline')).replace('{name}', pinPaiMing());
+    const a = $('biaoTiLanPinPai'); if (a) a.textContent = wen;
+    document.querySelectorAll('.aboutTagline').forEach((x) => { x.textContent = wen; });
+  }
   function applyI18n() {
     document.querySelectorAll('[data-i18n]').forEach((yuanSu) => {
       yuanSu.textContent = t(yuanSu.getAttribute('data-i18n'));
@@ -3619,6 +3637,8 @@ async function langDuWenBen(text, btnEl) {
     window.__refreshUrgency?.();
     window.__refreshSecurity?.();
     applyI18n();
+    /* R408：语言包加载（含启动）后确保 profile 已读并刷新标语，不依赖 auth-ready/设置页 */
+    void (async () => { try { const p = await window.warmy.profileGet(); if (p && p.profile) { state.profile.username = p.profile.username || state.profile.username; shuaXinBiaoYu(); } } catch { /* noop */ } })();
     // 静态 data-i18n 只覆盖一部分；导航标题/列表/当前页都是 t() 动态渲染的，
     // 必须整页重画，否则切语言后这些文案仍是旧语言（首启尤其明显）。
     try { renderList(); } catch { /* noop */ }
@@ -43072,6 +43092,7 @@ try {
         state.profile.email = p.profile.email || '';
         state.profile.avatarDataUrl = p.profile.avatarDataUrl || '';
         state.profile.deviceId = p.profile.deviceId || '';
+        try { shuaXinBiaoYu(); } catch { /* noop */ }
       }
     } catch {
       /* noop */
