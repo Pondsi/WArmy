@@ -43,10 +43,10 @@ import {
   REVOCATION_REASONS,
   gouJianChengYuanZhengShu,
   gouJianCheXiaoBiao,
-  ed25519PublicKeyObject,
-  ed25519RawFromSpkiDer,
-  ed25519SpkiDerFromRaw,
-  normalizeEd25519PublicKey,
+  mlDsaPublicKeyObject,
+  mlDsaRawFromSpkiDer,
+  mlDsaSpkiDerFromRaw,
+  normalizeMlDsaPublicKey,
   warmyZhiWen,
   suiJiShiLiuJin,
   qianMingChengYuanZhengShu,
@@ -84,7 +84,7 @@ import {
 /** 组网层用的指纹推导：raw 32B Ed25519 公钥 → 身份层指纹 */
 export function yingYongCengZhiWenTuiDao(): ZhiWenTuiDao {
   return (raw32: Buffer): string =>
-    fingerprintFromPublicKey(ed25519SpkiDerFromRaw(raw32).toString('base64'));
+    fingerprintFromPublicKey(mlDsaSpkiDerFromRaw(raw32).toString('base64'));
 }
 
 /**
@@ -109,7 +109,7 @@ export function yingYongCengZhiWenTuiDao(): ZhiWenTuiDao {
  */
 export function chuangjianDhtShenfenGongyingshang(store: ShenFenCang | ShenfenQianmingzhe): ShenfenGongyingshang {
   const base = chuangjianShenfenGongyingshang(store);
-  const raw = normalizeEd25519PublicKey(base.publicKey as never);
+  const raw = normalizeMlDsaPublicKey(base.publicKey as never);
   return { ...base, zhiWen: warmyZhiWen(raw), publicKey: raw };
 }
 
@@ -143,7 +143,7 @@ export function duanyanTuidaoPipei(store: ShenFenCang): DerivationCheck {
     throw new ShenFenBuKeYongCuoWu('identity-missing', '本机身份不存在，无法校验指纹推导');
   }
   const der = Buffer.from(info.publicKey, 'base64');
-  const raw = ed25519RawFromSpkiDer(der);
+  const raw = mlDsaRawFromSpkiDer(der);
   if (!raw) {
     throw new ShenFenBuKeYongCuoWu(
       'identity-unusable',
@@ -283,13 +283,13 @@ export function chuangjianShenfenQianmingzhe(store: ShenFenCang): ShenfenQianmin
       if (sig.length === 0) return null;
       let raw: Buffer;
       try {
-        raw = normalizeEd25519PublicKey(pub as never);
+        raw = normalizeMlDsaPublicKey(pub as never);
       } catch {
         // 无法解释的公钥 → null（"这次没验过"），绝不返回 true 假装通过
         return null;
       }
       try {
-        return crypto.verify(null, xiaoXi, ed25519PublicKeyObject(raw) as crypto.KeyObject, sig);
+        return crypto.verify(null, xiaoXi, mlDsaPublicKeyObject(raw) as crypto.KeyObject, sig);
       } catch {
         // 公钥能解释但签名格式非法 → 判定为验签失败（fail-closed）
         return false;

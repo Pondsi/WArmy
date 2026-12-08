@@ -26,10 +26,10 @@
  */
 import crypto from 'node:crypto';
 import {
-  ed25519FromSeed,
-  ed25519SpkiDerFromRaw,
-  ed25519PrivateKeyObject,
-  ed25519PublicKeyObject,
+  mlDsaFromSeed,
+  mlDsaSpkiDerFromRaw,
+  mlDsaPrivateKeyObject,
+  mlDsaPublicKeyObject,
 } from '@warmy/sync-protocol';
 import { privateKeyToDer } from './identity.js';
 
@@ -148,12 +148,12 @@ export function youPingZhengQuMiyaoDui(credential: string): TuiDaoMiyaoDui {
   const seed = kind === 'current'
     ? jiemaPingzheng(credential)
     : jieMaYong(credential, YICHAN_PINGZHENG_ZIFUBIAO, YICHAN_PINGZHENG_CHANGDU);
-  const raw = ed25519FromSeed(seed);
-  const privateKey = ed25519PrivateKeyObject(raw.privateKey);
+  const raw = mlDsaFromSeed(seed);
+  const privateKey = mlDsaPrivateKeyObject(raw.privateKey);
   return {
-    publicKey: ed25519PublicKeyObject(raw.publicKey),
+    publicKey: mlDsaPublicKeyObject(raw.publicKey),
     privateKey,
-    publicKeyB64: ed25519SpkiDerFromRaw(raw.publicKey).toString('base64'),
+    publicKeyB64: mlDsaSpkiDerFromRaw(raw.publicKey).toString('base64'),
     privateKeyDer: privateKeyToDer(privateKey),
   };
 }

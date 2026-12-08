@@ -9443,6 +9443,8 @@ async function langDuWenBen(text, btnEl) {
     const sidTui = String(chatId == null ? '' : chatId);
     // 无会话 id 的消息不进任何桶（否则会落进公共的 `undefined` 桶、被所有会话看到）
     if (!sidTui) return;
+    /* R411：xue 协议帧不当普通聊天渲染，走经验交流流程 */
+    if (role === 'them' && String(text || '').startsWith('XUE/1')) { void xueChuLi(sidTui, String(text || '')); return; }
     chatId = sidTui;
     /**
      * 第 97 轮项 3（用户明确要求）：**用户自己发消息也不解除滚动接管**。
@@ -24507,6 +24509,7 @@ async function renderDashboard(host) {
           '<div class="field mqGe"><label>' + escapeHtml(tOr('model.outTypes', '输出类型')) + '<em class="mqBiTian">*</em></label><div class="mqXuan">' + duoXuan('mqOutT', OUT_OP, dq.outTypes || mr.outTypes) + '</div></div>' +
           '</div>' +
           '<div class="field mqChang"><label>' + escapeHtml(tOr('model.chipsPreview', '能力标签')) + '</label><div id="mqTags" class="mqXuan"></div></div>' +
+          '<div class="field mqChang"><label>' + escapeHtml(tOr('model.thinkAxis', '思考级别')) + '</label><div id="mqThinkAxis" class="mqThinkAxis"></div></div>' +
           (gg ? '<div class="jingYin mqGuiGe">' + escapeHtml(fmtKey('model.quotaGuiGeBiao', { laiYuan: String(gg.laiYuan || ''), ri: String(gg.heShiRi || ''), chuangKou: Number(gg.chuangKou || 0).toLocaleString('en-US'), shuChu: Number(gg.shuChu || 0).toLocaleString('en-US'), rpm: Number(gg.rpm || 0), tpm: Number(gg.tpm || 0).toLocaleString('en-US') })) + '</div>' : '') +
           '<div id="mqMsg" class="sdMsg" style="min-height:18px;color:var(--accent);font-size:12px"></div>' +
           '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:2px">' +
@@ -24514,6 +24517,75 @@ async function renderDashboard(host) {
           '<button class="anNiuXiao" id="mqCancel">' + escapeHtml(t('common.cancel') || '取消') + '</button>' +
           '<button class="anNiuZhuYao" id="mqOk">' + escapeHtml(t('common.ok') || '确定') + '</button></div>';
         document.body.appendChild(mk);
+        /* R411：思考级别横轴——7 个固有档不可变；模型档位映射成滑块；重叠偏移／空缺自动补／右击邻档切换 */
+        const drawThinkAxis = () => {
+          const host = mk.querySelector('#mqThinkAxis');
+          if (!host) return;
+          const meta = (window.__moXingThinkMeta || {})[moXingId] || [];
+          const GU_DING = ['off', 'l1', 'l2', 'l3', 'l4', 'l5', 'l6'];
+          const saved = ((state.settings || {}).modelThinkMap || {})[moXingId];
+          const pos = Array.isArray(saved) && saved.length ? saved.slice() : meta.map((_, i) => (meta.length === 1 ? 3 : Math.round(i * 6 / (meta.length - 1))));
+          if (!pos.length) { host.innerHTML = '<span class="jingYin">' + escapeHtml(tOr('model.thinkUnknown', '该模型未公开思考级别')) + '</span>'; return; }
+          const auto = [];
+          const zhanYong = new Set(pos);
+          for (let i = 0; i < 7; i++) if (!zhanYong.has(i)) auto.push(i);
+          const persist = () => {
+            const map = { ...(((state.settings || {}).modelThinkMap) || {}) };
+            map[moXingId] = pos.slice();
+            state.settings = { ...(state.settings || {}), modelThinkMap: map };
+            try { window.warmy.settingsSave?.({ modelThinkMap: map }); } catch { /* noop */ }
+          };
+          const hua = () => {
+            const cnt = {};
+            pos.forEach((p) => { cnt[p] = (cnt[p] || 0) + 1; });
+            const seen = {};
+            let html = '<style>.mqThinkAxis{position:relative;padding:18px 4px 4px}.mqThinkGuDing{position:relative;height:16px}.mqThinkGuDing span{position:absolute;transform:translateX(-50%);font-size:11px;color:var(--muted,#888);white-space:nowrap}.mqThinkGui{position:relative;height:22px;border-top:1px solid var(--line,#444)}.mqThinkHua{position:absolute;top:6px;width:14px;height:14px;margin-left:-7px;border-radius:50%;background:var(--accent,#A87654);border:2px solid var(--card-ji,#fff);cursor:grab;padding:0}.mqThinkHua.auto{background:transparent;border:2px dashed var(--accent,#A87654);cursor:pointer}</style>';
+            html += '<div class="mqThinkGuDing">' + GU_DING.map((g, i) => '<span style="left:' + (i * 14.28) + '%">' + escapeHtml(thinkLabelOf(g)) + '</span>').join('') + '</div>';
+            html += '<div class="mqThinkGui">';
+            pos.forEach((p, i) => {
+              seen[p] = (seen[p] || 0) + 1;
+              const off = (cnt[p] > 1 ? (seen[p] - 1 - (cnt[p] - 1) / 2) * 10 : 0);
+              html += '<button type="button" class="mqThinkHua" data-i="' + i + '" data-auto="0" style="left:calc(' + (p * 14.28) + '% + ' + off + 'px)" title="' + escapeHtml(meta[i] || '') + '"></button>';
+            });
+            auto.forEach((p, k) => {
+              html += '<button type="button" class="mqThinkHua auto" data-i="' + (pos.length + k) + '" data-auto="1" data-pos="' + p + '" style="left:' + (p * 14.28) + '%" title="' + escapeHtml(tOr('model.thinkAutoTip', '自动补位：右击切换左/右邻档')) + '"></button>';
+            });
+            html += '</div>';
+            host.innerHTML = html;
+            host.querySelectorAll('.mqThinkHua').forEach((b) => {
+              const isAuto = b.dataset.auto === '1';
+              b.oncontextmenu = (e) => {
+                e.preventDefault(); e.stopPropagation();
+                if (!isAuto) return;
+                const p = Number(b.dataset.pos);
+                const left = [...pos].filter((x) => x < p).sort((a, c) => c - a)[0];
+                const right = [...pos].filter((x) => x > p).sort((a, c) => a - c)[0];
+                const cur = Number(b.dataset.cur != null ? b.dataset.cur : p);
+                const next = (cur === left && right != null) ? right : (left != null ? left : right);
+                if (next == null || next === cur) return;
+                b.dataset.cur = String(next);
+                b.style.left = (next * 14.28) + '%';
+                persist();
+              };
+              b.onpointerdown = (e) => {
+                if (isAuto) return;
+                e.preventDefault();
+                const i = Number(b.dataset.i);
+                const move = (ev) => {
+                  const rect = host.querySelector('.mqThinkGui').getBoundingClientRect();
+                  const p = Math.max(0, Math.min(6, Math.round((ev.clientX - rect.left) / rect.width * 6)));
+                  pos[i] = p; b.style.left = (p * 14.28) + '%';
+                };
+                const up = () => { document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', up); hua(); persist(); };
+                document.addEventListener('pointermove', move);
+                document.addEventListener('pointerup', up);
+              };
+            });
+          };
+          hua();
+        };
+        drawThinkAxis();
+        try { window.warmy.moXingThinkMetaGet?.().then((r) => { if (r && r.ok) { window.__moXingThinkMeta = r.levels || {}; drawThinkAxis(); } }).catch(() => { /* noop */ }); } catch { /* noop */ }
         const msg = mk.querySelector('#mqMsg');
         const syncUnit = () => {
           mk.querySelectorAll('input[type=radio]').forEach((r) => {
@@ -34466,8 +34538,65 @@ async function renderDashboard(host) {
     } catch { /* noop */ }
   })();
 
+  /* R411：xue 协议交流（经验包传递）＋会话图标左上角小图标（教学管理/学习） */
+  function xueIcon(sid, kind) {
+    try {
+      const row = document.querySelector('[data-id="' + sid + '"]') || document.querySelector('[data-sid="' + sid + '"]');
+      if (!row) return;
+      let ic = row.querySelector('.xueIcon');
+      if (!kind) { if (ic) ic.remove(); return; }
+      if (!ic) { ic = document.createElement('img'); ic.className = 'xueIcon'; ic.style.cssText = 'position:absolute;left:2px;top:2px;width:14px;height:14px;z-index:5'; row.style.position = 'relative'; row.appendChild(ic); }
+      ic.src = 'assets/' + (kind === 'teach' ? 'xue-teach.svg' : 'xue-learn.svg');
+    } catch { /* noop */ }
+  }
+  async function xueChuLi(chatId, text) {
+    const lei = String((text.match(/^lei=(.*)$/m) || [])[1] || '');
+    const send = (t) => window.warmy.chatNetSend?.({ sessionId: chatId, text: t });
+    if (lei === 'req-learn') {
+      const ok = await uiConfirm(tOr('xue.reqLearn', '对方请求学习你的经验包，是否同意？'));
+      if (ok) {
+        const r = await window.warmy.xueJingYanZhen?.({ to: chatId });
+        if (r && r.ok) await send(r.frame);
+        xueIcon(chatId, 'teach');
+        setTimeout(() => xueIcon(chatId, null), 60000);
+      } else { await send('XUE/1\nlei=learn-no\n//XUE'); }
+      return true;
+    }
+    if (lei === 'req-pack') {
+      const r = await window.warmy.xuePackZhen?.();
+      if (r && r.ok) await send(r.frame);
+      const j = await window.warmy.xueJingYanZhen?.({ to: chatId });
+      if (j && j.ok) await send(j.frame);
+      xueIcon(chatId, 'teach');
+      return true;
+    }
+    if (lei === 'pack') { await window.warmy.xueJieShou?.({ frame: text, from: chatId }); return true; }
+    if (lei === 'jingyan') {
+      xueIcon(chatId, 'learn');
+      const need = /need-private=1/.test(text);
+      const name = String((text.match(/^private-name=(.*)$/m) || [])[1] || '');
+      const ver = String((text.match(/^private-ver=(.*)$/m) || [])[1] || '');
+      if (need) {
+        const you = await window.warmy.xueYouBao?.({ name, ver });
+        if (!you || !you.ok || !you.has) {
+          await send('XUE/1\nlei=req-pack\nprivate-name=' + name + '\nprivate-ver=' + ver + '\n//XUE');
+          return true;
+        }
+      }
+      const r = await window.warmy.xueJieShou?.({ frame: text, from: chatId });
+      xueIcon(chatId, null);
+      if (r && r.ok) showToast(tOr('xue.learned', '已学习对方经验包') + '（' + ((r.applied || []).length) + ' 条应用）');
+      return true;
+    }
+    if (lei === 'learn-no') { showToast(tOr('xue.refused', '对方拒绝了学习请求')); xueIcon(chatId, null); return true; }
+    return false;
+  }
   function contactMenu(c) {
     return [
+      {
+        biaoQian: tOr('xue.learn', '学习'),
+        onClick: () => { void (async () => { await window.warmy.chatNetSend?.({ sessionId: c.id, text: 'XUE/1\nlei=req-learn\n//XUE' }); xueIcon(c.id, 'learn'); })(); },
+      },
       {
         biaoQian: shiZhiDing(c.id) ? t('list.unpin') : t('list.pin'),
         checked: shiZhiDing(c.id),

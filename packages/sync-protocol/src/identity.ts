@@ -20,7 +20,7 @@
  *     这样"换了公钥但沿用旧指纹"必然失败。适配示例（写在 app-shell 侧）：
  *
  *     ```ts
- *     import { ed25519SpkiDerFromRaw } from '@warmy/sync-protocol';
+ *     import { mlDsaSpkiDerFromRaw } from '@warmy/sync-protocol';
  *     import { fingerprintFromPublicKey } from './identity.js';
  *     const provider = {
  *       fingerprint: record.fingerprint,
@@ -30,7 +30,7 @@
  *     };
  *     // 传给握手/发现层的选项：
  *     const fingerprintDerivation = (raw32: Buffer) =>
- *       fingerprintFromPublicKey(ed25519SpkiDerFromRaw(raw32).toString('base64'));
+ *       fingerprintFromPublicKey(mlDsaSpkiDerFromRaw(raw32).toString('base64'));
  *     ```
  *  3. `sign(message)` 对任意字节串产生签名；`verify(message, sig, pubkey)` 校验任意公钥的签名
  *     （pubkey 也按上面的两种表示之一传入）。
@@ -41,12 +41,12 @@ import {
   type Zijie,
   base32,
   b64u,
-  shengChengEd25519,
-  normalizeEd25519PublicKey,
+  shengChengMlDsa,
+  normalizeMlDsaPublicKey,
   sha256,
-  signEd25519Local,
+  signMlDsaLocal,
   zhuanZiJieZu,
-  verifyEd25519Local,
+  verifyMlDsaLocal,
 } from './codec.js';
 
 /** 身份提供方（身份层注入） */
@@ -81,7 +81,7 @@ export interface GuifanShenfen {
   sign(message: Zijie): Promise<Buffer>;
   verify(message: Zijie, signature: Zijie, publicKey: Zijie): Promise<boolean>;
   /** 是否启用"本地 Ed25519 复核"（默认 true，见 verifyPeerSignature） */
-  enforceLocalEd25519: boolean;
+  enforceLocalMlDsa: boolean;
   /** 是否强制同时通过注入的 verify（默认 false） */
   requireInjectedVerify: boolean;
   /** 注入实现是否通过自检（sign→verify 往返） */
@@ -90,7 +90,7 @@ export interface GuifanShenfen {
 
 export interface NormalizeIdentityOptions {
   fingerprintDerivation?: ZhiWenTuiDao;
-  enforceLocalEd25519?: boolean;
+  enforceLocalMlDsa?: boolean;
   requireInjectedVerify?: boolean;
   /** 做一次 sign→verify 往返自检（默认 false；wiring 时可开启） */
   selfTest?: boolean;
@@ -116,11 +116,11 @@ export async function guiFanShenFen(
   // 公钥接受两种常见表示：32 字节 raw，或 44 字节 SPKI DER（Ed25519）
   let publicKey: Buffer;
   try {
-    publicKey = normalizeEd25519PublicKey(provider.publicKey);
+    publicKey = normalizeMlDsaPublicKey(provider.publicKey);
   } catch (e) {
     throw new ShenfenQiyueCuowu(
       `identity.publicKey 非法：${(e as Error).message}。` +
-        '可用 `normalizeEd25519PublicKey()` / `ed25519SpkiDerFromRaw()` 做转换。'
+        '可用 `normalizeMlDsaPublicKey()` / `mlDsaSpkiDerFromRaw()` 做转换。'
     );
   }
   if (typeof provider.zhiWen !== 'string' || provider.zhiWen.length === 0) {
@@ -141,7 +141,7 @@ export async function guiFanShenFen(
     publicKey,
     sign: async (message) => zhuanZiJieZu(await provider.sign(zhuanZiJieZu(message))),
     verify: async (message, signature, pk) => (await provider.verify(zhuanZiJieZu(message), zhuanZiJieZu(signature), zhuanZiJieZu(pk))) === true,
-    enforceLocalEd25519: opts.enforceLocalEd25519 !== false,
+    enforceLocalMlDsa: opts.enforceLocalMlDsa !== false,
     requireInjectedVerify: opts.requireInjectedVerify === true,
     selfTested: false,
   };
@@ -155,7 +155,7 @@ export async function ziWoJianYanShenFen(identity: GuifanShenfen, context = 'war
   const sig = await identity.sign(probe);
   if (sig.length === 0) throw new ShenfenQiyueCuowu('identity.sign 返回空签名');
   const jingyouZhuru = await identity.verify(probe, sig, identity.publicKey);
-  const jingyouBenji = verifyEd25519Local(probe, sig, identity.publicKey);
+  const jingyouBenji = verifyMlDsaLocal(probe, sig, identity.publicKey);
   if (!jingyouZhuru && jingyouBenji !== true) {
     throw new ShenfenQiyueCuowu('identity 自检失败：sign 产出的签名既不被注入 verify 接受，也不被本地 Ed25519 复核接受');
   }
@@ -170,7 +170,7 @@ export async function ziWoJianYanShenFen(identity: GuifanShenfen, context = 'war
 /**
  * 对端签名校验 —— 安全关键点
  *
- * 默认策略（enforceLocalEd25519 = true）：
+ * 默认策略（enforceLocalMlDsa = true）：
  *  - 公钥是 32 字节 raw Ed25519 时，**本地 `node:crypto` 复核为准**；
  *    注入的 verify 若被要求（requireInjectedVerify）还必须同时通过。
  *  - 公钥不是 32 字节（身份层用了别的算法）时，退回注入的 verify。
@@ -182,7 +182,7 @@ export async function yanZhengDuiDuanQianMing(
   signature: Zijie,
   publicKey: Zijie
 ): Promise<{ ok: boolean; via: 'local-ed25519' | 'injected' | 'both' | 'none' }> {
-  const local = identity?.enforceLocalEd25519 === false ? null : verifyEd25519Local(message, signature, publicKey);
+  const local = identity?.enforceLocalMlDsa === false ? null : verifyMlDsaLocal(message, signature, publicKey);
   if (local !== null) {
     if (local === false) return { ok: false, via: 'none' };
     if (identity?.requireInjectedVerify) {
@@ -201,15 +201,15 @@ export function chuangjianLinShiShenFen(seedLabel?: string): {
   privateKey: Buffer;
   zhiWen: string;
 } {
-  const keys = shengChengEd25519();
+  const keys = shengChengMlDsa();
   void seedLabel;
   const zhiWen = warmyZhiWen(keys.publicKey);
   const provider: ShenfenGongyingshang = {
     zhiWen,
     publicKey: keys.publicKey,
-    sign: (message) => signEd25519Local(message, keys.privateKey),
+    sign: (message) => signMlDsaLocal(message, keys.privateKey),
     verify: (message, signature, publicKey) =>
-      verifyEd25519Local(message, zhuanZiJieZu(signature), zhuanZiJieZu(publicKey)) === true,
+      verifyMlDsaLocal(message, zhuanZiJieZu(signature), zhuanZiJieZu(publicKey)) === true,
   };
   return { provider, privateKey: keys.privateKey, zhiWen };
 }

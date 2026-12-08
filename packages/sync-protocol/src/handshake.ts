@@ -21,7 +21,7 @@ import path from 'node:path';
 import {
   b64u,
   fromB64u,
-  generateX25519,
+  generateMlKem,
   hkdf,
   pinJieZiduan,
   daKai,
@@ -29,7 +29,11 @@ import {
   fengyin,
   sha256,
   sha256ShiLiuJin,
-  x25519SharedSecret,
+  mlKemEncap,
+  mlKemDecap,
+  ML_DSA_PUBLIC_KEY_LENGTH,
+  ML_KEM_PUBLIC_KEY_LENGTH,
+  ML_KEM_CT_LENGTH,
 } from './codec.js';
 import {
   type ZhiWenTuiDao,
@@ -41,7 +45,7 @@ import {
   yanZhengDuiDuanQianMing,
 } from './identity.js';
 
-export const WOSHOU_BANBEN = 1;
+export const WOSHOU_BANBEN = 2;
 export const WOSHOU_XIEYI = 'warmy-sync/1';
 export const DEFAULT_TIMESTAMP_TOLERANCE_MS = 120_000;
 export const DEFAULT_PHASE_TIMEOUT_MS = 15_000;
@@ -93,6 +97,8 @@ export interface Hs2 {
 
 export interface Hs3 {
   t: 'hs3';
+  /** R411：ML-KEM-768 封装 ciphertext（b64url）；被叫方解封装得共享密钥 */
+  kem: string;
   /** handshakeId = sha256(transcript) 前 16 字符，便于日志关联 */
   id: string;
   iv: string;
@@ -364,7 +370,7 @@ export interface WoshouXuanxiang {
   timestampToleranceMs?: number;
   phaseTimeoutMs?: number;
   fingerprintDerivation?: ZhiWenTuiDao;
-  enforceLocalEd25519?: boolean;
+  enforceLocalMlDsa?: boolean;
   requireInjectedVerify?: boolean;
   now?: () => number;
   onEvent?: (e: WoshouShijian) => void;
@@ -382,6 +388,7 @@ export class WoshouQudongqi {
   private readonly ready: Promise<void>;
   private ephPrivateKey!: Buffer;
   private ephPublicKey!: Buffer;
+  private kemCt: Buffer = Buffer.alloc(0);
   private localNonce = '';
   private localCounter = 0;
   private transcript: JiaoyiZhuangtai = {};
@@ -405,15 +412,15 @@ export class WoshouQudongqi {
   private async init(): Promise<void> {
     this.identity = await guiFanShenFen(this.opts.identity, {
       fingerprintDerivation: this.opts.fingerprintDerivation,
-      enforceLocalEd25519: this.opts.enforceLocalEd25519,
+      enforceLocalMlDsa: this.opts.enforceLocalMlDsa,
       requireInjectedVerify: this.opts.requireInjectedVerify,
     });
     if (this.opts.peerFingerprint && this.opts.peerFingerprint === this.identity.zhiWen) {
       throw new ShenfenQiyueCuowu('握手配置错误：peerFingerprint 不能等于本机指纹');
     }
-    const eph = generateX25519();
-    this.ephPrivateKey = eph.privateKey;
-    this.ephPublicKey = eph.publicKey;
+    /* R411：ML-KEM 由被叫方在 HS1 后生成；发起方不预生成 */
+    this.ephPrivateKey = Buffer.alloc(0);
+    this.ephPublicKey = Buffer.alloc(0);
     this.localNonce = suiJiB64u(WOSHOU_NONCE_ZIJIE);
     this.localCounter = this.guard.nextLocalCounter();
     this.lastFrameAt = this.now();
@@ -465,7 +472,7 @@ export class WoshouQudongqi {
       t: 'hs1',
       v: WOSHOU_BANBEN,
       qunId: this.opts.groupId ?? null,
-      eph: b64u(this.ephPublicKey),
+      eph: '',
       fp: this.identity.zhiWen,
       pk: b64u(this.identity.publicKey),
       n: this.localNonce,
@@ -524,9 +531,8 @@ export class WoshouQudongqi {
       throw this.fail('bad-group', `群 ID 不匹配：对端 ${hs1.qunId}，本端 ${this.opts.groupId ?? null}`, hs1.fp);
     }
     const pk = anQuanB64uJieMa(hs1.pk);
-    const eph = anQuanB64uJieMa(hs1.eph);
-    if (!pk || pk.length !== 32 || !eph || eph.length !== 32) {
-      throw this.fail('malformed', 'HS1 公钥字段长度非法', hs1.fp);
+    if (!pk || pk.length !== ML_DSA_PUBLIC_KEY_LENGTH || hs1.eph !== '') {
+      throw this.fail('malformed', 'HS1 公钥字段长度非法（R411：eph 必为空）', hs1.fp);
     }
     // 被叫方校验「这一帧是否是发给我的」：'' = TOFU 允许；否则必须等于本机指纹
     if (hs1.pins !== '' && hs1.pins !== this.identity.zhiWen) {
@@ -538,6 +544,10 @@ export class WoshouQudongqi {
     this.guard.commit({ peer: hs1.fp, nonce: hs1.n, counter: hs1.c });
     this.transcript.hs1 = hs1;
     this.transcript.t1 = this.hs1Transcript(hs1);
+    /* R411：被叫方生成 ML-KEM-768 密钥对，公钥随 HS2 发出 */
+    const kem = generateMlKem();
+    this.ephPrivateKey = kem.privateKey;
+    this.ephPublicKey = kem.publicKey;
 
     const hs2: Hs2 = {
       t: 'hs2',
@@ -555,7 +565,6 @@ export class WoshouQudongqi {
     hs2.sig = b64u(await this.identity.sign(Buffer.from(this.hs2Transcript(hs2, this.transcript.t1), 'utf8')));
     this.transcript.hs2 = hs2;
     this.transcript.t2 = this.hs2Transcript(hs2, this.transcript.t1);
-    this.deriveSession(hs1, hs2);
     this.state = 'awaiting-hs3';
     this.emit({ type: 'sent', flight: 2, peer: hs1.fp });
     return hs2;
@@ -573,25 +582,39 @@ export class WoshouQudongqi {
     }
     const pk = anQuanB64uJieMa(hs2.pk);
     const eph = anQuanB64uJieMa(hs2.eph);
-    if (!pk || pk.length !== 32 || !eph || eph.length !== 32) throw this.fail('malformed', 'HS2 公钥字段长度非法', hs2.fp);
+    if (!pk || pk.length !== ML_DSA_PUBLIC_KEY_LENGTH || !eph || eph.length !== ML_KEM_PUBLIC_KEY_LENGTH) throw this.fail('malformed', 'HS2 公钥字段长度非法', hs2.fp);
     this.checkPeerIdentity(hs2.fp, pk);
     await this.checkSignature(this.hs2Transcript(hs2, t1), hs2.sig, pk, hs2.fp, 'HS2');
     this.checkReplay(hs2.fp, hs2.n, hs2.c, hs2.ts);
     this.guard.commit({ peer: hs2.fp, nonce: hs2.n, counter: hs2.c });
     this.transcript.hs2 = hs2;
     this.transcript.t2 = this.hs2Transcript(hs2, t1);
-    this.deriveSession(hs1, hs2);
+    /* R411：发起方封装 ML-KEM ⇒ 共享密钥＋ct（随 HS3 发给被叫方） */
+    const enc = await mlKemEncap(eph);
+    this.kemCt = enc.ct;
+    this.deriveSession(hs1, hs2, enc.shared);
 
     const session = this.sessionKeys as HuiHuaMiYaoJi;
     const th = session.transcriptHash;
     const sealed = fengyin(session.c2sMaterial, th, Buffer.concat([Buffer.from('HS3'), th]));
     this.state = 'awaiting-hs4';
     this.emit({ type: 'sent', flight: 3, peer: hs2.fp });
-    return { t: 'hs3', id: session.handshakeId.slice(0, 16), iv: b64u(sealed.iv), tag: b64u(sealed.ct) };
+    return { t: 'hs3', kem: b64u(this.kemCt), id: session.handshakeId.slice(0, 16), iv: b64u(sealed.iv), tag: b64u(sealed.ct) };
   }
 
   /* ── 被叫方校验 HS3，产出 HS4 ── */
   private async onHs3(hs3: Hs3): Promise<Hs4> {
+    /* R411：被叫方解封装 ML-KEM ⇒ 共享密钥，再派生会话 */
+    const ctKem = anQuanB64uJieMa(hs3.kem);
+    if (!ctKem || ctKem.length !== ML_KEM_CT_LENGTH) throw this.fail('malformed', 'HS3 kem 字段非法');
+    if (!this.transcript.hs1 || !this.transcript.hs2) throw this.fail('state-error', '缺少 HS1/HS2 上下文');
+    let sharedKem: Buffer;
+    try {
+      sharedKem = await mlKemDecap(this.ephPrivateKey, ctKem);
+    } catch {
+      throw this.fail('confirm-failed', 'HS3 ML-KEM 解封装失败');
+    }
+    this.deriveSession(this.transcript.hs1, this.transcript.hs2, sharedKem);
     const session = this.sessionKeys;
     if (!session) throw this.fail('state-error', '尚未派生会话密钥');
     if (hs3.id !== session.handshakeId.slice(0, 16)) throw this.fail('confirm-failed', 'HS3 handshakeId 不匹配', session.peerFingerprint);
@@ -695,10 +718,8 @@ export class WoshouQudongqi {
     ]);
   }
 
-  private deriveSession(hs1: Hs1, hs2: Hs2): void {
-    // ECDHE：对端临时公钥对发起方是 hs2.eph，对被叫方是 hs1.eph（别拿自己的公钥去算）
-    const duiduanLinshi = this.opts.role === 'initiator' ? hs2.eph : hs1.eph;
-    const shared = x25519SharedSecret(this.ephPrivateKey, fromB64u(duiduanLinshi));
+  private deriveSession(hs1: Hs1, hs2: Hs2, shared: Buffer): void {
+    // R411：共享密钥来自 ML-KEM-768（发起方封装／被叫方解封装），不再 ECDHE
     const t1 = this.transcript.t1 ?? this.hs1Transcript(hs1);
     const t2 = this.transcript.t2 ?? this.hs2Transcript(hs2, t1);
     const transcriptHash = sha256(Buffer.from(t1, 'utf8'), Buffer.from('|', 'utf8'), Buffer.from(t2, 'utf8'));

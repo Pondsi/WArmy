@@ -31,11 +31,11 @@ import {
   type Zijie,
   b64u,
   base32,
-  ed25519SpkiDerFromRaw,
-  normalizeEd25519PublicKey,
+  mlDsaSpkiDerFromRaw,
+  normalizeMlDsaPublicKey,
   sha256,
   zhuanZiJieZu,
-  verifyEd25519Local,
+  verifyMlDsaLocal,
 } from './codec.js';
 
 /* ────────────────────────────── 常量 / 类型 ────────────────────────────── */
@@ -120,7 +120,7 @@ export type quChengYuanZhiWen = (publicKeySpkiB64: string) => string;
 
 export function moRenChengYuanZhiWen(publicKeySpkiB64: string): string {
   const der = Buffer.from(String(publicKeySpkiB64 || ''), 'base64');
-  const raw = normalizeEd25519PublicKey(der);
+  const raw = normalizeMlDsaPublicKey(der);
   return base32(sha256(raw));
 }
 
@@ -275,7 +275,7 @@ export interface GouJianChengYuanZhengShuShuRu {
 
 /** 由公钥 raw 32B 生成 SPKI DER base64（与身份层线上表示一致） */
 export function spkiB64FromRaw(raw: Zijie): string {
-  return ed25519SpkiDerFromRaw(raw).toString('base64');
+  return mlDsaSpkiDerFromRaw(raw).toString('base64');
 }
 
 /** 构造一张**未签名**的证书（字段归一化：权限去重排序、时间必须自洽） */
@@ -387,11 +387,11 @@ function yanZhengQianMing(
   }
   let raw: Buffer;
   try {
-    raw = normalizeEd25519PublicKey(Buffer.from(publicKeySpkiB64, 'base64'));
+    raw = normalizeMlDsaPublicKey(Buffer.from(publicKeySpkiB64, 'base64'));
   } catch {
     return false;
   }
-  return verifyEd25519Local(message, sig, raw) === true;
+  return verifyMlDsaLocal(message, sig, raw) === true;
 }
 
 function shiFouFeiKongZifuchuan(v: unknown): v is string {
@@ -842,7 +842,7 @@ export function shuoMingChengYuanZhengShu(cert: ChengYuanZhengShu): {
 } {
   let raw = '';
   try {
-    raw = b64u(normalizeEd25519PublicKey(Buffer.from(cert.memberPublicKey, 'base64')));
+    raw = b64u(normalizeMlDsaPublicKey(Buffer.from(cert.memberPublicKey, 'base64')));
   } catch {
     raw = '';
   }

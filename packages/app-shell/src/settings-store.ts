@@ -668,8 +668,24 @@ export interface DingShiDaoChu {
   lastPaths?: string[];
 }
 
-function hash(pw: string) {
-  return crypto.createHash('sha256').update(pw + 'warmy').digest('hex');
+/** R411 clean break：本地口令改 scrypt（内存硬、抗量子离线爆破）＋每口令随机盐；
+ *  旧 sha256(口令+'warmy') 静态盐记录一律拒绝（主人明确舍弃旧版）。 */
+function hash(pw: string): string {
+  const salt = crypto.randomBytes(16);
+  const dk = crypto.scryptSync(pw, salt, 64, { N: 16384, r: 8, p: 1, maxmem: 64 * 1024 * 1024 });
+  return 'scrypt$' + salt.toString('hex') + '$' + dk.toString('hex');
+}
+function verifyHash(pw: string, stored: string): boolean {
+  const parts = String(stored || '').split('$');
+  if (parts.length !== 3 || parts[0] !== 'scrypt') return false;
+  try {
+    const salt = Buffer.from(String(parts[1] || ''), 'hex');
+    const want = Buffer.from(String(parts[2] || ''), 'hex');
+    const dk = crypto.scryptSync(pw, salt, want.length, { N: 16384, r: 8, p: 1, maxmem: 64 * 1024 * 1024 });
+    return dk.length === want.length && crypto.timingSafeEqual(dk, want);
+  } catch {
+    return false;
+  }
 }
 
 export class BenDiZhangHuCang {
@@ -749,7 +765,7 @@ export class BenDiZhangHuCang {
   verifyPassword(pw: string): boolean {
     const p = this.loadProfile();
     if (!p.passwordHash) return false;
-    return p.passwordHash === hash(pw);
+    return verifyHash(pw, p.passwordHash);
   }
 
   loginLocal(pw: string): { ok: boolean; profile?: BenjiZiliao } {

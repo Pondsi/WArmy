@@ -992,6 +992,13 @@ diagOpenFolder: () => ipcRenderer.invoke('warmy:zhenDuanWenJianJiaDaKai'), // R3
   systemMessagesReadAll: () => ipcRenderer.invoke('warmy:xiTongXiaoXiQuanBuYiDu'),
   /* R318：模型能力定期核验（反馈⇒备忘录）＋RCI 自我改进状态 */
   moXingNengLiShenJiGet: () => ipcRenderer.invoke('warmy:moXingNengLiShenJiGet'),
+  moXingThinkMetaGet: () => ipcRenderer.invoke('warmy:moXingThinkMetaGet'),
+  jingyanGet: () => ipcRenderer.invoke('warmy:jingyanGet'),
+  xueJingYanZhen: (p) => ipcRenderer.invoke('warmy:xueJingYanZhen', p),
+  xuePackZhen: () => ipcRenderer.invoke('warmy:xuePackZhen'),
+  xueHuanCunBao: (p) => ipcRenderer.invoke('warmy:xueHuanCunBao', p),
+  xueYouBao: (p) => ipcRenderer.invoke('warmy:xueYouBao', p),
+  xueJieShou: (p) => ipcRenderer.invoke('warmy:xueJieShou', p),
   moXingNengLiFanKui: (p) => ipcRenderer.invoke('warmy:moXingNengLiFanKui', p),
   moXingNengLiShenJiPao: () => ipcRenderer.invoke('warmy:moXingNengLiShenJiPao'),
   rciGaiJinGet: () => ipcRenderer.invoke('warmy:rciGaiJinGet'),

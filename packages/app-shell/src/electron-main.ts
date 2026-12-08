@@ -164,6 +164,9 @@ import { chuangJianZongJieXunCha, zongJieKuai, type ZongJieRenWu } from './ying-
 import { chuangJianRciGaiJin } from './ying-yong/rci-gai-jin.js';
 import { chuangJianMoXingNengLiShenJi, type MoXingNengLiTanCeJieGuo } from './ying-yong/mo-xing-neng-li-shen-ji.js';
 import { chuangJianGuanFangTan } from './ying-yong/mo-xing-guan-fang-tan.js';
+import { chuangJianJingYan, type JingYanTiao } from './ying-yong/jingyan.js';
+import { bianMaXue, jieMaXue, chuangJianSiYouBaoHuanCun } from './ying-yong/xue-xie-yi.js';
+import { gcfBianMa } from './diwen-bridge.js';
 import { chuangJianLuYouYuCe } from './ying-yong/lu-you-yu-ce.js';
 import { chuangJianHarnessZiJinHua } from './ying-yong/harness-zi-jin-hua.js';
 import { chuangJianHuiHuaXieRu } from './ying-yong/hui-hua-xie-ru.js';
@@ -1659,6 +1662,24 @@ function nengLiCongLuoPan(caps: Record<string, LuoPanNengLi | undefined>, banBen
 }
 /** 思考档位映射（我们的档 ↔ 该模型的档）——拉取模型时构建，使用时直接查 */
 const modelDangWeiAnShe = new Map<string, { woDaoMo: Record<string, string | null>; moDaoWo: Record<string, string> }>();
+/** R411：用户在横轴上拖过的映射（settings.modelThinkMap）优先于比例映射 */
+function dangWeiAnSheFor(mid: string): { woDaoMo: Record<string, string | null>; moDaoWo: Record<string, string> } {
+  const meta = modelThinkMeta.get(mid) || [];
+  const base = modelDangWeiAnShe.get(mid) || gouJianDangWeiAnShe(meta);
+  const map = ((settingsStore?.load() as { modelThinkMap?: Record<string, number[]> } | undefined)?.modelThinkMap || {})[mid];
+  if (!Array.isArray(map) || map.length !== meta.length || !meta.length) return base;
+  const WO = ['off', 'l1', 'l2', 'l3', 'l4', 'l5', 'l6'];
+  const woDaoMo: Record<string, string | null> = {};
+  const moDaoWo: Record<string, string> = {};
+  for (let i = 0; i < meta.length; i++) moDaoWo[meta[i]!] = WO[Math.max(0, Math.min(6, Number(map[i]) || 0))]!;
+  for (const w of WO) {
+    let best = 0; let bd = 99;
+    for (let i = 0; i < meta.length; i++) { const d = Math.abs((Number(map[i]) || 0) - WO.indexOf(w)); if (d < bd) { bd = d; best = i; } }
+    woDaoMo[w] = meta[best]!;
+  }
+  woDaoMo.auto = base.woDaoMo.auto ?? null;
+  return { woDaoMo, moDaoWo };
+}
 
 /**
  * 思考强度（外部输入）→ 我们的档位（第 54 轮 UNIT think：所有"强度/档位"换算收口在这一处）。
@@ -1697,7 +1718,7 @@ function siKaoCanShu(level: string | undefined, modelId?: string): Record<string
   const key = yingSheDangWei(s);
   if (!key) return undefined;
   const mid = String(modelId || '');
-  const anShe = modelDangWeiAnShe.get(mid) || gouJianDangWeiAnShe(modelThinkMeta.get(mid) || []);
+  const anShe = dangWeiAnSheFor(mid);
   if (key === 'off') {
     const off = anShe.woDaoMo.off;
     return {
@@ -17674,6 +17695,12 @@ async function zhenZhengFaSongBen(
               content: '【印象 · 对用户的长期理解】\n' + qie
                 + '\n（以上是你在后台总结时自己归纳出来的"关于这个用户的长期理解"，**可能是错的**，位置在「短记忆」之后、「工具」之前：'
                 + '与产品硬门禁、「道」「术」「要求」「短记忆」以及「工具」「软门禁」「教条」「束缚」「认知」任何一条冲突时都以它们为准；'
+                + (function () {
+                  try {
+                    const jy = ((settingsStore?.load() as { jingyanApplied?: Array<{ wen?: string }> } | undefined)?.jingyanApplied || []);
+                    return jy.length ? '\n【经验（自我提炼/学自他人，最低优先级）】\n' + jy.map((x) => '- ' + String(x.wen || '')).join('\n') : '';
+                  } catch { return ''; }
+                })()
                 + '与用户当场说的话冲突时**一律以用户当场说的为准**，并且不要拿它去反驳用户。'
                 + '标了「已被用户否认」的条目，永远不要再使用或复述。）',
             } as LiaoTianXiaoXi);
@@ -43225,6 +43252,9 @@ zongJieXunCha = chuangJianZongJieXunCha({
       /* R409：总结时按既有频率核验模型信息（含思考级别/官网登记）；新模型立即全量检 */
       void moXingNengLiShenJi.maybePaoXinMo().catch(() => { /* noop */ });
       void moXingNengLiShenJi.maybePao().catch(() => { /* noop */ });
+      /* R411：总结时经验包生成/更新（3–7 天随机）＋复盘学到的经验 */
+      void jingyan.maybeShengCheng().catch(() => { /* noop */ });
+      void jingyan.fuPan().catch(() => { /* noop */ });
       /* R331：总结后维护名称组（未使用组<2 补一组；顺带周检查风格）。fire-and-forget 不阻断总结。 */
       void mingChengZuZongJieWeiHu().then(() => mingChengZuZhouJianCha()).catch(() => { /* noop */ });
       return r;
@@ -44113,6 +44143,97 @@ const moXingNengLiShenJi = chuangJianMoXingNengLiShenJi({
   audit: (op, d) => { try { audit?.log(op, d as Record<string, unknown>); } catch { /* noop */ } },
 });
 chuliIpc('warmy:moXingNengLiShenJiGet', () => ({ ok: true, state: moXingNengLiShenJi.du() }));
+/* R411：思考级别横轴数据源（拉取/官网核验存档的模型档位） */
+chuliIpc('warmy:moXingThinkMetaGet', () => ({ ok: true, levels: Object.fromEntries(modelThinkMeta.entries()) }));
+/* R411：xue 协议＋经验包（jingyan）组合根 */
+const siYouBaoHuanCun = chuangJianSiYouBaoHuanCun(path.join(app.getPath('userData'), 'xue-received-packs.json'));
+const jingyan = chuangJianJingYan({
+  wenJianLu: path.join(app.getPath('userData'), 'jingyan.json'),
+  shengCheng: async (prompt) => {
+    const r = await wenTeShuMoXing('organizer', [{ role: 'user', content: prompt }], 1500);
+    return String(r || '');
+  },
+  quYuanXinXi: () => {
+    try {
+      const ev = (knowledge?.session.activeEvents() || []).slice(-40).map((e) => ({ biaoTi: e.biaoTi, result: e.result }));
+      return JSON.stringify(ev);
+    } catch { return ''; }
+  },
+  yingYong: (t) => {
+    const s = settingsStore?.load() as { jingyanApplied?: Array<{ id: string; wen: string }> } | undefined;
+    const list = [...(s?.jingyanApplied || [])];
+    if (!list.some((x) => x.id === t.id)) list.push({ id: t.id, wen: t.wen });
+    settingsStore?.save({ jingyanApplied: list.slice(-100) } as never);
+  },
+  cheXiao: (t) => {
+    const s = settingsStore?.load() as { jingyanApplied?: Array<{ id: string; wen: string }> } | undefined;
+    settingsStore?.save({ jingyanApplied: (s?.jingyanApplied || []).filter((x) => x.id !== t.id) } as never);
+  },
+  qingQiuYongHu: async (title, body) => {
+    const da = await qingQiuGongJuShouQuan('jingyan-learn', title, body, [{ id: 'yes', biaoQian: '同意' }, { id: 'no', biaoQian: '拒绝' }]);
+    return /^同意/.test(da);
+  },
+  audit: (op, d) => { try { audit?.log(op, d as Record<string, unknown>); } catch { /* noop */ } },
+});
+chuliIpc('warmy:jingyanGet', () => ({ ok: true, state: jingyan.du() }));
+chuliIpc('warmy:xueJingYanZhen', async (_e, p0?: { to?: string }) => {
+  const st = jingyan.du();
+  const doc = { text: JSON.stringify(st.entries) };
+  let diwenWen = '';
+  try { diwenWen = String((await gcfBianMa(doc)) || ''); } catch { diwenWen = ''; }
+  if (!diwenWen) diwenWen = JSON.stringify(st.entries);
+  const siYou = (settingsStore?.load() as { diwenSiYouBao?: Array<{ namespace?: string; version?: string }> } | undefined)?.diwenSiYouBao || [];
+  const need = siYou.length > 0;
+  return {
+    ok: true,
+    frame: bianMaXue({
+      lei: 'jingyan', diwen: 'diwen-1', needPrivate: need,
+      privateName: need ? String(siYou[0]?.namespace || '') : undefined,
+      privateVer: need ? String(siYou[0]?.version || '0') : undefined,
+      payload: Buffer.from(diwenWen, 'utf8').toString('base64'),
+      version: st.version, from: 'self',
+    }),
+  };
+});
+chuliIpc('warmy:xuePackZhen', async () => {
+  const siYou = (settingsStore?.load() as { diwenSiYouBao?: Array<{ namespace?: string; version?: string; content?: string }> } | undefined)?.diwenSiYouBao || [];
+  const b = siYou[0];
+  if (!b) return { ok: false, error: 'no-private-pack' };
+  return {
+    ok: true,
+    frame: bianMaXue({ lei: 'pack', diwen: 'diwen-1', needPrivate: true, privateName: String(b.namespace || ''), privateVer: String(b.version || '0'), payload: Buffer.from(String(b.content || JSON.stringify(b)), 'utf8').toString('base64') }),
+  };
+});
+chuliIpc('warmy:xueYouBao', (_e, p0?: { name?: string; ver?: string }) => ({ ok: true, has: !!siYouBaoHuanCun.get(String(p0?.name || ''), String(p0?.ver || '')) }));
+chuliIpc('warmy:xueHuanCunBao', (_e, p0?: { name?: string; ver?: string; payload?: string }) => {
+  try {
+    siYouBaoHuanCun.replace(String(p0?.name || ''), String(p0?.ver || ''), Buffer.from(String(p0?.payload || ''), 'base64').toString('utf8'));
+    return { ok: true };
+  } catch (e) { return { ok: false, error: xiJingCuoWu(e) }; }
+});
+chuliIpc('warmy:xueJieShou', async (_e, p0?: { frame?: string; from?: string }) => {
+  const z = jieMaXue(String(p0?.frame || ''));
+  if (!z) return { ok: false, error: 'bad-frame' };
+  if (z.lei === 'pack') {
+    siYouBaoHuanCun.replace(String(z.privateName || ''), String(z.privateVer || ''), Buffer.from(z.payload, 'base64').toString('utf8'));
+    return { ok: true, kind: 'pack' };
+  }
+  if (z.lei !== 'jingyan') return { ok: true, kind: z.lei };
+  let wen = Buffer.from(z.payload, 'base64').toString('utf8');
+  // 迪文解码：交换格式→doc→自然语；失败回退直接 JSON（发送端无迪文时的兑底）
+  try {
+    const doc = JSON.parse(wen);
+    const zr = await diwenZhuanZiRanYu(doc);
+    if (zr) wen = zr;
+  } catch { /* 非迪文 JSON⇒原样 */ }
+  let entries: JingYanTiao[] = [];
+  try {
+    const m = wen.match(/\[[\s\S]*\]/);
+    entries = m ? JSON.parse(m[0]) as JingYanTiao[] : [];
+  } catch { entries = []; }
+  const r = await jingyan.xueXi(entries, String(p0?.from || z.from || 'peer'));
+  return { ok: true, kind: 'jingyan', ...r };
+});
 chuliIpc('warmy:moXingNengLiFanKui', (_e, p0?: { text?: string }) => moXingNengLiShenJi.fanKui(String(p0?.text || '')));
 chuliIpc('warmy:moXingNengLiShenJiPao', async () => ({ ok: true, ...(await moXingNengLiShenJi.maybePao(true)) }));
 chuliIpc('warmy:rciGaiJinGet', () => ({ ok: true, state: rciGaiJin.du() }));

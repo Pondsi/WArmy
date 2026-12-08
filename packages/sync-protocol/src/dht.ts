@@ -22,7 +22,8 @@ import dgram from 'node:dgram';
 import {
   type Zijie,
   b64u,
-  ed25519FromSeed,
+  mlDsaFromSeed,
+  ML_DSA_PUBLIC_KEY_LENGTH,
   fromB64u,
   hmacSha256Hash,
   pinJieZiduan,
@@ -31,9 +32,9 @@ import {
   fengyin,
   sha256,
   sha256ShiLiuJin,
-  signEd25519Local,
+  signMlDsaLocal,
   zhuanZiJieZu,
-  verifyEd25519Local,
+  verifyMlDsaLocal,
 } from './codec.js';
 import {
   type ZhiWenTuiDao,
@@ -247,6 +248,16 @@ export interface DhtJiLuFeng {
 
 export type JiluQianmingMoshi = 'identity' | 'pseudonymous';
 
+/** R411：ML-DSA 不支持种子派生⇒假名密钥每群随机生成并缓存（调用方可注入持久化缓存） */
+export interface JiaMingHuanCun {
+  get(k: string): { publicKey: Buffer; privateKey: Buffer } | undefined;
+  set(k: string, v: { publicKey: Buffer; privateKey: Buffer }): void;
+}
+const MO_REN_JIA_MING_HUAN_CUN: JiaMingHuanCun = (() => {
+  const m = new Map<string, { publicKey: Buffer; privateKey: Buffer }>();
+  return { get: (k) => m.get(k), set: (k, v) => { m.set(k, v); } };
+})();
+
 export function jiluQianmingJiaoyi(env: DhtJiLuFeng): string {
   return pinJieZiduan([DHT_PROTOCOL, 'RECORD', env.v, env.k, env.s, env.t, env.sg, env.pk, env.sl]);
 }
@@ -305,6 +316,7 @@ export interface QianMingJiLuXuanXiang2 {
   seq: number;
   ts?: number;
   signing?: JiluQianmingMoshi;
+  pseudonymCache?: JiaMingHuanCun;
 }
 
 /** 组装记录信封：内容加密（群密钥）+ 头部签名（身份密钥或假名密钥） */
@@ -321,7 +333,7 @@ export async function qianMingJiLuFeng(opts: QianMingJiLuXuanXiang2): Promise<Dh
     // 假名密钥 = Ed25519(HMAC(群密钥, 'pseudonym|' + 真实指纹))
     // 效果：公共 DHT 上无法把记录关联回真实身份（只有群成员能算出来）
     const seed = hmacSha256Hash(groupKey, Buffer.from(`${DHT_PROTOCOL}|pseudonym|${identity.zhiWen}`, 'utf8'));
-    const yiTuiDao = ed25519FromSeed(seed);
+    const yiTuiDao = mlDsaFromSeed(seed, opts.pseudonymCache ?? MO_REN_JIA_MING_HUAN_CUN);
     pk = yiTuiDao.publicKey;
     signKey = yiTuiDao.privateKey;
     sg = warmyZhiWen(pk);
@@ -343,7 +355,7 @@ export async function qianMingJiLuFeng(opts: QianMingJiLuXuanXiang2): Promise<Dh
   const sealed = fengyin(groupKey, Buffer.from(JSON.stringify(opts.record), 'utf8'), jiluAad(touBu));
   touBu.sl = b64u(Buffer.concat([sealed.iv, sealed.ct]));
   const transcript = Buffer.from(jiluQianmingJiaoyi(touBu), 'utf8');
-  touBu.sig = b64u(signKey ? signEd25519Local(transcript, signKey) : await identity.sign(transcript));
+  touBu.sig = b64u(signKey ? signMlDsaLocal(transcript, signKey) : await identity.sign(transcript));
   return touBu;
 }
 
@@ -410,7 +422,7 @@ export async function yanZhengJiLuFeng(
       return null;
     }
   })();
-  if (!pk || pk.length !== 32) return { ok: false, reason: 'malformed', detail: '签名公钥长度非法' };
+  if (!pk || pk.length !== ML_DSA_PUBLIC_KEY_LENGTH) return { ok: false, reason: 'malformed', detail: '签名公钥长度非法（R411：ML-DSA-65）' };
   const derivation = opts.derivation ?? warmyZhiWen;
   const tuidaoQianmingzhe = derivation(pk);
   if (tuidaoQianmingzhe !== env.sg) {
@@ -428,7 +440,7 @@ export async function yanZhengJiLuFeng(
             throw new Error('verifier-only identity cannot sign');
           },
           verify: opts.verifier,
-          enforceLocalEd25519: true,
+          enforceLocalMlDsa: true,
           requireInjectedVerify: false,
           selfTested: false,
         }
@@ -492,6 +504,7 @@ export interface DhtJieDianXuanXiang {
   groupKeys?: QunMiyaoHuan;
   /** 记录签名模式（默认 identity；pseudonymous 可隐藏身份） */
   signing?: JiluQianmingMoshi;
+  pseudonymCache?: JiaMingHuanCun;
   now?: () => number;
   onEvent?: (e: DhtShiJian) => void;
   /** 收到记录（store RPC 或本机发布）时的回调 —— 事件驱动宣告的入口 */

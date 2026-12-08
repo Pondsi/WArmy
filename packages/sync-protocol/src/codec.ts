@@ -6,6 +6,7 @@
  * 这里用固定 DER 前缀在 raw ↔ KeyObject 之间转换，避免任何三方依赖。
  */
 import crypto from 'node:crypto';
+import { promisify } from 'node:util';
 
 export type Zijie = Uint8Array | ArrayBuffer | Buffer;
 
@@ -98,122 +99,163 @@ export function shiJianHengDengBiJiao(a: Zijie, b: Zijie): boolean {
   return crypto.timingSafeEqual(ba, bb);
 }
 
-/* ────────────────────────────── 曲线 ────────────────────────────── */
+/* ────────────────────────────── 后量子曲线（R411 clean break）──────────────────────────────
+ * 旧 Ed25519/X25519 已整体删除（主人明确舍弃旧版）。
+ * 签名＝ML-DSA-65（FIPS 204）；密钥交换＝ML-KEM-768（FIPS 203）；对称仍 AES-256-GCM。
+ * 原生 OpenSSL 3.5（Node 24）实现，无第三方依赖。raw 表示＝FIPS 原始字节。 */
 
-const ED25519_SPKI = Buffer.from('302a300506032b6570032100', 'hex');
-const ED25519_PKCS8 = Buffer.from('302e020100300506032b657004220420', 'hex');
-const X25519_SPKI = Buffer.from('302a300506032b656e032100', 'hex');
-const X25519_PKCS8 = Buffer.from('302e020100300506032b656e04220420', 'hex');
+export const ML_DSA_PUBLIC_KEY_LENGTH = 1952;
+export const ML_DSA_PRIVATE_KEY_LENGTH = 4032;
+export const ML_KEM_PUBLIC_KEY_LENGTH = 1184;
+export const ML_KEM_PRIVATE_KEY_LENGTH = 2400;
+export const ML_KEM_CT_LENGTH = 1088;
 
-export const ED25519_PUBLIC_KEY_LENGTH = 32;
-export const X25519_PUBLIC_KEY_LENGTH = 32;
-/** Ed25519 SPKI DER 的固定前缀（44 字节 = 12 前缀 + 32 raw） */
-export const ED25519_SPKI_PREFIX = Buffer.from(ED25519_SPKI);
-export const ED25519_SPKI_DER_LENGTH = 44;
+let _mlDsaSpkiPrefix: Buffer | null = null;
+let _mlDsaPkcs8Prefix: Buffer | null = null;
+let _mlKemSpkiPrefix: Buffer | null = null;
+let _mlKemPkcs8Prefix: Buffer | null = null;
+function mlDsaPrefixes(): { spki: Buffer; pkcs8: Buffer } {
+  if (!_mlDsaSpkiPrefix || !_mlDsaPkcs8Prefix) {
+    const kp = crypto.generateKeyPairSync('ml-dsa-65' as never);
+    const spki = kp.publicKey.export({ format: 'der', type: 'spki' }) as Buffer;
+    const pkcs8 = kp.privateKey.export({ format: 'der', type: 'pkcs8' }) as Buffer;
+    const jwk = kp.privateKey.export({ format: 'jwk' }) as { priv?: string; pub?: string };
+    const rawPriv = Buffer.from(String(jwk.priv || ''), 'base64url');
+    const rawPub = Buffer.from(String(jwk.pub || ''), 'base64url');
+    _mlDsaSpkiPrefix = spki.subarray(0, spki.indexOf(rawPub));
+    _mlDsaPkcs8Prefix = pkcs8.subarray(0, pkcs8.indexOf(rawPriv));
+  }
+  return { spki: _mlDsaSpkiPrefix, pkcs8: _mlDsaPkcs8Prefix };
+}
+function mlKemPrefixes(): { spki: Buffer; pkcs8: Buffer } {
+  if (!_mlKemSpkiPrefix || !_mlKemPkcs8Prefix) {
+    const kp = crypto.generateKeyPairSync('ml-kem-768' as never);
+    const spki = kp.publicKey.export({ format: 'der', type: 'spki' }) as Buffer;
+    const pkcs8 = kp.privateKey.export({ format: 'der', type: 'pkcs8' }) as Buffer;
+    const jwk = kp.privateKey.export({ format: 'jwk' }) as { priv?: string; pub?: string };
+    const rawPriv = Buffer.from(String(jwk.priv || ''), 'base64url');
+    const rawPub = Buffer.from(String(jwk.pub || ''), 'base64url');
+    _mlKemSpkiPrefix = spki.subarray(0, spki.indexOf(rawPub));
+    _mlKemPkcs8Prefix = pkcs8.subarray(0, pkcs8.indexOf(rawPriv));
+  }
+  return { spki: _mlKemSpkiPrefix, pkcs8: _mlKemPkcs8Prefix };
+}
 
-/** raw 32B → SPKI DER（44B） */
-export function ed25519SpkiDerFromRaw(raw: Zijie): Buffer {
+/** raw 1952B → SPKI DER */
+export function mlDsaSpkiDerFromRaw(raw: Zijie): Buffer {
   const r = zhuanZiJieZu(raw);
-  if (r.length !== ED25519_PUBLIC_KEY_LENGTH) throw new Error(`ed25519SpkiDerFromRaw: 需要 32 字节 raw，实际 ${r.length}`);
-  return Buffer.concat([ED25519_SPKI_PREFIX, r]);
+  if (r.length !== ML_DSA_PUBLIC_KEY_LENGTH) throw new Error(`mlDsaSpkiDerFromRaw: 需要 ${ML_DSA_PUBLIC_KEY_LENGTH} 字节 raw，实际 ${r.length}`);
+  return Buffer.concat([mlDsaPrefixes().spki, r]);
 }
 
-/** SPKI DER（44B）→ raw 32B；不是合法 Ed25519 SPKI 时返回 null */
-export function ed25519RawFromSpkiDer(der: Zijie): Buffer | null {
+/** SPKI DER → raw；不合法返回 null */
+export function mlDsaRawFromSpkiDer(der: Zijie): Buffer | null {
   const d = zhuanZiJieZu(der);
-  if (d.length !== ED25519_SPKI_DER_LENGTH) return null;
-  if (!d.subarray(0, 12).equals(ED25519_SPKI_PREFIX)) return null;
-  return d.subarray(12);
+  const p = mlDsaPrefixes().spki;
+  if (d.length !== p.length + ML_DSA_PUBLIC_KEY_LENGTH) return null;
+  if (!d.subarray(0, p.length).equals(p)) return null;
+  return d.subarray(p.length);
 }
 
-/** 任意常见表示 → raw 32B Ed25519 公钥（接受 raw / SPKI DER） */
-export function normalizeEd25519PublicKey(key: Zijie | string): Buffer {
+/** 任意常见表示 → raw ML-DSA-65 公钥（接受 raw / SPKI DER） */
+export function normalizeMlDsaPublicKey(key: Zijie | string): Buffer {
   const b = zhuanZiJieZu(key);
-  if (b.length === ED25519_PUBLIC_KEY_LENGTH) return b;
-  const raw = ed25519RawFromSpkiDer(b);
+  if (b.length === ML_DSA_PUBLIC_KEY_LENGTH) return b;
+  const raw = mlDsaRawFromSpkiDer(b);
   if (raw) return raw;
-  throw new Error(`不是合法的 Ed25519 公钥：长度 ${b.length}（支持 32 字节 raw 或 44 字节 SPKI DER）`);
+  throw new Error(`不是合法的 ML-DSA-65 公钥：长度 ${b.length}`);
 }
 
-export function ed25519PublicKeyObject(raw: Zijie): crypto.KeyObject {
-  return crypto.createPublicKey({ key: Buffer.concat([ED25519_SPKI, zhuanZiJieZu(raw)]), format: 'der', type: 'spki' });
+export function mlDsaPublicKeyObject(raw: Zijie): crypto.KeyObject {
+  return crypto.createPublicKey({ key: mlDsaSpkiDerFromRaw(raw), format: 'der', type: 'spki' });
 }
 
-export function ed25519PrivateKeyObject(raw: Zijie): crypto.KeyObject {
-  return crypto.createPrivateKey({ key: Buffer.concat([ED25519_PKCS8, zhuanZiJieZu(raw)]), format: 'der', type: 'pkcs8' });
+export function mlDsaPrivateKeyObject(raw: Zijie): crypto.KeyObject {
+  const r = zhuanZiJieZu(raw);
+  if (r.length !== ML_DSA_PRIVATE_KEY_LENGTH && r.length !== 32) throw new Error(`mlDsa 私钥长度错：${r.length}（接受 4032 全量或 32 种子）`);
+  return crypto.createPrivateKey({ key: Buffer.concat([mlDsaPrefixes().pkcs8, r]), format: 'der', type: 'pkcs8' });
 }
 
-export function x25519PublicKeyObject(raw: Zijie): crypto.KeyObject {
-  return crypto.createPublicKey({ key: Buffer.concat([X25519_SPKI, zhuanZiJieZu(raw)]), format: 'der', type: 'spki' });
+export function mlKemPublicKeyObject(raw: Zijie): crypto.KeyObject {
+  const r = zhuanZiJieZu(raw);
+  if (r.length !== ML_KEM_PUBLIC_KEY_LENGTH) throw new Error(`mlKem 公钥长度错：${r.length}`);
+  return crypto.createPublicKey({ key: Buffer.concat([mlKemPrefixes().spki, r]), format: 'der', type: 'spki' });
 }
 
-export function x25519PrivateKeyObject(raw: Zijie): crypto.KeyObject {
-  return crypto.createPrivateKey({ key: Buffer.concat([X25519_PKCS8, zhuanZiJieZu(raw)]), format: 'der', type: 'pkcs8' });
+export function mlKemPrivateKeyObject(raw: Zijie): crypto.KeyObject {
+  const r = zhuanZiJieZu(raw);
+  if (r.length !== ML_KEM_PRIVATE_KEY_LENGTH && r.length !== 64) throw new Error(`mlKem 私钥长度错：${r.length}（接受 2400 全量或 64 种子）`);
+  return crypto.createPrivateKey({ key: Buffer.concat([mlKemPrefixes().pkcs8, r]), format: 'der', type: 'pkcs8' });
 }
 
 export function yuanwenGongYao(key: crypto.KeyObject): Buffer {
-  return key.export({ format: 'der', type: 'spki' }).subarray(12);
+  const jwk = key.export({ format: 'jwk' }) as { pub?: string };
+  if (typeof jwk.pub === 'string' && jwk.pub) return Buffer.from(jwk.pub, 'base64url');
+  throw new Error('yuanwenGongYao: 非 PQ 公钥');
 }
 
 export function yuanwenSiyouMiyao(key: crypto.KeyObject): Buffer {
-  return key.export({ format: 'der', type: 'pkcs8' }).subarray(16);
+  const jwk = key.export({ format: 'jwk' }) as { priv?: string };
+  if (typeof jwk.priv === 'string' && jwk.priv) return Buffer.from(jwk.priv, 'base64url');
+  throw new Error('yuanwenSiyouMiyao: 非 PQ 私钥');
 }
 
-/** 本地 Ed25519 验签（raw 公钥）。密钥不是 32 字节时返回 null 表示"本地无法判定" */
-export function verifyEd25519Local(message: Zijie, signature: Zijie, publicKeyRaw: Zijie): boolean | null {
+/** 本地 ML-DSA-65 验签（raw 公钥）。密钥长度不对时返回 null 表示“本地无法判定” */
+export function verifyMlDsaLocal(message: Zijie, signature: Zijie, publicKeyRaw: Zijie): boolean | null {
   const pub = zhuanZiJieZu(publicKeyRaw);
-  if (pub.length !== ED25519_PUBLIC_KEY_LENGTH) return null;
+  if (pub.length !== ML_DSA_PUBLIC_KEY_LENGTH) return null;
   try {
-    return crypto.verify(null, zhuanZiJieZu(message), ed25519PublicKeyObject(pub), zhuanZiJieZu(signature));
+    return crypto.verify(null, zhuanZiJieZu(message), mlDsaPublicKeyObject(pub), zhuanZiJieZu(signature));
   } catch {
     return null;
   }
 }
 
-/** 本地 Ed25519 签名（raw 私钥）—— 仅供测试 / 身份层的实现参考 */
-export function signEd25519Local(message: Zijie, privateKeyRaw: Zijie): Buffer {
-  return crypto.sign(null, zhuanZiJieZu(message), ed25519PrivateKeyObject(privateKeyRaw));
+/** 本地 ML-DSA-65 签名（raw 私钥） */
+export function signMlDsaLocal(message: Zijie, privateKeyRaw: Zijie): Buffer {
+  return crypto.sign(null, zhuanZiJieZu(message), mlDsaPrivateKeyObject(privateKeyRaw));
 }
 
-export function shengChengEd25519(): { publicKey: Buffer; privateKey: Buffer } {
-  const kp = crypto.generateKeyPairSync('ed25519');
+export function shengChengMlDsa(): { publicKey: Buffer; privateKey: Buffer } {
+  const kp = crypto.generateKeyPairSync('ml-dsa-65' as never);
   return { publicKey: yuanwenGongYao(kp.publicKey), privateKey: yuanwenSiyouMiyao(kp.privateKey) };
 }
 
 /**
- * 由 32 字节种子（Ed25519 seed）派生密钥对。
- * 用途：从群组密钥派生**假名签名密钥**（DHT 记录用），使公共 DHT 上看不到真实身份指纹。
+ * R411：ML-DSA 不支持种子派生⇒假名签名密钥改为**每群随机生成并持久化**（见 dht/membership）。
+ * 保留同名入口但语义改为“从持久化缓存取/建”，seed 仅作缓存键。
  */
-export function ed25519FromSeed(seed: Zijie): { publicKey: Buffer; privateKey: Buffer } {
+export function mlDsaFromSeed(seed: Zijie, cache?: { get(k: string): { publicKey: Buffer; privateKey: Buffer } | undefined; set(k: string, v: { publicKey: Buffer; privateKey: Buffer }): void }): { publicKey: Buffer; privateKey: Buffer } {
   const s = zhuanZiJieZu(seed);
-  if (s.length !== 32) throw new Error(`ed25519FromSeed: seed 必须 32 字节，实际 ${s.length}`);
-  const siYao = ed25519PrivateKeyObject(s);
-  // 用 JWK 导出拿到公钥分量（x），避免 createPublicKey(KeyObject) 的类型/重载差异
-  const jwk = siYao.export({ format: 'jwk' }) as { x?: string };
-  if (typeof jwk.x !== 'string' || jwk.x.length === 0) {
-    throw new Error('ed25519FromSeed: 无法从私钥导出公钥（JWK 缺少 x）');
-  }
-  return { publicKey: Buffer.from(jwk.x, 'base64url'), privateKey: s };
+  const key = crypto.createHash('sha256').update(s).digest('hex');
+  const hit = cache?.get(key);
+  if (hit) return hit;
+  const kp = shengChengMlDsa();
+  cache?.set(key, kp);
+  return kp;
 }
 
-export interface X25519KeyPair {
+export interface MlKemKeyPair {
   publicKey: Buffer;
   privateKey: Buffer;
 }
 
-export function generateX25519(): X25519KeyPair {
-  const kp = crypto.generateKeyPairSync('x25519');
+export function generateMlKem(): MlKemKeyPair {
+  const kp = crypto.generateKeyPairSync('ml-kem-768' as never);
   return { publicKey: yuanwenGongYao(kp.publicKey), privateKey: yuanwenSiyouMiyao(kp.privateKey) };
 }
 
-/** X25519 ECDHE：共享密钥（32 字节） */
-export function x25519SharedSecret(privateKeyRaw: Zijie, peerPublicKeyRaw: Zijie): Buffer {
-  const peer = zhuanZiJieZu(peerPublicKeyRaw);
-  if (peer.length !== X25519_PUBLIC_KEY_LENGTH) throw new Error(`x25519: bad peer public key length ${peer.length}`);
-  return crypto.diffieHellman({
-    privateKey: x25519PrivateKeyObject(privateKeyRaw),
-    publicKey: x25519PublicKeyObject(peer),
-  });
+/** ML-KEM-768 封装：返回 ct＋共享密钥（32 字节）。Node 24 仅回调式⇒promisify */
+const encapAsync = promisify((crypto as unknown as { encapsulate: (k: crypto.KeyObject, cb: (e: Error | null, v: { ciphertext: Buffer; sharedKey: Buffer }) => void) => void }).encapsulate);
+const decapAsync = promisify((crypto as unknown as { decapsulate: (k: crypto.KeyObject, c: Buffer, cb: (e: Error | null, v: Buffer) => void) => void }).decapsulate);
+export async function mlKemEncap(peerPublicKeyRaw: Zijie): Promise<{ ct: Buffer; shared: Buffer }> {
+  const r = await encapAsync(mlKemPublicKeyObject(peerPublicKeyRaw));
+  return { ct: r.ciphertext, shared: r.sharedKey };
+}
+
+/** ML-KEM-768 解封装 */
+export async function mlKemDecap(privateKeyRaw: Zijie, ct: Zijie): Promise<Buffer> {
+  return await decapAsync(mlKemPrivateKeyObject(privateKeyRaw), zhuanZiJieZu(ct));
 }
 
 /* ────────────────────────────── AES-256-GCM ────────────────────────────── */
