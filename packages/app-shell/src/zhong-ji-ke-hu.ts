@@ -12,7 +12,7 @@
  */
 import crypto from 'node:crypto';
 import type { DaiFaXiang } from './relay-outbox.js';
-import { chuLiAdditions } from './ying-yong/addition-qian-ming.js';
+import { chuLiAdditions, yanZhengShenFenPub } from './ying-yong/addition-qian-ming.js';
 
 export type ShenFen = { edPub: string; edPriv: string; boxPub: string; boxPriv: string };
 type JWK = { x?: string; d?: string };
@@ -160,8 +160,19 @@ export function zhuanJiKeHu(base: string, shenFen: () => ShenFen, credential = '
       const r = await post('/api/register', { did: s.edPub, boxPub: s.boxPub, ts, sig: qianMing(s.edPriv, `register|${s.edPub}|${s.boxPub}|${ts}`) });
       const ok = !!(r.j && r.j.ok);
       const jj = r.j as { instanceId?: string; identityPub?: string; edPub?: string };
-      if (ok && jj && (jj.identityPub || jj.edPub)) zhongJiMao = { by: String(jj.instanceId || ''), pub: String(jj.identityPub || jj.edPub) };
+      const pub = String(jj.identityPub || jj.edPub || '');
+      if (ok && yanZhengShenFenPub(pub)) zhongJiMao = { by: String(jj.instanceId || ''), pub };
       return ok;
+    },
+    /** R417：0.8.25 中继 register 不带身份⇒改走 GET /api/expand/identify（无鉴权只读，TLS 通道内 TOFU） */
+    async dingZhongJiShenFen(): Promise<boolean> {
+      try {
+        const r = await fetch(u('/api/expand/identify'), { cache: 'no-store', signal: AbortSignal.timeout(8000) });
+        const j = await r.json().catch(() => ({})) as { instanceId?: string; identityPub?: string };
+        const pub = String(j.identityPub || '');
+        if (yanZhengShenFenPub(pub)) { zhongJiMao = { by: String(j.instanceId || ''), pub }; return true; }
+        return false;
+      } catch { return false; }
     },
     /** R416：取已固定的中继身份（供主进程落盘＋验签信任锚） */
     zhongJiShenFenMao(): { by?: string; pub?: string } | null { return zhongJiMao; },

@@ -13,6 +13,13 @@ const ED25519_SPKI = Buffer.from('302a300506032b6570032100', 'hex');
 
 export interface AdditionMeta { by?: string; pub?: string; sig?: string }
 
+/** R417：中继身份公钥形态判据（R177bd §1：raw32 Ed25519、标准 base64、44 字符；无 edPub 字段） */
+export function yanZhengShenFenPub(pub: unknown): boolean {
+  const s = String(pub || '');
+  if (!/^[A-Za-z0-9+/]{43}=$/.test(s)) return false;
+  try { return Buffer.from(s, 'base64').length === 32; } catch { return false; }
+}
+
 export function yanZhengAddition(addition: string, meta: AdditionMeta | null | undefined, msgId: string): 'ok' | 'bad' | 'unsigned' {
   if (!meta || !meta.by || !meta.pub || !meta.sig) return 'unsigned';
   if (!msgId) return 'bad';

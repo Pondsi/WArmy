@@ -34686,9 +34686,11 @@ async function qiDongZhongJiKeHu(): Promise<{ ok: boolean; error?: string }> {
     zhongJiShenFen: () => ((settingsStore?.load() as { relayIdentity?: { by?: string; pub?: string } } | undefined)?.relayIdentity || null),
   });
   const zhuCeOk = await keHu.zhuCe().catch(() => false);
-  /* R416：register 回执带中继身份⇒TOFU 落盘（凭据认证通道内）；后续 poll 验签只认这把 */
+  /* R416：register 回执带中继身份⇒TOFU 落盘（凭据认证通道内）；后续 poll 验签只认这把
+     R417：0.8.25 register 不带身份⇒回退 GET /api/expand/identify（该端点本来就带 instanceId+identityPub） */
   try {
-    const mao = keHu.zhongJiShenFenMao?.();
+    let mao = keHu.zhongJiShenFenMao?.();
+    if (!mao || !mao.pub) { await keHu.dingZhongJiShenFen?.().catch(() => false); mao = keHu.zhongJiShenFenMao?.(); }
     if (mao && mao.pub) settingsStore?.save({ relayIdentity: mao } as never);
   } catch { /* noop */ }
   zhongJiZhuangTai.registered = zhuCeOk === true;
