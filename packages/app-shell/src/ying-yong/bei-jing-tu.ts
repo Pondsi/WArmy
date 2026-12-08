@@ -12,20 +12,27 @@ export interface BeiJingTuPeiZhi { src: string; opacity: number; mode: BeiJingTu
 export interface BeiJingTuJiLu { name: string; ming: string; ts: number }
 
 export const BJT_MO_REN: BeiJingTuPeiZhi = { src: '', opacity: 50, mode: 'cover', tileSize: 160 };
-/** R353⑤→R376→R406：滑块→**感知强度**映射（0→纯色界面，100→图最清晰）。
- *  R406：旧实现把滑块直接当 alpha 用，而浏览器合成在 sRGB 编码域进行（gamma 不正确合成）⇒
- *  感知强度≈alpha^2.2（50% 看起来只有 ~15%），与用户实测一致。现分两步：
- *   · 滑块→感知强度 V（CIE L* 均匀，感知亮度近似对数/幂律；50%⇒0.54、30%⇒0.34）；
- *   · V→合成权重 w＝sRGB 逆传递预补偿（w=V^(1/2.4)），使最终线性可见度≈V。 */
+/** R353⑤→R376→R406→R412：滑块＝**感知强度目标 v**（0..1）。
+ *  R412 换方法：不再猜 alpha 曲线／gamma 预补偿，而是**在像素级按 CIE L* 闭式反解**
+ *  把目标感知强度烘进背景图（per-pixel pre-compensation），表面 tint 的影响一并反解进去，
+ *  使「tint 叠在烘过的图上」的净感知对比恰等于 v。依据：CIE L* 感知均匀＋
+ *  ACM TAP 3565972（感知优化图像混合）／peteroupc CIELAB alpha 平均口径。 */
 export const bjtHuaRu = (v: number): number => {
   const n = Math.max(0, Math.min(100, Number(v) || 0));
-  return 100 * Math.pow(n / 100, 0.9);
+  return n; // 滑块即感知目标百分比（L* 域反解保证感知均匀）
 };
-/** sRGB 传递函数（线性→编码）；用于把目标线性可见度换算成编码域合成权重 */
+const s2l = (c: number): number => { const x = c / 255; return x <= 0.04045 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); };
+const l2s = (x: number): number => { const c = x <= 0.0031308 ? x * 12.92 : 1.055 * Math.pow(x, 1 / 2.4) - 0.055; return Math.max(0, Math.min(255, Math.round(c * 255))); };
+const Yof = (r: number, g: number, b: number): number => 0.2126 * s2l(r) + 0.7152 * s2l(g) + 0.0722 * s2l(b);
+const Lof = (Y: number): number => (Y <= 0.008856 ? 903.3 * Y : 116 * Math.pow(Y, 1 / 3) - 16);
+const YofL = (L: number): number => (L <= 8 ? L / 903.3 : Math.pow((L + 16) / 116, 3));
+/** 保留导出供旧断言/对照；新路径不再使用 */
 export const srgbBianMa = (x: number): number => {
   const v = Math.max(0, Math.min(1, x));
   return v <= 0.0031308 ? v * 12.92 : 1.055 * Math.pow(v, 1 / 2.4) - 0.055;
 };
+/** R412：L* 域工具导出供门禁断言（感知均匀口径） */
+export const bjtLstar = { s2l, l2s, Yof, Lof, YofL };
 /** R350③：预设＝首启候选池的 5 幕**动画场景**（金殿/天关/云桥/潮汐/花野），
  *  以 live iframe 渲染（真动图），不再用静态 PNG 预设。本地上传仍支持静态＋动图。 */
 export const BJT_CHANG_JING: ReadonlyArray<{ n: number; ming: string }> = [
@@ -45,6 +52,8 @@ const DONG_TU_ZUI_DA_ZI_JIE = 8 * 1024 * 1024;
 const TU_KUO_ZHAN_MING = ['.png', '.jpg', '.jpeg', '.gif', '.webp', '.apng', '.bmp'] as const;
 
 export interface BeiJingTuYiLai {
+  /** R412：当前是否深色主题（烘图底色用） */
+  anSe?: () => boolean;
   userData: string;
   /** 内置图目录（dist/renderer/assets/bg） */
   neiZhiMuLu: string;
@@ -165,6 +174,46 @@ export function chuangJianBeiJingTu(yiLai: BeiJingTuYiLai) {
   const ZI_DUAN_XUAN = 'input:where(:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):not([type="button"]):not([type="submit"]):not([type="hidden"])),select,textarea:where(:not(#shuRu)),.provXiaLaBtn';
   const KA_XUAN = '.sheZhiKa,.lieBiaoKa,.hwKa,.shiLiKa,.dashKa,.provKa,.cpTiaoMu,.bz-xiaoXi,.bz-jhDetails,.peiZhiDaoHang,.jinengSaoMiaoKuai,.mianBanKuai,.chengYuanHang,.siKaoKuai,.zhongJianKa,.guoChengLie,.siKaoDuanKuai';
 
+  /** R412：像素级 L* 闭式反解烘图——把目标感知强度 v 与表面 tint 的影响一并预补偿进像素，
+   *  使「tint 叠在烘过的图上」的净 L* 对比恰等于 v（不再靠 alpha 曲线猜）。 */
+  const hongCache = new Map<string, { url: string; avg: number }>();
+  function hongBeiJing(src: string, kind: 'main' | 'nm' | 'other', dark: boolean, v: number, tint: number): { url: string; avg: number } {
+    const key = [src, kind, dark, v.toFixed(3), tint.toFixed(3)].join('|');
+    const hit = hongCache.get(key);
+    if (hit) return hit;
+    const lu = wenJianLu(src);
+    let img = nativeImage.createFromPath(lu);
+    if (img.isEmpty()) return { url: '', avg: 128 };
+    if (img.getSize().width > 1600) img = img.resize({ width: 1600 });
+    const size = img.getSize();
+    const buf = Buffer.from(img.toBitmap());
+    const base = kind === 'nm' ? (dark ? [37, 37, 37] : [255, 255, 255]) : (dark ? [30, 30, 30] : [245, 245, 245]);
+    const Yb = Yof(base[0]!, base[1]!, base[2]!);
+    const Lb = Lof(Yb);
+    const bl = [s2l(base[0]!), s2l(base[1]!), s2l(base[2]!)];
+    let sum = 0;
+    for (let i = 0; i + 3 < buf.length; i += 4) {
+      const b = buf[i]!, g = buf[i + 1]!, r = buf[i + 2]!;
+      const Yp = Yof(r, g, b);
+      const Lp = Lof(Yp);
+      const Lt = Lb + v * (Lp - Lb);
+      const Yt = YofL(Lt);
+      const Yk = (Yt - tint * Yb) / Math.max(1e-6, 1 - tint);
+      const a = Math.abs(Yp - Yb) < 1e-5 ? 0 : Math.max(0, Math.min(1, (Yk - Yb) / (Yp - Yb)));
+      const pl = [s2l(r), s2l(g), s2l(b)];
+      buf[i] = l2s(bl[2]! + a * (pl[2]! - bl[2]!));
+      buf[i + 1] = l2s(bl[1]! + a * (pl[1]! - bl[1]!));
+      buf[i + 2] = l2s(bl[0]! + a * (pl[0]! - bl[0]!));
+      sum += 0.2126 * buf[i + 2]! + 0.7152 * buf[i + 1]! + 0.0722 * buf[i]!;
+    }
+    const out = nativeImage.createFromBitmap(buf, { width: size.width, height: size.height });
+    const rec = { url: 'data:image/jpeg;base64,' + out.toJPEG(82).toString('base64'), avg: sum / (buf.length / 4) };
+    hongCache.set(key, rec);
+    if (hongCache.size > 24) { const k0 = hongCache.keys().next().value; if (k0) hongCache.delete(k0); }
+    return rec;
+  }
+  const shiDongTu = (src: string): boolean => /\.(gif|webp|apng)$/i.test(wenJianLu(src));
+
   function cssFor(url: string, cfg: BeiJingTuPeiZhi, kind: 'main' | 'nm' | 'other'): string {
     /* R346③：整窗一张图——每个表面自己携带「同一张图的对应切片」。
        做法：四层背景栈（自上而下）＝[表面色 tint] → [底色遮罩 fade=1-滑块] → [图] → [不透明底色]，
@@ -178,10 +227,11 @@ export function chuangJianBeiJingTu(yiLai: BeiJingTuYiLai) {
        R348①：浮层改**真透明**——半透明表面色＋backdrop-filter 霜化，透出的是**背后真实界面**（模糊后），
          不再是「只融合裁剪图」的假透明；不支持 backdrop-filter 的环境退回不透明裁剪图栈（@supports）。
        R348①：悬停元信息（模型/时间/操作）＝霜面信息条＋两圈光晕描边（地图标注 text-halo 口径）。 */
-    const V = bjtHuaRu(cfg.opacity) / 100;          /* 感知强度 0..1 */
-    const w = srgbBianMa(V);                      /* 编码域合成权重（gamma 预补偿） */
-    const fadePct = Math.round((1 - w) * 100);    /* 画布（无表面色）用的 fade */
+    const V = Math.max(0, Math.min(1, cfg.opacity / 100));   /* 滑块＝感知目标 */
+    const dark = !!(yiLai.anSe && yiLai.anSe());
     const changJing = shiChangJingSrc(cfg.src);
+    const dong = !changJing && shiDongTu(cfg.src);
+    const baked = !changJing && !dong ? hongBeiJing(cfg.src, kind, dark, V, 0) : null;
     const imgSize = cfg.mode === 'cover' ? 'cover'
       : cfg.mode === 'contain' ? 'contain'
         : cfg.mode === 'stretch' ? '100% 100%'
@@ -192,44 +242,63 @@ export function chuangJianBeiJingTu(yiLai: BeiJingTuYiLai) {
       : kind === 'nm' ? 'var(--panel-bg, #ffffff)'
         : 'var(--chat-bg, var(--panel-bg, #ffffff))';
     const ping = (se: string) => `linear-gradient(${se},${se})`;
-    /** 背景栈：tintPct=0 表示画布（无表面色层）；fade 为该表面 fade 百分比 */
-    const zhan = (tintPct: number, tintBase: string, fade = fadePct): string => {
+    /** 背景栈：静态烘图⇒[tint, 烘图, 底色]（无 fade，衰减已烘进像素）；动图/场景⇒[tint, fade, 图/iframe, 底色] */
+    const zhan = (tintPct: number, tintBase: string, fade: number, tuUrl?: string, skipFade = false): string => {
       const tu: string[] = []; const fu: string[] = []; const chi: string[] = []; const wei: string[] = []; const chong: string[] = [];
       const tui = (tuXiang: string, fuX: string, chiX: string, weiX: string, chongX: string) => { tu.push(tuXiang); fu.push(fuX); chi.push(chiX); wei.push(weiX); chong.push(chongX); };
       if (tintPct > 0) tui(ping(`color-mix(in srgb, ${tintBase} ${tintPct}%, transparent)`), 'fixed', 'auto', '0 0', 'repeat');
-      tui(ping(`color-mix(in srgb-linear, ${diSe} ${fade}%, transparent)`), 'fixed', 'auto', '0 0', 'repeat');
-      /* R350③：动画场景模式下表面**不带图也不带不透明底**—— live iframe 在 z=-1 真动画，
-         表面只留 tint/fade 半透明层保证文字对比；静态图模式仍走四层栈。 */
+      if (!skipFade) tui(ping(`color-mix(in srgb, ${diSe} ${fade}%, transparent)`), 'fixed', 'auto', '0 0', 'repeat');
       if (!changJing) {
-        tui('var(--bjt-tu)', 'fixed', imgSize, imgPos, imgRep);
+        tui(tuUrl || 'var(--bjt-tu)', 'fixed', imgSize, imgPos, imgRep);
         tui(ping(diSe), 'fixed', 'auto', '0 0', 'repeat');
       }
       return `background-color:transparent !important;background-image:${tu.join(',')} !important;background-attachment:${fu.join(',')} !important;background-size:${chi.join(',')} !important;background-position:${wei.join(',')} !important;background-repeat:${chong.join(',')} !important;`;
     };
-    /* 底色亮度取 app.css / nm-viewer.css 的 token 实测值（浅/深各一份）。 */
+    /* 底色/图平均亮度（编码域 Rec.709 近似）供 tint 反解 */
     const diSeLiang = kind === 'nm' ? 245 : 237;
     const diSeAn = kind === 'nm' ? 37 : 30;
     const tuLiang = tuLiangDu(cfg.src);
-    const youXiaoLiang = w * tuLiang + (1 - w) * diSeLiang;
-    const youXiaoAn = w * tuLiang + (1 - w) * diSeAn;
-    /** 解 tint%：tint·底色 + (1-tint)·有效图亮度 = 目标亮度。 */
+    const baseEnc = dark ? diSeAn : diSeLiang;
+    const Yb = Yof(baseEnc, baseEnc, baseEnc);
+    const Lb = Lof(Yb);
+    const Limg = Lof(Yof(tuLiang, tuLiang, tuLiang));
+    const Ymix = YofL(Lb + V * (Limg - Lb));
+    const youXiaoEnc = l2s(Ymix);
+    /* R412：tint 可行性上限——烘图 alpha∈[0,1] 要求 t ≤ (Yavg−Yt)/(Yavg−Yb)，
+       否则「tint 提亮 + 烘图压暗」互相抵消不到目标（浅底深图高 v 的典型坑）。 */
+    const Yavg = Yof(tuLiang, tuLiang, tuLiang);
+    const tMax = Math.abs(Yavg - Yb) < 1e-5 ? 1 : Math.max(0, Math.min(1, (Yavg - Ymix) / (Yavg - Yb)));
     const suanTint = (youXiao: number, ji: number, mu: number, xia: number, shang: number): number => {
       const cha = ji - youXiao;
       const t = Math.abs(cha) < 1 ? xia : (mu - youXiao) / cha;
       return Math.round(Math.max(xia, Math.min(shang, t)) * 100);
     };
-    /** 深色规则要给选择器列表里**每一项**都加前缀，只加第一项会漏掉后面的表面。 */
     const qianZhui = (xuan: string, shen: boolean): string => shen
       ? xuan.split(',').map((s) => `html[data-theme="dark"] ${s.trim()}`).join(',')
       : xuan;
+    /** 动图/场景的 fade：在 L* 域反解「tint 叠后净对比＝V」所需的编码域权重 */
+    const fadeFor = (tintA: number, avgEnc: number): number => {
+      const Yavg = Yof(avgEnc, avgEnc, avgEnc);
+      const Lavg = Lof(Yavg);
+      const Yt = YofL(Lb + V * (Lavg - Lb));
+      const Yk = (Yt - tintA * Yb) / Math.max(1e-6, 1 - tintA);
+      const w = Math.abs(Yavg - Yb) < 1e-5 ? 0 : Math.max(0, Math.min(1, (Yk - Yb) / (Yavg - Yb)));
+      return Math.round((1 - w) * 100);
+    };
     const zuGuiZe = (zu: BiaoMianZu, shen: boolean): string => {
-      /* R406：tint 上限随感知强度 V 联动（0.15 → 0.5），且按「净可见度=w」反解该表面的 fade：
-         w_net = (1-tint)·(1-fade) ⇒ fade = 1 - w/(1-tint)。这样滑杆在任何表面都是同一个可感知量。 */
-      const shangEff = Math.min(zu.shang, 0.15 + 0.35 * V);
-      const pct = suanTint(shen ? youXiaoAn : youXiaoLiang, shen ? zu.anJi : zu.liangJi, shen ? zu.anMu : zu.liangMu, zu.xia, shangEff);
+      const ji = shen ? zu.anJi : zu.liangJi;
+      const mu = shen ? zu.anMu : zu.liangMu;
+      const shangEff = Math.min(zu.shang, 0.15 + 0.5 * V, tMax);
+      const xiaEff = Math.min(zu.xia, tMax);
+      const pct = suanTint(youXiaoEnc, ji, mu, xiaEff, shangEff);
       const tintA = Math.max(0, Math.min(1, pct / 100));
-      const fadeBen = Math.round(Math.max(0, Math.min(1, 1 - (tintA >= 0.999 ? 0 : w / (1 - tintA)))) * 100);
-      return `${qianZhui(zu.xuan, shen)}{${zhan(pct, zu.ji, fadeBen)}}`;
+      if (baked) {
+        /* 烘图时已按 tint=0 反解；表面再叠 tint 会多衰减⇒用该 tint 重烘一份（缓存命中快） */
+        const bk = hongBeiJing(cfg.src, kind, shen, V, tintA);
+        return `${qianZhui(zu.xuan, shen)}{${zhan(pct, zu.ji, 0, bk.url, true)}}`;
+      }
+      const avg = dong ? tuLiang : 128;
+      return `${qianZhui(zu.xuan, shen)}{${zhan(pct, zu.ji, fadeFor(tintA, avg), url)}}`;
     };
     /** 真半透明浮层：表面色带 alpha＋霜化背后真实界面；深浅主题各给一个安全比例。 */
     const boLi = (shen: boolean): string => {
@@ -242,7 +311,7 @@ export function chuangJianBeiJingTu(yiLai: BeiJingTuYiLai) {
        R348①：--muted/--ink-dim 必须带 !important 且 specificity 赢过 :root——
        自定义字色逻辑会把这两个变量**内联**写到 documentElement 上（app.js root.style.setProperty），
        内联样式压过普通样式表 ⇒ 不压深就失效，浅字在图上读不清。 */
-    let guiZe = `html{${url ? `--bjt-tu:url("${url}");` : ''}--bjt-ka-tou-ming:1;}html:root{--muted:#525252 !important;--ink-dim:#4a4a4a !important;}html[data-theme="dark"]:root{--muted:#c8c8c8 !important;--ink-dim:#d0d0d0 !important;}html,body{${zhan(0, diSe)}}`;
+    let guiZe = `html{${(baked ? baked.url : url) ? `--bjt-tu:url("${baked ? baked.url : url}");` : ''}--bjt-ka-tou-ming:1;}html:root{--muted:#525252 !important;--ink-dim:#4a4a4a !important;}html[data-theme="dark"]:root{--muted:#c8c8c8 !important;--ink-dim:#d0d0d0 !important;}html,body{${zhan(0, diSe, baked ? 0 : fadeFor(0, dong ? tuLiang : 128), baked ? baked.url : url, !!baked)}}`;
     const ZU_NM: BiaoMianZu[] = [
       { xuan: '#wenBen,#yuLanLie,#meiTiLie', ji: 'var(--panel-bg, #ffffff)', liangJi: 245, anJi: 37, liangMu: 212, anMu: 46, xia: .14, shang: .9 },
       { xuan: '#gongJuLan', ji: 'var(--panel-bg, #ffffff)', liangJi: 245, anJi: 37, liangMu: 206, anMu: 42, xia: .10, shang: .9 },
@@ -262,10 +331,10 @@ export function chuangJianBeiJingTu(yiLai: BeiJingTuYiLai) {
     ];
     /* 画布容器本身不涂表面色（否则它们自带的底色会把图整块挡掉）。 */
     if (kind !== 'nm') {
-      guiZe += `#app,#appTi,#zhuLan,#liaoTianLan,#liaoTianBuJu,.xiaoXiJi,#xiaoXiJi,#kongTai,.pageBuJu,#pageTi,.peiZhiBuJu,.peiZhiNeiRong,#shiLiXiangQing{${zhan(0, diSe)}}`;
+      guiZe += `#app,#appTi,#zhuLan,#liaoTianLan,#liaoTianBuJu,.xiaoXiJi,#xiaoXiJi,#kongTai,.pageBuJu,#pageTi,.peiZhiBuJu,.peiZhiNeiRong,#shiLiXiangQing{${zhan(0, diSe, baked ? 0 : fadeFor(0, dong ? tuLiang : 128), baked ? baked.url : url, !!baked)}}`;
     } else {
       /* R353⑥：nm 的内容画布（正文/互动回复框盒/markdown 块内层）同样不涂底，让图透上来。 */
-      guiZe += `#zhengWen,#a2uiKuangHe,#kuaiNei{${zhan(0, diSe)}}`;
+      guiZe += `#zhengWen,#a2uiKuangHe,#kuaiNei{${zhan(0, diSe, baked ? 0 : fadeFor(0, dong ? tuLiang : 128), baked ? baked.url : url, !!baked)}}`;
     }
     const zu = kind === 'nm' ? ZU_NM : kind === 'main' ? ZU_ZHU : [];
     for (const shen of [false, true]) for (const g of zu) guiZe += zuGuiZe(g, shen);
@@ -277,8 +346,8 @@ export function chuangJianBeiJingTu(yiLai: BeiJingTuYiLai) {
     /* 浮层：真透明＋霜化（深浅各一份），不支持时退回不透明裁剪图栈。 */
     guiZe += boLi(false) + boLi(true);
     guiZe += `@supports not ((backdrop-filter:blur(2px)) or (-webkit-backdrop-filter:blur(2px))){`
-      + `${FU_CENG_XUAN}{${zhan(86, 'var(--card-ji, #ffffff)')}}`
-      + `html[data-theme="dark"] ${FU_CENG_XUAN.split(',').join(',html[data-theme="dark"] ')}{${zhan(88, 'var(--card-ji, #2d2d2d)')}}}`;
+      + `${FU_CENG_XUAN}{${zhan(86, 'var(--card-ji, #ffffff)', baked ? 0 : fadeFor(0.86, 128), baked ? baked.url : url, !!baked)}}`
+      + `html[data-theme="dark"] ${FU_CENG_XUAN.split(',').join(',html[data-theme="dark"] ')}{${zhan(88, 'var(--card-ji, #2d2d2d)', baked ? 0 : fadeFor(0.88, 128), baked ? baked.url : url, !!baked)}}}`;
     if (kind === 'main') {
       /* 弹窗里的表单控件跟浮层一起走半透明（否则玻璃窗里嵌一块实心白输入框）。 */
       const fuZiDuan = '.duiHuaKuangKa input,.duiHuaKuangKa select,.duiHuaKuangKa textarea,.shouDongMoXingTan input,.shouDongMoXingTan select,.shouDongMoXingTan textarea,.w11ColorKa input';
@@ -446,5 +515,5 @@ export function chuangJianBeiJingTu(yiLai: BeiJingTuYiLai) {
     }
   }
 
-  return { du: suoLue, she, xuanBenDi, jiaBenDi, shanChu, guaChuangKou, yingYongQuanBu };
+  return { du: suoLue, she, xuanBenDi, jiaBenDi, shanChu, guaChuangKou, yingYongQuanBu, cssCeShi: (cfg: BeiJingTuPeiZhi, kind: 'main' | 'nm' | 'other') => cssFor('', cfg, kind) };
 }

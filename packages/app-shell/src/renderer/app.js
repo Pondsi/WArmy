@@ -835,9 +835,27 @@
       { id: 'together', biaoQian: t('settings.provider.together') || 'Together', protocol: 'openai-compatible', baseURL: 'https://api.together.xyz/v1' },
       { id: 'fireworks', biaoQian: t('settings.provider.fireworks') || 'Fireworks', protocol: 'openai-compatible', baseURL: 'https://api.fireworks.ai/inference/v1' },
       { id: 'perplexity', biaoQian: t('settings.provider.perplexity') || 'Perplexity', protocol: 'openai-compatible', baseURL: 'https://api.perplexity.ai' },
+      /* R412：国外 5＋国内 10（与设置页 GONGYING_YUSHE 同步） */
+      { id: 'xai', biaoQian: 'xAI (Grok)', protocol: 'openai-compatible', baseURL: 'https://api.x.ai/v1' },
+      { id: 'cohere', biaoQian: 'Cohere', protocol: 'openai-compatible', baseURL: 'https://api.cohere.ai/compatibility/v1' },
+      { id: 'cerebras', biaoQian: 'Cerebras', protocol: 'openai-compatible', baseURL: 'https://api.cerebras.ai/v1' },
+      { id: 'deepinfra', biaoQian: 'DeepInfra', protocol: 'openai-compatible', baseURL: 'https://api.deepinfra.com/v1/openai' },
+      { id: 'nvidia', biaoQian: 'NVIDIA NIM', protocol: 'openai-compatible', baseURL: 'https://integrate.api.nvidia.com/v1' },
+      { id: 'teleai', biaoQian: tOr('settings.provider.teleai', '天翼云息壤 TeleAI'), protocol: 'openai-compatible', baseURL: 'https://api-maas.teleai.com.cn/v1' },
+      { id: 'volces', biaoQian: tOr('settings.provider.volces', '火山方舟（豆包）'), protocol: 'openai-compatible', baseURL: 'https://ark.cn-beijing.volces.com/api/v3' },
+      { id: 'qianfan', biaoQian: tOr('settings.provider.qianfan', '百度千帆'), protocol: 'openai-compatible', baseURL: 'https://qianfan.baidubce.com/v2' },
+      { id: 'spark', biaoQian: tOr('settings.provider.spark', '讯飞星火'), protocol: 'openai-compatible', baseURL: 'https://spark-api-open.xf-yun.com/v1' },
+      { id: 'hunyuan', biaoQian: tOr('settings.provider.hunyuan', '腾讯混元'), protocol: 'openai-compatible', baseURL: 'https://api.hunyuan.cloud.tencent.com/v1' },
+      { id: 'minimax', biaoQian: 'MiniMax', protocol: 'openai-compatible', baseURL: 'https://api.minimaxi.com/v1' },
+      { id: 'stepfun', biaoQian: tOr('settings.provider.stepfun', '阶跃星辰'), protocol: 'openai-compatible', baseURL: 'https://api.stepfun.com/v1' },
+      { id: 'baichuan', biaoQian: tOr('settings.provider.baichuan', '百川智能'), protocol: 'openai-compatible', baseURL: 'https://api.baichuan-ai.com/v1' },
+      { id: 'lingyi', biaoQian: tOr('settings.provider.lingyi', '零一万物'), protocol: 'openai-compatible', baseURL: 'https://api.lingyiwanwu.com/v1' },
+      { id: 'infini', biaoQian: tOr('settings.provider.infini', '无问芯穹 Infini-AI'), protocol: 'openai-compatible', baseURL: 'https://cloud.infini-ai.com/maas/v1' },
       { id: '__other__', biaoQian: t('settings.providerOther') || 'Other', protocol: 'openai-compatible', baseURL: '' },
     ];
   }
+  /* R412：供门禁断言预设清单（国外 5＋国内 10 已入表） */
+  window.__yuSheQingDan = GONGYING_YUSHE_JIAN;
 
 
 
@@ -20420,8 +20438,9 @@ async function renderDashboard(host) {
            */
           if (key === 'cap') {
             try { void renderSkillScanDirs(); void renderSkillList(); } catch { /* noop */ }
-            /* R406：能力分区三个大标题（插件/技能/工具）按主人要求移除；不再折叠，内容直接展开。 */
           }
+          /* R412：插件/技能/工具三块默认折叠（全局幂等函数＋MutationObserver  survive 重渲染） */
+          setTimeout(() => { try { yingYongCapZheDie(); } catch { /* noop */ } }, 0);
           /** 心跳分区：**进分区就要主动拉一次状态**（与 skill/hotkey 同一课：不主动渲染就是空面板） */
           // 第 36 轮【项 2】：社交接入已搬到「牛马管理局 → 单只牛马设置」，这里不再渲染
           // 模型分区：折叠头 + 本地语音卡（进分区主动渲染）
@@ -25046,6 +25065,23 @@ async function renderDashboard(host) {
         { id: 'together', biaoQian: t('settings.provider.together'), protocol: 'openai-compatible', baseURL: 'https://api.together.xyz/v1' },
         { id: 'fireworks', biaoQian: t('settings.provider.fireworks'), protocol: 'openai-compatible', baseURL: 'https://api.fireworks.ai/inference/v1' },
         { id: 'perplexity', biaoQian: t('settings.provider.perplexity'), protocol: 'openai-compatible', baseURL: 'https://api.perplexity.ai' },
+        /* R412：国外使用最多的 5 家（补充） */
+        { id: 'xai', biaoQian: 'xAI (Grok)', protocol: 'openai-compatible', baseURL: 'https://api.x.ai/v1' },
+        { id: 'cohere', biaoQian: 'Cohere', protocol: 'openai-compatible', baseURL: 'https://api.cohere.ai/compatibility/v1' },
+        { id: 'cerebras', biaoQian: 'Cerebras', protocol: 'openai-compatible', baseURL: 'https://api.cerebras.ai/v1' },
+        { id: 'deepinfra', biaoQian: 'DeepInfra', protocol: 'openai-compatible', baseURL: 'https://api.deepinfra.com/v1/openai' },
+        { id: 'nvidia', biaoQian: 'NVIDIA NIM', protocol: 'openai-compatible', baseURL: 'https://integrate.api.nvidia.com/v1' },
+        /* R412：国内使用最多的 10 家（补充，含天翼云息壤） */
+        { id: 'teleai', biaoQian: tOr('settings.provider.teleai', '天翼云息壤 TeleAI'), protocol: 'openai-compatible', baseURL: 'https://api-maas.teleai.com.cn/v1' },
+        { id: 'volces', biaoQian: tOr('settings.provider.volces', '火山方舟（豆包）'), protocol: 'openai-compatible', baseURL: 'https://ark.cn-beijing.volces.com/api/v3' },
+        { id: 'qianfan', biaoQian: tOr('settings.provider.qianfan', '百度千帆'), protocol: 'openai-compatible', baseURL: 'https://qianfan.baidubce.com/v2' },
+        { id: 'spark', biaoQian: tOr('settings.provider.spark', '讯飞星火'), protocol: 'openai-compatible', baseURL: 'https://spark-api-open.xf-yun.com/v1' },
+        { id: 'hunyuan', biaoQian: tOr('settings.provider.hunyuan', '腾讯混元'), protocol: 'openai-compatible', baseURL: 'https://api.hunyuan.cloud.tencent.com/v1' },
+        { id: 'minimax', biaoQian: 'MiniMax', protocol: 'openai-compatible', baseURL: 'https://api.minimaxi.com/v1' },
+        { id: 'stepfun', biaoQian: tOr('settings.provider.stepfun', '阶跃星辰'), protocol: 'openai-compatible', baseURL: 'https://api.stepfun.com/v1' },
+        { id: 'baichuan', biaoQian: tOr('settings.provider.baichuan', '百川智能'), protocol: 'openai-compatible', baseURL: 'https://api.baichuan-ai.com/v1' },
+        { id: 'lingyi', biaoQian: tOr('settings.provider.lingyi', '零一万物'), protocol: 'openai-compatible', baseURL: 'https://api.lingyiwanwu.com/v1' },
+        { id: 'infini', biaoQian: tOr('settings.provider.infini', '无问芯穹 Infini-AI'), protocol: 'openai-compatible', baseURL: 'https://cloud.infini-ai.com/maas/v1' },
         { id: '__other__', biaoQian: t('settings.providerOther'), protocol: 'openai-compatible', baseURL: '' },
       ];
       const PROVIDER_MAX = 50;
@@ -34591,6 +34627,47 @@ async function renderDashboard(host) {
     if (lei === 'learn-no') { showToast(tOr('xue.refused', '对方拒绝了学习请求')); xueIcon(chatId, null); return true; }
     return false;
   }
+  /* R412：能力三块默认折叠——全局幂等；分区标题作把手；Observer 保证重渲染后仍折叠 */
+  function yingYongCapZheDie() {
+    ['chaJianKa', 'jinengJiKa', 'gongJuKa'].forEach((id) => {
+      const ka = document.getElementById(id);
+      if (!ka || ka.dataset.capFold) return;
+      ka.dataset.capFold = '1';
+      const ti = document.createElement('div');
+      ti.className = 'capZheDieTi';
+      ti.style.display = 'none';
+      const h2 = ka.querySelector('h2') || (ka.previousElementSibling && ka.previousElementSibling.querySelector ? ka.previousElementSibling.querySelector('h2') : null);
+      for (const n of [...ka.childNodes]) {
+        if (h2 && (n === h2 || (n.contains && n.contains(h2)))) continue;
+        ti.appendChild(n);
+      }
+      ka.appendChild(ti);
+      if (h2) {
+        h2.style.display = '';
+        h2.style.cursor = 'pointer';
+        const jian = document.createElement('span');
+        jian.className = 'capJianTou';
+        jian.textContent = '▸';
+        jian.style.cssText = 'margin-right:6px;color:var(--accent)';
+        h2.prepend(jian);
+        h2.addEventListener('click', () => {
+          const open = ti.style.display !== 'none';
+          ti.style.display = open ? 'none' : '';
+          jian.textContent = open ? '▸' : '▾';
+        });
+      }
+    });
+  }
+  window.__capFoldApply = yingYongCapZheDie;
+  (function guanChaCapZheDie() {
+    try {
+      let t = 0;
+      new MutationObserver(() => {
+        clearTimeout(t);
+        t = setTimeout(() => { try { yingYongCapZheDie(); } catch { /* noop */ } }, 60);
+      }).observe(document.body, { childList: true, subtree: true });
+    } catch { /* noop */ }
+  })();
   function contactMenu(c) {
     return [
       {

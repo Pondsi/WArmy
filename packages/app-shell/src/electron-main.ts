@@ -166,7 +166,7 @@ import { chuangJianMoXingNengLiShenJi, type MoXingNengLiTanCeJieGuo } from './yi
 import { chuangJianGuanFangTan } from './ying-yong/mo-xing-guan-fang-tan.js';
 import { chuangJianJingYan, type JingYanTiao } from './ying-yong/jingyan.js';
 import { bianMaXue, jieMaXue, chuangJianSiYouBaoHuanCun } from './ying-yong/xue-xie-yi.js';
-import { gcfBianMa } from './diwen-bridge.js';
+import { gcfBianMa, duSiYouBaoQingDan, duSiYouBaoNeiRong } from './diwen-bridge.js';
 import { chuangJianLuYouYuCe } from './ying-yong/lu-you-yu-ce.js';
 import { chuangJianHarnessZiJinHua } from './ying-yong/harness-zi-jin-hua.js';
 import { chuangJianHuiHuaXieRu } from './ying-yong/hui-hua-xie-ru.js';
@@ -24585,6 +24585,7 @@ const a2uiHuiFu = chuangJianA2uiHuiFu({
     const xin = signal ? AbortSignal.any([signal, zong.signal]) : zong.signal;
     try {
       const r = await p.chat({ model: apiModel, maxTokens: 1600,
+        extra: { reasoning_effort: 'none', enable_thinking: false },
         shiYanGuanCha: { yunXu: () => sends++ === 0 },
         xiaoXiJi: [{ role: 'system', content: system }, { role: 'user', content: user }] }, xin);
       return { text: neiRongWenBen(r.choices?.[0]?.message?.content || ''), finishReason: String(r.choices?.[0]?.finishReason || '') };
@@ -24643,6 +24644,7 @@ chuliIpc('warmy:a2uiNeiQian', (_e, p0?: { sessionId?: string; messageId?: string
 });
 /** R310②：全窗口背景图（内置5＋本地最近5＋透明度＋四种铺法）。 */
 const beiJingTu = chuangJianBeiJingTu({
+  anSe: () => nativeTheme.shouldUseDarkColors,
   userData: app.getPath('userData'),
   neiZhiMuLu: path.join(__dirname, 'renderer', 'assets', 'bg'),
   duSheZhi: () => (settingsStore?.load() as unknown as Record<string, unknown>) || {},
@@ -44182,26 +44184,26 @@ chuliIpc('warmy:xueJingYanZhen', async (_e, p0?: { to?: string }) => {
   let diwenWen = '';
   try { diwenWen = String((await gcfBianMa(doc)) || ''); } catch { diwenWen = ''; }
   if (!diwenWen) diwenWen = JSON.stringify(st.entries);
-  const siYou = (settingsStore?.load() as { diwenSiYouBao?: Array<{ namespace?: string; version?: string }> } | undefined)?.diwenSiYouBao || [];
+  const siYou = duSiYouBaoQingDan();
   const need = siYou.length > 0;
   return {
     ok: true,
     frame: bianMaXue({
       lei: 'jingyan', diwen: 'diwen-1', needPrivate: need,
-      privateName: need ? String(siYou[0]?.namespace || '') : undefined,
-      privateVer: need ? String(siYou[0]?.version || '0') : undefined,
+      privateName: need ? String(siYou[0]?.name || '') : undefined,
+      privateVer: need ? String(siYou[0]?.version || '0.0.0') : undefined,
       payload: Buffer.from(diwenWen, 'utf8').toString('base64'),
       version: st.version, from: 'self',
     }),
   };
 });
 chuliIpc('warmy:xuePackZhen', async () => {
-  const siYou = (settingsStore?.load() as { diwenSiYouBao?: Array<{ namespace?: string; version?: string; content?: string }> } | undefined)?.diwenSiYouBao || [];
+  const siYou = duSiYouBaoQingDan();
   const b = siYou[0];
   if (!b) return { ok: false, error: 'no-private-pack' };
   return {
     ok: true,
-    frame: bianMaXue({ lei: 'pack', diwen: 'diwen-1', needPrivate: true, privateName: String(b.namespace || ''), privateVer: String(b.version || '0'), payload: Buffer.from(String(b.content || JSON.stringify(b)), 'utf8').toString('base64') }),
+    frame: bianMaXue({ lei: 'pack', diwen: 'diwen-1', needPrivate: true, privateName: String(b.name || ''), privateVer: String(b.version || '0.0.0'), payload: Buffer.from(duSiYouBaoNeiRong(b.namespace) || JSON.stringify(b), 'utf8').toString('base64') }),
   };
 });
 chuliIpc('warmy:xueYouBao', (_e, p0?: { name?: string; ver?: string }) => ({ ok: true, has: !!siYouBaoHuanCun.get(String(p0?.name || ''), String(p0?.ver || '')) }));

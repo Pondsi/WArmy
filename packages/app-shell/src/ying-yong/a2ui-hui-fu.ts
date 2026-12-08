@@ -376,7 +376,7 @@ export function chuangJianA2uiHuiFu(yiLai: A2uiYiLai) {
         + '\n\n【本次目标】surfaceId 必须严格为 ' + JSON.stringify(mid) + '；catalogId 必须为 ' + JSON.stringify(A2UI_CATALOG_ID) + '。';
       let messages: AgentToRendererMessage[] = [], feedback = '';
       const kaiShiMs = Date.now();
-      for (let attempt = 0; attempt < 3 && Date.now() - kaiShiMs < 150000; attempt++) {
+      for (let attempt = 0; attempt < 2 && Date.now() - kaiShiMs < 150000; attempt++) {
         attempts = attempt + 1; stage = 'request';
         const response = await yiLai.shengCheng({
           model: input.model, provider: input.provider, providerConfig: input.providerConfig,
@@ -397,7 +397,13 @@ export function chuangJianA2uiHuiFu(yiLai: A2uiYiLai) {
         } catch (e) {
           const code = anQuanCuoWu(e);
           try { yiLai.auditLog?.('a2ui.validation-failed', { sessionId: sid, messageId: mid, code, attempts, format, responseChars, finishReason }); } catch { /* 不影响失败回执 */ }
-          if (attempt === 2 || ctrl.signal.aborted) {
+          /* R412：截断（思考吃掉预算）重试无益⇒立即回退普通正文，不再空转 */
+          if (code === 'a2ui-truncated') {
+            messages = gouJianBeiTuiA2ui(String(input.reply || ''), mid);
+            fallback = true;
+            break;
+          }
+          if (attempt === 1 || ctrl.signal.aborted) {
             if (stage === 'parse' && !ctrl.signal.aborted) {
               messages = gouJianBeiTuiA2ui(String(input.reply || ''), mid);
               fallback = true;

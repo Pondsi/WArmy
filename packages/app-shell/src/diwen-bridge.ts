@@ -337,6 +337,31 @@ export async function shuaXinDiwenCiDian(): Promise<boolean> {
   return !!(r && r.ok);
 }
 /** 读私有迪文列表（原始数组，含 source/definitionZh）。 */
+/** R412：迪文 8.38 私有包带 manifest（name＋version x.y.z≤99.99.99）——xue 协议必填字段的数据源 */
+export function duSiYouBaoQingDan(): Array<{ name: string; namespace: string; version: string; dir: string }> {
+  const out: Array<{ name: string; namespace: string; version: string; dir: string }> = [];
+  try {
+    for (const d of fs.readdirSync(siYouBaoDir)) {
+      const mf = path.join(siYouBaoDir, d, 'manifest.json');
+      if (!fs.existsSync(mf)) continue;
+      try {
+        const j = JSON.parse(fs.readFileSync(mf, 'utf8')) as { name?: string; namespace?: string; version?: string };
+        out.push({ name: String(j.name || d), namespace: String(j.namespace || d), version: String(j.version || '0.0.0'), dir: path.join(siYouBaoDir, d) });
+      } catch { /* 坏 manifest 跳过 */ }
+    }
+  } catch { /* 目录不存在 */ }
+  return out;
+}
+export function duSiYouBaoNeiRong(namespace: string): string {
+  const hit = duSiYouBaoQingDan().find((x) => x.namespace === namespace);
+  if (!hit) return '';
+  const files: Record<string, unknown> = {};
+  for (const f of ['manifest.json', 'concepts.json', 'candidates.json', 'enhance.json']) {
+    try { files[f] = JSON.parse(fs.readFileSync(path.join(hit.dir, f), 'utf8')); } catch { /* 缺文件跳过 */ }
+  }
+  return JSON.stringify(files);
+}
+
 export async function duSiYouDiwen(): Promise<any[]> {
   const r = await dwCall('privateList', {}, true);
   return r && r.ok && Array.isArray(r.result) ? r.result : [];
