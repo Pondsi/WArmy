@@ -9488,7 +9488,14 @@ async function langDuWenBen(text, btnEl) {
     const sidTui = String(chatId == null ? '' : chatId);
     // 无会话 id 的消息不进任何桶（否则会落进公共的 `undefined` 桶、被所有会话看到）
     if (!sidTui) return;
-    /* R411：xue 协议帧不当普通聊天渲染，走经验交流流程 */
+    /* R411：xue 协议帧不当普通聊天渲染，走经验交流流程；R415：分片先重组 */
+    if (role === 'them' && String(text || '').startsWith('XUE-CHUNK/1')) {
+      void (async () => {
+        const r = await window.warmy.xueHePian?.({ frame: String(text || '') });
+        if (r && r.ok && r.full) void xueChuLi(sidTui, String(r.full));
+      })();
+      return;
+    }
     if (role === 'them' && String(text || '').startsWith('XUE/1')) { void xueChuLi(sidTui, String(text || '')); return; }
     chatId = sidTui;
     /**
@@ -34614,7 +34621,12 @@ async function renderDashboard(host) {
   }
   async function xueChuLi(chatId, text) {
     const lei = String((text.match(/^lei=(.*)$/m) || [])[1] || '');
-    const send = (t) => window.warmy.chatNetSend?.({ sessionId: chatId, text: t });
+    /* R415：分片发送（中继信封默认 64KiB）——大帧拆≤48KiB 片逐条发 */
+    const send = async (t) => {
+      const r = await window.warmy.xueFenPian?.({ frame: t });
+      const chunks = (r && r.ok && Array.isArray(r.chunks)) ? r.chunks : [t];
+      for (const c of chunks) await window.warmy.chatNetSend?.({ sessionId: chatId, text: c });
+    };
     if (lei === 'req-learn') {
       const ok = await uiConfirm(tOr('xue.reqLearn', '对方请求学习你的经验包，是否同意？'));
       if (ok) {

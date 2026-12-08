@@ -14,6 +14,38 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import crypto from 'node:crypto';
+
+/** R415：分片——FWArmy 中继信封默认 64 KiB／隧道单帧 256 KiB（R177bb §4），
+ *  xue 帧逻辑上限 12 MiB 靠客户端分片达成，不改对方产品默认值。 */
+export const XUE_PIAN_MAX = 48 * 1024;
+export const XUE_PIAN_TOU = 'XUE-CHUNK/1';
+export function fenPianXue(frame: string, max: number = XUE_PIAN_MAX): string[] {
+  if (Buffer.byteLength(frame, 'utf8') <= max) return [frame];
+  const id = crypto.randomBytes(8).toString('hex');
+  const b64 = Buffer.from(frame, 'utf8').toString('base64');
+  const bu = max - 200; /* 头尾开销余量 */
+  const pieces: string[] = [];
+  for (let i = 0; i < b64.length; i += bu) pieces.push(b64.slice(i, i + bu));
+  return pieces.map((p, i) => `${XUE_PIAN_TOU}\nid=${id}\nidx=${i}\ntotal=${pieces.length}\npayload=${p}\n${XUE_JIESHU}`);
+}
+export interface PianCang { total: number; parts: string[]; ts: number }
+export function heBingXuePian(cang: Map<string, PianCang>, frame: string, now: number = Date.now()): string | null {
+  if (!frame.startsWith(XUE_PIAN_TOU)) return null;
+  const get = (k: string): string => { const m = frame.match(new RegExp('^' + k + '=(.*)$', 'm')); return m ? String(m[1] || '').trim() : ''; };
+  const id = get('id'); const idx = Number(get('idx')); const total = Number(get('total'));
+  if (!id || !Number.isInteger(idx) || !Number.isInteger(total) || total < 1 || total > 4096 || idx < 0 || idx >= total) return null;
+  let e = cang.get(id);
+  if (!e) { e = { total, parts: new Array(total).fill(''), ts: now }; cang.set(id, e); }
+  if (e.total !== total) return null;
+  e.parts[idx] = get('payload');
+  e.ts = now;
+  /* 过期清理（5 分钟未齐⇒丢） */
+  for (const [k, v] of cang) if (now - v.ts > 300000) cang.delete(k);
+  if (e.parts.some((p) => p === '')) return null;
+  cang.delete(id);
+  try { return Buffer.from(e.parts.join(''), 'base64').toString('utf8'); } catch { return null; }
+}
 
 export const XUE_BANBEN = 'XUE/1';
 export const XUE_JIESHU = '//XUE';

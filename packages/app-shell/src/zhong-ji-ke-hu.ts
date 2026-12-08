@@ -12,6 +12,7 @@
  */
 import crypto from 'node:crypto';
 import type { DaiFaXiang } from './relay-outbox.js';
+import { chuLiAdditions } from './ying-yong/addition-qian-ming.js';
 
 export type ShenFen = { edPub: string; edPriv: string; boxPub: string; boxPriv: string };
 type JWK = { x?: string; d?: string };
@@ -119,11 +120,16 @@ export function zhuanJiKeHu(base: string, shenFen: () => ShenFen, credential = '
     const envelopes = Array.isArray(j.envelopes) ? (j.envelopes as string[]) : [];
     const additionsRaw = Array.isArray(j.additions) ? (j.additions as unknown[]) : [];
     /* R337：additions 与 envelopes **严格同序等长**；无附加内容的位置是 null（不是 ""/缺项）。
-       渲染时必须按纯文本转义，绝不解释为 HTML；同会话 25h 内最多展示一条由客户端策略负责。 */
-    const additions = envelopes.map((_, i) => (additionsRaw[i] === null || additionsRaw[i] === undefined ? null : String(additionsRaw[i])));
+       渲染时必须按纯文本转义，绝不解释为 HTML；同会话 25h 内最多展示一条由客户端策略负责。
+       R415：客户端侧来源验签（标准 base64／Ed25519／规范串 fwarmy-add|v1|…）；
+       缺失静默接受（现版本无感）、无效静默丢弃＋计数（旧版无需兼容）。 */
+    const metasRaw = Array.isArray(j.additionMeta) ? (j.additionMeta as unknown[]) : [];
+    const chu = chuLiAdditions(envelopes, additionsRaw, metasRaw);
+    const additions = chu.additions;
     return {
       envelopes,
       additions,
+      additionAudit: { dropped: chu.dropped, unsigned: chu.unsigned, bad: chu.bad },
       status: r.status,
       error: String(j.error || ''),
       /* 410 offline / 404 unknown-did ⇒ 必须重新 register（原队列在未过期前会保留） */

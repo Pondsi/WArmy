@@ -165,7 +165,7 @@ import { chuangJianRciGaiJin } from './ying-yong/rci-gai-jin.js';
 import { chuangJianMoXingNengLiShenJi, type MoXingNengLiTanCeJieGuo } from './ying-yong/mo-xing-neng-li-shen-ji.js';
 import { chuangJianGuanFangTan } from './ying-yong/mo-xing-guan-fang-tan.js';
 import { chuangJianJingYan, type JingYanTiao } from './ying-yong/jingyan.js';
-import { bianMaXue, jieMaXue, chuangJianSiYouBaoHuanCun } from './ying-yong/xue-xie-yi.js';
+import { bianMaXue, jieMaXue, chuangJianSiYouBaoHuanCun, fenPianXue, heBingXuePian, type PianCang } from './ying-yong/xue-xie-yi.js';
 import { gcfBianMa, duSiYouBaoQingDan, duSiYouBaoNeiRong } from './diwen-bridge.js';
 import { chuangJianLuYouYuCe } from './ying-yong/lu-you-yu-ce.js';
 import { chuangJianHarnessZiJinHua } from './ying-yong/harness-zi-jin-hua.js';
@@ -44249,6 +44249,10 @@ chuliIpc('warmy:xuePackZhen', async () => {
   };
 });
 chuliIpc('warmy:xueYouBao', (_e, p0?: { name?: string; ver?: string }) => ({ ok: true, has: !!siYouBaoHuanCun.get(String(p0?.name || ''), String(p0?.ver || '')) }));
+/* R415：xue 分片（中继信封默认 64KiB／隧道单帧 256KiB⇒客户端分片，不改对方默认值） */
+const xuePianCang = new Map<string, PianCang>();
+chuliIpc('warmy:xueFenPian', (_e, p0?: { frame?: string }) => ({ ok: true, chunks: fenPianXue(String(p0?.frame || '')) }));
+chuliIpc('warmy:xueHePian', (_e, p0?: { frame?: string }) => ({ ok: true, full: heBingXuePian(xuePianCang, String(p0?.frame || '')) }));
 chuliIpc('warmy:xueHuanCunBao', (_e, p0?: { name?: string; ver?: string; payload?: string }) => {
   try {
     siYouBaoHuanCun.replace(String(p0?.name || ''), String(p0?.ver || ''), Buffer.from(String(p0?.payload || ''), 'base64').toString('utf8'));
