@@ -34680,8 +34680,17 @@ async function qiDongZhongJiKeHu(): Promise<{ ok: boolean; error?: string }> {
   let credential = '';
   try { credential = String((await secureKeys?.load('net-provider:' + String(p.id || ''))) || ''); } catch { credential = ''; }
   const box = new DaiFaXiang(path.join(app.getPath('userData'), 'relay-outbox.json'));
-  const keHu = zhuanJiKeHu(base, () => shenFen, credential, { daiFaXiang: box });
+  const keHu = zhuanJiKeHu(base, () => shenFen, credential, {
+    daiFaXiang: box,
+    /* R416：addition 验签信任锚＝已固定的中继身份（settings.relayIdentity），不是报文自带 pub */
+    zhongJiShenFen: () => ((settingsStore?.load() as { relayIdentity?: { by?: string; pub?: string } } | undefined)?.relayIdentity || null),
+  });
   const zhuCeOk = await keHu.zhuCe().catch(() => false);
+  /* R416：register 回执带中继身份⇒TOFU 落盘（凭据认证通道内）；后续 poll 验签只认这把 */
+  try {
+    const mao = keHu.zhongJiShenFenMao?.();
+    if (mao && mao.pub) settingsStore?.save({ relayIdentity: mao } as never);
+  } catch { /* noop */ }
   zhongJiZhuangTai.registered = zhuCeOk === true;
   if (!zhuCeOk) zhongJiZhuangTai.lastError = 'register-failed';
   zhongJiKeHuShiLi = keHu;

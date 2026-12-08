@@ -37,11 +37,16 @@ export interface AdditionChuLiJieGuo {
   dropped: number;
   unsigned: number;
   bad: number;
+  /** R416：meta 存在但尚未固定中继身份公钥（信任锚未建立）⇒验签仅防篡改/坏签，不防自签 */
+  unpinned: number;
 }
 
+/** 已固定的中继身份（来自配对/指纹体系，**不是报文**）；R177bc §1 修法 2 的客户端侧 */
+export interface ZhongJiShenFenMao { by?: string; pub?: string }
+
 /** envelopes/additions/additionMeta 严格同序等长（FWArmy R337/R177bb 口径） */
-export function chuLiAdditions(envelopes: string[], additionsRaw: unknown[], metas: unknown[]): AdditionChuLiJieGuo {
-  let dropped = 0; let unsigned = 0; let bad = 0;
+export function chuLiAdditions(envelopes: string[], additionsRaw: unknown[], metas: unknown[], trusted?: ZhongJiShenFenMao | null): AdditionChuLiJieGuo {
+  let dropped = 0; let unsigned = 0; let bad = 0; let unpinned = 0;
   const additions = envelopes.map((env, i) => {
     const raw = additionsRaw[i];
     if (raw === null || raw === undefined) return null;
@@ -49,10 +54,16 @@ export function chuLiAdditions(envelopes: string[], additionsRaw: unknown[], met
     const meta = (metas[i] ?? null) as AdditionMeta | null;
     let msgId = '';
     try { msgId = String((JSON.parse(env) as { msgId?: string }).msgId || ''); } catch { msgId = ''; }
+    /* R416：有已固定公钥⇒只认那把（报文自带 pub 不符即丢）；无固定⇒现状验签＋unpinned 计数 */
+    if (meta && meta.pub && trusted && trusted.pub) {
+      if (meta.pub !== trusted.pub || (trusted.by && meta.by !== trusted.by)) { dropped++; bad++; return null; }
+    } else if (meta && meta.pub) {
+      unpinned++;
+    }
     const r = yanZhengAddition(text, meta, msgId);
     if (r === 'bad') { dropped++; bad++; return null; }
     if (r === 'unsigned') unsigned++;
     return text;
   });
-  return { additions, dropped, unsigned, bad };
+  return { additions, dropped, unsigned, bad, unpinned };
 }

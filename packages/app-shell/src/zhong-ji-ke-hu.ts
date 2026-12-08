@@ -102,7 +102,7 @@ export function xinMsgId(neiBuKey: string, changShi: number): string {
   return 'w' + crypto.createHash('sha256').update(neiBuKey + '|' + changShi + '|' + sui).digest('hex').slice(0, 48);
 }
 
-export function zhuanJiKeHu(base: string, shenFen: () => ShenFen, credential = '', opts?: { daiFaXiang?: DaiFaXiang }) {
+export function zhuanJiKeHu(base: string, shenFen: () => ShenFen, credential = '', opts?: { daiFaXiang?: DaiFaXiang; zhongJiShenFen?: () => { by?: string; pub?: string } | null }) {
   const u = (p: string) => base.replace(/\/$/, '') + p;
   const post = async (p: string, b: unknown) => {
     const r = await fetch(u(p), { method: 'POST', headers: { 'content-type': 'application/json', ...(credential ? { authorization: 'Bearer ' + credential } : {}) }, body: JSON.stringify(b) });
@@ -110,6 +110,8 @@ export function zhuanJiKeHu(base: string, shenFen: () => ShenFen, credential = '
   };
   /* R337：每个客户端自己的投递尝试序号（保证同一内部键的多次尝试 msgId 不同） */
   let changShiXu = 0;
+  /* R416：中继身份信任锚（register 回执 TOFU，凭据认证通道内）；验 addition 只认这把，不认报文自带 */
+  let zhongJiMao: { by?: string; pub?: string } | null = null;
 
   const lunXunXiangXi = async () => {
     const s = shenFen();
@@ -124,12 +126,12 @@ export function zhuanJiKeHu(base: string, shenFen: () => ShenFen, credential = '
        R415：客户端侧来源验签（标准 base64／Ed25519／规范串 fwarmy-add|v1|…）；
        缺失静默接受（现版本无感）、无效静默丢弃＋计数（旧版无需兼容）。 */
     const metasRaw = Array.isArray(j.additionMeta) ? (j.additionMeta as unknown[]) : [];
-    const chu = chuLiAdditions(envelopes, additionsRaw, metasRaw);
+    const chu = chuLiAdditions(envelopes, additionsRaw, metasRaw, opts?.zhongJiShenFen ? opts.zhongJiShenFen() : null);
     const additions = chu.additions;
     return {
       envelopes,
       additions,
-      additionAudit: { dropped: chu.dropped, unsigned: chu.unsigned, bad: chu.bad },
+      additionAudit: { dropped: chu.dropped, unsigned: chu.unsigned, bad: chu.bad, unpinned: chu.unpinned },
       status: r.status,
       error: String(j.error || ''),
       /* 410 offline / 404 unknown-did ⇒ 必须重新 register（原队列在未过期前会保留） */
@@ -156,8 +158,13 @@ export function zhuanJiKeHu(base: string, shenFen: () => ShenFen, credential = '
       const s = shenFen();
       const ts = Date.now();
       const r = await post('/api/register', { did: s.edPub, boxPub: s.boxPub, ts, sig: qianMing(s.edPriv, `register|${s.edPub}|${s.boxPub}|${ts}`) });
-      return !!(r.j && r.j.ok);
+      const ok = !!(r.j && r.j.ok);
+      const jj = r.j as { instanceId?: string; identityPub?: string; edPub?: string };
+      if (ok && jj && (jj.identityPub || jj.edPub)) zhongJiMao = { by: String(jj.instanceId || ''), pub: String(jj.identityPub || jj.edPub) };
+      return ok;
     },
+    /** R416：取已固定的中继身份（供主进程落盘＋验签信任锚） */
+    zhongJiShenFenMao(): { by?: string; pub?: string } | null { return zhongJiMao; },
     async chaXun(did: string) {
       const r = await fetch(u('/api/lookup?did=' + encodeURIComponent(did)), { headers: credential ? { authorization: 'Bearer ' + credential } : {} });
       return await r.json() as { ok: boolean; online: boolean; boxPub: string; lastSeen: number };
