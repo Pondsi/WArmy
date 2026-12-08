@@ -814,9 +814,26 @@
       });
     });
   }
+  /** R413：预设排序——deepseek 置顶，其余按英文首字母/拼音首字母混排 */
+  function yuShePaiXu(l) {
+    const PIN = { '天': 'T', '火': 'H', '百': 'B', '讯': 'X', '腾': 'T', '阶': 'J', '零': 'L', '无': 'W', '智': 'Z', '硅': 'G', '深': 'S', '字': 'Z', '通': 'T', '阿': 'A', '其': 'Q' };
+    const key = (p) => {
+      const b = String(p.biaoQian || p.id || '');
+      const c = b.charAt(0);
+      if (/[A-Za-z]/.test(c)) return c.toUpperCase();
+      return PIN[c] || 'Z';
+    };
+    return [...l].sort((a, b) => {
+      if (a.id === 'deepseek') return -1;
+      if (b.id === 'deepseek') return 1;
+      const ka = key(a); const kb = key(b);
+      if (ka !== kb) return ka < kb ? -1 : 1;
+      return String(a.biaoQian || a.id).localeCompare(String(b.biaoQian || b.id), 'en');
+    });
+  }
   /** 预设清单（与 providers 包 GONGYING_YUSHE 对齐；界面自持，避免下拉空白） */
   function GONGYING_YUSHE_JIAN() {
-    return [
+    return yuShePaiXu([
       { id: 'deepseek', biaoQian: 'DeepSeek', protocol: 'openai-compatible', baseURL: 'https://api.deepseek.com/v1' },
       // MiMo 双预设：token-plan（cn）= 订阅制官方端点；MiMo API = 原 api.xiaomimimo.com
       { id: 'mimo-token-plan', biaoQian: 'MiMo token plan（cn）', protocol: 'openai-compatible', baseURL: 'https://token-plan-cn.xiaomimimo.com/v1' },
@@ -852,7 +869,7 @@
       { id: 'lingyi', biaoQian: tOr('settings.provider.lingyi', '零一万物'), protocol: 'openai-compatible', baseURL: 'https://api.lingyiwanwu.com/v1' },
       { id: 'infini', biaoQian: tOr('settings.provider.infini', '无问芯穹 Infini-AI'), protocol: 'openai-compatible', baseURL: 'https://cloud.infini-ai.com/maas/v1' },
       { id: '__other__', biaoQian: t('settings.providerOther') || 'Other', protocol: 'openai-compatible', baseURL: '' },
-    ];
+    ]);
   }
   /* R412：供门禁断言预设清单（国外 5＋国内 10 已入表） */
   window.__yuSheQingDan = GONGYING_YUSHE_JIAN;
@@ -3697,14 +3714,24 @@ async function langDuWenBen(text, btnEl) {
     state.themeMode = mode;
     const root = document.documentElement;
     if (mode === 'system') {
-      root.removeAttribute('data-theme');
+      /* R413：system 也落一个解析后的 data-theme（深色规则/烘图快照都认它），并跟随 OS 变化 */
+      const jie = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      root.setAttribute('data-theme', jie);
       window.warmy?.setThemeSource?.('system');
+      try {
+        if (!window.__xtZhuTiGuanCha && window.matchMedia) {
+          window.__xtZhuTiGuanCha = true;
+          window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (state.themeMode === 'system') applyThemeMode('system'); });
+        }
+      } catch { /* noop */ }
     } else {
       root.setAttribute('data-theme', mode);
       window.warmy?.setThemeSource?.(mode);
     }
     // 换主题 ⇒ 气泡底色变了，文字色要跟着重算（黑白灰分级）
     try { setTimeout(tongBuBeiJingWenZi, 0); } catch { /* noop */ }
+    /* R413：主题变了⇒重烘背景（base/表面色取实测变量） */
+    try { setTimeout(() => { window.warmy.beiJingTuShua?.(); }, 0); } catch { /* noop */ }
   }
 
   const NAV_TITLES = {
@@ -19119,7 +19146,7 @@ async function renderDashboard(host) {
           <div class="jingYin" id="localSpeechEngineNote" style="margin-top:2px"></div>
           <div class="jingYin" id="benDiYuYinZhuangTai"></div>
           <div class="jingYin" id="benDiYuYinJinDu" style="color:var(--accent)"></div>
-          <div class="jinDu" id="benDiYuYinJinDuGui" hidden><div class="jinDuTiao" id="benDiYuYinJinDuTiao" role="progressbar" aria-label="${escapeHtml(tOr('localSpeech.progress', '进度'))}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" style="width:0%"></div></div>
+          <div class="jinDu" id="benDiYuYinJinDuGui" hidden><div id="benDiYuYinJinDuLie" style="display:flex;flex-direction:column;gap:6px"></div></div>
           <div class="jingYin" id="benDiYuYinZiJian"></div>
           <div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap;align-items:center">
             <button class="anNiuXiao" id="anNiuBenDiYuYinCaoZuo" type="button"></button>
@@ -25167,7 +25194,7 @@ async function renderDashboard(host) {
       const tianJiaProvHandler = async () => {
         try {
           const sel = $('provPreset');
-          const presetsNow = (typeof GONGYING_YUSHE_JIAN === 'function' ? GONGYING_YUSHE_JIAN() : (typeof GONGYING_YUSHE !== 'undefined' ? GONGYING_YUSHE : []));
+          const presetsNow = yuShePaiXu(typeof GONGYING_YUSHE_JIAN === 'function' ? GONGYING_YUSHE_JIAN() : (typeof GONGYING_YUSHE !== 'undefined' ? GONGYING_YUSHE : []));
           const picked = sel ? presetsNow.find((p) => p.id === String(sel.dataset.value || '')) : null;
           if (!picked) { uiAlert(t('settings.providerPickFirst')); return; }
           if ((state.providers || []).length >= 50) { uiAlert(t('settings.providerMax')); return; }
@@ -39754,13 +39781,36 @@ try {
       return { w: a === 'whisper', s: a === 'sherpa-onnx' || t2 === 'sherpa-onnx', asr: a, tts: t2 };
     };
     const gui = $('benDiYuYinJinDuGui');
-    const tiao = $('benDiYuYinJinDuTiao');
+    /* R413：有几个在安装就显示几条进度条（Whisper／sherpa-onnx 各自一条） */
+    const yuYinHang = (lei, ming) => {
+      const lie = $('benDiYuYinJinDuLie');
+      if (!lie) return null;
+      let hang = lie.querySelector('[data-lei="' + lei + '"]');
+      if (!hang) {
+        hang = document.createElement('div');
+        hang.dataset.lei = lei;
+        hang.style.cssText = 'display:flex;flex-direction:column;gap:2px';
+        hang.innerHTML = '<div class="jingYin" style="font-size:11px"></div><div class="jinDu" style="margin:0"><div class="jinDuTiao" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" style="width:0%"></div></div>';
+        hang.firstChild.textContent = ming;
+        lie.appendChild(hang);
+      }
+      return hang;
+    };
+    const yuYinShe = (lei, ming, pct, wen) => {
+      const hang = yuYinHang(lei, ming);
+      if (!hang) return;
+      const tiao = hang.querySelector('.jinDuTiao');
+      const p = Math.max(0, Math.min(100, Number(pct) || 0));
+      tiao.style.width = p + '%';
+      tiao.setAttribute('aria-valuenow', String(p));
+      hang.firstChild.textContent = ming + (wen ? ' · ' + wen : '') + ' ' + p + '%';
+      if (gui) gui.hidden = false;
+    };
     const zhuangHe = (r) => String((r && r.zhuangTai) || '');
-    if (gui) gui.hidden = !(zhuangHe(wR) === 'an_zhuang_zhong' || zhuangHe(sR) === 'an_zhuang_zhong');
-    if (tiao) {
-      const jd = (xuanWhisper && wR && wR.jinDu) ? wR.jinDu : (sR && sR.jinDu) ? sR.jinDu : null;
-      if (jd) { const pct = Math.max(0, Math.min(100, Number(jd.baiFenBi) || 0)); tiao.style.width = pct + '%'; tiao.setAttribute('aria-valuenow', String(pct)); }
-    }
+    const youZaiZhuang = zhuangHe(wR) === 'an_zhuang_zhong' || zhuangHe(sR) === 'an_zhuang_zhong';
+    if (gui) gui.hidden = !youZaiZhuang;
+    if (zhuangHe(wR) === 'an_zhuang_zhong' && wR && wR.jinDu) yuYinShe('whisper', 'Whisper', wR.jinDu.baiFenBi, wR.jinDu.wenjian);
+    if (zhuangHe(sR) === 'an_zhuang_zhong' && sR && sR.jinDu) yuYinShe('sherpa', 'sherpa-onnx', sR.jinDu.baiFenBi, sR.jinDu.wenjian);
     if (an) {
       const quanAn = (!xuanWhisper || !weiAn(wR)) && (!xuanSherpa || !weiAn(sR));
       const mb = (xuanWhisper && weiAn(wR) ? Number((wR && wR.daYueMB) || 0) : 0) + (xuanSherpa && weiAn(sR) ? Number((sR && sR.daYueMB) || 0) : 0);
@@ -39779,18 +39829,21 @@ try {
           const dq = dangQian();
           an.disabled = true;
           if (gui) gui.hidden = false;
-          if (tiao) { tiao.style.width = '0%'; tiao.setAttribute('aria-valuenow', '0'); }
           if (xiao) xiao.textContent = tOr('localSpeech.installing', '正在安装（第一次要下载模型，进度见下）');
           const muBiao = [];
-          if (dq.w) muBiao.push({ ming: 'Whisper', fn: window.warmy.whisperAnZhuang });
-          if (dq.s) muBiao.push({ ming: 'sherpa-onnx', fn: window.warmy.benDiYuYinAnZhuang });
+          if (dq.w) muBiao.push({ ming: 'Whisper', lei: 'whisper', fn: window.warmy.whisperAnZhuang });
+          if (dq.s) muBiao.push({ ming: 'sherpa-onnx', lei: 'sherpa', fn: window.warmy.benDiYuYinAnZhuang });
+          for (const m of muBiao) yuYinShe(m.lei, m.ming, 0, '');
           const cuo = [];
-          for (const m of muBiao) {
+          /* R413：并行安装⇒两条进度条同时走（旧版串行＋单条＝看不出两个都在装） */
+          await Promise.all(muBiao.map(async (m) => {
             const rr = await (m.fn || (() => Promise.resolve(null)))().catch(() => null);
             if (!rr || !rr.ok) cuo.push(m.ming + '：' + String((rr && rr.error) || '').slice(0, 120));
-          }
+            else yuYinShe(m.lei, m.ming, 100, tOr('localSpeech.done', '完成'));
+          }));
           an.disabled = false;
           if (xiao) xiao.textContent = cuo.length ? tOr('localSpeech.installFail', '安装失败') + '：' + cuo.join('；') : tOr('localSpeech.installed', '安装完成，可勾选启用');
+          setTimeout(() => { const g2 = $('benDiYuYinJinDuGui'); if (g2) g2.hidden = true; const lie2 = $('benDiYuYinJinDuLie'); if (lie2) lie2.innerHTML = ''; }, 2500);
           await renderBenDiYuYin();
         };
       }
@@ -39833,13 +39886,12 @@ try {
       window.warmy.onBenDiYuYinJinDu((d) => {
         const xiao = $('benDiYuYinJinDu');
         if (!xiao || !d) return;
-        const lei = d.jieduan === 'shiBie' ? tOr('localSpeech.asr', '识别') : d.jieduan === 'heCheng' ? tOr('localSpeech.tts', '合成') : d.jieduan === 'wancheng' ? tOr('localSpeech.done', '完成') : tOr('localSpeech.runtime', '运行环境');
+        const lei = String(d.lei || (d.jieduan === 'shiBie' || d.jieduan === 'heCheng' ? 'sherpa' : 'whisper'));
+        const ming = lei === 'whisper' ? 'Whisper' : 'sherpa-onnx';
+        const jieduan = d.jieduan === 'shiBie' ? tOr('localSpeech.asr', '识别') : d.jieduan === 'heCheng' ? tOr('localSpeech.tts', '合成') : d.jieduan === 'wancheng' ? tOr('localSpeech.done', '完成') : tOr('localSpeech.runtime', '运行环境');
         const pct = Math.max(0, Math.min(100, Number(d.baiFenBi) || 0));
-        xiao.textContent = tOr('localSpeech.progress', '进度') + '：' + lei + ' ' + String(d.wenjian || '') + ' ' + pct + '%（' + Math.round((d.yiXia || 0) / 1048576) + ' MB）';
-        const jinDuGui = $('benDiYuYinJinDuGui');
-        const jinDuTiao = $('benDiYuYinJinDuTiao');
-        if (jinDuGui) jinDuGui.hidden = false;
-        if (jinDuTiao) { jinDuTiao.style.width = pct + '%'; jinDuTiao.setAttribute('aria-valuenow', String(pct)); }
+        xiao.textContent = tOr('localSpeech.progress', '进度') + '：' + ming + ' ' + jieduan + ' ' + String(d.wenjian || '') + ' ' + pct + '%（' + Math.round((d.yiXia || 0) / 1048576) + ' MB）';
+        yuYinShe(lei, ming, pct, jieduan + ' ' + String(d.wenjian || ''));
       });
     }
     const shua = $('anNiuBenDiYuYinShua');

@@ -336,6 +336,155 @@ export function nengLiCongBiao(modelId: string): Partial<MoXingNengLi> | null {
   return null;
 }
 
+/** R413：预设供应商内置模型参数表（上下文/输出/思考档位/模态/标签）。
+ *  来源＝各家官方文档/公开发布（DeepSeek V3.2 128K、豆包 Seed1.6 256K/16K 输出、
+ *  GLM-4.6 200K、Kimi K2 256K、Qwen3-Max 256K、MiniMax-Text-01 1M 等）；
+ *  拿不准的不写（宁缺勿猜），端点/官网核验仍可覆盖。 */
+export interface YuSheMoXingCanShu {
+  contextLen?: number;
+  outputLen?: number;
+  thinkLevels?: string[];
+  tags?: string[];
+  inputTypes?: string[];
+  outputTypes?: string[];
+  rpm?: number;
+  tpm?: number;
+}
+const T = ['text'];
+const TV = ['text', 'image'];
+export const YU_SHE_MO_XING: Record<string, Record<string, YuSheMoXingCanShu>> = {
+  deepseek: {
+    'deepseek-chat': { contextLen: 128000, outputLen: 8192, thinkLevels: ['none', 'high'], tags: ['思考', '工具'], inputTypes: T, outputTypes: T },
+    'deepseek-reasoner': { contextLen: 128000, outputLen: 65536, thinkLevels: ['high'], tags: ['思考'], inputTypes: T, outputTypes: T },
+  },
+  openai: {
+    'gpt-4o': { contextLen: 128000, outputLen: 16384, tags: ['视觉', '工具'], inputTypes: TV, outputTypes: T },
+    'gpt-4o-mini': { contextLen: 128000, outputLen: 16384, tags: ['视觉', '工具'], inputTypes: TV, outputTypes: T },
+    'gpt-4.1': { contextLen: 1000000, outputLen: 32768, tags: ['视觉', '工具'], inputTypes: TV, outputTypes: T },
+    'o3': { contextLen: 200000, outputLen: 100000, thinkLevels: ['low', 'medium', 'high'], tags: ['思考', '视觉', '工具'], inputTypes: TV, outputTypes: T },
+  },
+  anthropic: {
+    'claude-sonnet-4-5': { contextLen: 200000, outputLen: 64000, thinkLevels: ['none', 'high'], tags: ['思考', '视觉', '工具'], inputTypes: TV, outputTypes: T },
+    'claude-opus-4-1': { contextLen: 200000, outputLen: 32000, thinkLevels: ['none', 'high'], tags: ['思考', '视觉', '工具'], inputTypes: TV, outputTypes: T },
+  },
+  gemini: {
+    'gemini-2.5-pro': { contextLen: 1048576, outputLen: 65536, thinkLevels: ['none', 'high'], tags: ['思考', '视觉', '工具'], inputTypes: ['text', 'image', 'audio', 'video'], outputTypes: T },
+    'gemini-2.5-flash': { contextLen: 1048576, outputLen: 65536, thinkLevels: ['none', 'high'], tags: ['思考', '视觉', '工具'], inputTypes: ['text', 'image', 'audio', 'video'], outputTypes: T },
+  },
+  xai: {
+    'grok-4': { contextLen: 256000, tags: ['视觉', '工具'], inputTypes: TV, outputTypes: T },
+    'grok-3': { contextLen: 131072, tags: ['工具'], inputTypes: T, outputTypes: T },
+  },
+  cohere: {
+    'command-r-plus': { contextLen: 128000, outputLen: 4096, tags: ['工具'], inputTypes: T, outputTypes: T },
+    'command-r': { contextLen: 128000, outputLen: 4096, tags: ['工具'], inputTypes: T, outputTypes: T },
+  },
+  cerebras: {
+    'llama-3.3-70b': { contextLen: 128000, tags: ['工具'], inputTypes: T, outputTypes: T },
+    'qwen-3-coder': { contextLen: 128000, tags: ['代码', '工具'], inputTypes: T, outputTypes: T },
+  },
+  deepinfra: {
+    'meta-llama/Llama-3.3-70B-Instruct': { contextLen: 128000, tags: ['工具'], inputTypes: T, outputTypes: T },
+    'deepseek-ai/DeepSeek-V3': { contextLen: 128000, tags: ['工具'], inputTypes: T, outputTypes: T },
+  },
+  nvidia: {
+    'meta/llama-3.1-70b-instruct': { contextLen: 128000, tags: ['工具'], inputTypes: T, outputTypes: T },
+    'deepseek-ai/deepseek-r1': { contextLen: 128000, thinkLevels: ['high'], tags: ['思考'], inputTypes: T, outputTypes: T },
+  },
+  teleai: {
+    'TeleChat2-35B': { contextLen: 32768, tags: ['工具'], inputTypes: T, outputTypes: T },
+  },
+  volces: {
+    'doubao-seed-1.6': { contextLen: 256000, outputLen: 16384, thinkLevels: ['none', 'high'], tags: ['思考', '视觉', '工具'], inputTypes: TV, outputTypes: T },
+    'doubao-pro-32k': { contextLen: 32768, outputLen: 4096, tags: ['工具'], inputTypes: T, outputTypes: T },
+    'doubao-1.5-pro-32k': { contextLen: 32768, outputLen: 4096, tags: ['工具'], inputTypes: T, outputTypes: T },
+  },
+  qianfan: {
+    'ernie-4.5-8k': { contextLen: 8192, tags: ['工具'], inputTypes: T, outputTypes: T },
+    'ernie-4.5-turbo-128k': { contextLen: 128000, outputLen: 8192, tags: ['工具'], inputTypes: T, outputTypes: T },
+    'ernie-x1-32k': { contextLen: 32768, thinkLevels: ['high'], tags: ['思考', '工具'], inputTypes: T, outputTypes: T },
+  },
+  spark: {
+    'generalv3.5': { contextLen: 8192, tags: ['工具'], inputTypes: T, outputTypes: T },
+    'spark-max': { contextLen: 32768, tags: ['工具'], inputTypes: T, outputTypes: T },
+    'spark4.0-ultra': { contextLen: 32768, tags: ['工具'], inputTypes: T, outputTypes: T },
+  },
+  hunyuan: {
+    'hunyuan-turbos-latest': { contextLen: 256000, outputLen: 16384, tags: ['工具'], inputTypes: T, outputTypes: T },
+    'hunyuan-large': { contextLen: 32768, tags: ['工具'], inputTypes: T, outputTypes: T },
+  },
+  minimax: {
+    'MiniMax-Text-01': { contextLen: 1000000, tags: ['工具'], inputTypes: T, outputTypes: T },
+    'abab6.5s-chat': { contextLen: 245760, tags: ['工具'], inputTypes: T, outputTypes: T },
+  },
+  stepfun: {
+    'step-2-16k': { contextLen: 16384, outputLen: 8192, tags: ['工具'], inputTypes: T, outputTypes: T },
+    'step-1v-32k': { contextLen: 32768, tags: ['视觉'], inputTypes: TV, outputTypes: T },
+  },
+  baichuan: {
+    'Baichuan4': { contextLen: 128000, tags: ['工具'], inputTypes: T, outputTypes: T },
+    'Baichuan4-Turbo': { contextLen: 128000, tags: ['工具'], inputTypes: T, outputTypes: T },
+  },
+  lingyi: {
+    'yi-lightning': { contextLen: 16384, outputLen: 16384, tags: ['工具'], inputTypes: T, outputTypes: T },
+    'yi-large': { contextLen: 32768, tags: ['工具'], inputTypes: T, outputTypes: T },
+  },
+  infini: {
+    'deepseek-v3': { contextLen: 128000, tags: ['工具'], inputTypes: T, outputTypes: T },
+    'deepseek-r1': { contextLen: 128000, thinkLevels: ['high'], tags: ['思考'], inputTypes: T, outputTypes: T },
+    'qwen2.5-72b-instruct': { contextLen: 128000, tags: ['工具'], inputTypes: T, outputTypes: T },
+  },
+  moonshot: {
+    'kimi-k2-0905-preview': { contextLen: 256000, tags: ['工具'], inputTypes: T, outputTypes: T },
+    'moonshot-v1-8k': { contextLen: 8192, tags: ['工具'], inputTypes: T, outputTypes: T },
+  },
+  zhipu: {
+    'glm-4.6': { contextLen: 200000, outputLen: 128000, thinkLevels: ['none', 'high'], tags: ['思考', '工具'], inputTypes: T, outputTypes: T },
+    'glm-4-flash': { contextLen: 128000, tags: ['工具'], inputTypes: T, outputTypes: T },
+    'glm-4v-plus': { contextLen: 8192, tags: ['视觉'], inputTypes: TV, outputTypes: T },
+  },
+  dashscope: {
+    'qwen3-max': { contextLen: 256000, tags: ['工具'], inputTypes: T, outputTypes: T },
+    'qwen-plus': { contextLen: 1000000, thinkLevels: ['none', 'high'], tags: ['思考', '工具'], inputTypes: T, outputTypes: T },
+    'qwen-vl-max': { contextLen: 32768, tags: ['视觉'], inputTypes: TV, outputTypes: T },
+  },
+  siliconflow: {
+    'deepseek-ai/DeepSeek-V3': { contextLen: 128000, tags: ['工具'], inputTypes: T, outputTypes: T },
+    'Qwen/Qwen2.5-72B-Instruct': { contextLen: 128000, tags: ['工具'], inputTypes: T, outputTypes: T },
+  },
+  mistral: {
+    'mistral-large-latest': { contextLen: 128000, tags: ['工具'], inputTypes: T, outputTypes: T },
+    'pixtral-large-latest': { contextLen: 128000, tags: ['视觉', '工具'], inputTypes: TV, outputTypes: T },
+  },
+  groq: {
+    'llama-3.3-70b-versatile': { contextLen: 128000, tags: ['工具'], inputTypes: T, outputTypes: T },
+    'openai/gpt-oss-120b': { contextLen: 128000, thinkLevels: ['low', 'medium', 'high'], tags: ['思考', '工具'], inputTypes: T, outputTypes: T },
+  },
+  together: {
+    'meta-llama/Llama-3.3-70B-Instruct-Turbo': { contextLen: 128000, tags: ['工具'], inputTypes: T, outputTypes: T },
+  },
+  fireworks: {
+    'accounts/fireworks/models/llama-v3p3-70b-instruct': { contextLen: 128000, tags: ['工具'], inputTypes: T, outputTypes: T },
+  },
+  perplexity: {
+    'sonar-pro': { contextLen: 128000, tags: ['联网'], inputTypes: T, outputTypes: T },
+    'sonar-reasoning-pro': { contextLen: 128000, thinkLevels: ['high'], tags: ['思考', '联网'], inputTypes: T, outputTypes: T },
+  },
+};
+/** 预设表查询：先精确，再去供应商前缀/大小写归一 */
+export function nengLiCongYuShe(providerId: string, modelId: string): YuSheMoXingCanShu | null {
+  const biao = YU_SHE_MO_XING[String(providerId || '').trim()];
+  if (!biao) return null;
+  const m = String(modelId || '').trim();
+  if (biao[m]) return biao[m];
+  const gui = m.toLowerCase().replace(/^[^/]+\//, '');
+  for (const [k, v] of Object.entries(biao)) {
+    const kk = k.toLowerCase().replace(/^[^/]+\//, '');
+    if (kk === gui || kk === m.toLowerCase()) return v;
+  }
+  return null;
+}
+
 /** 合成一条完整能力记录（端点 > 已知表 > unknown） */
 export function moXingNengLi(modelId: string, duanDian?: Partial<MoXingNengLi> | null): MoXingNengLi {
   const biao = nengLiCongBiao(modelId);

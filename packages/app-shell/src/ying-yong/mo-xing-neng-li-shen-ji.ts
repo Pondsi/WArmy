@@ -61,6 +61,8 @@ export interface MoXingNengLiShenJiYiLai {
   tanCe: (providerId: string, model: string) => Promise<MoXingNengLiTanCeJieGuo>;
   /** R409：官网权威核验（登记优先⇒官方文档表⇒受限搜索）；取不到返回空 */
   guanFangTan?: (providerId: string, model: string) => Promise<{ thinkLevels?: string[]; contextLen?: number; rpm?: number; tpm?: number; url?: string }>;
+  /** R413：预设供应商内置模型参数表（端点没说时的兑底，来源＝官方文档/公开发布） */
+  yuSheNengLi?: (providerId: string, model: string) => { contextLen?: number; outputLen?: number; thinkLevels?: string[]; tags?: string[]; inputTypes?: string[]; outputTypes?: string[]; rpm?: number; tpm?: number } | null;
   /** R409：思考档位变化时同步进程序映射表 */
   yingYongThink?: (providerId: string, model: string, levels: string[]) => void;
   jiXiTong: (title: string, body: string) => void;
@@ -149,8 +151,9 @@ export function chuangJianMoXingNengLiShenJi(yiLai: MoXingNengLiShenJiYiLai) {
     let tan: MoXingNengLiTanCeJieGuo = {};
     try { tan = (await yiLai.tanCe(provId, model)) || {}; } catch { tan = {}; }
     let gf: { thinkLevels?: string[]; contextLen?: number; rpm?: number; tpm?: number; url?: string } = {};
-    const queThink = !(Array.isArray(mo.thinkLevels) && (mo.thinkLevels as string[]).length) && !(tan.thinkLevels && tan.thinkLevels.length);
-    const queXianSu = mo.rpm === undefined && tan.rpm === undefined;
+    const ys = (yiLai.yuSheNengLi && yiLai.yuSheNengLi(provId, model)) || {};
+    const queThink = !(Array.isArray(mo.thinkLevels) && (mo.thinkLevels as string[]).length) && !(tan.thinkLevels && tan.thinkLevels.length) && !(ys.thinkLevels && ys.thinkLevels.length);
+    const queXianSu = mo.rpm === undefined && tan.rpm === undefined && ys.rpm === undefined;
     if ((queThink || queXianSu) && yiLai.guanFangTan) {
       try { gf = (await yiLai.guanFangTan(provId, model)) || {}; } catch { gf = {}; }
     }
@@ -161,17 +164,17 @@ export function chuangJianMoXingNengLiShenJi(yiLai: MoXingNengLiShenJiYiLai) {
       if (JSON.stringify(old[k]) !== JSON.stringify(v)) { (xin as Record<string, unknown>)[k] = v; changes.push(key + ' ' + String(k) + '→' + JSON.stringify(v).slice(0, 80)); }
     };
     if (!huaiYiGuanFang) {
-      let tags = Array.isArray(mo.tags) ? (mo.tags as string[]) : (Array.isArray(tan.tags) ? tan.tags : undefined);
+      let tags = Array.isArray(mo.tags) ? (mo.tags as string[]) : (Array.isArray(tan.tags) ? tan.tags : ys.tags);
       if (tags) tags = tags.filter((tag) => !jinZhi.some((j) => tag.includes(j) || j.includes(tag)));
       yuanShu('tags', tags);
     }
-    yuanShu('contextLen', mo.contextLen ?? tan.contextLen ?? gf.contextLen);
-    yuanShu('outputLen', mo.outputLen ?? tan.outputLen);
-    yuanShu('rpm', mo.rpm ?? tan.rpm ?? gf.rpm);
-    yuanShu('tpm', mo.tpm ?? tan.tpm ?? gf.tpm);
-    yuanShu('inputTypes', mo.inputTypes ?? tan.inputTypes);
-    yuanShu('outputTypes', mo.outputTypes ?? tan.outputTypes);
-    let levels = (Array.isArray(mo.thinkLevels) ? (mo.thinkLevels as string[]) : (tan.thinkLevels && tan.thinkLevels.length ? tan.thinkLevels : gf.thinkLevels));
+    yuanShu('contextLen', mo.contextLen ?? tan.contextLen ?? ys.contextLen ?? gf.contextLen);
+    yuanShu('outputLen', mo.outputLen ?? tan.outputLen ?? ys.outputLen);
+    yuanShu('rpm', mo.rpm ?? tan.rpm ?? ys.rpm ?? gf.rpm);
+    yuanShu('tpm', mo.tpm ?? tan.tpm ?? ys.tpm ?? gf.tpm);
+    yuanShu('inputTypes', mo.inputTypes ?? tan.inputTypes ?? ys.inputTypes);
+    yuanShu('outputTypes', mo.outputTypes ?? tan.outputTypes ?? ys.outputTypes);
+    let levels = (Array.isArray(mo.thinkLevels) ? (mo.thinkLevels as string[]) : (tan.thinkLevels && tan.thinkLevels.length ? tan.thinkLevels : (ys.thinkLevels && ys.thinkLevels.length ? ys.thinkLevels : gf.thinkLevels)));
     if (levels) levels = levels.filter((l) => !jinZhi.some((j) => l.includes(j) || j.includes(l)));
     const qianLevels = JSON.stringify(old.thinkLevels || []);
     yuanShu('thinkLevels', levels);

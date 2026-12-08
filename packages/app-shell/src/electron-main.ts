@@ -326,7 +326,8 @@ import { chuangJianJinHuaZhiLi, type JinHuaTiAn } from './ying-yong/zi-wo-jin-hu
 import { jiHuaBiaoTiGuiYi, jiHuaBuKeBian, yanZhengJiHuaZhengJu } from './ying-yong/ji-hua-zhi-zhen.js';
 import { chuangJianA2uiHuiFu } from './ying-yong/a2ui-hui-fu.js';
 import { chuangJianA2uiLiuLanQi } from './ying-yong/a2ui-liu-lan-qi.js';
-import { chuangJianBeiJingTu } from './ying-yong/bei-jing-tu.js';
+import { chuangJianBeiJingTu, bjtLstar } from './ying-yong/bei-jing-tu.js';
+import { nengLiCongYuShe } from '@warmy/providers';
 import { jieXiWenBenGongJu, qingChuGongJuWenBen, wenBenYuanShi } from './gong-ju-wen-ben.js';
 import { chuangJianFangYanBiao } from './gong-ju-fang-yan.js';
 /* R357：方言自驱扩表（方案C-with-guards）；懒构造保证 app/审计/系统消息模块就绪后才用。 */
@@ -672,12 +673,12 @@ let MAIN_I18N = loadMainStrings(duSheZhiYuYanZaoqi() || app.getLocale());
 chuShiHuaBenDiYuYin({
   userDataDir: app.getPath('userData'),
   onJinDu: (d) => {
-    try { for (const w of BrowserWindow.getAllWindows()) w.webContents.send('warmy:benDiYuYinJinDu', d); } catch { /* 没窗口就算了 */ }
+    try { for (const w of BrowserWindow.getAllWindows()) w.webContents.send('warmy:benDiYuYinJinDu', { ...d, lei: 'sherpa' }); } catch { /* 没窗口就算了 */ }
   },
 });
-/* R260：Whisper ASR 引擎初始化（进度广播同 sherpa）。 */
+/* R260：Whisper ASR 引擎初始化（进度广播同 sherpa；R413 加 lei 区分⇒每个安装一条进度条）。 */
 chuShiHuaWhisper(app.getPath('userData'), (d) => {
-  try { for (const w of BrowserWindow.getAllWindows()) w.webContents.send('warmy:benDiYuYinJinDu', d); } catch { /* noop */ }
+  try { for (const w of BrowserWindow.getAllWindows()) w.webContents.send('warmy:benDiYuYinJinDu', { ...d, lei: 'whisper' }); } catch { /* noop */ }
 });
 /** 语言切换时热更新主进程文案包（不必重启） */
 function sheZhiZhuJinChengYuYan(yuYan: string): void {
@@ -24643,8 +24644,20 @@ chuliIpc('warmy:a2uiNeiQian', (_e, p0?: { sessionId?: string; messageId?: string
   return { ok: true, jsonl: r.jsonl };
 });
 /** R310②：全窗口背景图（内置5＋本地最近5＋透明度＋四种铺法）。 */
+/** R413：渲染层实测主题＋表面色快照（DeepSeek B1：不用写死常量/OS 主题） */
+let biaoMianSeKuaiZhao: { dark: boolean; vars: Record<string, string> } = { dark: false, vars: {} };
+const BIAO_MIAN_SE_BIAN = ['chat-bg', 'panel-bg', 'card-ji', 'input-bg', 'rail-bg', 'list-bg', 'them-bubble', 'me-bubble', 'ink', 'muted'];
+async function shuaBiaoMianSe(): Promise<void> {
+  const win = BrowserWindow.getAllWindows().find((w) => /index\.html/.test(w.webContents.getURL()) && !w.isDestroyed());
+  if (!win) return;
+  try {
+    const r = await win.webContents.executeJavaScript(`(function(){const cs=getComputedStyle(document.documentElement);const vars={};for(const n of ${JSON.stringify(BIAO_MIAN_SE_BIAN)}){vars[n]=cs.getPropertyValue('--'+n).trim();}return {dark:document.documentElement.getAttribute('data-theme')==='dark',vars};})()`, true) as { dark: boolean; vars: Record<string, string> };
+    if (r && typeof r.dark === 'boolean') biaoMianSeKuaiZhao = r;
+  } catch { /* 保留旧快照 */ }
+}
 const beiJingTu = chuangJianBeiJingTu({
-  anSe: () => nativeTheme.shouldUseDarkColors,
+  duSe: () => biaoMianSeKuaiZhao,
+  shuaSe: shuaBiaoMianSe,
   userData: app.getPath('userData'),
   neiZhiMuLu: path.join(__dirname, 'renderer', 'assets', 'bg'),
   duSheZhi: () => (settingsStore?.load() as unknown as Record<string, unknown>) || {},
@@ -24664,8 +24677,12 @@ app.on('browser-window-focus', () => {
 });
 app.on('browser-window-blur', () => { try { globalShortcut.unregister('CommandOrControl+Space'); } catch { /* noop */ } });
 chuliIpc('warmy:beiJingTuDu', () => beiJingTu.du());
-chuliIpc('warmy:beiJingTuShe', (_e, p0?: { src?: string; opacity?: number; mode?: string; tileSize?: number }) =>
-  beiJingTu.she({ src: p0?.src, opacity: p0?.opacity, mode: p0?.mode as never, tileSize: p0?.tileSize }));
+chuliIpc('warmy:beiJingTuShe', async (_e, p0?: { src?: string; opacity?: number; mode?: string; tileSize?: number }) => {
+  const r = beiJingTu.she({ src: p0?.src, opacity: p0?.opacity, mode: p0?.mode as never, tileSize: p0?.tileSize });
+  /* R413：改任何一项都重烘重应用（旧版只存不应用＝滑杆不动图） */
+  if (r.ok) { try { await beiJingTu.yingYongQuanBu(); } catch { /* noop */ } }
+  return r;
+});
 chuliIpc('warmy:beiJingTuXuan', () => beiJingTu.xuanBenDi());
 /* R377：右击删除背景（本地图/内置场景） */
 chuliIpc('warmy:beiJingTuShan', (_e, p0?: { src?: string }) => beiJingTu.shanChu(String(p0?.src || '')));
@@ -24673,6 +24690,30 @@ chuliIpc('warmy:beiJingTuShan', (_e, p0?: { src?: string }) => beiJingTu.shanChu
 chuliIpc('warmy:testBeiJingTuJia', (_e, p0?: { path?: string }) => {
   if (process.env.WARMY_TEST_HOOKS !== '1') return { ok: false, error: 'test-hooks-disabled' };
   return beiJingTu.jiaBenDi(String(p0?.path || ''));
+});
+/* R413：主题切换后重烘重应用（快照读 html[data-theme]） */
+chuliIpc('warmy:beiJingTuShua', async () => { await beiJingTu.yingYongQuanBu(); return { ok: true }; });
+/* R413：测量闭环（DeepSeek C）——截屏 ROI 平均 L*，供门禁反解实际净对比 c(v) */
+chuliIpc('warmy:beiJingTuCeLiang', async (_e, p0?: { x?: number; y?: number; w?: number; h?: number }) => {
+  if (process.env.WARMY_TEST_HOOKS !== '1') return { ok: false, error: 'test-hooks-disabled' };
+  const win = BrowserWindow.getAllWindows().find((w) => /index\.html/.test(w.webContents.getURL()) && !w.isDestroyed());
+  if (!win) return { ok: false, error: 'no-window' };
+  try {
+    const img = await win.webContents.capturePage();
+    const sf = win.webContents.getZoomFactor() || 1;
+    const x = Math.max(0, Math.round((Number(p0?.x) || 0) * sf));
+    const y = Math.max(0, Math.round((Number(p0?.y) || 0) * sf));
+    const w = Math.max(4, Math.round((Number(p0?.w) || 40) * sf));
+    const h = Math.max(4, Math.round((Number(p0?.h) || 40) * sf));
+    const crop = img.crop({ x, y, width: w, height: h });
+    const buf = crop.toBitmap();
+    let sum = 0; let n = 0;
+    for (let i = 0; i + 3 < buf.length; i += 4) {
+      const Y = 0.2126 * bjtLstar.s2l(buf[i + 2]!) + 0.7152 * bjtLstar.s2l(buf[i + 1]!) + 0.0722 * bjtLstar.s2l(buf[i]!);
+      sum += bjtLstar.Lof(Y); n++;
+    }
+    return { ok: true, L: n ? sum / n : 0, pixels: n };
+  } catch (e) { return { ok: false, error: xiJingCuoWu(e) }; }
 });
 chuliIpc('warmy:a2uiNmKai', (_e, p0?: { sessionId?: string; messageId?: string }) => {
   const sid = String(p0?.sessionId || ''), mid = String(p0?.messageId || '');
@@ -44137,6 +44178,7 @@ const moXingNengLiShenJi = chuangJianMoXingNengLiShenJi({
   },
   tanCe: tanCeMoXingNengLi,
   guanFangTan: (p, m) => guanFangTan.tan(p, m),
+  yuSheNengLi: (p, m) => nengLiCongYuShe(p, m),
   yingYongThink: (_p, m, levels) => {
     modelThinkMeta.set(m, levels);
     try { modelDangWeiAnShe.set(m, gouJianDangWeiAnShe(levels)); } catch { /* noop */ }

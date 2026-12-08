@@ -24,6 +24,8 @@ contextBridge.exposeInMainWorld('warmy', {
   beiJingTuXuan: () => ipcRenderer.invoke('warmy:beiJingTuXuan'),
   beiJingTuShan: (p) => ipcRenderer.invoke('warmy:beiJingTuShan', p),
   testBeiJingTuJia: (p) => ipcRenderer.invoke('warmy:testBeiJingTuJia', p),
+  beiJingTuShua: () => ipcRenderer.invoke('warmy:beiJingTuShua'),
+  beiJingTuCeLiang: (p) => ipcRenderer.invoke('warmy:beiJingTuCeLiang', p),
   onBeiJingTuBian: (cb) => { const h = (_e, d) => cb(d); ipcRenderer.on('warmy:beiJingTuBian', h); return () => ipcRenderer.removeListener('warmy:beiJingTuBian', h); },
   a2uiBrowserKai: (p) => ipcRenderer.invoke('warmy:a2uiBrowserKai', p),
   a2uiChongShi: (p) => ipcRenderer.invoke('warmy:a2uiChongShi', p),
