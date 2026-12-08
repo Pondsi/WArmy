@@ -61,9 +61,10 @@ export function chuLiAdditions(envelopes: string[], additionsRaw: unknown[], met
     const meta = (metas[i] ?? null) as AdditionMeta | null;
     let msgId = '';
     try { msgId = String((JSON.parse(env) as { msgId?: string }).msgId || ''); } catch { msgId = ''; }
-    /* R416：有已固定公钥⇒只认那把（报文自带 pub 不符即丢）；无固定⇒现状验签＋unpinned 计数 */
-    if (meta && meta.pub && trusted && trusted.pub) {
-      if (meta.pub !== trusted.pub || (trusted.by && meta.by !== trusted.by)) { dropped++; bad++; return null; }
+    /* R419（对齐 FWArmy 0.8.29 分层验签）：签名者==已固定中继⇒只认固定那把（挡冒充自签）；
+       签名者未知（其它上游中继）⇒回退报文自带 pub 验签＋unpinned 审计（否则会打断正当跨站提示） */
+    if (meta && meta.pub && trusted && trusted.pub && trusted.by && meta.by === trusted.by) {
+      if (meta.pub !== trusted.pub) { dropped++; bad++; return null; }
     } else if (meta && meta.pub) {
       unpinned++;
     }
