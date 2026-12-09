@@ -32624,7 +32624,8 @@ async function npmSpawnSync(args: string[], opts: { cwd?: string; timeout?: numb
         const nodeExe = path.join(dir, isWin ? 'node.exe' : 'node');
         const exe = fs.existsSync(nodeExe) ? nodeExe : process.execPath;
         const r = await paoNpm(exe, [cli, ...args], false);
-        if (!r.error) return r;
+        if (!r.error && r.status === 0) return r;
+        try { fs.appendFileSync(path.join(app.getPath('userData'), 'dsh-install-last.log'), new Date().toISOString() + ' cli-fail status=' + String(r.status) + ' error=' + String(r.error || '') + '\n' + String(r.stderr || '').slice(-1500) + '\n'); } catch { /* noop */ }
       }
     }
   } catch { /* 解析失败退回 shell */ }
@@ -32689,9 +32690,10 @@ async function dshZhiXingAnZhuang(_opts?: { force?: boolean }): Promise<{ ok: bo
     const r = await npmSpawnSync(['install', '--no-fund', '--no-audit', '--legacy-peer-deps', spec], { cwd: dest, timeout: 10 * 60 * 1000 });
     const dir = findDshPackageDir(dshHouXuanLuJing());
     if (!dir) {
+      try { fs.writeFileSync(path.join(dest, 'dsh-install-last.log'), new Date().toISOString() + ' final-fail status=' + String(r.status) + ' error=' + String(r.error || '') + '\nstdout:\n' + String(r.stdout || '').slice(-2000) + '\nstderr:\n' + String(r.stderr || '').slice(-2000) + '\n'); } catch { /* noop */ }
       return {
         ok: false,
-        error: (r.stderr || r.stdout || 'dsh install failed').slice(-400),
+        error: (r.stderr || r.stdout || r.error || 'dsh install failed').slice(-400),
         hint: 'install-failed',
       };
     }
