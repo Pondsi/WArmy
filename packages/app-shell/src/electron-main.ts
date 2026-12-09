@@ -17701,8 +17701,8 @@ async function zhenZhengFaSongBen(
                     const m = (settingsStore?.load() as { mengDong?: { enabled?: boolean; coords?: Record<string, string>; audit?: unknown[] } } | undefined)?.mengDong;
                     if (!m || !m.enabled) return '';
                     const c = m.coords || {};
-                    const biao = [['Chang', '长'], ['Kuan', '宽'], ['Gao', '高'], ['ShiJian', '时间'], ['QingGan', '情感好恶'], ['KeXin', '可信度']]
-                      .map(([k, n]) => (c[k] ? `${n}=${c[k]}` : `${n}=缺省`)).join('；');
+                    const biaoDui: Array<[string, string]> = [['Chang', '长'], ['Kuan', '宽'], ['Gao', '高'], ['ShiJian', '时间'], ['QingGan', '情感好恶'], ['KeXin', '可信度']];
+                    const biao = biaoDui.map(([k, n]) => (c[k] ? `${n}=${c[k]}` : `${n}=缺省`)).join('；');
                     return '【懵懂】当前处于懵懂状态：以你自身（无限牛马）的物理位置/时间/情感/可信度≈∞为原点；坐标单位数字点（P），范围无限，可缺省、可用相对坐标（如 +3P）补充。世界坐标：' + biao + '。总结时请用迪文描述你所处的世界（包含上述坐标或明确标注缺省）。\n';
                   } catch { return ''; }
                 })()
