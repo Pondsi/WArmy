@@ -277,15 +277,27 @@ export function chuangJianBeiJingTu(yiLai: BeiJingTuYiLai) {
       + `html[data-theme="dark"] [style*="color:#000"],html[data-theme="dark"] [style*="color: #000"],html[data-theme="dark"] [style*="color:black"],html[data-theme="dark"] [style*="color:#191919"],html[data-theme="dark"] [style*="color:#333"],html[data-theme="dark"] [style*="color:#1a1a1a"]{color:var(--ink,#e8e8e8) !important;}`
       + `html[data-theme="dark"] *{-webkit-text-fill-color:currentColor;}`;
     guiZe += `html,body,${HUA_BU},${KA_XUAN},${ZI_DUAN_XUAN},${BIAO_MIAN}{${touMing}}`;
-    /* R413：滑杆/通用按钮也透图（带内联背景色的色板按钮保留身份） */
+    /* R421：按钮/输入/列表行/导航图标/模型卡内区 = **无背景色＋浮雕**（凸起常态、凹下按压/选中） */
+    const FU_DIAO = '0 1px 2px rgba(0,0,0,.22), inset 0 1px 0 rgba(255,255,255,.30)';
+    const FU_DIAO_SHEN = '0 1px 2px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.10)';
+    const AO_XIA = 'inset 0 1px 3px rgba(0,0,0,.28), inset 0 -1px 0 rgba(255,255,255,.12)';
+    const BIAN = '1px solid color-mix(in srgb, var(--line, #888) 55%, transparent)';
     guiZe += `input[type="range"],input[type="checkbox"],input[type="radio"]{background-color:transparent !important;background-image:none !important;}`
-      + `button:not([style*="background"]):not(.anNiuZhuYao):not(.zanCaiBtn):not(.x){background-color:color-mix(in srgb, var(--card-ji, #ffffff) 45%, transparent) !important;background-image:none !important;}`
-      + `html[data-theme="dark"] button:not([style*="background"]):not(.anNiuZhuYao):not(.zanCaiBtn):not(.x){background-color:color-mix(in srgb, var(--card-ji, #2d2d2d) 45%, transparent) !important;}`;
+      + `button:not([style*="background"]):not(.anNiuZhuYao):not(.zanCaiBtn):not(.x){background-color:transparent !important;background-image:none !important;box-shadow:${FU_DIAO} !important;border:${BIAN} !important;}`
+      + `button:not([style*="background"]):not(.anNiuZhuYao):not(.zanCaiBtn):not(.x):active{box-shadow:${AO_XIA} !important;}`
+      + `html[data-theme="dark"] button:not([style*="background"]):not(.anNiuZhuYao):not(.zanCaiBtn):not(.x){box-shadow:${FU_DIAO_SHEN} !important;}`
+      + `input:not([type]),input[type="text"],input[type="search"],input[type="password"],input[type="number"],input[type="url"],input[type="email"],textarea:not(#shuRu),select{background-color:transparent !important;background-image:none !important;box-shadow:${AO_XIA} !important;border:${BIAN} !important;}`
+      + `.lieBiaoTiaoMu,.ceLanTiaoMu,.moXingGuanLiKa,.moXingGuanLi,.moXingHang,.siKaoKuai,.mianBanKuai,.jinengSaoMiaoKuai{background-color:transparent !important;background-image:none !important;}`
+      + `.lieBiaoTiaoMu:hover{background-color:transparent !important;box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--accent, #A87654) 28%, transparent) !important;}`
+      + `.lieBiaoTiaoMu.jiHuo{background-color:transparent !important;box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--accent, #A87654) 45%, transparent) !important;}`
+      + `.ceLanTiaoMu.jiHuo{background-color:transparent !important;box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--accent, #A87654) 45%, transparent) !important;border-radius:8px;}`
+      + `.moXingChip,.moXingNengLi,.capJianTou{box-shadow:${FU_DIAO} !important;border:${BIAN} !important;border-radius:8px;}`
+      + `html[data-theme="dark"] .moXingChip,html[data-theme="dark"] .moXingNengLi{box-shadow:${FU_DIAO_SHEN} !important;}`;
     /* 自己的气泡保持主题色身份（不透明主题色，白字对比≥4.5） */
     guiZe += `.xiaoXi.wo .bubble{background-color:var(--me-bubble, #A87654) !important;background-image:none !important;}`;
     if (kind === 'main') {
-      guiZe += `.lieBiaoTiaoMu:hover{background-color:color-mix(in srgb, var(--hover, #ececec) 62%, transparent) !important;background-image:none !important;}`
-        + `.lieBiaoTiaoMu.jiHuo{background-color:color-mix(in srgb, var(--active-list, #d9d9d9) 66%, transparent) !important;background-image:none !important;}`;
+      guiZe += `.lieBiaoTiaoMu:hover{background-color:transparent !important;box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--accent, #A87654) 28%, transparent) !important;}`
+        + `.lieBiaoTiaoMu.jiHuo{background-color:transparent !important;box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--accent, #A87654) 45%, transparent) !important;}`;
     }
     /** 真半透明浮层：表面色带 alpha＋霜化背后真实界面；深浅主题各给一个安全比例。 */
     const boLi = (shen: boolean): string => {
