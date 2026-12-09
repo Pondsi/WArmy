@@ -18841,11 +18841,31 @@ async function renderDashboard(host) {
           <button data-sec="safe">${escapeHtml(tOr('settings.sectionSafe', '安全'))}</button>
           <button data-sec="hotkey">${escapeHtml(t('settings.section.hotkey'))}</button>
           <button data-sec="mimic">${escapeHtml(tOr('settings.mimic', '拟态'))}</button>
+          <button data-sec="mengDong">${escapeHtml(tOr('settings.mengDong', '懵懂'))}</button>
           <button data-sec="sponsor">${escapeHtml(tOr('sponsor.biaoTi', '赞助'))}</button>
           <button data-sec="about">${escapeHtml(t('settings.section.about'))}</button>
         </div>
         <div class="peiZhiNeiRong" id="peiZhiNeiRong">
         <div class="sheZhiSection" data-sec="ui"><h2 style="color:var(--accent)">${escapeHtml(t('settings.section.ui'))}</h2></div>
+        <div class="sheZhiSection sheZhiKa" data-sec="mengDong">
+          <h2>${escapeHtml(tOr('settings.mengDong', '懵懂'))}</h2>
+          <div class="jingYin" style="font-size:11px;line-height:1.7;margin-bottom:8px">${escapeHtml(tOr('mengDong.hint', '模拟真实世界感受：6 维世界坐标（长/宽/高/时间/情感好恶/可信度），单位数字点（P），范围无限；启用时以“无限牛马”自身的物理位置、时间、情感、可信度（≈∞）为原点。坐标可缺省；可用相对坐标补充（不可替代绝对坐标）。默认不启用；启用后总结时用迪文描述世界。重置只清空世界坐标与原点，审计记录保留。'))}</div>
+          <label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" id="mengDongKai"/><span>${escapeHtml(tOr('mengDong.enable', '启用懵懂'))}</span></label>
+          <div id="mengDongGeShi" style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:10px">
+            <label>${escapeHtml(tOr('mengDong.chang', '长'))}<input id="mengDongChang" class="sjIn" placeholder="∞ / P"/></label>
+            <label>${escapeHtml(tOr('mengDong.kuan', '宽'))}<input id="mengDongKuan" class="sjIn" placeholder="∞ / P"/></label>
+            <label>${escapeHtml(tOr('mengDong.gao', '高'))}<input id="mengDongGao" class="sjIn" placeholder="∞ / P"/></label>
+            <label>${escapeHtml(tOr('mengDong.shiJian', '时间'))}<input id="mengDongShiJian" class="sjIn" placeholder="∞ / P"/></label>
+            <label>${escapeHtml(tOr('mengDong.qingGan', '情感好恶'))}<input id="mengDongQingGan" class="sjIn" placeholder="∞ / P"/></label>
+            <label>${escapeHtml(tOr('mengDong.keXin', '可信度'))}<input id="mengDongKeXin" class="sjIn" placeholder="∞ / P"/></label>
+          </div>
+          <div class="jingYin" style="font-size:11px;margin-top:6px">${escapeHtml(tOr('mengDong.relativeHint', '留空 = 采用原点（无限牛马自身 ≈∞）；相对坐标写法如 +3P / -12P。'))}</div>
+          <div style="display:flex;gap:8px;margin-top:10px;align-items:center">
+            <button class="anNiuZhuYao" id="mengDongBaoCun">${escapeHtml(tOr('common.saved', '保存'))}</button>
+            <button class="anNiuXiao" id="mengDongChongZhi">${escapeHtml(tOr('mengDong.reset', '重置世界观'))}</button>
+            <span class="jingYin" id="mengDongXiaoXi"></span>
+          </div>
+        </div>
         <div class="sheZhiSection sheZhiKa">
           <h2>${escapeHtml(t('settings.language'))}</h2>
           <select id="xuanZeYuYan" title="${escapeHtml(t('settings.language'))}">
@@ -20436,11 +20456,11 @@ async function renderDashboard(host) {
             }
           });
         })();
-        const secIds = ['ui', 'notify', 'model', 'func', 'net', 'cap', 'safe', 'hotkey', 'about', 'mimic', 'sponsor'];
+        const secIds = ['ui', 'notify', 'model', 'func', 'net', 'cap', 'safe', 'hotkey', 'about', 'mimic', 'mengDong', 'sponsor'];
         /* R326⑦⑧⑨：历史键名别名——技能/工具/插件→能力；门禁→安全（跳转入口旧代码仍可能传旧键）。 */
         const SEC_ALIAS = { jineng: 'cap', skill: 'cap', tool: 'cap', plugin: 'cap', gate: 'safe' };
         const secKey = (s) => SEC_ALIAS[s] || s;
-        const groups = { ui: [], notify: [], model: [], func: [], net: [], cap: [], safe: [], hotkey: [], about: [], mimic: [], sponsor: [] };
+        const groups = { ui: [], notify: [], model: [], func: [], net: [], cap: [], safe: [], hotkey: [], about: [], mimic: [], mengDong: [], sponsor: [] };
         window.__settingsGroups = groups;
         let curSec = 'ui';
         Array.from(neirongYuansu.children).forEach((yuanSu) => {
@@ -43532,6 +43552,56 @@ try {
      * 只是内存镜像丢了）。这里按契约建一次，别名"有读就有写"。（`verify-renderer-scope` 硬门禁看这条）
      */
     window.__appState = window.__appState || {};
+    /** R432 懵懂：绑定 6 维坐标 + 启用 + 重置（二次确认；重置保留审计） */
+    (function bindMengDong() {
+      if (window.__mengDongBound) return;
+      window.__mengDongBound = 1;
+      const KEYS = ['Chang', 'Kuan', 'Gao', 'ShiJian', 'QingGan', 'KeXin'];
+      const readCfg = () => {
+        try { return (window.warmy.settingsGetSync?.()?.settings?.mengDong) || (window.__appState && window.__appState.mengDong) || null; } catch { return null; }
+      };
+      const fill = () => {
+        const m = readCfg() || {};
+        const kai = document.getElementById('mengDongKai');
+        if (!kai) return;
+        kai.checked = !!m.enabled;
+        const c = m.coords || {};
+        KEYS.forEach((k) => { const el = document.getElementById('mengDong' + k); if (el) el.value = c[k] ?? ''; });
+        for (const id of ['mengDongChang','mengDongKuan','mengDongGao','mengDongShiJian','mengDongQingGan','mengDongKeXin','mengDongBaoCun','mengDongChongZhi','mengDongKai']) {
+          const el = document.getElementById(id); if (el) el.disabled = !kai.checked && id !== 'mengDongKai';
+        }
+      };
+      const save = async () => {
+        const kai = document.getElementById('mengDongKai');
+        const coords = {};
+        KEYS.forEach((k) => { const v = String(document.getElementById('mengDong' + k)?.value || '').trim(); if (v) coords[k] = v; });
+        const m = { enabled: !!(kai && kai.checked), coords, origin: 'self∞', unit: 'P' };
+        window.__appState = window.__appState || {}; window.__appState.mengDong = m;
+        try { await window.warmy.settingsSave?.({ mengDong: m }); } catch { /* noop */ }
+        const msg = document.getElementById('mengDongXiaoXi'); if (msg) msg.textContent = tOr('common.saved', '已保存');
+      };
+      document.addEventListener('click', async (ev) => {
+        const t = ev.target;
+        if (t && t.id === 'mengDongBaoCun') { ev.preventDefault(); await save(); return; }
+        if (t && t.id === 'mengDongChongZhi') {
+          ev.preventDefault();
+          const ok = await uiConfirm(tOr('mengDong.resetConfirm', '重置会清空全部世界坐标与原点数据（审计记录保留）。确定重置？'));
+          if (!ok) return;
+          const old = readCfg() || {};
+          const audit = Array.isArray(old.audit) ? old.audit.slice(-49) : [];
+          audit.push({ ts: Date.now(), action: 'reset', prev: { coords: old.coords || {}, enabled: !!old.enabled } });
+          const m = { enabled: !!(old.enabled), coords: {}, origin: 'self∞', unit: 'P', audit };
+          window.__appState = window.__appState || {}; window.__appState.mengDong = m;
+          try { await window.warmy.settingsSave?.({ mengDong: m }); } catch { /* noop */ }
+          fill(); const msg = document.getElementById('mengDongXiaoXi'); if (msg) msg.textContent = tOr('mengDong.resetDone', '已重置（审计已保留）');
+        }
+      }, true);
+      document.addEventListener('change', (ev) => {
+        if (ev.target && ev.target.id === 'mengDongKai') fill();
+      }, true);
+      const mo = new MutationObserver(() => { if (document.getElementById('mengDongKai')) fill(); });
+      try { mo.observe(document.body, { childList: true, subtree: true }); } catch { /* noop */ }
+    })();
     /** R232 自进化 UI 桥：供 self-evolve-ui.js 读写开关/当前会话/角色，不暴露整个 state。 */
     window.__ziJinHuaQiao = {
       sid: () => (state.selectedChat && state.selectedChat.id) || '',

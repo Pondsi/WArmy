@@ -17696,6 +17696,17 @@ async function zhenZhengFaSongBen(
               content: '【印象 · 对用户的长期理解】\n' + qie
                 + '\n（以上是你在后台总结时自己归纳出来的"关于这个用户的长期理解"，**可能是错的**，位置在「短记忆」之后、「工具」之前：'
                 + '安装、查找、更新技能类请求：**必须先调用 find_skill（内置元技能）**搜索已有技能，命中则 read_skill 后直接安装/使用，不得凭空回答或跳过 find_skill；若没有匹配技能再告知用户。\n'
+                + (function () {
+                  try {
+                    const m = (settingsStore?.load() as { mengDong?: { enabled?: boolean; coords?: Record<string, string>; audit?: unknown[] } } | undefined)?.mengDong;
+                    if (!m || !m.enabled) return '';
+                    const c = m.coords || {};
+                    const biao = [['Chang', '长'], ['Kuan', '宽'], ['Gao', '高'], ['ShiJian', '时间'], ['QingGan', '情感好恶'], ['KeXin', '可信度']]
+                      .map(([k, n]) => (c[k] ? `${n}=${c[k]}` : `${n}=缺省`)).join('；');
+                    return '【懵懂】当前处于懵懂状态：以你自身（无限牛马）的物理位置/时间/情感/可信度≈∞为原点；坐标单位数字点（P），范围无限，可缺省、可用相对坐标（如 +3P）补充。世界坐标：' + biao + '。总结时请用迪文描述你所处的世界（包含上述坐标或明确标注缺省）。\n';
+                  } catch { return ''; }
+                })()
+                + '工具结果处理：**禁止输出「动作结果待核实……没有自动重做」这类模糊提示**。install_skill / uninstall_skill 成功就直接给一行结果（已安装/已卸载到哪个目录）并保留可撤销入口提示；delete_file / 删除会话 等不可撤销操作只记录审计、不向用户弹提示；未列入的未知工具如实说“已执行，结果见上方工具输出”。\n'
                 + '与产品硬门禁、「道」「术」「要求」「短记忆」以及「工具」「软门禁」「教条」「束缚」「认知」任何一条冲突时都以它们为准；'
                 + (function () {
                   try {
