@@ -30586,6 +30586,8 @@ async function renderDashboard(host) {
     } catch { /* noop */ }
   }
   window.__xingDongJi = xingDongJi;
+  /* R444：仅当 localStorage 显式置位时暴露行渲染器，供无人聊天室下的 DOM 冒烟（默认不暴露）。 */
+  try { if (localStorage.getItem('warmy:test:render') === '1') window.__xingDongHangNode = xingDongHangNode; } catch { /* noop */ }
   window.__xingDongQu = (sid) => (xingDongTai.get(String(sid || '')) || []);
   window.__qingXingDong = (sid) => { try { xingDongTai.delete(String(sid || '')); } catch { /* noop */ } };
   function gongJuMingZhongWen(ming, luJing) {
