@@ -60,7 +60,11 @@ export function chuLiAdditions(envelopes: string[], additionsRaw: unknown[], met
     const text = String(raw);
     const meta = (metas[i] ?? null) as AdditionMeta | null;
     let msgId = '';
-    try { msgId = String((JSON.parse(env) as { msgId?: string }).msgId || ''); } catch { msgId = ''; }
+    try {
+      const e = JSON.parse(env) as { msgId?: string; id?: string; mid?: string; messageId?: string };
+      /* R438：契约容错——部分中继把 msgId 放在 id/mid/messageId；空则后续按 bad 丢弃（不自造）。 */
+      msgId = String(e.msgId || e.id || e.mid || e.messageId || '');
+    } catch { msgId = ''; }
     /* R419（对齐 FWArmy 0.8.29 分层验签）：签名者==已固定中继⇒只认固定那把（挡冒充自签）；
        签名者未知（其它上游中继）⇒回退报文自带 pub 验签＋unpinned 审计（否则会打断正当跨站提示） */
     if (meta && meta.pub && trusted && trusted.pub && trusted.by && meta.by === trusted.by) {
