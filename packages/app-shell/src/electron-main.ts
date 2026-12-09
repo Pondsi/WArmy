@@ -190,7 +190,8 @@ import { chuangJianMobileHost, type HostBridge } from './mobile-web/host.js';
 /* R341：FWArmy Web 隧道 agent（回应 TO-WARMY-R177f：极小引导页 + 真外壳走隧道） */
 import { kaiFwTunnelAgent, type FwAgent } from './mobile-web/fw-tunnel.js';
 /* R338⑨：中继客户端接进主进程（`zhuanJiKeHu` 此前在整个仓库没有任何调用方） */
-import { zhuanJiKeHu, shengChengShenFen, jieFeng, fengZhuang, type ShenFen, type XinFeng } from './zhong-ji-ke-hu.js';
+import { zhuanJiKeHu, shengChengShenFen, jieFeng, fengZhuang, yanZhengBoxZhengMing, type ShenFen, type XinFeng } from './zhong-ji-ke-hu.js';
+import { anQuanMa } from './an-quan-ma.js';
 import { DaiFaXiang } from './relay-outbox.js';
 /* R338⑫：纯代码视频合成（ComfyUI 不可用时的 A 方案回落） */
 import { heChengShiPin } from './video-synth.js';
@@ -32713,6 +32714,22 @@ chuliIpc('warmy:cuKongZhiYanShi', async (_e, p?: { endAfterMs?: number }) => {
   setTimeout(() => { void cuKZJieShu(); }, endAfterMs);
   return { ok: true, introMs, endAfterMs };
 });
+/** R447：首次联系安全码——本机 did/boxPub 与对方 lookup 的 boxPub 计算 8 位码；有 boxSig 则验签并回传状态。 */
+chuliIpc('warmy:anQuanMa', async (_e, p?: { did?: string }) => {
+  try {
+    const did = String(p?.did || '').trim();
+    if (!did) return { ok: false, error: 'bad-did' };
+    const shen = await quZhongJiShenFen();
+    if (!shen) return { ok: false, error: 'identity-unavailable' };
+    const k = zhongJiKeHuShiLi;
+    if (!k) return { ok: false, error: 'relay-not-running' };
+    const cx = await k.chaXun(did).catch(() => null);
+    if (!cx || !cx.ok || !cx.boxPub) return { ok: false, error: 'lookup-failed' };
+    const boxSig = String(cx.boxSig || '');
+    const boxVerified = boxSig ? yanZhengBoxZhengMing(did, cx.boxPub, boxSig) : false;
+    return { ok: true, code: anQuanMa(shen.edPub, shen.boxPub, did, cx.boxPub), boxVerified, hasProof: !!boxSig };
+  } catch (e) { return { ok: false, error: xiJingCuoWu(e) }; }
+});
 /** R440：install_skill 撤销——按源目录名推导默认技能根下的安装点，只删该子目录（防越界），并清索引。 */
 chuliIpc('warmy:jinengCheXiao', async (_e, p?: { yuan?: string }) => {
   try {
@@ -34871,6 +34888,14 @@ chuliIpc('warmy:zhongJiFaSong', async (_e, p0?: { to?: string; sessionId?: strin
     if (!shenFen) return { ok: false, error: 'identity-unavailable' };
     const cx = await k.chaXun(to).catch(() => null);
     if (!cx || !cx.ok || !cx.boxPub) return { ok: false, error: 'lookup-failed（查不到收件人的加密公钥）' };
+    const boxSig = String(cx.boxSig || '');
+    if (boxSig) {
+      if (!yanZhengBoxZhengMing(to, cx.boxPub, boxSig)) {
+        return { ok: false, error: 'box-proof-invalid（中继提供的加密公钥与身份签名不匹配，已拒绝发送）' };
+      }
+    } else {
+      try { audit?.log('relay.box-unverified', { to }); } catch { /* noop */ }
+    }
     const mingWen = JSON.stringify({ kind: 'chat', sessionId: String(p0?.sessionId || ''), text, ts: Date.now() });
     const xin = fengZhuang(cx.boxPub, mingWen, { did: shenFen.edPub, edPriv: shenFen.edPriv });
     const r = await k.touDi(to, xin);

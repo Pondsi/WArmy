@@ -34767,6 +34767,17 @@ async function renderDashboard(host) {
       /* R325⑧：联系人菜单固定为 置顶、设置、远程、自驱、总结、提醒、重生、删除；
          联系人与群聊默认强制对接（除非全局禁止），所以这里不再提供「对接」。 */
       {
+        biaoQian: tOr('contact.safetyCode', '安全码'),
+        onClick: async () => {
+          const r = await window.warmy.anQuanMa?.({ did: String(c.id || '') }).catch(() => null);
+          if (!r || r.ok !== true) { showToast(String((r && r.error) || t('common.error'))); return; }
+          const zhuang = r.boxVerified
+            ? tOr('contact.safetyCodeProofOk', '对方提供了密钥绑定证明，且验签通过。')
+            : (r.hasProof ? tOr('contact.safetyCodeProofBad', '对方提供的密钥绑定证明验签失败，请停止联系。') : tOr('contact.safetyCodeNoProof', '中继未提供密钥绑定证明：首次联系可能被替换。'));
+          await uiAlert(tOr('contact.safetyCodeTip', '请通过另一条可靠渠道（当面、电话、已有可信聊天）与对方比对同一安全码；不一致即存在中间人。') + '\n\n' + r.code + '\n' + zhuang, tOr('contact.safetyCode', '安全码'));
+        },
+      },
+      {
         biaoQian: tOr('ctx.settings', '设置'),
         onClick: () => void kanLianXiRenKuang(c),
       },

@@ -48,6 +48,17 @@ export function yanQian(pubB64: string, wen: string, sigB64: string): boolean {
 }
 
 export type XinFeng = { v: 1; from: string; epk: string; iv: string; ct: string; sig: string };
+/** R447：加密公钥与 did 的绑定证明——Ed25519(did 私钥, `warmy-box|v1|did|boxPub`)。中继若能替换 boxPub 却拿不出此签名，即可判定首次密钥被劫持。 */
+export function qianBoxZhengMing(edPriv: string, did: string, boxPub: string): string {
+  return qianMing(edPriv, `warmy-box|v1|${did}|${boxPub}`);
+}
+export function yanZhengBoxZhengMing(did: string, boxPub: string, boxSig: string): boolean {
+  try {
+    const sig = String(boxSig || '');
+    if (!/^[A-Za-z0-9+/]{86}==$/.test(sig)) return false;
+    return yanQian(String(did || ''), `warmy-box|v1|${did}|${boxPub}`, sig);
+  } catch { return false; }
+}
 
 /** 加密 + 签名：收件人的 boxPub（X25519）、发件人的 edPriv（身份签名） */
 export function fengZhuang(shouJianBoxPub: string, mingWen: string, faJian: { did: string; edPriv: string }): XinFeng {
@@ -159,7 +170,13 @@ export function zhuanJiKeHu(base: string, shenFen: () => ShenFen, credential = '
     async zhuCe(): Promise<boolean> {
       const s = shenFen();
       const ts = Date.now();
-      const r = await post('/api/register', { did: s.edPub, boxPub: s.boxPub, ts, sig: qianMing(s.edPriv, `register|${s.edPub}|${s.boxPub}|${ts}`) });
+      const boxSig = qianBoxZhengMing(s.edPriv, s.edPub, s.boxPub);
+      /* R447：带上 boxPub 的绑定证明；旧中继不认该字段时回退重试（只多一次请求，不把注册打死） */
+      let r = await post('/api/register', { did: s.edPub, boxPub: s.boxPub, ts, sig: qianMing(s.edPriv, `register|${s.edPub}|${s.boxPub}|${ts}`), boxSig });
+      /* 旧中继可能拒未知字段（400/422）或以 ok:false 返回；非鉴权失败就回退一次，不把注册打死 */
+      if ((!(r.j && r.j.ok) && r.status !== 401 && r.status !== 403) || r.status === 400 || r.status === 422) {
+        r = await post('/api/register', { did: s.edPub, boxPub: s.boxPub, ts, sig: qianMing(s.edPriv, `register|${s.edPub}|${s.boxPub}|${ts}`) });
+      }
       const ok = !!(r.j && r.j.ok);
       const jj = r.j as { instanceId?: string; identityPub?: string; edPub?: string };
       const pub = String(jj.identityPub || jj.edPub || '');
@@ -180,7 +197,7 @@ export function zhuanJiKeHu(base: string, shenFen: () => ShenFen, credential = '
     zhongJiShenFenMao(): { by?: string; pub?: string } | null { return zhongJiMao; },
     async chaXun(did: string) {
       const r = await fetch(u('/api/lookup?did=' + encodeURIComponent(did)), { headers: credential ? { authorization: 'Bearer ' + credential } : {} });
-      return await r.json() as { ok: boolean; online: boolean; boxPub: string; lastSeen: number };
+      return await r.json() as { ok: boolean; online: boolean; boxPub: string; boxSig?: string; lastSeen: number };
     },
     /**
      * R337：投递。**只发 { to, envelope, msgId }**（绝不带 from / addition / additionLocked）。
