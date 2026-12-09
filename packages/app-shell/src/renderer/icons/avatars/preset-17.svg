@@ -1,10 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100">
-  <circle cx="50" cy="50" r="48" fill="#EF6C00"/>
-  
-  <g fill="#FFF3E0">
-    <path d="M30,38 C20,32 16,20 24,12" stroke="#FFF3E0" stroke-width="6" fill="none" stroke-linecap="round"/>
-    <path d="M70,38 C80,32 84,20 76,12" stroke="#FFF3E0" stroke-width="6" fill="none" stroke-linecap="round"/>
-    <polygon points="30,36 70,36 70,58 50,78 30,58"/>
-    <circle cx="44" cy="48" r="2.5" fill="#EF6C00"/><circle cx="56" cy="48" r="2.5" fill="#EF6C00"/>
-  </g>
+  <circle cx="50" cy="50" r="48" fill="#5f4636"/>
+  <ellipse cx="22" cy="40" rx="12" ry="7" fill="#e8d9c2" transform="rotate(-25 22 40)"/><ellipse cx="78" cy="40" rx="12" ry="7" fill="#e8d9c2" transform="rotate(25 78 40)"/>
+  <ellipse cx="50" cy="52" rx="30" ry="28" fill="#e8d9c2"/>
+  <path d="M26,30 C18,18 26,8 34,18 C38,24 34,30 30,32 Z" fill="#3b2a20"/><path d="M74,30 C82,18 74,8 66,18 C62,24 66,30 70,32 Z" fill="#3b2a20"/>
+  <path d="M30,58 L70,58 M28,66 L72,66 M32,74 L68,74" stroke="#3b2a20" stroke-width="3" opacity=".18" stroke-linecap="round"/>
+  <ellipse cx="50" cy="66" rx="17" ry="12" fill="#e8d9c2" stroke="#3b2a20" stroke-width="1.5" opacity=".9"/>
+  <circle cx="44" cy="64" r="2" fill="#3b2a20"/><circle cx="56" cy="64" r="2" fill="#3b2a20"/>
+  <path d="M40,44 l2,4 4,0 -3,3 1,4 -4,-2 -4,2 1,-4 -3,-3 4,0 Z" fill="#3b2a20"/><path d="M60,44 l2,4 4,0 -3,3 1,4 -4,-2 -4,2 1,-4 -3,-3 4,0 Z" fill="#3b2a20"/>
 </svg>
