@@ -126,7 +126,9 @@ export function zhuanJiKeHu(base: string, shenFen: () => ShenFen, credential = '
        R415：客户端侧来源验签（标准 base64／Ed25519／规范串 fwarmy-add|v1|…）；
        缺失静默接受（现版本无感）、无效静默丢弃＋计数（旧版无需兼容）。 */
     const metasRaw = Array.isArray(j.additionMeta) ? (j.additionMeta as unknown[]) : [];
-    const chu = chuLiAdditions(envelopes, additionsRaw, metasRaw, opts?.zhongJiShenFen ? opts.zhongJiShenFen() : null);
+    /* R439：0.8.32 第四个同序数组 msgIds——客户端验签必须用它（信封不改，取不到 msgId 就无法验） */
+    const msgIdsRaw = Array.isArray(j.msgIds) ? (j.msgIds as unknown[]) : [];
+    const chu = chuLiAdditions(envelopes, additionsRaw, metasRaw, opts?.zhongJiShenFen ? opts.zhongJiShenFen() : null, msgIdsRaw);
     const additions = chu.additions;
     return {
       envelopes,

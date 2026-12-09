@@ -52,7 +52,7 @@ export interface AdditionChuLiJieGuo {
 export interface ZhongJiShenFenMao { by?: string; pub?: string }
 
 /** envelopes/additions/additionMeta 严格同序等长（FWArmy R337/R177bb 口径） */
-export function chuLiAdditions(envelopes: string[], additionsRaw: unknown[], metas: unknown[], trusted?: ZhongJiShenFenMao | null): AdditionChuLiJieGuo {
+export function chuLiAdditions(envelopes: string[], additionsRaw: unknown[], metas: unknown[], trusted?: ZhongJiShenFenMao | null, msgIds?: unknown[]): AdditionChuLiJieGuo {
   let dropped = 0; let unsigned = 0; let bad = 0; let unpinned = 0;
   const additions = envelopes.map((env, i) => {
     const raw = additionsRaw[i];
@@ -60,11 +60,12 @@ export function chuLiAdditions(envelopes: string[], additionsRaw: unknown[], met
     const text = String(raw);
     const meta = (metas[i] ?? null) as AdditionMeta | null;
     let msgId = '';
+    /* R439：FWArmy 0.8.32 起 poll 下发第四个同序数组 msgIds（信封本身不能改）；优先用它，旧中继无此数组时再走信封字段容错。 */
+    const msgIdFromServer = msgIds ? String(msgIds[i] ?? '') : '';
     try {
       const e = JSON.parse(env) as { msgId?: string; id?: string; mid?: string; messageId?: string };
-      /* R438：契约容错——部分中继把 msgId 放在 id/mid/messageId；空则后续按 bad 丢弃（不自造）。 */
-      msgId = String(e.msgId || e.id || e.mid || e.messageId || '');
-    } catch { msgId = ''; }
+      msgId = msgIdFromServer || String(e.msgId || e.id || e.mid || e.messageId || '');
+    } catch { msgId = msgIdFromServer; }
     /* R419（对齐 FWArmy 0.8.29 分层验签）：签名者==已固定中继⇒只认固定那把（挡冒充自签）；
        签名者未知（其它上游中继）⇒回退报文自带 pub 验签＋unpinned 审计（否则会打断正当跨站提示） */
     if (meta && meta.pub && trusted && trusted.pub && trusted.by && meta.by === trusted.by) {
