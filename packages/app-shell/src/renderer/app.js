@@ -752,23 +752,19 @@
       btn.style.cursor = okSel ? '' : 'not-allowed';
     } catch { /* noop */ }
   }
-  /** 预设供应商下拉填充（设置→模型）：DeepSeek 第一，其余按界面语言排序 */
+  /** 预设供应商下拉填充（设置→模型）：**唯一排序入口** yuShePaiXu（deepseek 第一/Anthropic 倒数第二/自定义最后/其余英拼混排）；
+      R424：旧版此处按界面语言 localeCompare 重排，把排序特例全部冲掉⇒UI 看起来“完全没变化”的根因。 */
   let __provRows = [];
   function tianChongYuSheXiaLa() {
     const sel = $('provPreset');
     if (!sel) return;
     const presets = (typeof GONGYING_YUSHE_JIAN === 'function') ? GONGYING_YUSHE_JIAN() : [];
-    const qiYu = presets.filter((p) => p.id !== 'deepseek' && p.id !== '__other__')
-      .slice()
-      .sort((a, b) => String(a.biaoQian || a.id).localeCompare(String(b.biaoQian || b.id), state.yuYan || 'zh-CN'));
-    const other = presets.filter((p) => p.id === '__other__');
-    const first = presets.filter((p) => p.id === 'deepseek');
-    __provRows = [...first, ...qiYu, ...other];
+    __provRows = yuShePaiXu(presets);
     if (!__provRows.length) {
-      __provRows = [
+      __provRows = yuShePaiXu([
         { id: 'deepseek', biaoQian: 'DeepSeek' },
-        { id: '__other__', biaoQian: 'Other' },
-      ];
+        { id: '__other__', biaoQian: tOr('settings.providerCustom', '自定义') },
+      ]);
     }
     // 自定义下拉：按钮上显示占位/已选名；data-value 给添加逻辑读
     if (!sel.dataset.value) sel.textContent = t('settings.providerPickHint');
