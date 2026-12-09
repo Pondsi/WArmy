@@ -7384,6 +7384,22 @@ async function langDuWenBen(text, btnEl) {
       + '<span class="xdShi">' + escapeHtml(shiFen(m.ts)) + '</span>'
       + '<span class="xdCao">' + escapeHtml(caoMingLocal(m.op || m.raw)) + '</span>'
       + '<span class="xdZhuang ' + ztCls + '">' + escapeHtml(ztWen(m.status)) + '</span>';
+    /* R440：install_skill 成功行给撤销入口（只对可逆安装）；不可逆工具不出按钮、不弹提示 */
+    if (m.raw === 'install_skill' && m.status === 'ok' && m.detail) {
+      const che = document.createElement('button');
+      che.className = 'anNiuXiao';
+      che.textContent = tOr('chat.undoInstall', '撤销安装');
+      che.style.cssText = 'margin-left:8px;padding:1px 6px;font-size:11px';
+      che.onclick = async (ev) => {
+        try { ev.stopPropagation(); } catch { /* noop */ }
+        const ok = await uiConfirm(tOr('chat.undoInstallConfirm', '撤销会删除刚安装的技能目录（不动源包）。确定撤销？'));
+        if (!ok) return;
+        che.disabled = true;
+        const r = await window.warmy.jinengCheXiao?.({ yuan: m.detail }).catch((e) => ({ ok: false, error: String(e) }));
+        showToast(r && r.ok ? tOr('chat.undoInstallOk', '已撤销安装') : (tOr('chat.undoInstallFail', '撤销失败') + (r && r.error ? '：' + r.error : '')));
+      };
+      hang.appendChild(che);
+    }
     // ── 点开：开始 → 操作+内容 → 最终状态/时间/耗时 ──
     const det = document.createElement('div');
     det.className = 'xingDongXiang yinCang';

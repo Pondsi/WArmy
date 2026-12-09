@@ -32652,6 +32652,22 @@ async function dshZhiXingAnZhuang(_opts?: { force?: boolean }): Promise<{ ok: bo
   } catch (e) { return { ok: false, error: xiJingCuoWu(e), hint: 'install-exception' }; }
 }
 chuliIpc('warmy:dshAnZhuang', async (_e, opts?: { force?: boolean }) => dshZhiXingAnZhuang(opts));
+/** R440：install_skill 撤销——按源目录名推导默认技能根下的安装点，只删该子目录（防越界），并清索引。 */
+chuliIpc('warmy:jinengCheXiao', async (_e, p?: { yuan?: string }) => {
+  try {
+    const yuan = String(p?.yuan || '');
+    const gen0 = moRenSaoMiaoLuJing('skills');
+    const ming = String(path.basename(yuan) || '').replace(/[^\w.\-]/g, '_').slice(0, 60);
+    if (!ming) return { ok: false, error: 'no-name' };
+    const muBiao = path.join(gen0, ming);
+    const rel = path.relative(gen0, muBiao);
+    if (rel.startsWith('..') || path.isAbsolute(rel)) return { ok: false, error: 'outside' };
+    if (!fs.existsSync(muBiao)) return { ok: true, removed: false };
+    fs.rmSync(muBiao, { recursive: true, force: true });
+    qingKongJiNengSuoYin();
+    return { ok: true, removed: true, dir: muBiao };
+  } catch (e) { return { ok: false, error: xiJingCuoWu(e) }; }
+});
 
 /* ══ R262：迪文私有词库导入/导出＋迪文更新检查/安装（设置页只留这三个按钮） ══ */
 chuliIpc('warmy:diwenSiYouDaoChu', async () => {
