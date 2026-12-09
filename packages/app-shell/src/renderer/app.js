@@ -16282,7 +16282,7 @@ async function renderDashboard(host) {
       if (!list) return;
       let sort = 'window';
       let asc = true;
-      let shaiXuan = 'all'; let qiRi = ''; let zhiRi = '';
+      let shaiXuan = String((state.settings && state.settings.usageShai) || 'today'); let qiRi = ''; let zhiRi = '';
       const fanWei = () => {
         const now = new Date();
         if (shaiXuan === 'today') { const s = new Date(now); s.setHours(0, 0, 0, 0); return [s.getTime(), now.getTime()]; }
@@ -16329,6 +16329,7 @@ async function renderDashboard(host) {
         }
         const heJi = rows.reduce((a, r) => ({ ru: a.ru + r.ru, chu: a.chu + r.chu, huan: a.huan + (r.reported ? r.huan : 0), tokens: a.tokens + r.tokens, reported: a.reported + (r.reported ? 1 : 0) }), { ru: 0, chu: 0, huan: 0, tokens: 0, reported: 0 });
         const reportedRu = rows.filter((r) => r.reported).reduce((s, r) => s + r.ru, 0);
+        const reportedHuan = rows.filter((r) => r.reported).reduce((s, r) => s + r.huan, 0);
         /* R292/R329：未反馈缓存的轮次不计入命中率，避免把“不知道”当成 0% 命中。 */
         const lvWen = (ru, huan, reported = true) => !reported ? '—' : ru > 0 ? Math.floor(huan / ru * 100) + '%' : '—';
         const feedback = rows.length ? (heJi.reported + '/' + rows.length + ' 轮') : '0/0 轮';
@@ -16343,9 +16344,9 @@ async function renderDashboard(host) {
           + th(tOr('usage.inputCache', '输入（缓存）'), 'ru', true) + th(tOr('usage.output', '输出'), 'chu', true) + th(tOr('usage.cacheRate', '缓存命中率'), 'lv', true) + th(tOr('usage.grandTotal', '总计'), 'tokens', true)
           + '</tr></thead><tbody>'
           + rows.map((r) => '<tr>' + td(r.window) + td(r.provider) + td(r.model) + td(daShuWen(r.ru) + ' (' + (r.reported ? daShuWen(r.huan) : '—') + ')', true) + td(daShuWen(r.chu), true) + td(lvWen(r.ru, r.huan, r.reported), true) + td(daShuWen(r.tokens), true) + '</tr>').join('')
-          + '</tbody><tfoot><tr>' + td(tOr('usage.total', '合计')) + td('') + td('') + td(daShuWen(heJi.ru) + ' (' + daShuWen(heJi.huan) + ')', true) + td(daShuWen(heJi.chu), true) + td(lvWen(reportedRu, heJi.huan), true) + td(daShuWen(heJi.tokens), true) + '</tr></tfoot></table>';
+          + '</tbody><tfoot><tr>' + td(tOr('usage.total', '合计')) + td('') + td('') + td(daShuWen(heJi.ru) + ' (' + daShuWen(heJi.huan) + ')', true) + td(daShuWen(heJi.chu), true) + td(rows.some((r) => r.reported) ? lvWen(reportedRu, reportedHuan) : '—', true) + td(daShuWen(heJi.tokens), true) + '</tr></tfoot></table>';
         const shaiEl = list.querySelector('#usageShai');
-        if (shaiEl) shaiEl.onchange = () => { shaiXuan = shaiEl.value; render(); };
+        if (shaiEl) shaiEl.onchange = () => { shaiXuan = shaiEl.value; state.settings = { ...(state.settings || {}), usageShai: shaiXuan }; try { window.warmy.settingsSave?.({ usageShai: shaiXuan }); } catch { /* noop */ } render(); };
         const qiEl = list.querySelector('#usageQi'), zhiEl = list.querySelector('#usageZhi');
         if (qiEl) qiEl.onchange = () => { qiRi = qiEl.value; render(); };
         if (zhiEl) zhiEl.onchange = () => { zhiRi = zhiEl.value; render(); };
