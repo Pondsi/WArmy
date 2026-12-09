@@ -814,18 +814,20 @@
       });
     });
   }
-  /** R413：预设排序——deepseek 置顶，其余按英文首字母/拼音首字母混排 */
+  /** R421：预设排序——特例：deepseek 第一个、Anthropic 倒数第二（自定义上面）；其余按英文/拼音首字母混排 */
   function yuShePaiXu(l) {
-    const PIN = { '天': 'T', '火': 'H', '百': 'B', '讯': 'X', '腾': 'T', '阶': 'J', '零': 'L', '无': 'W', '智': 'Z', '硅': 'G', '深': 'S', '字': 'Z', '通': 'T', '阿': 'A', '其': 'Q' };
+    const PIN = { '天': 'T', '火': 'H', '百': 'B', '讯': 'X', '腾': 'T', '阶': 'J', '零': 'L', '无': 'W', '智': 'Z', '硅': 'G', '深': 'S', '字': 'Z', '通': 'T', '阿': 'A', '其': 'Q', '自': 'Z' };
     const key = (p) => {
       const b = String(p.biaoQian || p.id || '');
       const c = b.charAt(0);
       if (/[A-Za-z]/.test(c)) return c.toUpperCase();
       return PIN[c] || 'Z';
     };
+    const rank = (p) => (p.id === 'deepseek' ? 0 : p.id === '__other__' ? 3 : p.id === 'anthropic' ? 2 : 1);
     return [...l].sort((a, b) => {
-      if (a.id === 'deepseek') return -1;
-      if (b.id === 'deepseek') return 1;
+      const ra = rank(a); const rb = rank(b);
+      if (ra !== rb) return ra - rb;
+      if (ra !== 1) return 0;
       const ka = key(a); const kb = key(b);
       if (ka !== kb) return ka < kb ? -1 : 1;
       return String(a.biaoQian || a.id).localeCompare(String(b.biaoQian || b.id), 'en');
@@ -868,7 +870,7 @@
       { id: 'baichuan', biaoQian: tOr('settings.provider.baichuan', '百川智能'), protocol: 'openai-compatible', baseURL: 'https://api.baichuan-ai.com/v1' },
       { id: 'lingyi', biaoQian: tOr('settings.provider.lingyi', '零一万物'), protocol: 'openai-compatible', baseURL: 'https://api.lingyiwanwu.com/v1' },
       { id: 'infini', biaoQian: tOr('settings.provider.infini', '无问芯穹 Infini-AI'), protocol: 'openai-compatible', baseURL: 'https://cloud.infini-ai.com/maas/v1' },
-      { id: '__other__', biaoQian: t('settings.providerOther') || 'Other', protocol: 'openai-compatible', baseURL: '' },
+      { id: '__other__', biaoQian: tOr('settings.providerCustom', '自定义') || '自定义', protocol: 'openai-compatible', baseURL: '' },
     ]);
   }
   /* R412：供门禁断言预设清单（国外 5＋国内 10 已入表） */
@@ -16336,7 +16338,7 @@ async function renderDashboard(host) {
         const feedback = rows.length ? (heJi.reported + '/' + rows.length + ' 轮') : '0/0 轮';
         const sel = (v, wen) => '<option value="' + v + '"' + (shaiXuan === v ? ' selected' : '') + '>' + escapeHtml(wen) + '</option>';
         const shaiHtml = '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:6px">'
-          + '<select id="usageShai" style="padding:2px 6px;border-radius:6px;border:1px solid var(--line2, #555);background:var(--surface2, #222);color:inherit">' + sel('all', tOr('usage.filter.all', '全部')) + sel('today', tOr('usage.filter.today', '今日')) + sel('week', tOr('usage.filter.week', '本周')) + sel('month', tOr('usage.filter.month', '本月')) + sel('range', tOr('usage.filter.range', '日历')) + '</select>'
+          + '<select id="usageShai" style="padding:2px 6px;border-radius:6px;border:1px solid var(--line2, #555);background:var(--card-ji, #ffffff);color:var(--ink, #111)">' + sel('all', tOr('usage.filter.all', '全部')) + sel('today', tOr('usage.filter.today', '今日')) + sel('week', tOr('usage.filter.week', '本周')) + sel('month', tOr('usage.filter.month', '本月')) + sel('range', tOr('usage.filter.range', '日历')) + '</select>'
           + (shaiXuan === 'range' ? '<input type="date" id="usageQi" value="' + escapeHtml(qiRi) + '"> → <input type="date" id="usageZhi" value="' + escapeHtml(zhiRi) + '">' : '')
           + '</div>';
         list.innerHTML = shaiHtml + '<div class="jingYin" style="font-size:11px;margin-bottom:6px">' + escapeHtml(tOr('usage.cacheFeedback', '缓存反馈覆盖：{n}；未反馈轮次不参与命中率。').replace('{n}', feedback)) + (cacheSummary && Number(cacheSummary.cacheFeedbackRate) >= 0 && Number(cacheSummary.cacheFeedbackRate) < 1 ? ' ' + escapeHtml(tOr('usage.cacheFeedbackPartial', '当前命中率仅代表已反馈轮次。')) : '') + '</div>'
@@ -25116,7 +25118,7 @@ async function renderDashboard(host) {
         { id: 'baichuan', biaoQian: tOr('settings.provider.baichuan', '百川智能'), protocol: 'openai-compatible', baseURL: 'https://api.baichuan-ai.com/v1' },
         { id: 'lingyi', biaoQian: tOr('settings.provider.lingyi', '零一万物'), protocol: 'openai-compatible', baseURL: 'https://api.lingyiwanwu.com/v1' },
         { id: 'infini', biaoQian: tOr('settings.provider.infini', '无问芯穹 Infini-AI'), protocol: 'openai-compatible', baseURL: 'https://cloud.infini-ai.com/maas/v1' },
-        { id: '__other__', biaoQian: t('settings.providerOther'), protocol: 'openai-compatible', baseURL: '' },
+        { id: '__other__', biaoQian: tOr('settings.providerCustom', '自定义'), protocol: 'openai-compatible', baseURL: '' },
       ];
       const PROVIDER_MAX = 50;
 
@@ -34683,7 +34685,16 @@ async function renderDashboard(host) {
       ka.appendChild(ti);
       if (h2) {
         h2.style.display = '';
+        h2.style.margin = '0';
+        h2.style.padding = '8px 6px';
+        h2.style.display = 'flex';
+        h2.style.alignItems = 'center';
+        h2.style.gap = '6px';
+        h2.style.borderRadius = '6px';
         h2.style.cursor = 'pointer';
+        h2.addEventListener('mouseenter', () => { h2.style.background = 'color-mix(in srgb, var(--accent,#A87654) 10%, transparent)'; });
+        h2.addEventListener('mouseleave', () => { h2.style.background = ''; });
+        ti.style.marginTop = '4px';
         const jian = document.createElement('span');
         jian.className = 'capJianTou';
         jian.textContent = '▸';
