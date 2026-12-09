@@ -32624,16 +32624,19 @@ async function dshZhiXingAnZhuang(_opts?: { force?: boolean }): Promise<{ ok: bo
      * `allowScripts` 字段（npm 11 读它批准 scripts；旧 npm 忽略未知字段），
      * 并加 --legacy-peer-deps 绕开 arborist 的 peer 解析缺陷。
      */
-    const DSH_PIN = '0.2.2-rc.1';
+    const DSH_PIN = '0.2.2-rc.5';
     try {
       const j = JSON.parse(fs.readFileSync(BaoJson, 'utf8'));
       j.allowScripts = { ...(typeof j.allowScripts === 'object' && j.allowScripts ? j.allowScripts : {}) };
       j.allowScripts['node-pty@1.2.0-beta.15'] = true;
+      j.allowScripts['@deepseek-ai/dsh-subprocess-local@0.2.2-rc.5'] = true;
       j.allowScripts['@deepseek-ai/dsh-subprocess-local@0.2.2-rc.1'] = true;
       fs.writeFileSync(BaoJson, JSON.stringify(j, null, 2));
     } catch { /* 写 allowScripts 失败不阻断安装 */ }
     const spec = '@deepseek-ai/dsh@' + DSH_PIN;
     const r = await npmSpawnSync(['install', '--no-fund', '--no-audit', '--legacy-peer-deps', spec], { cwd: dest, timeout: 10 * 60 * 1000 });
+    /** R436：dsh 0.2.2-rc.4/rc.5 的 dsh-app-boot 导入 @deepseek-ai/cordis-plugin-group，但未列入自身 dependencies（实测 rc.4/rc.5 裸装后 --version 报 ERR_MODULE_NOT_FOUND）⇒ 补装同一插件组的固定版本。 */
+    await npmSpawnSync(['install', '--no-fund', '--no-audit', '--legacy-peer-deps', '@deepseek-ai/cordis-plugin-group@1.1.0'], { cwd: dest, timeout: 5 * 60 * 1000 });
     const dir = findDshPackageDir(dshHouXuanLuJing());
     if (!dir) {
       return {
