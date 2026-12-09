@@ -40717,6 +40717,20 @@ try {
       el.classList.remove('startGuidePulse');
       void el.offsetWidth;
       el.classList.add('startGuidePulse');
+      /* R430：高亮之外再给一支动态箭头，明确"就是这个按钮" */
+      try {
+        document.getElementById('startGuideJian')?.remove();
+        const r = el.getBoundingClientRect();
+        const j = document.createElement('div');
+        j.id = 'startGuideJian';
+        j.style.cssText = 'position:fixed;z-index:100000;pointer-events:none;transform:translate(-50%,0);transition:top .2s;';
+        j.innerHTML = '<svg width="34" height="34" viewBox="0 0 34 34"><path d="M17 30 L17 8 M17 8 L9 16 M17 8 L25 16" fill="none" stroke="#e8b33f" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+        j.style.left = Math.max(20, Math.min(window.innerWidth - 20, r.left + r.width / 2)) + 'px';
+        j.style.top = Math.max(4, r.top - 40) + 'px';
+        j.animate([{ transform: 'translate(-50%,0)' }, { transform: 'translate(-50%,6px)' }, { transform: 'translate(-50%,0)' }], { duration: 900, iterations: Infinity });
+        document.body.appendChild(j);
+        setTimeout(() => { try { j.remove(); } catch { /* noop */ } }, 3000);
+      } catch { /* 箭头失败不影响脉冲 */ }
       setTimeout(() => { try { el.classList.remove('startGuidePulse'); } catch { /* noop */ } }, 3000);
     } catch { /* noop */ }
   }
