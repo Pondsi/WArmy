@@ -199,6 +199,8 @@ export function chuangJianMoXingNengLiShenJi(yiLai: MoXingNengLiShenJiYiLai) {
   async function maybePao(force = false): Promise<{ ran: boolean; changes: string[] }> {
     const st = du();
     const n = now();
+    /* 首启基线不公告：此时“变化”只是首次采样与预设/实测的差，用户还没配置任何模型，公告就是噪声。 */
+    const shouCi = !st.lastCheckAt;
     if (!force && st.nextCheckAt && n < st.nextCheckAt) return { ran: false, changes: [] };
     const changes: string[] = [];
     for (const prov of yiLai.peiZhi() || []) {
@@ -207,7 +209,7 @@ export function chuangJianMoXingNengLiShenJi(yiLai: MoXingNengLiShenJiYiLai) {
     st.lastCheckAt = n;
     st.nextCheckAt = n + st.intervalMs;
     cun(st);
-    if (changes.length) {
+    if (changes.length && !shouCi) {
       try {
         yiLai.jiXiTong('模型能力核验更新', '实测/官网核验发现变化：\n' + changes.slice(0, 12).join('\n') + '\n（无变化项维持不变。如有改错，请在下方输入反馈，将写入备忘录并立即纠正。）');
       } catch { /* noop */ }
@@ -218,6 +220,8 @@ export function chuangJianMoXingNengLiShenJi(yiLai: MoXingNengLiShenJiYiLai) {
   /** R409：新添加的模型不等周期——下次总结立即全量检一遍（含思考级别/官网登记）。 */
   async function maybePaoXinMo(): Promise<{ ran: boolean; changes: string[] }> {
     const st = du();
+    /* 首启同样不公告：预设/初始模型对用户不是“新增”。 */
+    const shouCi = !st.lastCheckAt;
     const changes: string[] = [];
     let youXin = false;
     for (const prov of yiLai.peiZhi() || []) {
@@ -230,7 +234,7 @@ export function chuangJianMoXingNengLiShenJi(yiLai: MoXingNengLiShenJiYiLai) {
     }
     if (!youXin) return { ran: false, changes: [] };
     cun(st);
-    if (changes.length) {
+    if (changes.length && !shouCi) {
       try { yiLai.jiXiTong('新模型信息核验', '新添加模型已立即核验：\n' + changes.slice(0, 12).join('\n')); } catch { /* noop */ }
       try { yiLai.audit?.('capability.new-model-checked', { changes: changes.slice(0, 20) }); } catch { /* noop */ }
     }

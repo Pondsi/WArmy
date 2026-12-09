@@ -26,6 +26,8 @@ type QiuZheng = { ok: boolean; wen: string; tuPian?: LiaoTianNeiRongBu[] };
 
 export type ComputerUseAction = 'list_windows' | 'screenshot' | 'click' | 'type_text' | 'drag' | 'scroll' | 'key' | 'wait' | 'mouse_move';
 const CU_ACTIONS: ComputerUseAction[] = ['list_windows', 'screenshot', 'click', 'type_text', 'drag', 'scroll', 'key', 'wait', 'mouse_move'];
+/** R446：只有会抢用户鼠标/键盘的动作才弹控制遮罩；截图/列窗口/等待不影响用户操作，不提示。 */
+const CU_QIANG_SHU_RU = new Set<ComputerUseAction>(['click', 'type_text', 'drag', 'scroll', 'key', 'mouse_move']);
 
 export interface McpComputerUsePeiZhi {
   /** 逻辑能力 → 外部 MCP 原始工具名；未映射的能力不暴露。 */
@@ -430,7 +432,7 @@ export class McpGuanWang {
       this.opts.onShenJi('computer-use.denied', { sessionId, tool: jie, action });
       return { ok: false, wen: '[computer-use] 用户拒绝了这次操作。' };
     }
-    try { await this.opts.onCuHuoDong?.(true, summary); } catch { /* noop */ }
+    if (CU_QIANG_SHU_RU.has(action)) { try { await this.opts.onCuHuoDong?.(true, summary); } catch { /* noop */ } }
     const r = await zhuRu(action as 'key' | 'wait' | 'mouse_move', {
       ...(action === 'key' ? { combo: String(yan.args.combo || '') } : {}),
       ...(action === 'wait' ? { ms: Number(yan.args.ms || 0) } : {}),
@@ -515,7 +517,7 @@ export class McpGuanWang {
       return { ok: false, wen: `[computer-use] 用户拒绝了 ${action} 的调用请求` };
     }
     this.opts.onShenJi('computer-use.call', { sessionId, tool: jie, action, canShu: this.daMa(argsJson), windowId: windowId || undefined });
-    try { await this.opts.onCuHuoDong?.(true, summary); } catch { /* noop */ }
+    if (CU_QIANG_SHU_RU.has(action)) { try { await this.opts.onCuHuoDong?.(true, summary); } catch { /* noop */ } }
     try {
       const external = String(found.cu.toolMap[action] || '').trim();
       const r = await this.bridge!.callTool(external, yan.args, {
