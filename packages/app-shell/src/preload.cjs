@@ -541,6 +541,7 @@ contextBridge.exposeInMainWorld('warmy', {
   dshStatus: () => ipcRenderer.invoke('warmy:dshZhuangTai'),
   dshInstall: (opts) => ipcRenderer.invoke('warmy:dshAnZhuang', opts),
   jinengCheXiao: (p) => ipcRenderer.invoke('warmy:jinengCheXiao', p),
+  cuKongZhiYanShi: (p) => ipcRenderer.invoke('warmy:cuKongZhiYanShi', p),
   dshGengXinJianCha: () => ipcRenderer.invoke('warmy:dshGengXinJianCha'),
   // 兼容：旧英文频道名
   // (handlers also accept warmy:group-create via alias table)

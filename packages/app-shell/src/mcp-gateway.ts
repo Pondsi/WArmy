@@ -108,8 +108,8 @@ export class McpGuanWang {
       onShouQuan: (sessionId: string, gongJuMing: string, canShuJson: string) => Promise<boolean>;
       /** R300：Computer Use 独立授权；完全授权档也不能绕过。 */
       onComputerUseQuan?: (sessionId: string, info: ComputerUseQuanXinXi) => Promise<'session' | 'once' | 'deny'>;
-      /** R337 P1：Computer Use 活动回调（用于屏幕上方「正在 Computer Use」提示） */
-      onCuHuoDong?: (active: boolean, text?: string) => void;
+      /** R337 P1：Computer Use 活动回调（用于屏幕上方提示）；R445：返回 Promise 时先等待（首次控制前的 1 秒渐变期间不得操作） */
+      onCuHuoDong?: (active: boolean, text?: string) => void | Promise<void>;
       /** 审计钩子 */
       onShenJi: (lei: string, shuJu: Record<string, unknown>) => void;
       /** bridge.mjs 候选目录（按序找） */
@@ -430,7 +430,7 @@ export class McpGuanWang {
       this.opts.onShenJi('computer-use.denied', { sessionId, tool: jie, action });
       return { ok: false, wen: '[computer-use] 用户拒绝了这次操作。' };
     }
-    try { this.opts.onCuHuoDong?.(true, summary); } catch { /* noop */ }
+    try { await this.opts.onCuHuoDong?.(true, summary); } catch { /* noop */ }
     const r = await zhuRu(action as 'key' | 'wait' | 'mouse_move', {
       ...(action === 'key' ? { combo: String(yan.args.combo || '') } : {}),
       ...(action === 'wait' ? { ms: Number(yan.args.ms || 0) } : {}),
@@ -515,7 +515,7 @@ export class McpGuanWang {
       return { ok: false, wen: `[computer-use] 用户拒绝了 ${action} 的调用请求` };
     }
     this.opts.onShenJi('computer-use.call', { sessionId, tool: jie, action, canShu: this.daMa(argsJson), windowId: windowId || undefined });
-    try { this.opts.onCuHuoDong?.(true, summary); } catch { /* noop */ }
+    try { await this.opts.onCuHuoDong?.(true, summary); } catch { /* noop */ }
     try {
       const external = String(found.cu.toolMap[action] || '').trim();
       const r = await this.bridge!.callTool(external, yan.args, {

@@ -4971,43 +4971,94 @@ function rcTuiLiuGuan() {
  * 失败不影响操作本身；8 秒无新动作自动隐藏。
  */
 let cuTiShiChuang: BrowserWindow | null = null;
-let cuTiShiTimer: NodeJS.Timeout | null = null;
-function cuTiShi(active: boolean, text?: string): void {
-  try {
-    if (!active) {
-      if (cuTiShiTimer) { clearTimeout(cuTiShiTimer); cuTiShiTimer = null; }
-      if (cuTiShiChuang && !cuTiShiChuang.isDestroyed()) cuTiShiChuang.hide();
-      return;
+let cuKZJieDuan: 'off' | 'intro' | 'on' | 'outro' = 'off';
+let cuKZKaiShi: Promise<void> | null = null;
+let cuKZJieShuTimer: NodeJS.Timeout | null = null;
+let cuKZZhuangTai: Promise<void> | null = null;
+const CU_KZ_WEN = '无限牛马正在控制本机';
+const CU_KZ_JIA_GE_MS = 2500; /* 最后一条控制动作后静默这么久→结束淡出 */
+function cuKZHuanCunHtml(): string {
+  return '<!doctype html><meta charset="utf-8"><style>'
+    + 'html,body{margin:0;height:100%;overflow:hidden;background:transparent;font-family:Segoe UI,Microsoft YaHei,sans-serif}'
+    + '#g{position:fixed;inset:0;background:rgba(0,0,0,.35);opacity:0;transition:opacity .5s linear}'
+    + '#t{position:fixed;top:10px;left:50%;transform:translateX(-50%);white-space:nowrap;padding:6px 16px;border-radius:999px;background:rgba(0,0,0,.72);color:#fff;font-size:14px;line-height:1.4;box-shadow:0 2px 10px rgba(0,0,0,.3);display:none}'
+    + '</style><div id="g"></div><div id="t">' + CU_KZ_WEN + '</div>';
+}
+async function cuKZQueRen(): Promise<void> {
+  if (cuTiShiChuang && !cuTiShiChuang.isDestroyed()) return;
+  const d = screen.getPrimaryDisplay().bounds;
+  cuTiShiChuang = new BrowserWindow({
+    x: d.x, y: d.y, width: d.width, height: d.height,
+    frame: false, transparent: true, alwaysOnTop: true, skipTaskbar: true,
+    focusable: false, resizable: false, hasShadow: false, show: false,
+    backgroundColor: '#00000000',
+    webPreferences: { contextIsolation: true, nodeIntegration: false },
+  });
+  try { cuTiShiChuang.setAlwaysOnTop(true, 'screen-saver'); } catch { /* noop */ }
+  try { cuTiShiChuang.setIgnoreMouseEvents(true, { forward: true }); } catch { /* noop */ }
+  cuTiShiChuang.on('closed', () => { cuTiShiChuang = null; });
+  const lu = path.join(os.tmpdir(), 'warmy-cu-kongzhi.html');
+  fs.writeFileSync(lu, cuKZHuanCunHtml(), 'utf8');
+  await cuTiShiChuang.loadFile(lu);
+  cuTiShiChuang.showInactive();
+}
+async function cuKZShe(js: string): Promise<void> {
+  try { if (cuTiShiChuang && !cuTiShiChuang.isDestroyed()) await cuTiShiChuang.webContents.executeJavaScript(js, true); } catch { /* 渐变失败不影响控制本身 */ }
+}
+const cuKZDeng = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+/** 控制开始：全屏半透灰淡入→淡出共 1 秒（期间不操作），顶部文字出现并保留 */
+async function cuKZJinRu(): Promise<void> {
+  if (cuKZJieDuan === 'on') return;
+  if (cuKZJieDuan === 'intro' && cuKZKaiShi) return cuKZKaiShi;
+  if (cuKZJieDuan === 'outro' && cuKZZhuangTai) await cuKZZhuangTai;
+  cuKZJieDuan = 'intro';
+  cuKZKaiShi = (async () => {
+    try {
+      await cuKZQueRen();
+      await cuKZShe(`document.getElementById('t').style.display='block';document.getElementById('g').style.opacity='1';`);
+      await cuKZDeng(500);
+      await cuKZShe(`document.getElementById('g').style.opacity='0';`);
+      await cuKZDeng(500);
+    } finally {
+      cuKZJieDuan = 'on';
+      cuKZKaiShi = null;
     }
-    const anQuan = String(text || '').replace(/[<>&"']/g, '');
-    const html = '<!doctype html><meta charset="utf-8"><body style="margin:0;background:transparent;font-family:Segoe UI,Microsoft YaHei,sans-serif">'
-      + '<div style="margin:8px auto;width:max-content;max-width:90vw;padding:6px 14px;border-radius:999px;background:rgba(0,0,0,.72);color:#fff;font-size:13px;line-height:1.4">'
-      + '正在 Computer Use' + (anQuan ? '：' + anQuan : '') + '</div></body>';
-    if (!cuTiShiChuang || cuTiShiChuang.isDestroyed()) {
-      const { width } = screen.getPrimaryDisplay().workAreaSize;
-      cuTiShiChuang = new BrowserWindow({
-        width: 640, height: 44, x: Math.max(0, Math.round((width - 640) / 2)), y: 0,
-        frame: false, transparent: true, alwaysOnTop: true, skipTaskbar: true,
-        focusable: false, resizable: false, hasShadow: false, show: false,
-        webPreferences: { contextIsolation: true, nodeIntegration: false },
-      });
-      try { cuTiShiChuang.setIgnoreMouseEvents(true, { forward: true }); } catch { /* noop */ }
-      cuTiShiChuang.on('closed', () => { cuTiShiChuang = null; });
+  })();
+  return cuKZKaiShi;
+}
+/** 控制结束：文字立即去掉，半透灰淡入→淡出 1 秒，然后撤销全屏遮罩 */
+async function cuKZJieShu(): Promise<void> {
+  if (cuKZJieShuTimer) { clearTimeout(cuKZJieShuTimer); cuKZJieShuTimer = null; }
+  if (cuKZJieDuan === 'off') return;
+  if (cuKZJieDuan === 'intro' && cuKZKaiShi) await cuKZKaiShi;
+  if (cuKZJieDuan !== 'on') return;
+  cuKZJieDuan = 'outro';
+  cuKZZhuangTai = (async () => {
+    try {
+      await cuKZShe(`document.getElementById('t').style.display='none';document.getElementById('g').style.opacity='1';`);
+      await cuKZDeng(500);
+      await cuKZShe(`document.getElementById('g').style.opacity='0';`);
+      await cuKZDeng(300);
+      try { if (cuTiShiChuang && !cuTiShiChuang.isDestroyed()) cuTiShiChuang.hide(); } catch { /* noop */ }
+    } finally {
+      cuKZJieDuan = 'off';
+      cuKZZhuangTai = null;
     }
-    /* 用临时文件而不是 data: URL —— 打包态/容器环境可能拒绝 data: 导航 */
-    const lu = path.join(os.tmpdir(), 'warmy-cu-hint.html');
-    try { fs.writeFileSync(lu, html, 'utf8'); } catch { /* 写不了就不弹提示，不影响操作 */ return; }
-    void cuTiShiChuang.loadFile(lu);
-    cuTiShiChuang.showInactive();
-    if (cuTiShiTimer) clearTimeout(cuTiShiTimer);
-    cuTiShiTimer = setTimeout(() => { cuTiShiTimer = null; cuTiShi(false); }, 8000);
-  } catch { /* 提示窗失败不影响操作本身 */ }
+  })();
+  return cuKZZhuangTai;
+}
+/** 每条控制动作前：首次进入等 1 秒；连续动作保持文字并在静默 2.5s 后自动收尾。 */
+async function cuKongZhiHuoDong(): Promise<void> {
+  if (cuKZJieDuan === 'off' || cuKZJieDuan === 'outro') await cuKZJinRu();
+  else if (cuKZJieDuan === 'intro' && cuKZKaiShi) await cuKZKaiShi;
+  if (cuKZJieShuTimer) clearTimeout(cuKZJieShuTimer);
+  cuKZJieShuTimer = setTimeout(() => { cuKZJieShuTimer = null; void cuKZJieShu(); }, CU_KZ_JIA_GE_MS);
 }
 
 function mcpGuanWang(): import('./mcp-gateway.js').McpGuanWang {
   if (!_mcpGuanWang) {
     _mcpGuanWang = new McpGuanWang({
-      onCuHuoDong: (active, text) => { cuTiShi(active, text); },
+      onCuHuoDong: (active, _text) => (active ? cuKongZhiHuoDong() : cuKZJieShu()),
       onShouQuan: async (sid, gongJuMing, canShuJson) => {
         if (anQuanDangWei(sid).full) return true;
         const da = await qingQiuGongJuShouQuan(sid, 'AI 请求调用第三方 MCP 工具',
@@ -32652,6 +32703,16 @@ async function dshZhiXingAnZhuang(_opts?: { force?: boolean }): Promise<{ ok: bo
   } catch (e) { return { ok: false, error: xiJingCuoWu(e), hint: 'install-exception' }; }
 }
 chuliIpc('warmy:dshAnZhuang', async (_e, opts?: { force?: boolean }) => dshZhiXingAnZhuang(opts));
+/** R445：控制遮罩冒烟入口（仅 WARMY_TEST_HOOKS=1 生效；普通用户不可调用） */
+chuliIpc('warmy:cuKongZhiYanShi', async (_e, p?: { endAfterMs?: number }) => {
+  if (process.env.WARMY_TEST_HOOKS !== '1') return { ok: false, error: 'disabled' };
+  const t0 = Date.now();
+  await cuKongZhiHuoDong();
+  const introMs = Date.now() - t0;
+  const endAfterMs = Math.max(200, Math.min(10000, Number(p?.endAfterMs) || 1500));
+  setTimeout(() => { void cuKZJieShu(); }, endAfterMs);
+  return { ok: true, introMs, endAfterMs };
+});
 /** R440：install_skill 撤销——按源目录名推导默认技能根下的安装点，只删该子目录（防越界），并清索引。 */
 chuliIpc('warmy:jinengCheXiao', async (_e, p?: { yuan?: string }) => {
   try {
