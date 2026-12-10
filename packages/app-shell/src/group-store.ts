@@ -66,6 +66,13 @@ export interface qunJilu {
    * 上层会自动回退到兼容路径（本机设置里的旧映射），见 GroupStore.projectOf 的注释。
    */
   project?: QunXiangmuJilu;
+  /** R455：群清单（严格门：全员身份齐备才生成）。群公钥/版本/链哈希/清单/签名/状态。 */
+  groupPub?: string;
+  manifestVersion?: number;
+  manifestHash?: string;
+  manifest?: unknown;
+  manifestSig?: string;
+  manifestStatus?: 'ok' | 'members-incomplete' | 'not-creator' | 'no-key';
 }
 
 /* ── ADR 004：项目级属性（**随项目走**，不是本机设置） ─────────────────────── */
@@ -182,6 +189,10 @@ export interface QunChengyuanJilu {
    *    判定异地成员在不在线（而不是只知道"他是异地"）。
    */
   zhiWen?: string;
+  /** R454：成员身份公钥（did，raw32 标准 base64）；来自签名邀请证书的 subjectPublicKey。无则未知，不参与可验证群清单。 */
+  identityPub?: string;
+  /** R454：成员加密公钥（boxPub，raw32 标准 base64）；来自身份名片/中继 lookup。无则不参与安全码/群清单强验证。 */
+  boxPub?: string;
 }
 
 export interface QunCangZhuangtai {
@@ -282,6 +293,12 @@ function normalize(raw: unknown): QunCangZhuangtai {
     // 旧记录没有项目属性 → 保持缺失（上层回退到本机设置的兼容路径，见 projectOf）
     const xiangMu = guiFanHuaXiangMu(jiLu.project);
     if (xiangMu) hang.project = xiangMu;
+    if (asString(jiLu.groupPub)) hang.groupPub = asString(jiLu.groupPub);
+    if (asNumber(jiLu.manifestVersion)) hang.manifestVersion = asNumber(jiLu.manifestVersion);
+    if (asString(jiLu.manifestHash)) hang.manifestHash = asString(jiLu.manifestHash);
+    if (jiLu.manifest && typeof jiLu.manifest === 'object') hang.manifest = jiLu.manifest;
+    if (asString(jiLu.manifestSig)) hang.manifestSig = asString(jiLu.manifestSig);
+    if (asString(jiLu.manifestStatus)) hang.manifestStatus = jiLu.manifestStatus as qunJilu['manifestStatus'];
     out.groups.push(hang);
   }
   const membersSrc = src.members && typeof src.members === 'object' ? src.members : {};
@@ -309,6 +326,10 @@ function normalize(raw: unknown): QunCangZhuangtai {
       // 不猜、不用 id/ming 凑、也不因为"看起来像指纹"就填上。
       const fp = asString(jiLu.zhiWen);
       if (fp) hang.zhiWen = fp;
+      const idPub = asString(jiLu.identityPub);
+      if (idPub) hang.identityPub = idPub;
+      const bPub = asString(jiLu.boxPub);
+      if (bPub) hang.boxPub = bPub;
       out2.push(hang);
     }
     out.members[key] = out2;
@@ -580,6 +601,12 @@ export class QunCang {
     creatorFingerprint?: string;
     /** 停用时间戳；null = 启用；不传 = 保持原样 */
     stoppedAt?: number | null;
+    groupPub?: string;
+    manifestVersion?: number;
+    manifestHash?: string;
+    manifest?: unknown;
+    manifestSig?: string;
+    manifestStatus?: 'ok' | 'members-incomplete' | 'not-creator' | 'no-key';
   }): { ok: boolean; group?: qunJilu; error?: string } {
     const groupId = asString(shuRu.groupId);
     if (!groupId) return { ok: false, error: 'groupId required' };
@@ -595,6 +622,12 @@ export class QunCang {
       const chuangJianZheZhiWen = asString(shuRu.creatorFingerprint);
       if (chuangJianZheZhiWen && !cunzai.creatorFingerprint) cunzai.creatorFingerprint = chuangJianZheZhiWen;
       if (shuRu.stoppedAt !== undefined) cunzai.stoppedAt = shuRu.stoppedAt;
+      if (shuRu.groupPub !== undefined) cunzai.groupPub = shuRu.groupPub;
+      if (shuRu.manifestVersion !== undefined) cunzai.manifestVersion = shuRu.manifestVersion;
+      if (shuRu.manifestHash !== undefined) cunzai.manifestHash = shuRu.manifestHash;
+      if (shuRu.manifest !== undefined) cunzai.manifest = shuRu.manifest;
+      if (shuRu.manifestSig !== undefined) cunzai.manifestSig = shuRu.manifestSig;
+      if (shuRu.manifestStatus !== undefined) cunzai.manifestStatus = shuRu.manifestStatus;
       cunzai.updatedAt = now;
       group = cunzai;
     } else {
@@ -649,6 +682,8 @@ export class QunCang {
       instanceId?: string;
       id?: string;
       zhiWen?: string;
+      identityPub?: string;
+      boxPub?: string;
     }
   ): QunChengYuanJieGuo {
     const ming = asString(shuRu.ming).trim();
@@ -672,6 +707,10 @@ export class QunCang {
     if (instId) hang.instanceId = instId;
     const fp = asString(shuRu.zhiWen);
     if (fp) hang.zhiWen = fp;
+    const idPub = asString(shuRu.identityPub);
+    if (idPub) hang.identityPub = idPub;
+    const bPub = asString(shuRu.boxPub);
+    if (bPub) hang.boxPub = bPub;
     LieBiao.push(hang);
     const w = this.persist(state);
     if (!w.ok) return { ok: false, groupId, members: LieBiao.slice(0, -1), error: w.error };
@@ -699,6 +738,8 @@ export class QunCang {
       instanceId?: string;
       id?: string;
       zhiWen?: string;
+      identityPub?: string;
+      boxPub?: string;
     },
     hooks: { onAudit?: (op: string, detail?: unknown) => void } = {}
   ): QunChengYuanJieGuo {
@@ -757,7 +798,18 @@ export class QunCang {
     return { ok: true, changed: true, members: LieBiao.slice() };
   }
 
-  /** 哪些群里出现过这个指纹（T179：把"某个指纹换了证"定位到具体群） */
+  /** R454：严格门——只有全体非本机实例成员都具备 identityPub 与 boxPub 时，才允许生成/启用群清单。 */
+  qunQingDanZiGe(groupId: string): { ok: boolean; missing: string[] } {
+    const LieBiao = this.listMembers(groupId);
+    const missing: string[] = [];
+    for (const m of LieBiao) {
+      if (m.source === 'instance') continue;
+      if (!asString(m.identityPub) || !asString(m.boxPub)) missing.push(m.id || m.ming || 'unknown');
+    }
+    return { ok: missing.length === 0, missing };
+  }
+  
+  /** 哪些群里出现过这个指纹（T179：把"某个指纹换了吗"定位到具体群） */
   groupsWithFingerprint(zhiWen: string): Array<{ groupId: string; memberId: string; ming: string }> {
     const fp = asString(zhiWen).trim();
     if (!fp) return [];

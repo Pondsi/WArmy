@@ -39,6 +39,7 @@ export function chuangJianQunYao(): { pub: string; priv: string } {
 
 export function qianQunQingDan(privB64: string, q: QunQingDan): string {
   const key = crypto.createPrivateKey({ key: Buffer.from(privB64, 'base64'), format: 'der', type: 'pkcs8' });
+  /* 契约：签名覆盖 canonical 字节本身，不是 qunQingDanHash 的 hex 字符串（双向断言锁死）。 */
   return crypto.sign(null, qunQingDanZiJie(q), key).toString('base64');
 }
 

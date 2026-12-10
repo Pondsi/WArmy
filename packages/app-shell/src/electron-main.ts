@@ -192,6 +192,9 @@ import { kaiFwTunnelAgent, type FwAgent } from './mobile-web/fw-tunnel.js';
 /* R338⑨：中继客户端接进主进程（`zhuanJiKeHu` 此前在整个仓库没有任何调用方） */
 import { zhuanJiKeHu, shengChengShenFen, jieFeng, fengZhuang, yanZhengBoxZhengMing, type ShenFen, type XinFeng } from './zhong-ji-ke-hu.js';
 import { anQuanMa } from './an-quan-ma.js';
+import { chuangJianQunYao, qianQunQingDan, qunQingDanHash } from './qun-qing-dan.js';
+import { jieShouQunQingDan, jieShouQunLian, type QunLianCun } from './qun-qing-dan-lian.js';
+import { shengChengPqcShenFen, pqcQianMing, type PqcShenFen } from './pqc-shen-fen.js';
 import { DaiFaXiang } from './relay-outbox.js';
 /* R338⑫：纯代码视频合成（ComfyUI 不可用时的 A 方案回落） */
 import { heChengShiPin } from './video-synth.js';
@@ -13543,7 +13546,7 @@ function mimicSaoRenWu(): Array<{ id: string; name: string; file: string; kind: 
       } else if (['.glb', '.gltf', '.vrm'].includes(ext)) {
         /* R218：3D 模型（glTF/GLB/VRM）识别登记；渲染器按形态选择 */
         out.push({ id: n.replace(/\.[^.]+$/, ''), name: n.replace(/\.[^.]+$/, ''), file: ref, kind: ext === '.vrm' ? 'vrm' : 'glb' });
-      } else if (['.png', '.webp', '.gif', '.svg'].includes(ext)) {
+      } else if (['.png', '.jpg', '.jpeg', '.webp', '.gif', '.svg'].includes(ext)) {
         out.push({ id: n.replace(/\.[^.]+$/, ''), name: n.replace(/\.[^.]+$/, ''), file: ref, kind: 'image' });
       }
     }
@@ -16117,6 +16120,8 @@ chuliIpc(
         ...(cfg.directory && fs.existsSync(cfg.directory) ? { directory: cfg.directory, directorySource: 'creator-picked' as const } : {}),
         gateVerify: gateVerifyForProjectType({ directory: cfg.directory, devEnv: cfg.devEnv, ming: cfg.ming }),
       });
+      /* R455：建群即尝试生成严格门群清单（成员未齐则标 members-incomplete，不伪造）。 */
+      try { gengXinQunQingDan(cfg.groupId); } catch { /* 不阻断建群 */ }
       /* R308①：工作区文件夹只在用户点「确定」创建会话时才创建（弹窗预览不建）。 */
       try { fs.mkdirSync(workspaceDirOf(app.getPath('userData'), cfg.groupId), { recursive: true }); } catch { /* 建不出后续工具如实报错 */ }
       // 项目创建后保持空成员表；牛马和人员必须由用户在成员管理里手动添加。
@@ -32716,6 +32721,159 @@ chuliIpc('warmy:cuKongZhiYanShi', async (_e, p?: { endAfterMs?: number }) => {
   setTimeout(() => { void cuKZJieShu(); }, endAfterMs);
   return { ok: true, introMs, endAfterMs };
 });
+/** R458：隧道 PQC 密钥（按 agentPub 持久化，safeStorage 加密；renew 不换钥）。 */
+async function suiDaoPqYao(agentPub: string): Promise<PqcShenFen> {
+  const file = path.join(app.getPath('userData'), 'tunnel-pqc.enc.json');
+  try {
+    if (safeStorage.isEncryptionAvailable()) {
+      const raw = JSON.parse(fs.readFileSync(file, 'utf8')) as Record<string, string>;
+      const enc = raw[agentPub];
+      if (enc) return JSON.parse(safeStorage.decryptString(Buffer.from(enc, 'base64'))) as PqcShenFen;
+    }
+  } catch { /* 新/坏 ⇒ 重建 */ }
+  const k = shengChengPqcShenFen();
+  try {
+    if (safeStorage.isEncryptionAvailable()) {
+      let raw: Record<string, string> = {};
+      try { raw = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { /* 新 */ }
+      raw[agentPub] = safeStorage.encryptString(JSON.stringify(k)).toString('base64');
+      fs.writeFileSync(file, JSON.stringify(raw), 'utf8');
+    }
+  } catch { /* 不阻断 */ }
+  return k;
+}
+
+/** R456：群清单消息发送（查对方 boxPub → 加密 → 投递）。 */
+async function faQunXiaoXi(cong: string, obj: unknown): Promise<void> {
+  const k = zhongJiKeHuShiLi;
+  if (!k) return;
+  try {
+    const r = await k.chaXun(cong);
+    if (!r.ok || !r.boxPub) return;
+    const sf = await quZhongJiShenFen();
+    if (!sf) return;
+    const env = fengZhuang(r.boxPub, JSON.stringify(obj), { did: sf.edPub, edPriv: sf.edPriv });
+    await k.touDi(cong, env);
+  } catch { /* 不阻断 */ }
+}
+
+/** R456：群清单链接收/防回滚持久化（链状态机已测，此处接消息入口）。 */
+function qunLianWenJian(): string { return path.join(app.getPath('userData'), 'group-manifest-chain.json'); }
+function duQunLian(groupId: string): Array<{ manifest: unknown; sig: string }> {
+  try { const raw = JSON.parse(fs.readFileSync(qunLianWenJian(), 'utf8')) as Record<string, Array<{ manifest: unknown; sig: string }>>; return Array.isArray(raw[groupId]) ? raw[groupId] : []; } catch { return []; }
+}
+function cunQunLian(groupId: string, items: Array<{ manifest: unknown; sig: string }>): void {
+  try { let raw: Record<string, Array<{ manifest: unknown; sig: string }>> = {}; try { raw = JSON.parse(fs.readFileSync(qunLianWenJian(), 'utf8')); } catch { /* 新 */ } raw[groupId] = items.slice(-64); fs.writeFileSync(qunLianWenJian(), JSON.stringify(raw), 'utf8'); } catch { /* 不阻断 */ }
+}
+function chuLiQunQingDanXiaoXi(cong: string, obj: { kind?: string; manifest?: { groupId?: string; version?: number }; sig?: string; groupId?: string; fromVersion?: number; toVersion?: number; items?: Array<{ manifest: unknown; sig: string }> }): void {  const kind = String(obj.kind || '');
+  if (kind === 'group-manifest') {
+    const m = obj.manifest as { groupId?: string; version?: number } | undefined;
+    const gid = String(m?.groupId || '');
+    const g = groupStore?.getGroup(gid) as { groupPub?: string; manifestVersion?: number; manifestHash?: string; manifest?: unknown; ming?: string; type?: 'internal' | 'external' } | undefined;
+    const groupPub = String(g?.groupPub || '');
+    if (!gid || !groupPub || !m || !obj.sig) { try { audit?.log('relay.group-manifest-rejected', { reason: 'no-group-key' }); } catch { /* noop */ } return; }
+    const cun: QunLianCun | null = g?.manifest ? { groupId: gid, groupPub, version: Number(g.manifestVersion || 0), hash: String(g.manifestHash || ''), manifest: g.manifest as never } : null;
+    const r = jieShouQunQingDan(cun, gid, groupPub, m as never, String(obj.sig));
+    if (!r.ok) {
+      try { audit?.log('relay.group-manifest-rejected', { reason: r.reason, needFrom: r.needFrom, needTo: r.needTo }); } catch { /* noop */ }
+      if (r.reason === 'gap' && zhongJiKeHuShiLi) { void faQunXiaoXi(cong, { kind: 'group-manifest-req', groupId: gid, fromVersion: r.needFrom, toVersion: r.needTo }); }
+      return;
+    }
+    groupStore?.upsertGroup({ groupId: gid, ming: String(g?.ming || gid), type: g?.type === 'external' ? 'external' : 'internal', groupPub, manifestVersion: r.cun.version, manifestHash: r.cun.hash, manifest: r.cun.manifest, manifestSig: String(obj.sig), manifestStatus: 'ok' });
+    const lian = duQunLian(gid); lian.push({ manifest: r.cun.manifest, sig: String(obj.sig) }); cunQunLian(gid, lian);
+    try { audit?.log('relay.group-manifest-accepted', { groupId: gid, version: r.cun.version }); } catch { /* noop */ }
+    return;
+  }
+  if (kind === 'group-manifest-req') {
+    const gid = String(obj.groupId || '');
+    const lian = duQunLian(gid);
+    const from = Number(obj.fromVersion || 1), to = Number(obj.toVersion || 0);
+    const items = lian.filter((x) => { const v = Number((x.manifest as { version?: number })?.version || 0); return v >= from && v <= to; });
+    if (zhongJiKeHuShiLi && items.length) void faQunXiaoXi(cong, { kind: 'group-manifest-chain', groupId: gid, items });
+    return;
+  }
+  if (kind === 'group-manifest-chain') {
+    const gid = String(obj.groupId || '');
+    const g = groupStore?.getGroup(gid) as { groupPub?: string; manifestVersion?: number; manifestHash?: string; manifest?: unknown; ming?: string; type?: 'internal' | 'external' } | undefined;
+    const groupPub = String(g?.groupPub || '');
+    if (!gid || !groupPub || !Array.isArray(obj.items)) return;
+    const cun: QunLianCun | null = g?.manifest ? { groupId: gid, groupPub, version: Number(g.manifestVersion || 0), hash: String(g.manifestHash || ''), manifest: g.manifest as never } : null;
+    const r = jieShouQunLian(cun, gid, groupPub, obj.items as never);
+    if (!r.ok) { try { audit?.log('relay.group-chain-rejected', { reason: r.reason }); } catch { /* noop */ } return; }
+    groupStore?.upsertGroup({ groupId: gid, ming: String(g?.ming || gid), type: g?.type === 'external' ? 'external' : 'internal', groupPub, manifestVersion: r.cun.version, manifestHash: r.cun.hash, manifest: r.cun.manifest, manifestStatus: 'ok' });
+    const lian = duQunLian(gid); for (const it of obj.items) lian.push(it); cunQunLian(gid, lian);
+    try { audit?.log('relay.group-chain-accepted', { groupId: gid, version: r.cun.version }); } catch { /* noop */ }
+  }
+}
+
+/** R455：群私钥安全存储（safeStorage 加密，不明文落 groups.json）。 */
+function qunYaoWenJian(): string { return path.join(app.getPath('userData'), 'group-keys.enc.json'); }
+function duQunYaoSi(groupId: string): string | null {
+  try {
+    if (!safeStorage.isEncryptionAvailable()) return null;
+    const raw = JSON.parse(fs.readFileSync(qunYaoWenJian(), 'utf8')) as Record<string, string>;
+    const enc = raw[groupId];
+    if (!enc) return null;
+    return safeStorage.decryptString(Buffer.from(enc, 'base64'));
+  } catch { return null; }
+}
+function cunQunYaoSi(groupId: string, priv: string): boolean {
+  try {
+    if (!safeStorage.isEncryptionAvailable()) return false;
+    let raw: Record<string, string> = {};
+    try { raw = JSON.parse(fs.readFileSync(qunYaoWenJian(), 'utf8')); } catch { /* 新文件 */ }
+    raw[groupId] = safeStorage.encryptString(priv).toString('base64');
+    fs.writeFileSync(qunYaoWenJian(), JSON.stringify(raw), 'utf8');
+    return true;
+  } catch { return false; }
+}
+/** R455：严格门群清单生成/更新。只有创建者本机可签；全员身份齐备才生成。 */
+function gengXinQunQingDan(groupId: string): { ok: boolean; reason?: string; missing?: string[] } {
+  if (!groupStore) return { ok: false, reason: 'no-store' };
+  const g = groupStore.getGroup(groupId) as { ming?: string; type?: 'internal' | 'external'; creatorFingerprint?: string; groupPub?: string; manifestVersion?: number; manifestHash?: string } | undefined;
+  if (!g) return { ok: false, reason: 'no-group' };
+  const myFp = String(identityStore?.info()?.zhiWen || '');
+  if (g.creatorFingerprint && myFp && g.creatorFingerprint !== myFp) return { ok: false, reason: 'not-creator' };
+  const zg = groupStore.qunQingDanZiGe(groupId);
+  if (!zg.ok) {
+    groupStore.upsertGroup({ groupId, ming: String(g.ming || groupId), type: g.type === 'external' ? 'external' : 'internal', manifestStatus: 'members-incomplete' });
+    return { ok: false, reason: 'members-incomplete', missing: zg.missing };
+  }
+  let priv = duQunYaoSi(groupId);
+  let pub = String(g.groupPub || '');
+  if (!priv) {
+    const kp = chuangJianQunYao();
+    priv = kp.priv; pub = kp.pub;
+    if (!cunQunYaoSi(groupId, priv)) return { ok: false, reason: 'no-key' };
+  }
+  const myDid = String(identityStore?.info()?.publicKey || '');
+  if (!myDid) return { ok: false, reason: 'no-identity' };
+  const members: Array<{ did: string; role: 'owner' | 'admin' | 'member' }> = [{ did: myDid, role: 'owner' }];
+  for (const m of groupStore.listMembers(groupId)) {
+    if (!m.identityPub) continue;
+    members.push({ did: m.identityPub, role: m.role === 'admin' ? 'admin' : 'member' });
+  }
+  const version = (g.manifestVersion || 0) + 1;
+  const manifest = { v: 1 as const, groupId, version, prevHash: g.manifestHash || 'GENESIS', members, ts: Date.now() };
+  const sig = qianQunQingDan(priv, manifest);
+  groupStore.upsertGroup({
+    groupId, ming: String(g.ming || groupId), type: g.type === 'external' ? 'external' : 'internal',
+    groupPub: pub, manifestVersion: version, manifestHash: qunQingDanHash(manifest), manifest, manifestSig: sig, manifestStatus: 'ok',
+  });
+  return { ok: true };
+}
+
+chuliIpc('warmy:qunQingDanZhuangTai', (_e, groupId: string) => {
+  try {
+    const g = groupStore?.getGroup(groupId) as { groupPub?: string; manifestVersion?: number; manifestHash?: string; manifestStatus?: string } | undefined;
+    const zg = groupStore?.qunQingDanZiGe(groupId) || { ok: false, missing: [] };
+    return { ok: true, groupPub: g?.groupPub || '', version: g?.manifestVersion || 0, hash: g?.manifestHash || '', status: g?.manifestStatus || (zg.ok ? 'pending' : 'members-incomplete'), missing: zg.missing };
+  } catch { return { ok: false }; }
+});
+chuliIpc('warmy:qunQingDanGengXin', (_e, groupId: string) => {
+  try { return gengXinQunQingDan(groupId); } catch (e) { return { ok: false, reason: String(e) }; }
+});
+
 /** R447：首次联系安全码——本机 did/boxPub 与对方 lookup 的 boxPub 计算 8 位码；有 boxSig 则验签并回传状态。 */
 chuliIpc('warmy:anQuanMa', async (_e, p?: { did?: string }) => {
   try {
@@ -34533,6 +34691,7 @@ async function qiDongFwSuiDao(): Promise<{ ok: boolean; error?: string }> {
         const agent = await kaiFwTunnelAgent({
           base, wsBase, credential: String(cred), agentPub, trust,
           sign: async (wen) => signer.sign(wen),
+          signPq: async (wen) => { const k = await suiDaoPqYao(agentPub); return { sig: pqcQianMing(k.dsaPriv, k.dsaPub, wen), pub: k.dsaPub }; },
           ttlSec: 3600,
           onReq: fwOnReq,
           onState: (s) => {
@@ -34565,6 +34724,7 @@ async function qiDongFwSuiDao(): Promise<{ ok: boolean; error?: string }> {
           trust: b.trust,
           timeoutMs: 5000,
           sign: async (wen) => signer.sign(wen),
+          signPq: async (wen) => { const k = await suiDaoPqYao(agentPub); return { sig: pqcQianMing(k.dsaPriv, k.dsaPub, wen), pub: k.dsaPub }; },
           ttlSec: 3600,
           onReq: fwOnReq,
           onState: (s) => {
@@ -34834,6 +34994,15 @@ async function zhongJiXunHuan(): Promise<void> {
       if (!shenFen) break;
       const mingWen = jieFeng(JSON.parse(env) as XinFeng, shenFen.boxPriv);
       const cong = (JSON.parse(env) as XinFeng).from;
+      /* R456：群清单三消息走链状态机，不进会话链路 */
+      try {
+        const obj = JSON.parse(mingWen) as { kind?: string };
+        if (obj && (obj.kind === 'group-manifest' || obj.kind === 'group-manifest-req' || obj.kind === 'group-manifest-chain')) {
+          chuLiQunQingDanXiaoXi(cong, obj as never);
+          zhongJiZhuangTai.received += 1;
+          continue;
+        }
+      } catch { /* 非 JSON ⇒ 走原有会话链路 */ }
       zhongJiShouXin.push({ from: cong, mingWen, at: Date.now() });
       zhongJiZhuangTai.received += 1;
       if (zhongJiShouXin.length > 500) zhongJiShouXin.splice(0, zhongJiShouXin.length - 500);
@@ -38269,6 +38438,7 @@ chuliIpc('warmy:qunSheZhiGuanLiYuan', (_e, payload: { groupId: string; memberId:
     if (!benJiChuangJianZhe(qunId)) return { ok: false, error: 'not-creator' };
     const zhongJian = String(payload?.memberId || '');
     const r = groupStore.setAdmin(qunId, zhongJian, !!payload?.admin);
+    if (r.ok) { try { gengXinQunQingDan(qunId); } catch { /* 不阻断 */ } }
     if (!r.ok) return { ok: false, error: r.error || 'set admin failed', members: r.members };
     return { ok: true, members: r.members };
   } catch {
@@ -43816,9 +43986,9 @@ function benJiWangZhuangDiZhi(): { host: string; port: number } {
   } catch { /* 拿不到就回环 */ }
   return { host: host || '127.0.0.1', port };
 }
-function jieJoinLianJie(target: string): { groupId: string; nodeId: string; port: number; token: string; pk: string } {
+function jieJoinLianJie(target: string): { groupId: string; nodeId: string; port: number; token: string; pk: string; gpub: string; mh: string } {
   const raw = String(target || '').trim();
-  const out = { groupId: '', nodeId: '', port: 0, token: '', pk: '' };
+  const out = { groupId: '', nodeId: '', port: 0, token: '', pk: '', gpub: '', mh: '' };
   if (!raw.startsWith('warmy://join')) return out;
   try {
     const q = new URLSearchParams(raw.split('?')[1] || '');
@@ -43827,6 +43997,8 @@ function jieJoinLianJie(target: string): { groupId: string; nodeId: string; port
     out.port = Number(q.get('port')) || 0;
     out.token = String(q.get('tok') || '');
     out.pk = String(q.get('pk') || '');
+    out.gpub = String(q.get('gpub') || '');
+    out.mh = String(q.get('mh') || '');
   } catch { /* 解析失败按空处理 */ }
   return out;
 }
@@ -44004,9 +44176,11 @@ async function shouDaoJiaRuPiZhun(p0: { groupId?: string; ming?: string; kind?: 
       role: 'creator',
       source: 'invite',
       zhiWen: issuer,
+      ...((p0 as { subjectPublicKey?: string }).subjectPublicKey ? { identityPub: String((p0 as { subjectPublicKey?: string }).subjectPublicKey) } : {}),
     });
     daiPi.status = 'approved';
     cunJoinQingQiu();
+    try { gengXinQunQingDan(groupId); } catch { /* 不阻断 */ }
     try { syncRouterFromGroupStore(groupId); } catch { /* noop */ }
     audit?.log('join.approved', { groupId, issuerFp: issuer });
     try { broadcastToWindows('warmy:joinApproved', { groupId, ming: String(p0.ming || groupId), kind: String(p0.kind || 'group') }); } catch { /* noop */ }
@@ -44018,6 +44192,10 @@ chuliIpc('warmy:jiaRuQingQiu', async (_e, payload: { ming: string; kind: string;
     const now = Date.now();
     const targetRaw = String(payload.target || '').trim();
     const link = jieJoinLianJie(targetRaw);
+    /* R456：邀请携带 gpub/mh ⇒ 加入方先落群公钥，后续 group-manifest 才能验签/防回滚。 */
+    if (link.gpub && link.groupId) {
+      try { groupStore?.upsertGroup({ groupId: link.groupId, ming: link.groupId, type: 'external', groupPub: link.gpub, manifestStatus: 'members-incomplete' }); } catch { /* 不阻断 */ }
+    }
     const identityFp = String(identityStore?.info()?.zhiWen || payload.zhiWen || '');
     const identityPub = String(identityStore?.info()?.publicKey || '');
     let subjectFp = '';
@@ -44126,7 +44304,9 @@ async function jiaRuHuiYingNeiHe(payload: { id: string; action: 'agree' | 'rejec
         role: Qiu.role === 'admin' ? 'admin' : 'member',
         source: 'invite',
         ...(Qiu.zhiWen || Qiu.subjectFp ? { zhiWen: String(Qiu.zhiWen || Qiu.subjectFp) } : {}),
+        ...((Qiu as { subjectPublicKey?: string }).subjectPublicKey ? { identityPub: String((Qiu as { subjectPublicKey?: string }).subjectPublicKey) } : {}),
       });
+      try { gengXinQunQingDan(Qiu.target); } catch { /* 不阻断 */ }
       if (!r || r.ok === false) {
         /** 满员：申请**保持 pending 不被吃掉**（创建者/管理者界面仍看得到、仍可拒绝）；
          *  如实告知「群已满，需删除成员腾出位置后才能批准」。 */

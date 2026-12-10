@@ -34145,7 +34145,19 @@ async function renderDashboard(host) {
     let shangXian = 2000;
     try { const r = await window.warmy.groupMembers?.(g.id); if (r) { members = (r.members || r.items) || []; localIsAdmin = !!(r.localIsAdmin); shangXian = Number(r.shangXian) || shangXian; } } catch { /* 拿不到成员表就只按创建者显示 */ }
     let pend = [];
+    let qunAnQuanHtml = '';
     try { const r = await window.warmy.joinPending?.(); pend = ((r && r.items) || []).filter((x) => String(x.target || '') === String(g.id)); } catch { /* noop */ }
+    /* R456 P1：群安全码——成员有 identityPub 才算码；缺 boxPub/未验证如实标“未验证”，不伪造。 */
+    try {
+      const codes = [];
+      for (const m of members) {
+        if (!m.identityPub) { codes.push({ ming: m.ming, code: '', verified: false, known: false }); continue; }
+        const r = await window.warmy.anQuanMa?.({ did: m.identityPub });
+        codes.push({ ming: m.ming, code: (r && r.code) || '', verified: !!(r && r.boxVerified), known: true });
+      }
+      if (codes.length) qunAnQuanHtml = '<div class="jrgHe">' + escapeHtml(tOr('info.groupSafetyCode', '群安全码（首次加入请带外核对）')) + '</div>'
+        + codes.map((c) => '<div class="shiLiHang" style="align-items:center"><span style="flex:1">' + escapeHtml(c.ming || '') + '</span><b style="font-family:monospace;letter-spacing:2px">' + (c.known ? escapeHtml(c.code || '—') : '未验证') + '</b><span class="xiaoZi" style="margin-left:8px">' + (c.verified ? '已验证' : '未验证') + '</span></div>').join('');
+    } catch { /* 拿不到就不显示，不画假码 */ }
     /** #112：创建者/管理者可在这里拿到本会话的邀请链接/二维码，并逐条审批加入申请 */
     let invLink = '';
     let invQr = '';
@@ -34161,6 +34173,8 @@ async function renderDashboard(host) {
         if (node) pian.push('node=' + encodeURIComponent(node));
         if (port) pian.push('port=' + port);
         if (tok) pian.push('tok=' + encodeURIComponent(tok));
+        if (g.groupPub) pian.push('gpub=' + encodeURIComponent(g.groupPub));
+        if (g.manifestHash) pian.push('mh=' + encodeURIComponent(g.manifestHash));
         invLink = 'warmy://join?' + pian.join('&');
         invQr = qrSvg(invLink, 168);
       } catch { /* 拿不到就少显示，不画假码 */ }
@@ -34231,7 +34245,7 @@ async function renderDashboard(host) {
       : '';
     const duiHua = '<div class="xinXiKuangNei qunSheZhiNei">'
       + '<div class="qunSheZhiShang"><div class="qunSheZhiZuo">' + touXiangHtml + '</div>' + shangYou + '</div>'
-      + '<div class="qunSheZhiXia">' + signSubjectHtml + pendHtml + membersHtml + '</div>'
+      + '<div class="qunSheZhiXia">' + signSubjectHtml + qunAnQuanHtml + pendHtml + membersHtml + '</div>'
       + '</div>';
     /** 弹窗标题不再重复显示名称（头部那个名称点击即可改，标题只写类型+设置）
      *  R325⑨⑩：底部不再有关闭/解散/退出按钮，右上角 × 关闭（解散入口在右键菜单「删除」）。 */

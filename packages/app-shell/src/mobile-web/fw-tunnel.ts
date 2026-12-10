@@ -179,6 +179,8 @@ export interface FwAgentXuanXiang {
   agentPub: string;
   /** 对 canonical 做 Ed25519 签名，返回标准 base64 */
   sign: (wen: string) => Promise<string>;
+  /** R458 pqc/1 双栈：对同一 canonical 做 ML-DSA-65 签名，返回 base64url(raw)；缺省=仅经典栈。 */
+  signPq?: (wen: string) => Promise<{ sig: string; pub: string }>;
   ttlSec?: number;
   /** 手机请求 → 桌面响应（body 为 base64 字节） */
   onReq: (path: string, body: Uint8Array) => Promise<{ status: number; body: Uint8Array }>;
@@ -298,13 +300,15 @@ export async function kaiFwTunnelAgent(o: FwAgentXuanXiang): Promise<FwAgent> {
   const ts = Date.now();
   const ttl = Math.max(60, Math.min(86400 * 7, Math.round(o.ttlSec ?? 3600)));
   const sigOpen = await o.sign(FW_OPEN_CANONICAL + `${o.agentPub}|${ttl}|${ts}`);
-  const res = await postJson(o.base.replace(/\/$/, '') + '/api/tunnel/open', { agentPub: o.agentPub, ttlSec: ttl, ts, sig: sigOpen }, { authorization: 'Bearer ' + o.credential }, o.trust || 'insecure', o.timeoutMs || 15000);
+  const pqOpen = o.signPq ? await o.signPq(FW_OPEN_CANONICAL + `${o.agentPub}|${ttl}|${ts}`).catch(() => null) : null;
+  const res = await postJson(o.base.replace(/\/$/, '') + '/api/tunnel/open', { agentPub: o.agentPub, ttlSec: ttl, ts, sig: sigOpen, ...(pqOpen ? { agentPubPq: pqOpen.pub, sigPq: pqOpen.sig } : {}) }, { authorization: 'Bearer ' + o.credential }, o.trust || 'insecure', o.timeoutMs || 15000);
   const j = res.j as unknown as FwTunnelOpenJieGuo & { tid?: string };
   if (res.status < 200 || res.status >= 300 || !j.tid) throw Object.assign(new Error(j.error || 'tunnel-open-failed'), { status: res.status });
   const tid = j.tid;
   const ts2 = Date.now();
   const sigAgent = await o.sign(FW_AGENT_CANONICAL + `${tid}|${ts2}`);
-  const wsUrl = o.wsBase.replace(/\/$/, '') + `/api/tunnel/agent?tid=${encodeURIComponent(tid)}&ts=${ts2}&sig=${encodeURIComponent(sigAgent)}`;
+  const pqAgent = o.signPq ? await o.signPq(FW_AGENT_CANONICAL + `${tid}|${ts2}`).catch(() => null) : null;
+  const wsUrl = o.wsBase.replace(/\/$/, '') + `/api/tunnel/agent?tid=${encodeURIComponent(tid)}&ts=${ts2}&sig=${encodeURIComponent(sigAgent)}` + (pqAgent ? `&sigPq=${encodeURIComponent(pqAgent.sig)}` : '');
   const ws: WsLike = zaiNode ? await nodeWs(wsUrl, { authorization: 'Bearer ' + o.credential }, o.trust || 'insecure', o.timeoutMs || 15000) : new WebSocket(wsUrl);
   ws.binaryType = 'arraybuffer';
   const zu = chongZuQi();
@@ -361,7 +365,8 @@ export async function kaiFwTunnelAgent(o: FwAgentXuanXiang): Promise<FwAgent> {
     async renew(ttlSec) {
       const ts3 = Date.now();
       const sig = await o.sign(FW_RENEW_CANONICAL + `${tid}|${ttlSec}|${ts3}`);
-      const r = await postJson(o.base.replace(/\/$/, '') + '/api/tunnel/renew', { tid, agentPub: o.agentPub, ttlSec, ts: ts3, sig }, { authorization: 'Bearer ' + o.credential }, o.trust || 'insecure');
+      const pqRenew = o.signPq ? await o.signPq(FW_RENEW_CANONICAL + `${tid}|${ttlSec}|${ts3}`).catch(() => null) : null;
+      const r = await postJson(o.base.replace(/\/$/, '') + '/api/tunnel/renew', { tid, agentPub: o.agentPub, ttlSec, ts: ts3, sig, ...(pqRenew ? { agentPubPq: pqRenew.pub, sigPq: pqRenew.sig } : {}) }, { authorization: 'Bearer ' + o.credential }, o.trust || 'insecure');
       const jj = r.j as unknown as FwTunnelOpenJieGuo;
       return { ...jj, ok: r.status >= 200 && r.status < 300 && jj.ok !== false, status: r.status };
     },

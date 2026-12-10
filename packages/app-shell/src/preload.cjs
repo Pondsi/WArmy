@@ -543,6 +543,8 @@ contextBridge.exposeInMainWorld('warmy', {
   jinengCheXiao: (p) => ipcRenderer.invoke('warmy:jinengCheXiao', p),
   cuKongZhiYanShi: (p) => ipcRenderer.invoke('warmy:cuKongZhiYanShi', p),
   anQuanMa: (p) => ipcRenderer.invoke('warmy:anQuanMa', p),
+  qunQingDanZhuangTai: (groupId) => ipcRenderer.invoke('warmy:qunQingDanZhuangTai', groupId),
+  qunQingDanGengXin: (groupId) => ipcRenderer.invoke('warmy:qunQingDanGengXin', groupId),
   dshGengXinJianCha: () => ipcRenderer.invoke('warmy:dshGengXinJianCha'),
   // 兼容：旧英文频道名
   // (handlers also accept warmy:group-create via alias table)
