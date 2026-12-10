@@ -1,13 +1,13 @@
 {
-  "version": "0.4.98",
-  "notes": "0.4.98: single QR + single universal link with source switch (lan/public/gitee/github, default by availability+language); browser-access rename; clear-all-pairings; icon color by pairing state; cookie Max-Age persists reopen; relay ws://57577 plaintext out-of-box (R177an); boot auto-add channels poll; tagline real username x27; wangye.svg icon+badge; 20 avatars remade in original style; web-source phone badge.",
-  "url": "https://github.com/Pondsi/WArmy/releases/download/v0.4.98/WArmy-Setup-0.4.98.exe",
-  "downloadUrl": "https://github.com/Pondsi/WArmy/releases/download/v0.4.98/WArmy-Setup-0.4.98.exe",
-  "blockmapUrl": "https://github.com/Pondsi/WArmy/releases/download/v0.4.98/WArmy-Setup-0.4.98.exe.warmyblocks",
-  "sha256": "9ad5bd25de83ad57388c7b307071eb3638a267c391e1c8283c5dd02f258a7ccc",
-  "size": 386943893,
+  "version": "0.4.128",
+  "notes": "0.4.128: relay tunnel PQ dual-stack (ML-DSA-65/ML-KEM-768, agentPubPq/sigPq on open/renew/agent, PQC keys persisted per agentPub, renew keeps key, PQ failure never falls back to classic); group manifest chain (strict all-identity gate, group key in safeStorage, invite carries gpub/mh, join stores groupPub, group-manifest/-req/-chain receive with anti-rollback + gap chain request); group safety code UI (only with identityPub, boxVerified shown honestly); 2D accepts .jpg/.jpeg (still non-rotatable). Inherits 0.4.127.",
+  "url": "https://github.com/Pondsi/WArmy/releases/download/v0.4.128/WArmy-Setup-0.4.128.exe",
+  "downloadUrl": "https://github.com/Pondsi/WArmy/releases/download/v0.4.128/WArmy-Setup-0.4.128.exe",
+  "blockmapUrl": "https://github.com/Pondsi/WArmy/releases/download/v0.4.128/WArmy-Setup-0.4.128.exe.warmyblocks",
+  "sha256": "19a46f01cd890a2cc1bf222b4b7c953c09e7eb93a7d92af3c24780580194cc7e",
+  "size": 263853036,
   "mandatory": false,
-  "publishedAt": "2026-12-06T17:15:05.211Z",
+  "publishedAt": "2026-12-11T04:55:33.000Z",
   "repo": "https://github.com/Pondsi/WArmy",
-  "releasePage": "https://github.com/Pondsi/WArmy/releases/tag/v0.4.98"
+  "releasePage": "https://github.com/Pondsi/WArmy/releases/tag/v0.4.128"
 }
