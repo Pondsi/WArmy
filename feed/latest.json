@@ -1,13 +1,13 @@
 {
-  "version": "0.4.128",
-  "notes": "0.4.128: relay tunnel PQ dual-stack (ML-DSA-65/ML-KEM-768, agentPubPq/sigPq on open/renew/agent, PQC keys persisted per agentPub, renew keeps key, PQ failure never falls back to classic); group manifest chain (strict all-identity gate, group key in safeStorage, invite carries gpub/mh, join stores groupPub, group-manifest/-req/-chain receive with anti-rollback + gap chain request); group safety code UI (only with identityPub, boxVerified shown honestly); 2D accepts .jpg/.jpeg (still non-rotatable). Inherits 0.4.127.",
-  "url": "https://github.com/Pondsi/WArmy/releases/download/v0.4.128/WArmy-Setup-0.4.128.exe",
-  "downloadUrl": "https://github.com/Pondsi/WArmy/releases/download/v0.4.128/WArmy-Setup-0.4.128.exe",
-  "blockmapUrl": "https://github.com/Pondsi/WArmy/releases/download/v0.4.128/WArmy-Setup-0.4.128.exe.warmyblocks",
-  "sha256": "19a46f01cd890a2cc1bf222b4b7c953c09e7eb93a7d92af3c24780580194cc7e",
-  "size": 263853036,
+  "version": "0.4.129",
+  "notes": "0.4.129: first-run guide arrow now points at the highlighted target (was pointing away); settings UI section no longer blank (language/timezone/background/theme/text cards had no section owner); session knowledge graph no longer collapses to a single node (history messages without id are now kept via ts+index fallback); graph moved to a standalone nm-viewer-style window with Reset/Expand toolbar and automatic light/dark follow; capability tabs (plugins/skills/tools) merged into their fold headers; mengDong moved into the Function section and reworked into segment coordinates (length/width/height/time as start->end), discrete affect points (inherent attribute x common scene x like/dislike, can coexist) and a single trust value (origin = self-confidence). Inherits 0.4.128.",
+  "url": "https://github.com/Pondsi/WArmy/releases/download/v0.4.129/WArmy-Setup-0.4.129.exe",
+  "downloadUrl": "https://github.com/Pondsi/WArmy/releases/download/v0.4.129/WArmy-Setup-0.4.129.exe",
+  "blockmapUrl": "https://github.com/Pondsi/WArmy/releases/download/v0.4.129/WArmy-Setup-0.4.129.exe.warmyblocks",
+  "sha256": "9379660d51abb1ace631df4aaa86e74aa41454e4d989eeb5291b83533f82ec52",
+  "size": 263892912,
   "mandatory": false,
-  "publishedAt": "2026-12-11T04:55:33.000Z",
+  "publishedAt": "2026-12-12T12:30:00.000Z",
   "repo": "https://github.com/Pondsi/WArmy",
-  "releasePage": "https://github.com/Pondsi/WArmy/releases/tag/v0.4.128"
+  "releasePage": "https://github.com/Pondsi/WArmy/releases/tag/v0.4.129"
 }
