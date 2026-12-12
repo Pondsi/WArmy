@@ -1,13 +1,13 @@
 {
-  "version": "0.4.129",
-  "notes": "0.4.129: first-run guide arrow now points at the highlighted target (was pointing away); settings UI section no longer blank (language/timezone/background/theme/text cards had no section owner); session knowledge graph no longer collapses to a single node (history messages without id are now kept via ts+index fallback); graph moved to a standalone nm-viewer-style window with Reset/Expand toolbar and automatic light/dark follow; capability tabs (plugins/skills/tools) merged into their fold headers; mengDong moved into the Function section and reworked into segment coordinates (length/width/height/time as start->end), discrete affect points (inherent attribute x common scene x like/dislike, can coexist) and a single trust value (origin = self-confidence). Inherits 0.4.128.",
-  "url": "https://github.com/Pondsi/WArmy/releases/download/v0.4.129/WArmy-Setup-0.4.129.exe",
-  "downloadUrl": "https://github.com/Pondsi/WArmy/releases/download/v0.4.129/WArmy-Setup-0.4.129.exe",
-  "blockmapUrl": "https://github.com/Pondsi/WArmy/releases/download/v0.4.129/WArmy-Setup-0.4.129.exe.warmyblocks",
-  "sha256": "9379660d51abb1ace631df4aaa86e74aa41454e4d989eeb5291b83533f82ec52",
-  "size": 263892912,
+  "version": "0.4.130",
+  "notes": "0.4.130: remade the 20 recently-added niuma preset avatars (preset-11..30) to match the original 10's geometric minimalist niuma DNA (horns/ears + tapered muzzle + two eyes on a colored ground) with 20 distinct palettes/forms/styles (filled/outline/pixel/glasses/round-ears/antler/gradient/split); mengDong world model scheme D fully implemented (L1 symbolic skeleton with Allen ORD-Horn + RCC-8 + entity resolution + extractive grounding, L2 epistemic NARS trust 4-tuple auto-aggregation + two-speed consolidation + AGM minimal revision, L3 TransE graph-embedding association); deterministic extractor completed (quoted + verb-phrase + definitional) with monotonic-ratchet self-improvement at summary (F1 never decreases); inferred entities allowed only with evidence span + reasoning chain (no fabrication); group messages now use v2 envelope selection. Inherits 0.4.129.",
+  "url": "https://github.com/Pondsi/WArmy/releases/download/v0.4.130/WArmy-Setup-0.4.130.exe",
+  "downloadUrl": "https://github.com/Pondsi/WArmy/releases/download/v0.4.130/WArmy-Setup-0.4.130.exe",
+  "blockmapUrl": "https://github.com/Pondsi/WArmy/releases/download/v0.4.130/WArmy-Setup-0.4.130.exe.warmyblocks",
+  "sha256": "79df4fc9ea483e1b1bc61a067cbaa66c4773de6bfc8232b8a89b41513d18e7da",
+  "size": 263925966,
   "mandatory": false,
-  "publishedAt": "2026-12-12T12:30:00.000Z",
+  "publishedAt": "2026-12-13T12:00:00.000Z",
   "repo": "https://github.com/Pondsi/WArmy",
-  "releasePage": "https://github.com/Pondsi/WArmy/releases/tag/v0.4.129"
+  "releasePage": "https://github.com/Pondsi/WArmy/releases/tag/v0.4.130"
 }

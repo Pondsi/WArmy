@@ -3,6 +3,7 @@ import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import { staPowerShell } from './powershell-xuan-ze.js';
 export interface ZhuoMianTuBiao {
   id: string; name: string; filePath: string | null; ambiguous: boolean;
   rect: { x: number; y: number; width: number; height: number };
@@ -13,7 +14,9 @@ export async function duZhuoMianTuBiao(signal?: AbortSignal): Promise<TuBiaoKuai
   if (process.platform !== 'win32') return { ...base, error: 'desktop-platform-unsupported' };
   const script = fileURLToPath(new URL('./desktop-icons.ps1', import.meta.url));
   const r = await new Promise<{ stdout: string; failed: boolean }>((resolve) => {
-    execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-File', script],
+    /* R474：此处**故意不切最新 PowerShell**——UIAutomation 需 STA，
+       pwsh 7 默认 MTA 且不提供 -STA，切过去会静默失效。 */
+    execFile(staPowerShell().exe, ['-NoProfile', '-NonInteractive', '-File', script],
       { windowsHide: true, timeout: 15000, maxBuffer: 2 * 1024 * 1024, encoding: 'utf8', signal },
       (error, stdout) => resolve({ stdout: String(stdout || ''), failed: !!error }));
   });

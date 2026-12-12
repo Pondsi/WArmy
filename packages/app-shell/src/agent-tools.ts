@@ -21,6 +21,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import os from 'node:os';
 import { spawn, spawnSync } from 'node:child_process';
+import { tanCePowerShell, psQianZhui } from './powershell-xuan-ze.js';
 import { createRequire } from 'node:module';
 
 /**
@@ -414,10 +415,11 @@ export function yunXingMingLing(cmd: string, opts: { cwd?: string; timeoutMs?: n
     const child = yongLingShi && lingShiJiaoBen
       ? spawn(
         lingShiJiaoBen.endsWith('.ps1')
-          ? path.join(String(process.env.SystemRoot || 'C:\\Windows'), 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe')
+          /* R474：不再硬编码 5.1——总是用本机最新 PowerShell（无 7+ 才回退 5.1）。 */
+          ? tanCePowerShell().exe
           : sh,
         lingShiJiaoBen.endsWith('.ps1')
-          ? ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', lingShiJiaoBen]
+          ? [...psQianZhui(), '-File', lingShiJiaoBen]
           : ['/d', '/s', '/c', `"${lingShiJiaoBen}"`],
         { cwd, env, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] },
       )

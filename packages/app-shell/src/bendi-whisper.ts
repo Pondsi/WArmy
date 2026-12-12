@@ -12,6 +12,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawn } from 'node:child_process';
+import { tanCePowerShell } from './powershell-xuan-ze.js';
 import type { BenDiZhuangTai, BenDiJinDu } from './bendi-yuyin.js';
 
 const MO_XING = {
@@ -143,7 +144,7 @@ function jieYaZip(zip: string, dst: string): Promise<{ ok: boolean; error?: stri
   return new Promise((resolve) => {
     fs.mkdirSync(dst, { recursive: true });
     const isWin = process.platform === 'win32';
-    const cmd = isWin ? 'powershell' : 'tar';
+    const cmd = isWin ? tanCePowerShell().exe : 'tar';
     const args = isWin
       ? ['-NoProfile', '-Command', `Expand-Archive -LiteralPath '${zip.replace(/'/g, "''")}' -DestinationPath '${dst.replace(/'/g, "''")}' -Force`]
       : ['-xf', zip, '-C', dst];

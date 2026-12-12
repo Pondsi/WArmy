@@ -13,6 +13,7 @@
  *  · 坐标是**屏幕绝对坐标**（与截图同一坐标系），调用方负责换算。
  */
 import { spawn } from 'node:child_process';
+import { tanCePowerShell } from './powershell-xuan-ze.js';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -188,7 +189,7 @@ export async function zhuRu(dongZuo: ZhuRuDongZuo, p: ZhuRuCanShu, timeoutMs = 1
     let done = false;
     const fin = (r: ZhuRuJieGuo) => { if (!done) { done = true; resolve(r); } };
     try {
-      const ch = spawn('powershell.exe', args, { windowsHide: true });
+      const ch = spawn(tanCePowerShell().exe, args, { windowsHide: true });
       let err = '';
       ch.stderr?.on('data', (d) => { err += String(d); });
       const t = setTimeout(() => { try { ch.kill(); } catch { /* noop */ } fin({ ok: false, ms: Date.now() - t0, via: 'powershell', error: 'timeout' }); }, timeoutMs);

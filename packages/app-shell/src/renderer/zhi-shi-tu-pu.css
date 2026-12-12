@@ -5,6 +5,10 @@
   --fg: #e6e8ee;
   --accent: #2f81f7;
   --line: rgba(255, 255, 255, .14);
+  /* R481：图谱字号恒定（不随图缩放），基准 15px 比聊天气泡 13px 略大，由 JS 乘设置百分比 */
+  --tp-font: 15px;
+  --tp-lh: 1.35;
+  --fw-ui: 400;
 }
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
@@ -82,8 +86,10 @@ body {
 }
 .tpNode:focus-visible .tpBox { stroke-width: 2.8; stroke-dasharray: 5 3; }
 .tpText {
-  font-size: 12.5px;
-  line-height: 1.35;
+  font-size: var(--tp-font, 15px);
+  line-height: var(--tp-lh, 1.35);
+  font-family: var(--font-ui, system-ui, "Segoe UI", "Microsoft YaHei", sans-serif);
+  font-weight: var(--fw-ui, 400);
   color: var(--fg);
   overflow: hidden;
   display: -webkit-box;

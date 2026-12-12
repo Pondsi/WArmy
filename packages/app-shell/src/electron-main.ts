@@ -191,12 +191,16 @@ import { chuangJianMobileHost, type HostBridge } from './mobile-web/host.js';
 import { kaiFwTunnelAgent, type FwAgent } from './mobile-web/fw-tunnel.js';
 /* R338⑨：中继客户端接进主进程（`zhuanJiKeHu` 此前在整个仓库没有任何调用方） */
 import { zhuanJiKeHu, shengChengShenFen, jieFeng, fengZhuang, yanZhengBoxZhengMing, type ShenFen, type XinFeng } from './zhong-ji-ke-hu.js';
-import { anQuanMa } from './an-quan-ma.js';
+import { anQuanMa, anQuanMaZiDong } from './an-quan-ma.js';
 import { gouJianTuPu as gouJianHuiHuaTuPu, type TuPuJieDian } from './zhi-shi-tu-pu.js';
 import { GongJuJianSuo } from './gong-ju-jian-suo.js';
 import { shiBieLeiXing, jianChaDod, guiFanZhengJuLie, shengChengYanShouBiao, type ZhengJu } from './ren-wu-dod.js';
 import { GuoChengJianDu, shiChangRenWu, pingFen, ziWoYouHua, nengQiDongYanShou, duLiYanShou, type GuiJi } from './zhi-liang-bao-zhang.js';
 import { chuangJianLuPingKongZhi, luPingToolSpecs } from './lu-ping-kong-zhi.js';
+import { tanCePowerShell } from './powershell-xuan-ze.js';
+import { fengZhuangV2, jieFengV2, shouJianLuYou, type XinFengV2 } from './xin-feng-v2.js';
+import { mengDongGongJuGuiGe, mengDongZhiXing, mengDongZhuRuWen, mengDongFanBu, mengDongWanShanTiQu, type MengDongPeiZhi } from './meng-dong-qiao.js';
+import { PqMaoDing } from './pq-mao-ding.js';
 import { chuangJianQunYao, qianQunQingDan, qunQingDanHash } from './qun-qing-dan.js';
 import { jieShouQunQingDan, jieShouQunLian, type QunLianCun } from './qun-qing-dan-lian.js';
 import { shengChengPqcShenFen, pqcQianMing, type PqcShenFen } from './pqc-shen-fen.js';
@@ -5149,7 +5153,7 @@ function luPing(): ReturnType<typeof chuangJianLuPingKongZhi> {
 
 const gongJuZhuangPei = chuangJianGongJuZhuangPei({
   jiYiGuiGe: () => memoryToolSpecs(toolLabels()) as unknown as GongJuGuiGe[],
-  ganHuoGuiGe: (xiaoDiShangXian) => [...workToolSpecs(), ...hostToolSpecs(), ...luPingToolSpecs(), ...(xiaoDiShangXian > 0 ? (xiaoDiToolSpecs() as unknown as GongJuGuiGe[]) : [])] as unknown as GongJuGuiGe[],
+  ganHuoGuiGe: (xiaoDiShangXian) => [...workToolSpecs(), ...hostToolSpecs(), ...luPingToolSpecs(), ...(xiaoDiShangXian > 0 ? (xiaoDiToolSpecs() as unknown as GongJuGuiGe[]) : []), ...mengDongGongJuGuiGe((settingsStore?.load() as { mengDong?: MengDongPeiZhi } | undefined)?.mengDong).map((s) => ({ function: s }))] as unknown as GongJuGuiGe[],
   mcpGuiGe: async () => { await mcpGuanWang().dong(); return mcpGuanWang().gongJuGuiGe() as unknown as GongJuGuiGe[]; },
   ziDingLie: () => ziDingGongJuJiQu(),
   keJian: (ming) => gongJuKeJian(ming),
@@ -5890,6 +5894,16 @@ async function yunXingLiaoTianXunHuan(
           fachuKongzhitai({ cat: 'tool', code: 'tool.finish', data: { tool: gongJuMing, round: ctx.round, sessionId, ok: true, chars: yiZuo.wen.length, ms: Date.now() - t1, skipped: true } });
           return jieGuoShouWei(yiZuo.wen, ctx.zuiDaJieGuoZiShu, gongJuMing);
         }
+      }
+      // 懵懂工具：在六维世界坐标系搜索事物（启用时）
+      if (gongJuMing === 'mengdong_search') {
+        const md = (settingsStore?.load() as { mengDong?: MengDongPeiZhi } | undefined)?.mengDong;
+        const jieM = jieXiGongJuCanShu(call && call.function ? call.function.arguments : undefined);
+        const argsM = (jieM.args || {}) as { keyword?: string; conflict_claim?: string };
+        const wenM = mengDongZhiXing(md, argsM, Date.now());
+        try { audit?.log('chat.mengdong-search', { sessionId, keyword: argsM.keyword }); } catch { /* noop */ }
+        fachuKongzhitai({ cat: 'tool', code: 'tool.finish', data: { tool: gongJuMing, round: ctx.round, sessionId, ok: true, chars: wenM.length, ms: Date.now() - t1 } });
+        return wenM;
       }
       // 小弟：派出子代理 / 列出小弟
       if (isXiaoDiTool(gongJuMing)) {
@@ -6695,6 +6709,18 @@ async function yunXingLiaoTianXunHuan(
                         cunGongJuJianSuo();
                         audit?.log('plan.reward', { sessionId, score: rp.score, fen: rp.fen, hints: rp.hints.slice(0, 3), router: z0 });
                       } catch { /* 奖励计算失败不影响收尾 */ }
+                      /* R491：懵懂总结反哺——从聊天原文提取事物，接地后新增/修正（双速固化），落盘 world。完全自主无人工。 */
+                      try {
+                        const mdCfg = (settingsStore?.load() as { mengDong?: MengDongPeiZhi } | undefined)?.mengDong;
+                        if (mdCfg?.enabled) {
+                          const msgs = quHuiHuaXiaoXiJi(String(sessionId || '')).slice(-40).map((m, i) => ({ msgId: 'h' + i, text: String(m.content || '') }));
+                          const fb = mengDongFanBu(mdCfg, msgs, Date.now());
+                          /* R492：总结时自我完善提取器（单调棘轮，严禁越改越差）。 */
+                          const ws = mengDongWanShanTiQu({ ...mdCfg, world: fb.world }, Date.now());
+                          settingsStore?.save({ mengDong: { ...mdCfg, world: fb.world, tiQu: ws.tiQu } } as never);
+                          audit?.log('mengdong.feedback', { sessionId, added: fb.stat.added, updated: fb.stat.updated, rejected: fb.stat.rejected, protectedCore: fb.stat.protectedCore, tiQuImproved: ws.improved, tiQuF1: ws.after.f1, tiQuRejected: ws.rejected });
+                        }
+                      } catch { /* 反哺失败不阻断收尾 */ }
                       /* R467：独立验收器——只在调用链有 ≥2 个可用大模型时启用；异步执行，不阻塞工具返回。 */
                       void (async () => {
                         try {
@@ -7093,7 +7119,7 @@ async function yunXingLiaoTianXunHuan(
               ? `Get-Process${pid > 0 ? ` -Id ${Math.floor(pid)}` : ''}${name ? ` -Name '${name.replace(/'/g, "''")}'` : ''} -ErrorAction SilentlyContinue | Select-Object Id,ProcessName,CPU,WorkingSet64,StartTime | ConvertTo-Json -Compress`
               : (pid > 0 ? `ps -p ${Math.floor(pid)} -o pid,comm,%cpu,rss,etime` : `ps -eo pid,comm,%cpu,rss,etime${name ? ` | grep '${name.replace(/'/g, "'\\''")}'` : ''}`);
             const run = process.platform === 'win32'
-              ? await new Promise<{ code: number; stdout: string; stderr: string }>((resolve) => execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', cmd], { timeout: 15000, windowsHide: true, encoding: 'utf8' }, (e, stdout, stderr) => resolve({ code: e ? 1 : 0, stdout: String(stdout || ''), stderr: String(stderr || '') })))
+              ? await new Promise<{ code: number; stdout: string; stderr: string }>((resolve) => execFile(tanCePowerShell().exe, ['-NoProfile', '-NonInteractive', '-Command', cmd], { timeout: 15000, windowsHide: true, encoding: 'utf8' }, (e, stdout, stderr) => resolve({ code: e ? 1 : 0, stdout: String(stdout || ''), stderr: String(stderr || '') })))
               : await yunXingMingLing(cmd, { cwd: baseH, timeoutMs: 15000 });
             huiBaoH = `[monitor_process] ${run.stdout.trim() || '没有匹配的运行中进程'}`;
           } else if (gongJuMing === 'lsp_diagnostics') {
@@ -15272,8 +15298,9 @@ async function zhaoMsbKe(): Promise<string | null> {
  */
 function paoPowerShell(nei: string, timeoutMs = 20000): Promise<{ ok: boolean; out: string; err: string }> {
   const bianMa = "[Console]::OutputEncoding=[System.Text.Encoding]::UTF8; $OutputEncoding=[System.Text.UTF8Encoding]::new($false); ";
-  const ming = process.env.ComSpec && /pwsh(\.exe)?$/i.test(String(process.env.ComSpec)) ? 'pwsh' : 'powershell.exe';
-  const file = ming;
+  /* R474：原实现靠 ComSpec 是否以 pwsh 结尾判断，而 ComSpec 永远是 cmd.exe
+     ⇒ 「有 pwsh 就优先用」这句注释从未生效。现改为真实探测本机最新版本。 */
+  const file = tanCePowerShell().exe;
   return new Promise((resolve) => {
     try {
       execFile(file, ['-NoProfile', '-NonInteractive', '-Command', bianMa + nei], {
@@ -18029,17 +18056,8 @@ async function zhenZhengFaSongBen(
                 + '安装、查找、更新技能类请求：**必须先调用 find_skill（内置元技能）**搜索已有技能，命中则 read_skill 后直接安装/使用，不得凭空回答或跳过 find_skill；若没有匹配技能再告知用户。\n'
                 + (function () {
                   try {
-                    const m = (settingsStore?.load() as { mengDong?: { enabled?: boolean; things?: Array<Record<string, unknown>> } } | undefined)?.mengDong;
-                    if (!m || !m.enabled) return '';
-                    const things = Array.isArray(m.things) ? m.things : [];
-                    const duan = (v: unknown): string => (Array.isArray(v) && (v[0] || v[1])) ? `${String(v[0] ?? '') || '缺省'}→${String(v[1] ?? '') || '缺省'}` : '缺省';
-                    const hang = things.slice(0, 24).map((t) => {
-                      const qg = Array.isArray(t.qingGan)
-                        ? (t.qingGan as Array<Record<string, unknown>>).map((p) => `${String(p.attr || '')}${p.scene ? '@' + String(p.scene) : ''}:${String(p.value || '')}`).filter((x) => x !== ':').join('、')
-                        : '';
-                      return `- ${String(t.name || '未命名')}：长${duan(t.chang)} 宽${duan(t.kuan)} 高${duan(t.gao)} 时间${duan(t.shiJian)} 情感好恶[${qg || '无'}] 可信度${String(t.keXin ?? '') || '缺省'}`;
-                    }).join('\n');
-                    return '【懵懂】以你自身为原点（可信度的原点＝你的自信程度），用六维坐标认识世界：长/宽/高是起点→终点的区间（在哪里、多大），时间是起始→终点的存在时间段，情感好恶是离散点集合（事物固有属性×常见场景×好恶，可同时喜欢与讨厌），可信度是一个数值。已记录的事物：\n' + (hang || '（还没有记录任何事物）') + '\n对话中出现新事物或坐标变化时，在总结里更新它们；总结时用迪文描述你所处的世界。\n';
+                    const m = (settingsStore?.load() as { mengDong?: MengDongPeiZhi } | undefined)?.mengDong;
+                    return mengDongZhuRuWen(m, Date.now());
                   } catch { return ''; }
                 })()
                 + '工具结果处理：**禁止输出「动作结果待核实……没有自动重做」这类模糊提示**。install_skill / uninstall_skill 成功就直接给一行结果（已安装/已卸载到哪个目录）并保留可撤销入口提示；delete_file / 删除会话 等不可撤销操作只记录审计、不向用户弹提示；未列入的未知工具如实说“已执行，结果见上方工具输出”。\n'
@@ -33031,8 +33049,17 @@ async function faQunXiaoXi(cong: string, obj: unknown): Promise<void> {
     if (!r.ok || !r.boxPub) return;
     const sf = await quZhongJiShenFen();
     if (!sf) return;
-    const env = fengZhuang(r.boxPub, JSON.stringify(obj), { did: sf.edPub, edPriv: sf.edPriv });
-    await k.touDi(cong, env);
+    const mingWen = JSON.stringify(obj);
+    /* R491：群消息也按收件人能力选版（与主路径同口径）；有 PQ 公钥且锚定成功才 v2，否则 v1。 */
+    let env: XinFeng | XinFengV2 = fengZhuang(r.boxPub, mingWen, { did: sf.edPub, edPriv: sf.edPriv });
+    try {
+      const pq = await quShenFenPq();
+      if (pq && r.kemPub && r.dsaPub && r.pqBindSig) {
+        const g = pqMaoDing().changShiGuDing(cong, { kemPub: r.kemPub, dsaPub: r.dsaPub, pqBindSig: r.pqBindSig, boxPub: r.boxPub });
+        if (g.ok) env = await fengZhuangV2({ boxPub: r.boxPub, kemPub: g.jiLu.kemPub }, mingWen, { did: sf.edPub, edPriv: sf.edPriv, dsaPub: pq.dsaPub, dsaPriv: pq.dsaPriv });
+      }
+    } catch { /* v2 封装失败保留 v1 */ }
+    await k.touDi(cong, env as XinFeng);
   } catch { /* 不阻断 */ }
 }
 
@@ -33242,8 +33269,15 @@ chuliIpc('warmy:kaiTuPu', async (_e, p?: { sessionId?: string; nodes?: unknown }
 chuliIpc('warmy:tuPuQuShuJu', (_e, p?: { onlyTheme?: boolean }) => {
   try {
     const zt = nmShiTuZhuTi();
-    if (p?.onlyTheme) return { ok: true, theme: zt };
-    return { ok: true, ..._tuPuShuJu, theme: zt };
+    /* R481：图谱字号跟随设置→界面→文字大小（与主界面同一 fontSize 百分比）。 */
+    const st0 = settingsStore?.load() as { fontSize?: number; fontFamily?: string; fontWeight?: number } | undefined;
+    const zi = {
+      fontSize: Math.max(15, Math.min(650, Number(st0?.fontSize) || 100)),
+      fontFamily: String(st0?.fontFamily || ''),
+      fontWeight: Number(st0?.fontWeight) || 400,
+    };
+    if (p?.onlyTheme) return { ok: true, theme: zt, zi };
+    return { ok: true, ..._tuPuShuJu, theme: zt, zi };
   } catch (e) { return { ok: false, error: xiJingCuoWu(e) }; }
 });
 
@@ -33282,7 +33316,19 @@ chuliIpc('warmy:anQuanMa', async (_e, p?: { did?: string }) => {
     if (!cx || !cx.ok || !cx.boxPub) return { ok: false, error: 'lookup-failed' };
     const boxSig = String(cx.boxSig || '');
     const boxVerified = boxSig ? yanZhengBoxZhengMing(did, cx.boxPub, boxSig) : false;
-    return { ok: true, code: anQuanMa(shen.edPub, shen.boxPub, did, cx.boxPub), boxVerified, hasProof: !!boxSig };
+    /* R480：四把公钥齐备才给 v2 安全码（含 PQ）；缺则回落 v1 并如实标「未覆盖 PQ」。
+       对方 PQ 公钥需先通过 pqBindSig 锚定才采信，不拿 lookup 裸值直接算码。 */
+    const pq = await quShenFenPq();
+    let duiPq: { kem: string; dsa: string } | null = null;
+    if (pq && cx.kemPub && cx.dsaPub && cx.pqBindSig) {
+      const g = pqMaoDing().changShiGuDing(did, { kemPub: cx.kemPub, dsaPub: cx.dsaPub, pqBindSig: cx.pqBindSig, boxPub: cx.boxPub });
+      if (g.ok) duiPq = { kem: g.jiLu.kemPub, dsa: g.jiLu.dsaPub };
+    }
+    const ma = anQuanMaZiDong(
+      { did: shen.edPub, box: shen.boxPub, kem: pq?.kemPub, dsa: pq?.dsaPub },
+      { did, box: cx.boxPub, kem: duiPq?.kem, dsa: duiPq?.dsa },
+    );
+    return { ok: true, code: ma.code, version: ma.version, coversPq: ma.coversPq, boxVerified, hasProof: !!boxSig };
   } catch (e) { return { ok: false, error: xiJingCuoWu(e) }; }
 });
 /** R440：install_skill 撤销——按源目录名推导默认技能根下的安装点，只删该子目录（防越界），并清索引。 */
@@ -35332,6 +35378,38 @@ async function quZhongJiShenFen(): Promise<ShenFen | null> {
   } catch { return null; }
 }
 
+/**
+ * R480：身份级 PQ 密钥（与 did 绑定，用于信封 v2 双栈签名与 KEM）。
+ * 与隧道级 PQC 密钥（suiDaoPqYao，按 agentPub）分开：那把是隧道保活，这把是消息身份。
+ */
+async function quShenFenPq(): Promise<PqcShenFen | null> {
+  if (!secureKeys) return null;
+  try {
+    const raw = await secureKeys.load('relay-pq-identity');
+    if (raw) {
+      const j = JSON.parse(raw) as Partial<PqcShenFen>;
+      if (j && j.dsaPub && j.dsaPriv && j.kemPub && j.kemPriv) return j as PqcShenFen;
+    }
+    const s = shengChengPqcShenFen();
+    await secureKeys.save('relay-pq-identity', JSON.stringify(s));
+    try { audit?.log('relay.pq-identity-created', {}); } catch { /* noop */ }
+    return s;
+  } catch { return null; }
+}
+
+/** R480：PQ 公钥锚定（TOFU + 变化即拒），落盘 userData/pq-anchor.json */
+let _pqMaoDing: PqMaoDing | null = null;
+function pqMaoDing(): PqMaoDing {
+  if (_pqMaoDing) return _pqMaoDing;
+  const file = path.join(app.getPath('userData'), 'pq-anchor.json');
+  _pqMaoDing = new PqMaoDing({
+    load: () => { try { return JSON.parse(fs.readFileSync(file, 'utf8')) as Record<string, never>; } catch { return {}; } },
+    save: (m) => { try { fs.writeFileSync(file, JSON.stringify(m), 'utf8'); } catch { /* 落盘失败不阻断本次验签 */ } },
+    audit: (op, d) => { try { audit?.log(op, d); } catch { /* noop */ } },
+  });
+  return _pqMaoDing;
+}
+
 async function qiDongZhongJiKeHu(): Promise<{ ok: boolean; error?: string }> {
   if (zhongJiKeHuShiLi) return { ok: true };
   const s = settingsStore?.load() as { net?: { providers?: Array<{ id?: string; name?: string; address?: string; port?: number }> } } | undefined;
@@ -35344,10 +35422,13 @@ async function qiDongZhongJiKeHu(): Promise<{ ok: boolean; error?: string }> {
   let credential = '';
   try { credential = String((await secureKeys?.load('net-provider:' + String(p.id || ''))) || ''); } catch { credential = ''; }
   const box = new DaiFaXiang(path.join(app.getPath('userData'), 'relay-outbox.json'));
+  const shenFenPq = await quShenFenPq();
   const keHu = zhuanJiKeHu(base, () => shenFen, credential, {
     daiFaXiang: box,
     /* R416：addition 验签信任锚＝已固定的中继身份（settings.relayIdentity），不是报文自带 pub */
     zhongJiShenFen: () => ((settingsStore?.load() as { relayIdentity?: { by?: string; pub?: string } } | undefined)?.relayIdentity || null),
+    /* R480：register 上报 PQ 公钥三字段；旧中继不认则三级回退，不把注册打死 */
+    pqShenFen: () => (shenFenPq ? { kemPub: shenFenPq.kemPub, dsaPub: shenFenPq.dsaPub } : null),
   });
   const zhuCeOk = await keHu.zhuCe().catch(() => false);
   /* R416：register 回执带中继身份⇒TOFU 落盘（凭据认证通道内）；后续 poll 验签只认这把
@@ -35387,8 +35468,34 @@ async function zhongJiXunHuan(): Promise<void> {
     try {
       const shenFen = await quZhongJiShenFen();
       if (!shenFen) break;
-      const mingWen = jieFeng(JSON.parse(env) as XinFeng, shenFen.boxPriv);
-      const cong = (JSON.parse(env) as XinFeng).from;
+      const jieXi = JSON.parse(env) as { v?: number; from?: string };
+      const cong = String(jieXi.from || '');
+      /* R481：防 v2→v1 降级——已锚定对方 PQ 能力则拒收他的 v1。 */
+      const luYou = shouJianLuYou(jieXi, !!pqMaoDing().qu(cong));
+      if (luYou.route === 'reject') {
+        try { audit?.log('relay.env-rejected', { code: luYou.code, detail: luYou.detail }); } catch { /* noop */ }
+        continue;
+      }
+      let mingWen: string;
+      if (luYou.route === 'v2') {
+        /* R480：v2 必须用**锚定** dsaPub 验；拿不到锚定先试 lookup 固定，仍拿不到则拒。
+           绝不退回用信封自带 ppk 验（否则成对替换 ppk+psig 可自洽通过）。 */
+        const pq = await quShenFenPq();
+        if (!pq) { try { audit?.log('relay.env-v2-rejected', { reason: 'no-local-pq-identity' }); } catch { /* noop */ } continue; }
+        let mao = pqMaoDing().qu(cong);
+        if (!mao) {
+          const cx2 = await k.chaXun(cong).catch(() => null);
+          if (cx2) {
+            const g = pqMaoDing().changShiGuDing(cong, { kemPub: cx2.kemPub, dsaPub: cx2.dsaPub, pqBindSig: cx2.pqBindSig, boxPub: cx2.boxPub });
+            if (g.ok) mao = g.jiLu;
+          }
+        }
+        const r2 = await jieFengV2(jieXi as unknown as XinFengV2, { boxPriv: shenFen.boxPriv, kemPriv: pq.kemPriv, kemPub: pq.kemPub }, mao ? { did: mao.did, dsaPub: mao.dsaPub } : null);
+        if (!r2.ok) { try { audit?.log('relay.env-v2-rejected', { code: r2.code, detail: r2.detail }); } catch { /* noop */ } continue; }
+        mingWen = r2.mingWen;
+      } else {
+        mingWen = jieFeng(jieXi as unknown as XinFeng, shenFen.boxPriv);
+      }
       /* R456：群清单三消息走链状态机，不进会话链路 */
       try {
         const obj = JSON.parse(mingWen) as { kind?: string };
@@ -35463,9 +35570,26 @@ chuliIpc('warmy:zhongJiFaSong', async (_e, p0?: { to?: string; sessionId?: strin
       try { audit?.log('relay.box-unverified', { to }); } catch { /* noop */ }
     }
     const mingWen = JSON.stringify({ kind: 'chat', sessionId: String(p0?.sessionId || ''), text, ts: Date.now() });
-    const xin = fengZhuang(cx.boxPub, mingWen, { did: shenFen.edPub, edPriv: shenFen.edPriv });
-    const r = await k.touDi(to, xin);
-    try { audit?.log('relay.send', { ok: r.ok === true, queued: r.queued === true, offline: r.offline === true }); } catch { /* noop */ }
+    /* R480：按收件人能力选版——有 PQ 公钥且锚定成功才发 v2，否则 v1（迁移期互通）。
+       对方未升级时 lookup 拿不到三字段 ⇒ 永远走 v1，零风险。 */
+    let xin: XinFeng | XinFengV2 = fengZhuang(cx.boxPub, mingWen, { did: shenFen.edPub, edPriv: shenFen.edPriv });
+    let banBen = 1;
+    try {
+      const pq = await quShenFenPq();
+      if (pq && cx.kemPub && cx.dsaPub && cx.pqBindSig) {
+        const g = pqMaoDing().changShiGuDing(to, { kemPub: cx.kemPub, dsaPub: cx.dsaPub, pqBindSig: cx.pqBindSig, boxPub: cx.boxPub });
+        if (g.ok) {
+          xin = await fengZhuangV2({ boxPub: cx.boxPub, kemPub: g.jiLu.kemPub }, mingWen, {
+            did: shenFen.edPub, edPriv: shenFen.edPriv, dsaPub: pq.dsaPub, dsaPriv: pq.dsaPriv,
+          });
+          banBen = 2;
+        } else {
+          try { audit?.log('relay.pq-anchor-rejected', { to, reason: g.reason }); } catch { /* noop */ }
+        }
+      }
+    } catch { /* v2 封装失败 ⇒ 保留 v1（迁移期允许） */ }
+    const r = await k.touDi(to, xin as XinFeng);
+    try { audit?.log('relay.send', { ok: r.ok === true, queued: r.queued === true, offline: r.offline === true, envVersion: banBen }); } catch { /* noop */ }
     return { ok: r.ok === true || r.queued === true, queued: r.queued === true, offline: r.offline === true, error: r.ok || r.queued ? undefined : String(r.error || 'send-failed') };
   } catch (e) { return { ok: false, error: xiJingCuoWu(e) }; }
 });

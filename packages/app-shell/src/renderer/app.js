@@ -19695,15 +19695,11 @@ async function renderDashboard(host) {
           <h2>${escapeHtml(tOr('settings.mengDong', '懵懂'))}</h2>
           <div class="jingYin" style="font-size:11px;line-height:1.7;margin-bottom:8px">${escapeHtml(tOr('mengDong.hint', '以自身为原点，使用六维坐标不断完善对世界的认识和理解。你的对话将让牛马理解这个世界。'))}</div>
           <label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" id="mengDongKai"/><span>${escapeHtml(tOr('mengDong.enable', '启用懵懂'))}</span></label>
-          <div class="jingYin" style="font-size:11px;line-height:1.7;margin-top:6px">${escapeHtml(tOr('mengDong.originHint', '原点＝牛马自身。长/宽/高是“起点→终点”的区间，表示事物在哪里、多大；时间是“起始→终点”的存在时间段；情感好恶是一组离散点，针对事物固有属性在常见场景下的好恶（可同时喜欢与讨厌）；可信度是一个数值，原点即自信程度。'))}</div>
           <div id="mengDongShiWuLie" style="margin-top:10px"></div>
           <div style="display:flex;gap:8px;margin-top:10px;align-items:center;flex-wrap:wrap">
-            <button class="anNiuXiao" id="mengDongTianJia" type="button">${escapeHtml(tOr('mengDong.addThing', '添加事物'))}</button>
-            <button class="anNiuZhuYao" id="mengDongBaoCun" type="button">${escapeHtml(tOr('common.saved', '保存'))}</button>
             <button class="anNiuXiao" id="mengDongChongZhi" type="button">${escapeHtml(tOr('mengDong.reset', '重置世界观'))}</button>
             <span class="jingYin" id="mengDongXiaoXi"></span>
           </div>
-          <div id="mengDongBianJi" style="margin-top:10px"></div>
         </div>
         <div class="sheZhiSection sheZhiKa" id="peiZhiDataKa" data-sec="func">
           <h2 title="${escapeHtml(t('settings.dataHint'))}">${escapeHtml(t('settings.dataTitle'))}</h2>
@@ -34800,7 +34796,11 @@ async function renderDashboard(host) {
           const zhuang = r.boxVerified
             ? tOr('contact.safetyCodeProofOk', '对方提供了密钥绑定证明，且验签通过。')
             : (r.hasProof ? tOr('contact.safetyCodeProofBad', '对方提供的密钥绑定证明验签失败，请停止联系。') : tOr('contact.safetyCodeNoProof', '中继未提供密钥绑定证明：首次联系可能被替换。'));
-          await uiAlert(tOr('contact.safetyCodeTip', '请通过另一条可靠渠道（当面、电话、已有可信聊天）与对方比对同一安全码；不一致即存在中间人。') + '\n\n' + r.code + '\n' + zhuang, tOr('contact.safetyCode', '安全码'));
+          /* R480：如实标注安全码是否覆盖 PQ 公钥——不覆盖时锚层抗量子上限仍等于 Ed25519 强度。 */
+          const pqZhuang = r.coversPq
+            ? tOr('contact.safetyCodePqYes', '本码已覆盖后量子公钥（含 PQ）。若你此前核对过旧码，升级后需重新核对本码。')
+            : tOr('contact.safetyCodePqNo', '【注意】本码未覆盖后量子公钥。若对方显示的是含 PQ 的新码（两边不一样），说明链路可能被降级，请停止联系并核实。首次联系就拿不到对方 PQ 公钥时，本端无法自行发现，只能靠这次带外核对。');
+          await uiAlert(tOr('contact.safetyCodeTip', '请通过另一条可靠渠道（当面、电话、已有可信聊天）与对方比对同一安全码；不一致即存在中间人。') + '\n\n' + r.code + '\n' + zhuang + '\n' + pqZhuang, tOr('contact.safetyCode', '安全码'));
         },
       },
       {
@@ -43619,7 +43619,6 @@ try {
       const DUAN = ['chang', 'kuan', 'gao', 'shiJian'];
       const DUAN_MING = { chang: '长', kuan: '宽', gao: '高', shiJian: '时间' };
       let md = { enabled: false, things: [], audit: [] };
-      let bianJiId = '';
       /* 已落盘快照：observer 只拿它跟外部配置比，不能拿“当前内存”比——
          否则刚添加、还没保存的事物会被当成外部变更回滚掉（真机：编辑器永远空）。 */
       let lastSaved = '';
@@ -43665,51 +43664,20 @@ try {
         const host = document.getElementById('mengDongShiWuLie');
         if (!host) return;
         if (!md.things.length) {
-          host.innerHTML = '<div class="jingYin" style="font-size:12px">' + escapeHtml(tOr('mengDong.empty', '还没有记录任何事物。点“添加事物”开始建立世界坐标。')) + '</div>';
+          host.innerHTML = '<div class="jingYin" style="font-size:12px">' + escapeHtml(tOr('mengDong.empty', '还没有记录任何事物。启用后，牛马会从对话中逐步建立世界坐标。')) + '</div>';
           return;
         }
+        /* R487：只读展示——事物由系统从对话中提取维护，界面只留重置按钮。 */
         host.innerHTML = md.things.map((t) => '<div class="shiLiHang" style="align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line,rgba(128,128,128,.18))">'
           + '<div style="flex:1;min-width:0"><div style="font-weight:600">' + escapeHtml(t.name || tOr('mengDong.unnamed', '（未命名）')) + '</div>'
           + '<div class="jingYin" style="font-size:11px">' + escapeHtml(zhaiYao(t)) + '</div></div>'
-          + '<button class="anNiuXiao" type="button" data-md-edit="' + escapeHtml(t.id) + '">' + escapeHtml(tOr('common.edit', '编辑')) + '</button>'
-          + '<button class="anNiuXiao" type="button" data-md-del="' + escapeHtml(t.id) + '">' + escapeHtml(tOr('common.delete', '删除')) + '</button>'
           + '</div>').join('');
-      };
-      const huaBianJi = () => {
-        const host = document.getElementById('mengDongBianJi');
-        if (!host) return;
-        const t = md.things.find((x) => x.id === bianJiId);
-        if (!t) { host.innerHTML = ''; return; }
-        const duanHtml = DUAN.map((k) => '<div class="field" style="min-width:150px;flex:1">'
-          + '<label>' + escapeHtml(tOr('mengDong.' + k, DUAN_MING[k])) + '</label>'
-          + '<div style="display:flex;gap:4px;align-items:center">'
-          + '<input class="sjIn" data-md-duan="' + k + '" data-md-end="0" placeholder="' + escapeHtml(tOr('mengDong.start', '起点')) + '" value="' + escapeHtml(t[k][0]) + '"/>'
-          + '<span class="jingYin">→</span>'
-          + '<input class="sjIn" data-md-duan="' + k + '" data-md-end="1" placeholder="' + escapeHtml(tOr('mengDong.end', '终点')) + '" value="' + escapeHtml(t[k][1]) + '"/>'
-          + '</div></div>').join('');
-        const qgHtml = t.qingGan.map((p, i) => '<div class="shiLiHang" style="gap:4px;align-items:center;margin-top:4px">'
-          + '<input class="sjIn" data-md-qg="' + i + '" data-md-qgk="attr" style="flex:1" placeholder="' + escapeHtml(tOr('mengDong.attr', '固有属性')) + '" value="' + escapeHtml(p.attr) + '"/>'
-          + '<input class="sjIn" data-md-qg="' + i + '" data-md-qgk="scene" style="flex:1" placeholder="' + escapeHtml(tOr('mengDong.scene', '常见场景')) + '" value="' + escapeHtml(p.scene) + '"/>'
-          + '<input class="sjIn" data-md-qg="' + i + '" data-md-qgk="value" style="width:90px" placeholder="' + escapeHtml(tOr('mengDong.value', '好恶')) + '" value="' + escapeHtml(p.value) + '"/>'
-          + '<button class="anNiuXiao" type="button" data-md-qgdel="' + i + '">×</button>'
-          + '</div>').join('');
-        host.innerHTML = '<div class="sheZhiKa" style="padding:10px;border:1px solid var(--line,rgba(128,128,128,.25));border-radius:8px">'
-          + '<div class="field"><label>' + escapeHtml(tOr('mengDong.name', '事物名称')) + '</label>'
-          + '<input class="sjIn" id="mengDongName" value="' + escapeHtml(t.name) + '" placeholder="' + escapeHtml(tOr('mengDong.namePh', '例如：咖啡 / 会议室 / 某个人')) + '"/></div>'
-          + '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">' + duanHtml + '</div>'
-          + '<div style="margin-top:10px"><div style="font-weight:600;font-size:12px">' + escapeHtml(tOr('mengDong.qingGan', '情感好恶')) + '</div>'
-          + '<div class="jingYin" style="font-size:11px;margin:2px 0 4px">' + escapeHtml(tOr('mengDong.qgHint', '每个点＝事物的一个固有属性 × 它常见的使用场景 × 牛马的好恶。同一事物可以同时存在喜欢与讨厌的点。')) + '</div>'
-          + qgHtml
-          + '<button class="anNiuXiao" type="button" id="mengDongQgAdd" style="margin-top:6px">' + escapeHtml(tOr('mengDong.addPoint', '添加好恶点')) + '</button></div>'
-          + '<div class="field" style="margin-top:10px;max-width:220px"><label>' + escapeHtml(tOr('mengDong.keXin', '可信度')) + '</label>'
-          + '<input class="sjIn" id="mengDongKeXin" value="' + escapeHtml(t.keXin) + '" placeholder="' + escapeHtml(tOr('mengDong.keXinPh', '数值；原点＝自信程度')) + '"/></div>'
-          + '</div>';
       };
       const fill = () => {
         const kai = document.getElementById('mengDongKai');
         if (!kai) return;
         kai.checked = !!md.enabled;
-        huaLie(); huaBianJi();
+        huaLie();
         const host = document.getElementById('mengDongKa');
         if (host) host.querySelectorAll('button,input').forEach((el) => { if (el.id !== 'mengDongKai') el.disabled = !kai.checked; });
       };
@@ -43728,57 +43696,24 @@ try {
         const el = ev.target;
         if (!el || !el.closest) return;
         if (!el.closest('#mengDongKa')) return;
-        const t = md.things.find((x) => x.id === bianJiId);
-        if (el.id === 'mengDongTianJia') {
-          ev.preventDefault();
-          const n = xinShiWu(); md.things.push(n); bianJiId = n.id; huaLie(); huaBianJi();
-          return;
-        }
-        if (el.id === 'mengDongBaoCun') { ev.preventDefault(); await luoPan(); return; }
-        if (el.id === 'mengDongQgAdd' && t) { ev.preventDefault(); t.qingGan.push({ attr: '', scene: '', value: '' }); huaBianJi(); return; }
-        const qgDel = el.getAttribute && el.getAttribute('data-md-qgdel');
-        if (qgDel != null && t) { ev.preventDefault(); t.qingGan.splice(Number(qgDel), 1); huaBianJi(); huaLie(); return; }
-        const ed = el.getAttribute && el.getAttribute('data-md-edit');
-        if (ed) { ev.preventDefault(); bianJiId = ed; huaBianJi(); return; }
-        const del = el.getAttribute && el.getAttribute('data-md-del');
-        if (del) {
-          ev.preventDefault();
-          const ok = await uiConfirm(tOr('mengDong.delConfirm', '删除这个事物的全部坐标？'));
-          if (!ok) return;
-          md.things = md.things.filter((x) => x.id !== del);
-          if (bianJiId === del) bianJiId = '';
-          huaLie(); huaBianJi(); await luoPan();
-          return;
-        }
+        /* R487：懵懂卡只留重置按钮；事物由系统从对话中提取维护，不再手动编辑/保存。 */
         if (el.id === 'mengDongChongZhi') {
           ev.preventDefault();
           const ok = await uiConfirm(tOr('mengDong.resetConfirm', '重置会清空全部事物与坐标（审计记录保留）。确定重置？'));
           if (!ok) return;
           md.audit.push({ ts: Date.now(), action: 'reset', prev: { things: md.things.length, enabled: md.enabled } });
-          md.things = []; bianJiId = '';
-          huaLie(); huaBianJi();
+          md.things = [];
+          huaLie();
           await luoPan(tOr('mengDong.resetDone', '已重置（审计已保留）'));
         }
-      }, true);
-      document.addEventListener('input', (ev) => {
-        const el = ev.target;
-        if (!el || !el.closest || !el.closest('#mengDongKa')) return;
-        const t = md.things.find((x) => x.id === bianJiId);
-        if (el.id === 'mengDongName' && t) { t.name = String(el.value || ''); huaLie(); return; }
-        if (el.id === 'mengDongKeXin' && t) { t.keXin = String(el.value || ''); huaLie(); return; }
-        const dk = el.getAttribute && el.getAttribute('data-md-duan');
-        if (dk && t) { const end = Number(el.getAttribute('data-md-end')) || 0; t[dk][end] = String(el.value || ''); huaLie(); return; }
-        const qi = el.getAttribute && el.getAttribute('data-md-qg');
-        if (qi != null && t) { const k = el.getAttribute('data-md-qgk'); const p = t.qingGan[Number(qi)]; if (p && k) p[k] = String(el.value || ''); huaLie(); }
       }, true);
       document.addEventListener('change', (ev) => {
         if (ev.target && ev.target.id === 'mengDongKai') { md.enabled = !!ev.target.checked; fill(); void luoPan(); }
       }, true);
+      let mdCheckTimer = null;
       const mo = new MutationObserver(() => {
         const kai = document.getElementById('mengDongKai');
         if (!kai) return;
-        const cfg = guiYi((readCfg() || {}).mengDong);
-        const cfgJson = kuaiZhao(cfg);
         /* 只有外部配置真的变了才重载；本地未保存编辑不动。 */
         if (saving) return;
         if (!kai.dataset.mdFilled) {
@@ -43790,11 +43725,34 @@ try {
           });
           return;
         }
-        if (cfgJson !== lastSaved) { md = cfg; lastSaved = cfgJson; fill(); return; }
-        const k = document.getElementById('mengDongKai');
-        if (k && k.checked !== md.enabled) k.checked = md.enabled;
+        /* R487：防抖读盘比对——事物由系统从对话提取后写入 settings，
+           只比内存缓存会看不到外部写入（真机：注入事物后列表仍空）。 */
+        if (mdCheckTimer) return;
+        mdCheckTimer = setTimeout(() => {
+          mdCheckTimer = null;
+          if (saving) return;
+          void laCfg().then((c) => {
+            const g = guiYi(c && c.mengDong);
+            const gj = kuaiZhao(g);
+            if (gj !== lastSaved) { md = g; lastSaved = gj; fill(); return; }
+            const k = document.getElementById('mengDongKai');
+            if (k && k.checked !== md.enabled) k.checked = md.enabled;
+          });
+        }, 300);
       });
       try { mo.observe(document.body, { childList: true, subtree: true }); } catch { /* noop */ }
+      /* R487：轮询兑底——外部 IPC 写入不产生 DOM 变化，observer 不会触发。
+         仅在懵懂卡可见时轮询，不可见时零开销。 */
+      setInterval(() => {
+        const kai = document.getElementById('mengDongKai');
+        if (!kai || kai.offsetParent === null) return;
+        if (saving || mdCheckTimer) return;
+        void laCfg().then((c) => {
+          const g = guiYi(c && c.mengDong);
+          const gj = kuaiZhao(g);
+          if (gj !== lastSaved) { md = g; lastSaved = gj; fill(); }
+        });
+      }, 1200);
       md = guiYi(readCfg());
       lastSaved = kuaiZhao(md);
       void laCfg().then((c) => { md = guiYi(c && c.mengDong); lastSaved = kuaiZhao(md); fill(); });
