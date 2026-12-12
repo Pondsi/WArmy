@@ -136,6 +136,9 @@ export function chuangJianIpcAnQuanZha(yiLai: IpcAnQuanZhaYiLai) {
         const actual = wenJianJian(fileURLToPath(clean));
         const rendererDir = path.resolve(path.join(yiLai.genMuLu, 'renderer'));
         if (actual === wenJianJian(path.join(rendererDir, 'index.html')) || actual === wenJianJian(path.join(rendererDir, 'nm-viewer.html'))) return true;
+        /* R469：会话知识图谱独立窗也是随包发布的业务页（带业务 preload），
+         * 不列入白名单会让它的所有 IPC 被拒 ⇒ 窗口能开但永远没数据。 */
+        if (actual === wenJianJian(path.join(rendererDir, 'zhi-shi-tu-pu.html'))) return true;
         return extraRenderers.some((x) => actual === wenJianJian(path.join(rendererDir, x)));
       } catch { return false; }
     };

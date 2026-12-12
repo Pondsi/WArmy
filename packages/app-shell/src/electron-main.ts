@@ -192,6 +192,11 @@ import { kaiFwTunnelAgent, type FwAgent } from './mobile-web/fw-tunnel.js';
 /* R338⑨：中继客户端接进主进程（`zhuanJiKeHu` 此前在整个仓库没有任何调用方） */
 import { zhuanJiKeHu, shengChengShenFen, jieFeng, fengZhuang, yanZhengBoxZhengMing, type ShenFen, type XinFeng } from './zhong-ji-ke-hu.js';
 import { anQuanMa } from './an-quan-ma.js';
+import { gouJianTuPu as gouJianHuiHuaTuPu, type TuPuJieDian } from './zhi-shi-tu-pu.js';
+import { GongJuJianSuo } from './gong-ju-jian-suo.js';
+import { shiBieLeiXing, jianChaDod, guiFanZhengJuLie, shengChengYanShouBiao, type ZhengJu } from './ren-wu-dod.js';
+import { GuoChengJianDu, shiChangRenWu, pingFen, ziWoYouHua, nengQiDongYanShou, duLiYanShou, type GuiJi } from './zhi-liang-bao-zhang.js';
+import { chuangJianLuPingKongZhi, luPingToolSpecs } from './lu-ping-kong-zhi.js';
 import { chuangJianQunYao, qianQunQingDan, qunQingDanHash } from './qun-qing-dan.js';
 import { jieShouQunQingDan, jieShouQunLian, type QunLianCun } from './qun-qing-dan-lian.js';
 import { shengChengPqcShenFen, pqcQianMing, type PqcShenFen } from './pqc-shen-fen.js';
@@ -1389,6 +1394,21 @@ const MEMORY_ENSURE_COOLDOWN_MS = 15000;
  *  2. **拦住"被拒不认"的重试风暴** —— 同一工具连续被拒还反复调用，纯烧模型轮次
  *     （那一轮 15 次模型调用 / 145 秒，其中 12 次是被拒的 run_shell）。
  */
+/* R467：过程监督（只对长任务启用）。停滞提示存在这里，在下一次 plan_update/plan_verify 的返回里带给模型。 */
+const _guoChengJianDu = new Map<string, GuoChengJianDu>();
+const _jianDuTiShi = new Map<string, string>();
+function guoChengJianDu(sessionId: string): GuoChengJianDu {
+  const k = String(sessionId || '');
+  let x = _guoChengJianDu.get(k);
+  if (!x) { x = new GuoChengJianDu(); _guoChengJianDu.set(k, x); }
+  return x;
+}
+function jianDuTiShiQu(sessionId: string): string {
+  const k = String(sessionId || '');
+  const s = _jianDuTiShi.get(k) || '';
+  if (s) _jianDuTiShi.delete(k);
+  return s;
+}
 const zuiJinGongJu = new Map<string, Array<{ tool: string; ok: boolean; ms: number; at: number; chu: number }>>();
 function jiLuGongJu(sessionId: string, tool: string, ok: boolean, ms: number, chu = 0, why = ''): void {
   const k = String(sessionId || '');
@@ -1408,6 +1428,16 @@ function jiLuGongJu(sessionId: string, tool: string, ok: boolean, ms: number, ch
     try { jiShiJiZhuCaiKeng(k, String(tool || ''), why); } catch { /* noop */ }
     try { if (dangQianXingDong && dangQianXingDong.tool === tool) dangQianXingDong.reason = String(why).replace(/\s+/g, ' ').slice(0, 240); } catch { /* noop */ }
   }
+  /* R467：过程监督（未 kaiShi 时内部直接忽略，只有长任务会计账） */
+  try {
+    const jd = guoChengJianDu(k);
+    jd.jiLu(String(tool || ''), !!ok, false);
+    const r = jd.jianCha();
+    if (r.stalled && r.hint) {
+      _jianDuTiShi.set(k, r.hint);
+      audit?.log('plan.stalled', { sessionId: k, tool: String(tool || ''), gongJuShu: r.gongJuShu, lianXuShiBai: r.lianXuShiBai, wuJinZhan: r.wuJinZhan });
+    }
+  } catch { /* 监督失败不影响工具 */ }
 }
 /**
  * 工作区工具的"产出量"口径：**字节数与返回文本长度取较大者**。
@@ -5062,7 +5092,12 @@ async function cuKongZhiHuoDong(): Promise<void> {
 function mcpGuanWang(): import('./mcp-gateway.js').McpGuanWang {
   if (!_mcpGuanWang) {
     _mcpGuanWang = new McpGuanWang({
-      onCuHuoDong: (active, _text) => (active ? cuKongZhiHuoDong() : cuKZJieShu()),
+      onCuHuoDong: (active, text) => {
+        if (!active) { cuKZJieShu(); return; }
+        cuKongZhiHuoDong();
+        /* R467 方案A：CU 抢输入动作时记关键帧 + 动作行（未录制时内部直接忽略）。 */
+        try { void luPing().hookCu('computer_use', { summary: String(text || '') }, true); } catch { /* noop */ }
+      },
       onShouQuan: async (sid, gongJuMing, canShuJson) => {
         if (anQuanDangWei(sid).full) return true;
         const da = await qingQiuGongJuShouQuan(sid, 'AI 请求调用第三方 MCP 工具',
@@ -5100,9 +5135,21 @@ function mcpGuanWang(): import('./mcp-gateway.js').McpGuanWang {
 
 /* R287 P3-6：工具规格装配唯一 owner 迁至 ying-yong/gong-ju-zhuang-pei（装配顺序/可见性过滤/档位截尾/R291 稳定化逐字保持）；
    此处仅装配窄注入＋薄转发。规格来源/可见性/点名/审计仍主进程持有；截尾与稳定化复用既有纯模块。构造无副作用（闭包懒引用）。 */
+/* R467：录屏控制面（给牛马用）。lazy 初始化：模块顶层不触碰 app.getPath。 */
+let _luPingKongZhi: ReturnType<typeof chuangJianLuPingKongZhi> | null = null;
+function luPing(): ReturnType<typeof chuangJianLuPingKongZhi> {
+  if (!_luPingKongZhi) {
+    _luPingKongZhi = chuangJianLuPingKongZhi({
+      userData: app.getPath('userData'),
+      audit: (op, d) => { try { audit?.log(op, d); } catch { /* noop */ } },
+    });
+  }
+  return _luPingKongZhi;
+}
+
 const gongJuZhuangPei = chuangJianGongJuZhuangPei({
   jiYiGuiGe: () => memoryToolSpecs(toolLabels()) as unknown as GongJuGuiGe[],
-  ganHuoGuiGe: (xiaoDiShangXian) => [...workToolSpecs(), ...hostToolSpecs(), ...(xiaoDiShangXian > 0 ? (xiaoDiToolSpecs() as unknown as GongJuGuiGe[]) : [])] as unknown as GongJuGuiGe[],
+  ganHuoGuiGe: (xiaoDiShangXian) => [...workToolSpecs(), ...hostToolSpecs(), ...luPingToolSpecs(), ...(xiaoDiShangXian > 0 ? (xiaoDiToolSpecs() as unknown as GongJuGuiGe[]) : [])] as unknown as GongJuGuiGe[],
   mcpGuiGe: async () => { await mcpGuanWang().dong(); return mcpGuanWang().gongJuGuiGe() as unknown as GongJuGuiGe[]; },
   ziDingLie: () => ziDingGongJuJiQu(),
   keJian: (ming) => gongJuKeJian(ming),
@@ -5218,6 +5265,93 @@ function zhuBuFenQingChu(sid0: string): void {
   ZHU_ZHONG_JIAN.delete(sid);
 }
 
+/* R467：工具检索（RAG over tool descriptions）+ 语义路由。
+ * 无嵌入模型 ⇒ `jianSuo` 返回 skipped（严格跳过检索，不假装做了语义）；
+ * 语义路由仍用词法原型（不需嵌入模型），命中工具族时把同族工具加入本轮点名集，
+ * 保证窗口不够时相关工具不被截尾裁掉（发送侧与计价侧读同一份点名集）。 */
+let _gongJuJianSuo: GongJuJianSuo | null = null;
+let _zuiHouSuoYinShiJian = 0;
+function gongJuJianSuoLuJing(): string { return path.join(app.getPath('userData'), 'tool-router.json'); }
+/**
+ * 嵌入函数：读设置里的特殊模型链 `embed` 位，调 OpenAI 兼容 `/embeddings`。
+ * 没配置 / 调用失败 ⇒ 返回 null；`GongJuJianSuo` 会按“无嵌入模型”降级跳过检索。
+ */
+async function juXiangLiang(texts: string[]): Promise<number[][] | null> {
+  try {
+    const mo = jieTeShuMoXingKey('embed');
+    if (!mo) return null;
+    const an = await jieMoXingGongYingShang(mo);
+    if (!an) return null;
+    const base = String(an.baseURL || '').replace(/\/+$/, '');
+    if (!base) return null;
+    const model = mo.includes(' · ') ? String(mo.split(' · ').pop()) : mo;
+    const ollama = String(an.protocol || '') === 'ollama';
+    /* Ollama 用 /api/embed（返回 embeddings[][]）；OpenAI 兼容用 /embeddings（返回 data[].embedding）。 */
+    const url = ollama ? base.replace(/\/v1$/, '') + '/api/embed' : base + '/embeddings';
+    const r = await fetch(url, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', ...(an.apiKey ? { authorization: 'Bearer ' + an.apiKey } : {}) },
+      body: JSON.stringify({ model, input: texts }),
+      signal: AbortSignal.timeout(30000),
+    });
+    if (!r.ok) return null;
+    const j = (await r.json()) as { embeddings?: unknown; data?: Array<{ embedding?: number[] }> };
+    const out = ollama
+      ? (Array.isArray(j.embeddings) ? j.embeddings.map((x) => (Array.isArray(x) ? x as number[] : [])) : [])
+      : (Array.isArray(j.data) ? j.data.map((x) => (Array.isArray(x.embedding) ? x.embedding : [])) : []);
+    if (out.length !== texts.length || out.some((v) => !v.length)) return null;
+    return out;
+  } catch { return null; }
+}
+
+/** 独立验收用的模型调用：链项可能是“供应商 · 模型名”，跨供应商也要能解析。
+ *  内容在 choices[0].message.content（不是顶层 content）；Ollama 思考模型要关 think，否则额度全被思考吃掉。 */
+async function yanShouMoXingDiaoYong(mo: string, prompt: string): Promise<string> {
+  const an2 = await jieMoXingGongYingShang(mo);
+  if (!an2) throw new Error('no-provider:' + mo);
+  const p2 = congYuSheChuangJian(an2.presetId, { apiKey: an2.apiKey, baseURL: an2.baseURL, protocol: an2.protocol } as never, an2.protocol);
+  const rr = await p2.chat({
+    model: mo.includes(' · ') ? String(mo.split(' · ').pop()) : mo,
+    xiaoXiJi: [{ role: 'user', content: prompt }],
+    maxTokens: 2000,
+    ...(String(an2.protocol || '') === 'ollama' ? { extra: { think: false } } : {}),
+  }, AbortSignal.timeout(60000));
+  const msg = (rr as unknown as { choices?: Array<{ message?: { content?: string; reasoning?: string } }> }).choices?.[0]?.message;
+  return String(msg?.content || '');
+}
+/** 重建工具索引（带 60s 限流；force=true 时立即重建并等待完成）：用户新配了 embed 模型后自动生效。 */
+function chongJianGongJuSuoYin(force = false): Promise<void> {
+  if (!_gongJuJianSuo) return Promise.resolve();
+  if (!force && Date.now() - _zuiHouSuoYinShiJian < 60000) return Promise.resolve();
+  _zuiHouSuoYinShiJian = Date.now();
+  try {
+    const docs = [...workToolSpecs(), ...hostToolSpecs(), ...luPingToolSpecs()].map((g) => ({ name: g.function.name, description: String(g.function.description || '') }));
+    return _gongJuJianSuo.suoYin(docs).then(() => undefined).catch(() => undefined);
+  } catch { return Promise.resolve(); }
+}
+function gongJuJianSuo(): GongJuJianSuo {
+  if (_gongJuJianSuo) return _gongJuJianSuo;
+  let pei: unknown = null;
+  try { pei = JSON.parse(fs.readFileSync(gongJuJianSuoLuJing(), 'utf8')); } catch { /* 首次：用默认原型 */ }
+  _gongJuJianSuo = GongJuJianSuo.fromJSON(pei, { embed: juXiangLiang });
+  void chongJianGongJuSuoYin();
+  return _gongJuJianSuo;
+}
+function cunGongJuJianSuo(): void {
+  try { if (_gongJuJianSuo) fs.writeFileSync(gongJuJianSuoLuJing(), JSON.stringify(_gongJuJianSuo.toJSON()), 'utf8'); } catch { /* 写不了不影响对话 */ }
+}
+
+/** 本轮最后一条用户消息（给检索/路由/DoD 用） */
+function quZuiHouYongHuWen(q: LiaoTianQingQiu): string {
+  const ms = (q && Array.isArray((q as { xiaoXiJi?: unknown }).xiaoXiJi))
+    ? (q as unknown as { xiaoXiJi: Array<{ role?: string; content?: unknown }> }).xiaoXiJi : [];
+  for (let i = ms.length - 1; i >= 0; i--) {
+    const m = ms[i];
+    if (m && m.role === 'user' && typeof m.content === 'string' && m.content.trim()) return m.content;
+  }
+  return '';
+}
+
 async function gongJuChengBenWen(sessionId: string, xiaoDiShuLiang?: string | number, zuiDuo = 0): Promise<string> {
   try {
     const g = await zuJingGongJuGuiGe(sessionId, xiaoDiShangXianOf(xiaoDiShuLiang), await baozhangJiyiCangJiuxu(), huiHuaKeGanHuo(sessionId), zuiDuo);
@@ -5249,6 +5383,22 @@ async function yunXingLiaoTianXunHuan(
    */
   const yuSuanZhang = xinBenLunYuSuan(String(sessionId || ''));
   const jiyiJiuxu = await baozhangJiyiCangJiuxu();
+  /* R467：检索/路由只把“相关工具”加进本轮点名集（不缩面），因此计价侧与发送侧仍然一致。 */
+  try {
+    const wen0 = quZuiHouYongHuWen(Qiu);
+    if (wen0) {
+      const js = gongJuJianSuo();
+      const r = await js.jianSuo(wen0);
+      const lu = await js.luYou(wen0);
+      const jia = new Set(benLunDianMingGongJu.get(sessionId) || []);
+      const zhiQian = jia.size;
+      if (!r.skipped) for (const n of r.names) jia.add(n);
+      if (r.skipped && r.reason === 'no-embedding-model') void chongJianGongJuSuoYin();
+      if (lu.fam && lu.score >= 0.25) for (const n of js.mingChengByFam(lu.fam)) jia.add(n);
+      if (jia.size) benLunDianMingGongJu.set(sessionId, jia);
+      try { audit?.log('chat.tools.rag', { sessionId, skipped: r.skipped, reason: r.reason, recall: r.names.length, fam: lu.fam, score: lu.score, by: lu.by, dianMing: jia.size, before: zhiQian }); } catch { /* noop */ }
+    }
+  } catch { /* 检索失败不影响对话 */ }
   const keGanHuo = huiHuaKeGanHuo(sessionId);
   // 小弟数量：自适应 = 32（历史上限）；0 = 不给 spawn_subagent；N = 本轮最多派 N 个
   const xiaoDiShangXian = xiaoDiShangXianOf(xiaoDiShuLiang);
@@ -6430,9 +6580,23 @@ async function yunXingLiaoTianXunHuan(
               const ji = (s: string) => benCiHou.filter((x) => x.status === s).length;
               const shengXia = ji('pending') + ji('doing');
               audit?.log('plan.update', { sessionId, n: benCiHou.length, pian: Number(ys.get('#') || 0), menJin: menJin.slice(0, 6) });
+              /* R467：长任务启用过程监督（计划≥5 步 / 用户要求“全部”等）；短任务不开。 */
+              try {
+                if (shiChangRenWu({ jiHuaBuShu: benCiHou.length })) {
+                  guoChengJianDu(sessionId).kaiShi(benCiHou.length);
+                  audit?.log('plan.supervise-on', { sessionId, steps: benCiHou.length });
+                }
+              } catch { /* noop */ }
               huiBaoH = `[plan_update] 已更新计划：本次任务 ${benCiHou.length} 步（已完成 ${ji('done') + ji('verified')}、进行中 ${ji('doing')}、待做 ${ji('pending')}${ji('blocked') ? '、受阻 ' + ji('blocked') : ''}）。界面右侧「计划任务」卡片已同步。`
                 + (menJin.length ? '\n门禁调整：' + menJin.join('；') + '。' : '')
-                + (shengXia ? '\n继续做下一步，做完一步就标 done。' : '\n步骤都做完了：直接给用户最终答复，不要再改计划。');
+                + (shengXia ? '\n继续做下一步，做完一步就标 done。' : '\n步骤都做完了：直接给用户最终答复，不要再改计划。')
+                + (() => { const s0 = jianDuTiShiQu(sessionId); return s0 ? '\n[监督] ' + s0 : ''; })()
+                + (() => {
+                  try {
+                    const biao = shengChengYanShouBiao(shiBieLeiXing(benCiHou.map((x) => String(x.title || '')).join(' ')));
+                    return biao ? '\n[验收标准] ' + biao : '';
+                  } catch { return ''; }
+                })();
               }
               }
             } else {
@@ -6474,10 +6638,89 @@ async function yunXingLiaoTianXunHuan(
                   const biaoTi = String(jiuX.title || '').trim() || (String(jiuX.note || '').split(/\r?\n/)[0] || '').slice(0, 60).trim();
                   jiu[i0] = { ...jiuX, title: biaoTi, status: 'verified', note, evidence: zhengYan.zhi || jiuX.evidence };
                   jiHuaBaoCun(sessionId, jiu);
+                  try { guoChengJianDu(sessionId).tuiJin(); } catch { /* noop */ }
                   if (ziZheng) audit?.log('plan.verify-pointer-only', { sessionId, id: id0, que: queDong.slice(0, 4) });
                   const sheng = jiu.filter((x) => x.leiXing !== 'info' && shiBenCiBuZhou(sessionId, x) && (x.status === 'pending' || x.status === 'doing')).length;
                   huiBaoH = `[plan_verify] ${yuanId} 已标记为 verified（证据：${note || '—'}）。本次任务还剩 ${sheng} 步没做。`
-                    + (sheng ? '' : '步骤都做完了：直接给用户最终答复。');
+                    + (sheng ? '' : '步骤都做完了：直接给用户最终答复。')
+                    + (() => { const s0 = jianDuTiShiQu(sessionId); return s0 ? '\n[监督] ' + s0 : ''; })();
+                  /**
+                   * R467：DoD 必做项覆盖检查（仅最后一步 verified 时）。
+                   * 按任务类型核对必做证据；缺就拒绝收尾，并把缺什么写清。
+                   */
+                  if (!sheng) {
+                    try {
+                      const wy = jiu.map((x) => String(x.title || '')).join(' ') + ' ' + String(jiuX.title || '');
+                      const lei = shiBieLeiXing(wy);
+                      const zj: ZhengJu[] = [];
+                      for (const n of (benCiRenWuGongJu.get(sessionId) || new Set<string>())) zj.push({ kind: 'tool', name: n, ok: true });
+                      for (const b of jiu) {
+                        const ev = String((b as { evidence?: string }).evidence || '');
+                        if (ev.startsWith('path:')) {
+                          const rel = ev.slice(5);
+                          try { const abs = resolveInside(baseH, rel, false, 'read'); zj.push({ kind: 'path', path: rel, exists: fs.existsSync(abs) && fs.statSync(abs).isFile() }); }
+                          catch { zj.push({ kind: 'path', path: rel, exists: false }); }
+                        } else if (ev.startsWith('tool:')) zj.push({ kind: 'tool', name: ev.slice(5), ok: true });
+                      }
+                      const dod = jianChaDod(lei, guiFanZhengJuLie(zj));
+                      if (!dod.ok) {
+                        okH = false;
+                        huiBaoH += '\n[DoD] 还差必做项：' + dod.missing.slice(0, 4).join('；') + '。补上可核对证据再收尾（文件存在 / 构建退出码0 / 发布回执等），不要用文字代替。';
+                        audit?.log('plan.dod-missing', { sessionId, lei, missing: dod.missing.slice(0, 6) });
+                      } else {
+                        audit?.log('plan.dod-ok', { sessionId, lei, covered: dod.covered });
+                      }
+                      /* R467：轨迹奖励（PRM 轻量版）——打分并自我调整语义路由参数，下一轮生效。 */
+                      try {
+                        const gj = [...(benCiRenWuGongJu.get(sessionId) || new Set<string>())].map((n) => ({ name: n, ok: true }));
+                        const zhengShu = jiu.filter((x) => /^(path|tool):/.test(String((x as { evidence?: string }).evidence || ''))).length;
+                        const g: GuiJi = {
+                          tools: gj,
+                          buShu: jiu.length,
+                          verified: jiu.filter((x) => x.status === 'verified').length,
+                          evidence: zhengShu,
+                          retries: 0,
+                          dodOk: dod.ok,
+                          yanShouOk: null,
+                        };
+                        const rp = pingFen(g);
+                        const js0 = gongJuJianSuo();
+                        /* 总结时维护原型：本轮实际用上的工具所属族，把计划文字里的新词补进原型。 */
+                        try {
+                          js0.weiHuZongJie([{ query: jiu.map((x) => String(x.title || '')).join(' '), used: gj.map((x) => x.name), recalled: [], ok: dod.ok }]);
+                        } catch { /* 原型维护失败不阻断 */ }
+                        const p0 = js0.peiZhi();
+                        const z0 = ziWoYouHua(g, { threshold: p0.threshold, topK: p0.topK });
+                        js0.sheZhiCanShu(z0.next);
+                        cunGongJuJianSuo();
+                        audit?.log('plan.reward', { sessionId, score: rp.score, fen: rp.fen, hints: rp.hints.slice(0, 3), router: z0 });
+                      } catch { /* 奖励计算失败不影响收尾 */ }
+                      /* R467：独立验收器——只在调用链有 ≥2 个可用大模型时启用；异步执行，不阻塞工具返回。 */
+                      void (async () => {
+                        try {
+                          /* “可用大模型”口径：优先取该牛马自己的调用链（instances[].chain）；拿不到链才回退供应商模型列表。 */
+                          const zhuMo0 = String((Qiu as unknown as { model?: string }).model || '');
+                          const insts = (settingsStore?.load() as { instances?: Array<{ chain?: string[]; availableModels?: string[] }> } | undefined)?.instances || [];
+                          const lian = (insts.find((x) => Array.isArray(x.chain) && x.chain.some((m) => String(m) === zhuMo0 || String(m).endsWith(' · ' + zhuMo0)))?.chain) || [];
+                          const ms = lian.length ? lian.map((m) => String(m)) : await provider.listModels(AbortSignal.timeout(8000)).catch(() => [] as string[]);
+                          /* 链项可能是“供应商 · 模型名”：取包含主模型的那一项作为“主模型”，其余才算独立验收候选。 */
+                          const zhuLian = lian.find((m) => String(m) === zhuMo0 || String(m).endsWith(' · ' + zhuMo0)) || zhuMo0;
+                          const nq = nengQiDongYanShou(ms, zhuLian);
+                          if (!nq.ok) { audit?.log('plan.independent-verify-skip', { sessionId, why: nq.why, models: ms.length }); return; }
+                          const zj2: ZhengJu[] = [];
+                          for (const n of (benCiRenWuGongJu.get(sessionId) || new Set<string>())) zj2.push({ kind: 'tool', name: n, ok: true });
+                          const r = await duLiYanShou({
+                            yuanWen: jiu.map((x) => String(x.title || '')).join('；'),
+                            jiHua: jiu.map((x) => ({ id: x.id, title: String(x.title || ''), status: x.status, evidence: String((x as { evidence?: string }).evidence || '') })),
+                            zhengJu: zj2,
+                            dod: { ok: dod.ok, missing: dod.missing },
+                          }, ms, yanShouMoXingDiaoYong, zhuLian);
+                          audit?.log('plan.independent-verify', { sessionId, used: r.used, pass: r.pass, by: r.by, reason: r.reason, gaps: r.gaps.slice(0, 4) });
+                          if (r.used && !r.pass) _jianDuTiShi.set(sessionId, '独立验收未通过：' + (r.gaps.slice(0, 3).join('；') || '证据不足') + '。请补齐后再收尾。');
+                        } catch { /* 验收失败不影响已完成的工具结果 */ }
+                      })();
+                    } catch { /* DoD 自检失败不阻断既有流程 */ }
+                  }
                 }
               }
             }
@@ -7632,6 +7875,37 @@ async function yunXingLiaoTianXunHuan(
               ? `[nm_browser] ${String(rNb.action || argsH.action || '')} 成功：${JSON.stringify(rNb)}`
               : `[nm_browser] 失败：${String(rNb.cuo || '未知原因')}`;
             try { audit?.log('nm.browser', { sessionId, action: String(argsH.action || ''), ok: !!rNb.ok }); } catch { /* noop */ }
+          } else if (gongJuMing === 'screen_record_start' || gongJuMing === 'screen_record_marker' || gongJuMing === 'screen_record_stop' || gongJuMing === 'screen_record_status') {
+            /* R467：录屏（方案 A 关键帧证据链 / 方案 B 连续视频）——给牛马的工具，失败如实返回，不伪造产物。 */
+            const aL = (argsH || {}) as { purpose?: string; mode?: string; scope?: string; fps?: number; maxSeconds?: number; label?: string };
+            try {
+              if (gongJuMing === 'screen_record_start') {
+                const r = await luPing().start({
+                  purpose: String(aL.purpose || ''),
+                  mode: aL.mode === 'video' ? 'video' : 'evidence',
+                  scope: aL.scope,
+                  fps: Number(aL.fps) || 12,
+                  maxSeconds: Number(aL.maxSeconds) || 600,
+                  task: String(sessionId || ''),
+                });
+                okH = r.ok;
+                huiBaoH = r.ok ? '[screen_record_start] 已开始（' + String(r.mode) + '，id=' + String(r.id) + '）' : '[screen_record_start] 失败：' + String(r.error || 'unknown');
+              } else if (gongJuMing === 'screen_record_marker') {
+                const r = await luPing().marker(String(aL.label || ''));
+                okH = r.ok;
+                huiBaoH = r.ok ? '[screen_record_marker] 已标记' : '[screen_record_marker] 失败：' + String(r.error || 'unknown');
+              } else if (gongJuMing === 'screen_record_stop') {
+                const r = await luPing().stop();
+                okH = r.ok;
+                huiBaoH = r.ok
+                  ? '[screen_record_stop] ' + JSON.stringify(r.evidence || r.video || {})
+                  : '[screen_record_stop] 失败：' + String(r.error || 'unknown');
+              } else {
+                okH = true;
+                huiBaoH = '[screen_record_status] ' + JSON.stringify(luPing().status());
+              }
+            } catch (e) { okH = false; huiBaoH = '[' + gongJuMing + '] 异常：' + xiJingCuoWu(e); }
+            try { audit?.log('tool.recording', { sessionId, tool: gongJuMing, ok: okH }); } catch { /* noop */ }
           } else if (gongJuMing === 'screen_view') {
             /** T147/N6：牛马看屏幕（分层：uia → ocr → look）。隐私敏感 ⇒ 每次经用户授权（完全授权档自动放行） */
             const moShi = String(argsH.mode || 'auto').toLowerCase();
@@ -17755,12 +18029,17 @@ async function zhenZhengFaSongBen(
                 + '安装、查找、更新技能类请求：**必须先调用 find_skill（内置元技能）**搜索已有技能，命中则 read_skill 后直接安装/使用，不得凭空回答或跳过 find_skill；若没有匹配技能再告知用户。\n'
                 + (function () {
                   try {
-                    const m = (settingsStore?.load() as { mengDong?: { enabled?: boolean; coords?: Record<string, string>; audit?: unknown[] } } | undefined)?.mengDong;
+                    const m = (settingsStore?.load() as { mengDong?: { enabled?: boolean; things?: Array<Record<string, unknown>> } } | undefined)?.mengDong;
                     if (!m || !m.enabled) return '';
-                    const c = m.coords || {};
-                    const biaoDui: Array<[string, string]> = [['Chang', '长'], ['Kuan', '宽'], ['Gao', '高'], ['ShiJian', '时间'], ['QingGan', '情感好恶'], ['KeXin', '可信度']];
-                    const biao = biaoDui.map(([k, n]) => (c[k] ? `${n}=${c[k]}` : `${n}=缺省`)).join('；');
-                    return '【懵懂】当前处于懵懂状态：以你自身（无限牛马）的物理位置/时间/情感/可信度≈∞为原点；坐标单位数字点（P），范围无限，可缺省、可用相对坐标（如 +3P）补充。世界坐标：' + biao + '。总结时请用迪文描述你所处的世界（包含上述坐标或明确标注缺省）。\n';
+                    const things = Array.isArray(m.things) ? m.things : [];
+                    const duan = (v: unknown): string => (Array.isArray(v) && (v[0] || v[1])) ? `${String(v[0] ?? '') || '缺省'}→${String(v[1] ?? '') || '缺省'}` : '缺省';
+                    const hang = things.slice(0, 24).map((t) => {
+                      const qg = Array.isArray(t.qingGan)
+                        ? (t.qingGan as Array<Record<string, unknown>>).map((p) => `${String(p.attr || '')}${p.scene ? '@' + String(p.scene) : ''}:${String(p.value || '')}`).filter((x) => x !== ':').join('、')
+                        : '';
+                      return `- ${String(t.name || '未命名')}：长${duan(t.chang)} 宽${duan(t.kuan)} 高${duan(t.gao)} 时间${duan(t.shiJian)} 情感好恶[${qg || '无'}] 可信度${String(t.keXin ?? '') || '缺省'}`;
+                    }).join('\n');
+                    return '【懵懂】以你自身为原点（可信度的原点＝你的自信程度），用六维坐标认识世界：长/宽/高是起点→终点的区间（在哪里、多大），时间是起始→终点的存在时间段，情感好恶是离散点集合（事物固有属性×常见场景×好恶，可同时喜欢与讨厌），可信度是一个数值。已记录的事物：\n' + (hang || '（还没有记录任何事物）') + '\n对话中出现新事物或坐标变化时，在总结里更新它们；总结时用迪文描述你所处的世界。\n';
                   } catch { return ''; }
                 })()
                 + '工具结果处理：**禁止输出「动作结果待核实……没有自动重做」这类模糊提示**。install_skill / uninstall_skill 成功就直接给一行结果（已安装/已卸载到哪个目录）并保留可撤销入口提示；delete_file / 删除会话 等不可撤销操作只记录审计、不向用户弹提示；未列入的未知工具如实说“已执行，结果见上方工具输出”。\n'
@@ -32874,7 +33153,123 @@ chuliIpc('warmy:qunQingDanGengXin', (_e, groupId: string) => {
   try { return gengXinQunQingDan(groupId); } catch (e) { return { ok: false, reason: String(e) }; }
 });
 
-/** R447：首次联系安全码——本机 did/boxPub 与对方 lookup 的 boxPub 计算 8 位码；有 boxSig 则验签并回传状态。 */
+/** R467：录屏控制面（给 UI/真机验收用；牛马侧走 screen_record_* 工具）。 */
+chuliIpc('warmy:luPing', async (_e, p?: { action?: string; purpose?: string; mode?: string; label?: string; fps?: number; maxSeconds?: number }) => {
+  try {
+    const a = String(p?.action || '');
+    if (a === 'start') return await luPing().start({ purpose: String(p?.purpose || ''), mode: p?.mode === 'video' ? 'video' : 'evidence', fps: Number(p?.fps) || 12, maxSeconds: Number(p?.maxSeconds) || 600 });
+    if (a === 'marker') return await luPing().marker(String(p?.label || ''));
+    if (a === 'stop') return await luPing().stop();
+    if (a === 'status') return { ok: true, ...luPing().status() };
+    return { ok: false, error: 'bad-action' };
+  } catch (e) { return { ok: false, error: xiJingCuoWu(e) }; }
+});
+
+/** R468：RAG 检索真机验收（仅 WARMY_TEST_HOOKS=1）：强制重建索引→真实嵌入→召回。 */
+chuliIpc('warmy:testGongJuJianSuo', async (_e, p?: { query?: string }) => {
+  if (process.env.WARMY_TEST_HOOKS !== '1') return { ok: false, error: 'test-hooks-disabled' };
+  try {
+    const js = gongJuJianSuo();
+    await chongJianGongJuSuoYin(true);
+    const zt = js.suoYinZhuangTai();
+    const q = String(p?.query || '读取文件内容');
+    const r = await js.jianSuo(q);
+    const lu = await js.luYou(q);
+    return { ok: true, query: q, skipped: r.skipped, reason: r.reason, names: r.names, fam: lu.fam, score: lu.score, by: lu.by, ...zt };
+  } catch (e) { return { ok: false, error: xiJingCuoWu(e) }; }
+});
+
+/** R468：独立验收器真机验收（仅 WARMY_TEST_HOOKS=1）：用真实模型复核一份材料。 */
+chuliIpc('warmy:testDuLiYanShou', async (_e, p?: { models?: string[]; zhu?: string; yuanWen?: string; pass?: boolean; debug?: boolean }) => {
+  if (process.env.WARMY_TEST_HOOKS !== '1') return { ok: false, error: 'test-hooks-disabled' };
+  try {
+    const ms = Array.isArray(p?.models) ? p!.models!.map(String) : [];
+    if (p?.debug) {
+      const mo = String(p?.zhu || ms[0] || '');
+      try {
+        const raw = await yanShouMoXingDiaoYong(mo, '只输出严格 JSON，不要别的字：{"pass":true,"gaps":[]}');
+        return { ok: true, debug: true, mo, raw: String(raw).slice(0, 900) };
+      } catch (e) { return { ok: false, debug: true, mo, error: xiJingCuoWu(e) }; }
+    }
+    const r = await duLiYanShou({
+      yuanWen: String(p?.yuanWen || '写一个 a.txt 文件，内容是 hello'),
+      jiHua: [{ id: 'T1', title: '写文件', status: 'verified', evidence: 'path:a.txt' }],
+      zhengJu: [{ kind: 'path', path: 'a.txt', exists: true }],
+      dod: { ok: true, missing: [] },
+    }, ms, yanShouMoXingDiaoYong, String(p?.zhu || ''));
+    return { ok: true, ...r };
+  } catch (e) { return { ok: false, error: xiJingCuoWu(e) }; }
+});
+
+/** R469：图谱独立窗口（与 nm 查看器同款外观）：右键时间轴 → 开窗，不再在主界面里做浮层。 */
+let _tuPuWin: BrowserWindow | null = null;
+let _tuPuShuJu: { sessionId: string; nodes: TuPuJieDian[]; edges: Array<{ from: string; to: string }>; source: string } = { sessionId: '', nodes: [], edges: [], source: 'heuristic' };
+chuliIpc('warmy:kaiTuPu', async (_e, p?: { sessionId?: string; nodes?: unknown }) => {
+  try {
+    const raw = Array.isArray(p?.nodes) ? p!.nodes : [];
+    const nodes: TuPuJieDian[] = [];
+    for (let i = 0; i < raw.length; i++) {
+      const o = (raw[i] && typeof raw[i] === 'object' ? raw[i] : {}) as Record<string, unknown>;
+      const text = String(o.text || '').trim();
+      if (!text) continue;
+      const id = String(o.id || '').trim() || ('u' + (Number(o.ts) || 0) + '_' + i);
+      nodes.push({ id: id.slice(0, 200), ts: Number(o.ts) || 0, text: text.slice(0, 4000) });
+      if (nodes.length >= 600) break;
+    }
+    nodes.sort((a, b) => (a.ts - b.ts) || a.id.localeCompare(b.id));
+    const tu = gouJianHuiHuaTuPu(nodes, undefined, 'heuristic');
+    _tuPuShuJu = { sessionId: String(p?.sessionId || ''), nodes, edges: tu.edges, source: tu.source };
+    if (_tuPuWin && !_tuPuWin.isDestroyed()) {
+      _tuPuWin.show();
+      _tuPuWin.focus();
+      try { _tuPuWin.webContents.send('warmy:tuPuShuaXin', { sessionId: _tuPuShuJu.sessionId }); } catch { /* noop */ }
+      return { ok: true, id: _tuPuWin.id, reused: true, nodes: nodes.length, edges: tu.edges.length };
+    }
+    const zt = nmShiTuZhuTi();
+    _tuPuWin = new BrowserWindow({
+      width: 940, height: 660, minWidth: 520, minHeight: 380,
+      frame: false, show: false,
+      backgroundColor: zt.mode === 'light' ? '#f5f6f8' : '#171b22',
+      webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, sandbox: false },
+    });
+    _tuPuWin.on('closed', () => { _tuPuWin = null; });
+    await _tuPuWin.loadFile(path.join(__dirname, 'renderer', 'zhi-shi-tu-pu.html'));
+    _tuPuWin.show();
+    try { audit?.log('graph.window-open', { sessionId: _tuPuShuJu.sessionId, nodes: nodes.length, edges: tu.edges.length }); } catch { /* noop */ }
+    return { ok: true, id: _tuPuWin.id, nodes: nodes.length, edges: tu.edges.length };
+  } catch (e) { return { ok: false, error: xiJingCuoWu(e) }; }
+});
+chuliIpc('warmy:tuPuQuShuJu', (_e, p?: { onlyTheme?: boolean }) => {
+  try {
+    const zt = nmShiTuZhuTi();
+    if (p?.onlyTheme) return { ok: true, theme: zt };
+    return { ok: true, ..._tuPuShuJu, theme: zt };
+  } catch (e) { return { ok: false, error: xiJingCuoWu(e) }; }
+});
+
+/** R467：会话知识图谱——节点由渲染层传（它持有消息列表），边由宿主按结构推断（DAG、无环）。 */
+chuliIpc('warmy:zhiShiTuPu', (_e, p?: { sessionId?: string; nodes?: unknown }) => {
+  try {
+    const raw = Array.isArray(p?.nodes) ? p!.nodes : [];
+    const nodes: TuPuJieDian[] = [];
+    for (let i = 0; i < raw.length; i++) {
+      const x = raw[i];
+      const o = (x && typeof x === 'object' ? x : {}) as Record<string, unknown>;
+      const text = String(o.text || '').trim();
+      if (!text) continue;
+      /* 历史消息可能没有 id：用 ts+序号兜底，不能丢节点（否则图谱只剩最新一条）。 */
+      const id = String(o.id || '').trim() || ('u' + (Number(o.ts) || 0) + '_' + i);
+      nodes.push({ id: id.slice(0, 200), ts: Number(o.ts) || 0, text: text.slice(0, 4000) });
+      if (nodes.length >= 600) break;
+    }
+    nodes.sort((a, b) => (a.ts - b.ts) || a.id.localeCompare(b.id));
+    const tu = gouJianHuiHuaTuPu(nodes, undefined, 'heuristic');
+    try { audit?.log('graph.build', { sessionId: String(p?.sessionId || ''), nodes: nodes.length, edges: tu.edges.length }); } catch { /* noop */ }
+    return { ok: true, edges: tu.edges, roots: tu.roots, source: tu.source, total: nodes.length };
+  } catch (e) { return { ok: false, error: xiJingCuoWu(e), edges: [] }; }
+});
+
+/** R447：首次联系安全码——本机 did/boxPub 与对方 lookup 的 boxPub 计算 8 位码； 有 boxSig 则验签并回传状态。 */
 chuliIpc('warmy:anQuanMa', async (_e, p?: { did?: string }) => {
   try {
     const did = String(p?.did || '').trim();

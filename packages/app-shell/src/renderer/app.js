@@ -13120,6 +13120,27 @@ window.__keYiLiaoTian = keYiLiaoTian;
         } catch { /* noop */ }
       });
     });
+    /**
+     * R467：时间轴右键 = 打开会话知识图谱。
+     * 节点只取用户对话（role=wo、非系统、有文字）；边由主进程按结构推断，
+     * 前端先本地兜底成图，IPC 回来再替换，避免右键后一片空白。
+     */
+    zhou.addEventListener('contextmenu', (e) => {
+      e.preventDefault();
+      const sid = String((state.selectedChat && state.selectedChat.id) || '');
+      const all = sid ? msgsOf(sid) : [];
+      const nodes = [];
+      /* R469：历史消息常常没有 id（从日志恢复），不能因此丢弃——用 ts+序号生成稳定 id，
+         否则图谱永远只剩“最新一条”（真机反馈的根因）。 */
+      all.forEach((m, i) => {
+        if (!m || m.role !== 'wo' || m.system) return;
+        const text = String(m.text || '').trim();
+        if (!text) return;
+        const id = String(m.id || '') || ('u' + (Number(m.ts) || 0) + '_' + i);
+        nodes.push({ id, ts: Number(m.ts) || 0, text });
+      });
+      if (typeof window.warmy?.kaiTuPu === 'function') window.warmy.kaiTuPu({ sessionId: sid, nodes });
+    });
     /** 鼠标靠近右缘才显示（含滚动条槽附近）；rail 自身悬停/聚焦期间保持 */
     lan.addEventListener('mousemove', (e) => {
       const r = heZi.getBoundingClientRect();
@@ -18857,31 +18878,11 @@ async function renderDashboard(host) {
           <button data-sec="safe">${escapeHtml(tOr('settings.sectionSafe', '安全'))}</button>
           <button data-sec="hotkey">${escapeHtml(t('settings.section.hotkey'))}</button>
           <button data-sec="mimic">${escapeHtml(tOr('settings.mimic', '拟态'))}</button>
-          <button data-sec="mengDong">${escapeHtml(tOr('settings.mengDong', '懵懂'))}</button>
           <button data-sec="sponsor">${escapeHtml(tOr('sponsor.biaoTi', '赞助'))}</button>
           <button data-sec="about">${escapeHtml(t('settings.section.about'))}</button>
         </div>
         <div class="peiZhiNeiRong" id="peiZhiNeiRong">
         <div class="sheZhiSection" data-sec="ui"><h2 style="color:var(--accent)">${escapeHtml(t('settings.section.ui'))}</h2></div>
-        <div class="sheZhiSection sheZhiKa" data-sec="mengDong">
-          <h2>${escapeHtml(tOr('settings.mengDong', '懵懂'))}</h2>
-          <div class="jingYin" style="font-size:11px;line-height:1.7;margin-bottom:8px">${escapeHtml(tOr('mengDong.hint', '模拟真实世界感受：6 维世界坐标（长/宽/高/时间/情感好恶/可信度），单位数字点（P），范围无限；启用时以“无限牛马”自身的物理位置、时间、情感、可信度（≈∞）为原点。坐标可缺省；可用相对坐标补充（不可替代绝对坐标）。默认不启用；启用后总结时用迪文描述世界。重置只清空世界坐标与原点，审计记录保留。'))}</div>
-          <label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" id="mengDongKai"/><span>${escapeHtml(tOr('mengDong.enable', '启用懵懂'))}</span></label>
-          <div id="mengDongGeShi" style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:10px">
-            <label>${escapeHtml(tOr('mengDong.chang', '长'))}<input id="mengDongChang" class="sjIn" placeholder="∞ / P"/></label>
-            <label>${escapeHtml(tOr('mengDong.kuan', '宽'))}<input id="mengDongKuan" class="sjIn" placeholder="∞ / P"/></label>
-            <label>${escapeHtml(tOr('mengDong.gao', '高'))}<input id="mengDongGao" class="sjIn" placeholder="∞ / P"/></label>
-            <label>${escapeHtml(tOr('mengDong.shiJian', '时间'))}<input id="mengDongShiJian" class="sjIn" placeholder="∞ / P"/></label>
-            <label>${escapeHtml(tOr('mengDong.qingGan', '情感好恶'))}<input id="mengDongQingGan" class="sjIn" placeholder="∞ / P"/></label>
-            <label>${escapeHtml(tOr('mengDong.keXin', '可信度'))}<input id="mengDongKeXin" class="sjIn" placeholder="∞ / P"/></label>
-          </div>
-          <div class="jingYin" style="font-size:11px;margin-top:6px">${escapeHtml(tOr('mengDong.relativeHint', '留空 = 采用原点（无限牛马自身 ≈∞）；相对坐标写法如 +3P / -12P。'))}</div>
-          <div style="display:flex;gap:8px;margin-top:10px;align-items:center">
-            <button class="anNiuZhuYao" id="mengDongBaoCun">${escapeHtml(tOr('common.saved', '保存'))}</button>
-            <button class="anNiuXiao" id="mengDongChongZhi">${escapeHtml(tOr('mengDong.reset', '重置世界观'))}</button>
-            <span class="jingYin" id="mengDongXiaoXi"></span>
-          </div>
-        </div>
         <div class="sheZhiSection sheZhiKa">
           <h2>${escapeHtml(t('settings.language'))}</h2>
           <select id="xuanZeYuYan" title="${escapeHtml(t('settings.language'))}">
@@ -19475,9 +19476,8 @@ async function renderDashboard(host) {
             </div>
           </details>
         </div>
-        <div class="sheZhiSection" data-sec="cap"><h2 style="color:var(--accent)">${escapeHtml(t('settings.tabPlugins'))}</h2></div>
-        <div class="sheZhiSection sheZhiKa" id="chaJianKa">
-          <h2 title="${escapeHtml(tOr('settings.cordisHint', '一切皆插件：pnpm 安装或目录扫描发现 → 加载 → Config 设置。插件工具经宿主授权网关执行。'))}" style="display:none"></h2>
+        <div class="sheZhiSection sheZhiKa" id="chaJianKa" data-sec="cap">
+          <h2 title="${escapeHtml(tOr('settings.cordisHint', '一切皆插件：pnpm 安装或目录扫描发现 → 加载 → Config 设置。插件工具经宿主授权网关执行。'))}" style="display:none">${escapeHtml(t('settings.tabPlugins'))}</h2>
           <div class="shiLiHang" style="margin-top:8px"><button class="anNiuXiao" id="anNiuChaJianShiChang" type="button" title="${escapeHtml(tOr('settings.pluginMarketHint', '插件市场与管理：已装插件启用/设置/更新/卸载与确定性扩展点，发现页浏览索引源并安装。'))}">${escapeHtml(tOr('settings.pluginMarketManage', '插件市场与管理'))}</button></div>
           <!-- R218：cordis 插件（运行时）移到插件列表上面（用户要求） -->
           <div class="jinengSaoMiaoKuai" style="margin-top:10px">
@@ -19691,6 +19691,20 @@ async function renderDashboard(host) {
             </div>
           </details>
         </div>
+        <div class="sheZhiSection sheZhiKa" id="mengDongKa" data-sec="func">
+          <h2>${escapeHtml(tOr('settings.mengDong', '懵懂'))}</h2>
+          <div class="jingYin" style="font-size:11px;line-height:1.7;margin-bottom:8px">${escapeHtml(tOr('mengDong.hint', '以自身为原点，使用六维坐标不断完善对世界的认识和理解。你的对话将让牛马理解这个世界。'))}</div>
+          <label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" id="mengDongKai"/><span>${escapeHtml(tOr('mengDong.enable', '启用懵懂'))}</span></label>
+          <div class="jingYin" style="font-size:11px;line-height:1.7;margin-top:6px">${escapeHtml(tOr('mengDong.originHint', '原点＝牛马自身。长/宽/高是“起点→终点”的区间，表示事物在哪里、多大；时间是“起始→终点”的存在时间段；情感好恶是一组离散点，针对事物固有属性在常见场景下的好恶（可同时喜欢与讨厌）；可信度是一个数值，原点即自信程度。'))}</div>
+          <div id="mengDongShiWuLie" style="margin-top:10px"></div>
+          <div style="display:flex;gap:8px;margin-top:10px;align-items:center;flex-wrap:wrap">
+            <button class="anNiuXiao" id="mengDongTianJia" type="button">${escapeHtml(tOr('mengDong.addThing', '添加事物'))}</button>
+            <button class="anNiuZhuYao" id="mengDongBaoCun" type="button">${escapeHtml(tOr('common.saved', '保存'))}</button>
+            <button class="anNiuXiao" id="mengDongChongZhi" type="button">${escapeHtml(tOr('mengDong.reset', '重置世界观'))}</button>
+            <span class="jingYin" id="mengDongXiaoXi"></span>
+          </div>
+          <div id="mengDongBianJi" style="margin-top:10px"></div>
+        </div>
         <div class="sheZhiSection sheZhiKa" id="peiZhiDataKa" data-sec="func">
           <h2 title="${escapeHtml(t('settings.dataHint'))}">${escapeHtml(t('settings.dataTitle'))}</h2>
           <div id="peiZhiDataZhiBiaoJi" class="diagGrid"></div>
@@ -19801,9 +19815,8 @@ async function renderDashboard(host) {
             </details>
           </div>
 
-        <div class="sheZhiSection" data-sec="cap"><h2 style="color:var(--accent)">${escapeHtml(t('settings.tabSkills'))}</h2></div>
-        <div class="sheZhiSection sheZhiKa" id="jinengJiKa">
-          <h2 title="${escapeHtml(t('settings.skillsHint'))}&#10;${escapeHtml(tOr('settings.skillsHotReload', '技能支持热拔插：导入或「扫描本机」后立即入库，下一轮对话即可被 find_skill / 按步骤调用，无需重启应用或会话。'))}&#10;${escapeHtml(t('settings.skillsScanHint'))}" style="display:none"></h2>
+        <div class="sheZhiSection sheZhiKa" id="jinengJiKa" data-sec="cap">
+          <h2 title="${escapeHtml(t('settings.skillsHint'))}&#10;${escapeHtml(tOr('settings.skillsHotReload', '技能支持热拔插：导入或「扫描本机」后立即入库，下一轮对话即可被 find_skill / 按步骤调用，无需重启应用或会话。'))}&#10;${escapeHtml(t('settings.skillsScanHint'))}" style="display:none">${escapeHtml(t('settings.tabSkills'))}</h2>
           <div id="jinengLieBiao" class="jingYin">${escapeHtml(t('settings.skillsEmpty'))}</div>
           <div class="jinengSaoMiaoKuai" style="margin-top:10px">
             <div class="jinengSaoMiaoBiaoTi">${escapeHtml(t('settings.skillsScanTitle'))}</div>
@@ -19886,9 +19899,8 @@ async function renderDashboard(host) {
         </div>
         <!-- 「新手引导」卡已删除（产品要求）；重开入口在「关于」页底部的按钮上 -->
         <!-- 「工具」：AI 要用的工具都在这里（与技能同款：可停用/启用、手动安装/导入、自动发现目录） -->
-        <div class="sheZhiSection" data-sec="cap"><h2 style="color:var(--accent)">${escapeHtml(tOr('settings.tabTools', '工具'))}</h2></div>
-        <div class="sheZhiSection sheZhiKa" id="gongJuKa">
-          <h2 title="${escapeHtml(tOr('gongJu.hint', '模型能调用的工具都在这里。停 用后模型就看不到它；已装的工具可手动安装/导入，也可添加自动发现的目录。'))}&#10;${escapeHtml(tOr('gongJu.scanHint', '目录下含 TOOL.json 的子目录（或目录本身）会被自动发现为工具包；最多 10 个。无效路径会如实标注。'))}" style="display:none"></h2>
+        <div class="sheZhiSection sheZhiKa" id="gongJuKa" data-sec="cap">
+          <h2 title="${escapeHtml(tOr('gongJu.hint', '模型能调用的工具都在这里。停 用后模型就看不到它；已装的工具可手动安装/导入，也可添加自动发现的目录。'))}&#10;${escapeHtml(tOr('gongJu.scanHint', '目录下含 TOOL.json 的子目录（或目录本身）会被自动发现为工具包；最多 10 个。无效路径会如实标注。'))}" style="display:none">${escapeHtml(tOr('settings.tabTools', '工具'))}</h2>
           <div id="gongJuLieBiao" class="jingYin">${escapeHtml(tOr('gongJu.empty', '暂无工具'))}</div>
           <div class="jinengSaoMiaoKuai" style="margin-top:10px">
             <div class="jinengSaoMiaoBiaoTi">${escapeHtml(tOr('gongJu.scanTitle', '自动发现目录'))}</div>
@@ -40787,7 +40799,7 @@ try {
         const j = document.createElement('div');
         j.id = 'startGuideJian';
         j.style.cssText = 'position:fixed;z-index:100000;pointer-events:none;transform:translate(-50%,0);transition:top .2s;';
-        j.innerHTML = '<svg width="34" height="34" viewBox="0 0 34 34"><path d="M17 30 L17 8 M17 8 L9 16 M17 8 L25 16" fill="none" stroke="#e8b33f" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+        j.innerHTML = '<svg width="34" height="34" viewBox="0 0 34 34"><path d="M17 4 L17 26 M17 26 L9 18 M17 26 L25 18" fill="none" stroke="#e8b33f" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
         j.style.left = Math.max(20, Math.min(window.innerWidth - 20, r.left + r.width / 2)) + 'px';
         j.style.top = Math.max(4, r.top - 40) + 'px';
         j.animate([{ transform: 'translate(-50%,0)' }, { transform: 'translate(-50%,6px)' }, { transform: 'translate(-50%,0)' }], { duration: 900, iterations: Infinity });
@@ -43599,51 +43611,193 @@ try {
     (function bindMengDong() {
       if (window.__mengDongBound) return;
       window.__mengDongBound = 1;
-      const KEYS = ['Chang', 'Kuan', 'Gao', 'ShiJian', 'QingGan', 'KeXin'];
-      const readCfg = () => {
-        try { return (window.warmy.settingsGetSync?.()?.settings?.mengDong) || (window.__appState && window.__appState.mengDong) || null; } catch { return null; }
+      /**
+       * R469 重做：懵懂＝以牛马自身为原点，不断添加事物并标注/修改六维坐标。
+       * 长/宽/高/时间都是“起点→终点”的**坐标段**；情感好恶是**离散点集合**
+       * （事物固有属性 × 常见场景 × 好恶值，可同时喜欢与讨厌）；可信度是**一个数值**（原点＝自信）。
+       */
+      const DUAN = ['chang', 'kuan', 'gao', 'shiJian'];
+      const DUAN_MING = { chang: '长', kuan: '宽', gao: '高', shiJian: '时间' };
+      let md = { enabled: false, things: [], audit: [] };
+      let bianJiId = '';
+      /* 已落盘快照：observer 只拿它跟外部配置比，不能拿“当前内存”比——
+         否则刚添加、还没保存的事物会被当成外部变更回滚掉（真机：编辑器永远空）。 */
+      let lastSaved = '';
+      let saving = false;
+      const kuaiZhao = (m) => JSON.stringify({ enabled: !!m.enabled, things: m.things || [] });
+      const readCfg = () => cfgCache;
+      /* settingsGetSync 的快照不含 mengDong（真机：存得进去但读不回来），必须走完整异步读取。 */
+      let cfgCache = null;
+      const laCfg = async () => {
+        try {
+          const r = await window.warmy.settingsGet?.();
+          cfgCache = (r && (r.settings || r)) || null;
+        } catch { /* noop */ }
+        return cfgCache;
+      };
+      const xinShiWu = () => ({
+        id: 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+        name: '', chang: ['', ''], kuan: ['', ''], gao: ['', ''], shiJian: ['', ''],
+        qingGan: [], keXin: '',
+      });
+      const guiYi = (raw) => {
+        const m = (raw && typeof raw === 'object') ? raw : {};
+        const things = (Array.isArray(m.things) ? m.things : []).map((t) => {
+          const o = (t && typeof t === 'object') ? t : {};
+          const duan = (v) => Array.isArray(v) ? [String(v[0] ?? ''), String(v[1] ?? '')] : ['', ''];
+          return {
+            id: String(o.id || xinShiWu().id),
+            name: String(o.name || ''),
+            chang: duan(o.chang), kuan: duan(o.kuan), gao: duan(o.gao), shiJian: duan(o.shiJian),
+            qingGan: (Array.isArray(o.qingGan) ? o.qingGan : []).map((p) => ({
+              attr: String((p && p.attr) || ''), scene: String((p && p.scene) || ''), value: String((p && p.value) || ''),
+            })),
+            keXin: String(o.keXin ?? ''),
+          };
+        });
+        return { enabled: !!m.enabled, things, audit: Array.isArray(m.audit) ? m.audit : [] };
+      };
+      const duoZhi = (v) => (Array.isArray(v) && (v[0] || v[1])) ? ((v[0] || '缺省') + '→' + (v[1] || '缺省')) : '缺省';
+      const zhaiYao = (t) => DUAN.map((k) => DUAN_MING[k] + duoZhi(t[k])).join(' · ')
+        + ' · 好恶' + (t.qingGan.length ? t.qingGan.length + '点' : '无')
+        + ' · 可信' + (t.keXin || '缺省');
+      const huaLie = () => {
+        const host = document.getElementById('mengDongShiWuLie');
+        if (!host) return;
+        if (!md.things.length) {
+          host.innerHTML = '<div class="jingYin" style="font-size:12px">' + escapeHtml(tOr('mengDong.empty', '还没有记录任何事物。点“添加事物”开始建立世界坐标。')) + '</div>';
+          return;
+        }
+        host.innerHTML = md.things.map((t) => '<div class="shiLiHang" style="align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line,rgba(128,128,128,.18))">'
+          + '<div style="flex:1;min-width:0"><div style="font-weight:600">' + escapeHtml(t.name || tOr('mengDong.unnamed', '（未命名）')) + '</div>'
+          + '<div class="jingYin" style="font-size:11px">' + escapeHtml(zhaiYao(t)) + '</div></div>'
+          + '<button class="anNiuXiao" type="button" data-md-edit="' + escapeHtml(t.id) + '">' + escapeHtml(tOr('common.edit', '编辑')) + '</button>'
+          + '<button class="anNiuXiao" type="button" data-md-del="' + escapeHtml(t.id) + '">' + escapeHtml(tOr('common.delete', '删除')) + '</button>'
+          + '</div>').join('');
+      };
+      const huaBianJi = () => {
+        const host = document.getElementById('mengDongBianJi');
+        if (!host) return;
+        const t = md.things.find((x) => x.id === bianJiId);
+        if (!t) { host.innerHTML = ''; return; }
+        const duanHtml = DUAN.map((k) => '<div class="field" style="min-width:150px;flex:1">'
+          + '<label>' + escapeHtml(tOr('mengDong.' + k, DUAN_MING[k])) + '</label>'
+          + '<div style="display:flex;gap:4px;align-items:center">'
+          + '<input class="sjIn" data-md-duan="' + k + '" data-md-end="0" placeholder="' + escapeHtml(tOr('mengDong.start', '起点')) + '" value="' + escapeHtml(t[k][0]) + '"/>'
+          + '<span class="jingYin">→</span>'
+          + '<input class="sjIn" data-md-duan="' + k + '" data-md-end="1" placeholder="' + escapeHtml(tOr('mengDong.end', '终点')) + '" value="' + escapeHtml(t[k][1]) + '"/>'
+          + '</div></div>').join('');
+        const qgHtml = t.qingGan.map((p, i) => '<div class="shiLiHang" style="gap:4px;align-items:center;margin-top:4px">'
+          + '<input class="sjIn" data-md-qg="' + i + '" data-md-qgk="attr" style="flex:1" placeholder="' + escapeHtml(tOr('mengDong.attr', '固有属性')) + '" value="' + escapeHtml(p.attr) + '"/>'
+          + '<input class="sjIn" data-md-qg="' + i + '" data-md-qgk="scene" style="flex:1" placeholder="' + escapeHtml(tOr('mengDong.scene', '常见场景')) + '" value="' + escapeHtml(p.scene) + '"/>'
+          + '<input class="sjIn" data-md-qg="' + i + '" data-md-qgk="value" style="width:90px" placeholder="' + escapeHtml(tOr('mengDong.value', '好恶')) + '" value="' + escapeHtml(p.value) + '"/>'
+          + '<button class="anNiuXiao" type="button" data-md-qgdel="' + i + '">×</button>'
+          + '</div>').join('');
+        host.innerHTML = '<div class="sheZhiKa" style="padding:10px;border:1px solid var(--line,rgba(128,128,128,.25));border-radius:8px">'
+          + '<div class="field"><label>' + escapeHtml(tOr('mengDong.name', '事物名称')) + '</label>'
+          + '<input class="sjIn" id="mengDongName" value="' + escapeHtml(t.name) + '" placeholder="' + escapeHtml(tOr('mengDong.namePh', '例如：咖啡 / 会议室 / 某个人')) + '"/></div>'
+          + '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">' + duanHtml + '</div>'
+          + '<div style="margin-top:10px"><div style="font-weight:600;font-size:12px">' + escapeHtml(tOr('mengDong.qingGan', '情感好恶')) + '</div>'
+          + '<div class="jingYin" style="font-size:11px;margin:2px 0 4px">' + escapeHtml(tOr('mengDong.qgHint', '每个点＝事物的一个固有属性 × 它常见的使用场景 × 牛马的好恶。同一事物可以同时存在喜欢与讨厌的点。')) + '</div>'
+          + qgHtml
+          + '<button class="anNiuXiao" type="button" id="mengDongQgAdd" style="margin-top:6px">' + escapeHtml(tOr('mengDong.addPoint', '添加好恶点')) + '</button></div>'
+          + '<div class="field" style="margin-top:10px;max-width:220px"><label>' + escapeHtml(tOr('mengDong.keXin', '可信度')) + '</label>'
+          + '<input class="sjIn" id="mengDongKeXin" value="' + escapeHtml(t.keXin) + '" placeholder="' + escapeHtml(tOr('mengDong.keXinPh', '数值；原点＝自信程度')) + '"/></div>'
+          + '</div>';
       };
       const fill = () => {
-        const m = readCfg() || {};
         const kai = document.getElementById('mengDongKai');
         if (!kai) return;
-        kai.checked = !!m.enabled;
-        const c = m.coords || {};
-        KEYS.forEach((k) => { const el = document.getElementById('mengDong' + k); if (el) el.value = c[k] ?? ''; });
-        for (const id of ['mengDongChang','mengDongKuan','mengDongGao','mengDongShiJian','mengDongQingGan','mengDongKeXin','mengDongBaoCun','mengDongChongZhi','mengDongKai']) {
-          const el = document.getElementById(id); if (el) el.disabled = !kai.checked && id !== 'mengDongKai';
-        }
+        kai.checked = !!md.enabled;
+        huaLie(); huaBianJi();
+        const host = document.getElementById('mengDongKa');
+        if (host) host.querySelectorAll('button,input').forEach((el) => { if (el.id !== 'mengDongKai') el.disabled = !kai.checked; });
       };
-      const save = async () => {
-        const kai = document.getElementById('mengDongKai');
-        const coords = {};
-        KEYS.forEach((k) => { const v = String(document.getElementById('mengDong' + k)?.value || '').trim(); if (v) coords[k] = v; });
-        const m = { enabled: !!(kai && kai.checked), coords, origin: 'self∞', unit: 'P' };
-        window.__appState = window.__appState || {}; window.__appState.mengDong = m;
-        try { await window.warmy.settingsSave?.({ mengDong: m }); } catch { /* noop */ }
-        const msg = document.getElementById('mengDongXiaoXi'); if (msg) msg.textContent = tOr('common.saved', '已保存');
+      const luoPan = async (shuo) => {
+        const payload = { enabled: !!md.enabled, things: md.things, origin: 'self', unit: 'P', audit: md.audit.slice(-50) };
+        saving = true;
+        try { await window.warmy.settingsSave?.({ mengDong: payload }); } catch { /* noop */ }
+        saving = false;
+        /* 快照与缓存都以“本次已落盘的 payload”为准，避免 observer 拿旧值回滚。 */
+        lastSaved = kuaiZhao(payload);
+        cfgCache = Object.assign({}, cfgCache || {}, { mengDong: payload });
+        const msg = document.getElementById('mengDongXiaoXi');
+        if (msg) { msg.textContent = shuo || tOr('common.saved', '已保存'); setTimeout(() => { if (msg) msg.textContent = ''; }, 1800); }
       };
       document.addEventListener('click', async (ev) => {
-        const t = ev.target;
-        if (t && t.id === 'mengDongBaoCun') { ev.preventDefault(); await save(); return; }
-        if (t && t.id === 'mengDongChongZhi') {
+        const el = ev.target;
+        if (!el || !el.closest) return;
+        if (!el.closest('#mengDongKa')) return;
+        const t = md.things.find((x) => x.id === bianJiId);
+        if (el.id === 'mengDongTianJia') {
           ev.preventDefault();
-          const ok = await uiConfirm(tOr('mengDong.resetConfirm', '重置会清空全部世界坐标与原点数据（审计记录保留）。确定重置？'));
+          const n = xinShiWu(); md.things.push(n); bianJiId = n.id; huaLie(); huaBianJi();
+          return;
+        }
+        if (el.id === 'mengDongBaoCun') { ev.preventDefault(); await luoPan(); return; }
+        if (el.id === 'mengDongQgAdd' && t) { ev.preventDefault(); t.qingGan.push({ attr: '', scene: '', value: '' }); huaBianJi(); return; }
+        const qgDel = el.getAttribute && el.getAttribute('data-md-qgdel');
+        if (qgDel != null && t) { ev.preventDefault(); t.qingGan.splice(Number(qgDel), 1); huaBianJi(); huaLie(); return; }
+        const ed = el.getAttribute && el.getAttribute('data-md-edit');
+        if (ed) { ev.preventDefault(); bianJiId = ed; huaBianJi(); return; }
+        const del = el.getAttribute && el.getAttribute('data-md-del');
+        if (del) {
+          ev.preventDefault();
+          const ok = await uiConfirm(tOr('mengDong.delConfirm', '删除这个事物的全部坐标？'));
           if (!ok) return;
-          const old = readCfg() || {};
-          const audit = Array.isArray(old.audit) ? old.audit.slice(-49) : [];
-          audit.push({ ts: Date.now(), action: 'reset', prev: { coords: old.coords || {}, enabled: !!old.enabled } });
-          const m = { enabled: !!(old.enabled), coords: {}, origin: 'self∞', unit: 'P', audit };
-          window.__appState = window.__appState || {}; window.__appState.mengDong = m;
-          try { await window.warmy.settingsSave?.({ mengDong: m }); } catch { /* noop */ }
-          fill(); const msg = document.getElementById('mengDongXiaoXi'); if (msg) msg.textContent = tOr('mengDong.resetDone', '已重置（审计已保留）');
+          md.things = md.things.filter((x) => x.id !== del);
+          if (bianJiId === del) bianJiId = '';
+          huaLie(); huaBianJi(); await luoPan();
+          return;
+        }
+        if (el.id === 'mengDongChongZhi') {
+          ev.preventDefault();
+          const ok = await uiConfirm(tOr('mengDong.resetConfirm', '重置会清空全部事物与坐标（审计记录保留）。确定重置？'));
+          if (!ok) return;
+          md.audit.push({ ts: Date.now(), action: 'reset', prev: { things: md.things.length, enabled: md.enabled } });
+          md.things = []; bianJiId = '';
+          huaLie(); huaBianJi();
+          await luoPan(tOr('mengDong.resetDone', '已重置（审计已保留）'));
         }
       }, true);
-      document.addEventListener('change', (ev) => {
-        if (ev.target && ev.target.id === 'mengDongKai') fill();
+      document.addEventListener('input', (ev) => {
+        const el = ev.target;
+        if (!el || !el.closest || !el.closest('#mengDongKa')) return;
+        const t = md.things.find((x) => x.id === bianJiId);
+        if (el.id === 'mengDongName' && t) { t.name = String(el.value || ''); huaLie(); return; }
+        if (el.id === 'mengDongKeXin' && t) { t.keXin = String(el.value || ''); huaLie(); return; }
+        const dk = el.getAttribute && el.getAttribute('data-md-duan');
+        if (dk && t) { const end = Number(el.getAttribute('data-md-end')) || 0; t[dk][end] = String(el.value || ''); huaLie(); return; }
+        const qi = el.getAttribute && el.getAttribute('data-md-qg');
+        if (qi != null && t) { const k = el.getAttribute('data-md-qgk'); const p = t.qingGan[Number(qi)]; if (p && k) p[k] = String(el.value || ''); huaLie(); }
       }, true);
-      const mo = new MutationObserver(() => { if (document.getElementById('mengDongKai')) fill(); });
+      document.addEventListener('change', (ev) => {
+        if (ev.target && ev.target.id === 'mengDongKai') { md.enabled = !!ev.target.checked; fill(); void luoPan(); }
+      }, true);
+      const mo = new MutationObserver(() => {
+        const kai = document.getElementById('mengDongKai');
+        if (!kai) return;
+        const cfg = guiYi((readCfg() || {}).mengDong);
+        const cfgJson = kuaiZhao(cfg);
+        /* 只有外部配置真的变了才重载；本地未保存编辑不动。 */
+        if (saving) return;
+        if (!kai.dataset.mdFilled) {
+          kai.dataset.mdFilled = '1';
+          void laCfg().then((c) => {
+            const g = guiYi(c && c.mengDong);
+            if (kuaiZhao(g) !== lastSaved) { md = g; lastSaved = kuaiZhao(g); }
+            fill();
+          });
+          return;
+        }
+        if (cfgJson !== lastSaved) { md = cfg; lastSaved = cfgJson; fill(); return; }
+        const k = document.getElementById('mengDongKai');
+        if (k && k.checked !== md.enabled) k.checked = md.enabled;
+      });
       try { mo.observe(document.body, { childList: true, subtree: true }); } catch { /* noop */ }
+      md = guiYi(readCfg());
+      lastSaved = kuaiZhao(md);
+      void laCfg().then((c) => { md = guiYi(c && c.mengDong); lastSaved = kuaiZhao(md); fill(); });
     })();
     /** R232 自进化 UI 桥：供 self-evolve-ui.js 读写开关/当前会话/角色，不暴露整个 state。 */
     window.__ziJinHuaQiao = {

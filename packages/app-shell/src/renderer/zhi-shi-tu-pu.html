@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"/>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src data:;"/>
+<title>会话知识图谱</title>
+<link rel="stylesheet" href="./zhi-shi-tu-pu.css"/>
+</head>
+<body>
+  <div id="biaoTiLan">
+    <span id="paiZi">图谱</span>
+    <span id="huiHuaMing">会话知识图谱</span>
+    <span id="tuPuSrc" class="jingYin"></span>
+    <span id="tuPuCount" class="jingYin"></span>
+    <div id="chuangKouAnNiu">
+      <button id="anNiuFuWei" class="tb" title="复位视图" aria-label="复位">复位</button>
+      <button id="anNiuZhanKai" class="tb" title="展开全部折叠" aria-label="展开">展开</button>
+      <button id="anNiuZuiXiao" class="ck" title="最小化" aria-label="最小化">
+        <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M4.5 7.5h7v1h-7z" fill="currentColor"/></svg>
+      </button>
+      <button id="anNiuZuiDa" class="ck" title="最大化 / 还原" aria-label="最大化或还原">
+        <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><rect x="3" y="3" width="10" height="10" rx="1" fill="none" stroke="currentColor" stroke-width="1.35"/></svg>
+      </button>
+      <button id="anNiuGuanBi" class="ck guanBi" title="关闭" aria-label="关闭">
+        <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3.2 3.2l9.6 9.6M12.8 3.2l-9.6 9.6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+  </div>
+  <div id="tuPuBody">
+    <svg id="tuPuSvg" xmlns="http://www.w3.org/2000/svg"></svg>
+    <div id="tuPuTip" style="display:none"></div>
+    <div id="tuPuEmpty" style="display:none"></div>
+  </div>
+  <script src="./zhi-shi-tu-pu.js"></script>
+</body>
+</html>
