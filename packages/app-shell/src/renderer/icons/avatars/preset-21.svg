@@ -1,6 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100">
-  <rect width="100" height="100" rx="20" fill="#00BFA5"/>
-  <ellipse cx="25" cy="27" rx="8" ry="13" fill="#E0F2F1" transform="rotate(-22 25 27)"/><ellipse cx="75" cy="27" rx="8" ry="13" fill="#E0F2F1" transform="rotate(22 75 27)"/>
-  <ellipse cx="50" cy="56" rx="20" ry="22" fill="#E0F2F1"/>
-  <circle cx="42" cy="48" r="3" fill="#00695C"/><circle cx="58" cy="48" r="3" fill="#00695C"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><linearGradient id="prism" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff5a5a"/><stop offset=".25" stop-color="#ffb347"/><stop offset=".5" stop-color="#7ed09a"/><stop offset=".75" stop-color="#5aa8e6"/><stop offset="1" stop-color="#b07fe0"/></linearGradient></defs><rect width="100" height="100" fill="#101014"/><path d="M24,34 C14,28 12,16 20,10 C20,20 26,26 32,28 Z" fill="url(#prism)"/><path d="M76,34 C86,28 88,16 80,10 C80,20 74,26 68,28 Z" fill="url(#prism)"/><path d="M30,26 L70,26 L74,52 L62,74 L50,80 L38,74 L26,52 Z" fill="url(#prism)"/><path d="M34,56 L66,56 L60,78 L50,84 L40,78 Z" fill="url(#prism)"/><circle cx="38" cy="47" r="5" fill="#101014"/><circle cx="62" cy="47" r="5" fill="#101014"/></svg>

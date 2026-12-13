@@ -464,6 +464,8 @@
       return true;
     }
     if (xingTai === '2d') {
+      /* R498：内置像素马精灵激活时，动作走状态机（映射到精灵动作），不走 CSS 图层 */
+      if (niumaZt && niumaZt.ready) { const act = NIUMA_MAP[k] || (niumaZt.d.actions[k] ? k : null); if (act) return niumaPlay(act); }
       /* R338：Inochi2D 真渲染时，动作交给参数驱动（不走 CSS 图层动画） */
       if (inochi) {
         const dz = DONG_ZUO[k];
@@ -1200,9 +1202,43 @@
 
   /* 精灵图支持：sheet JSON（帧动画）—— R221：fps 时基步进（原来每 RAF 换帧=60fps 闪瞎）+ 相对帧路径解析 + 可停止 */
   let sheetZt = null;
+  /* R498：内置像素马多动作精灵（manifest.actions + 每动作图集）。
+     所学原则落地：预备/挤压拉伸/跟随重叠/smear 已在帧内；此处只负责状态机与帧切换，不做 transform 旋转（合 2D 不可旋转）。 */
+  let niumaZt = null; let niumaLoop = null;
+  const NIUMA_MAP = { huXi:'idle', zhaYan:'blink', yaoWei:'idle', duZui:'idle', kaiXin:'happy', zhaoshou:'greet', tuiShou:'greet', tiJiao:'angry', zouLu:'walk', dianTou:'nod', yaoTou:'shake', waiTou:'confused', bengTiao:'happy', keShui:'doze', haiXiu:'sad', shengQi:'angry', weiQu:'sad', jingYa:'surprised', siKao:'think', zhuanQuan:'happy', tiaoWu:'happy', guZhang:'cheer', huiShou:'greet', huanYing:'greet', paXia:'sleep', qiLi:'idle', shenLan:'idle', daHaQian:'doze', yiHuo:'confused', daGun:'happy', shuiJiao:'sleep', shenZhua:'greet' };
+  function niumaInit(d, imgEl, base) {
+    const meta = d.meta || {}; const fw = meta.frameW || 640, fh = meta.frameH || 400, cols = meta.cols || 4;
+    const ids = Object.keys(d.actions || {}); if (!ids.length) return false;
+    niumaZt = { d, img: imgEl, base, fw, fh, cols, cache: {}, cur: 'idle', i: 0, last: 0, fps: 12, loop: true, next: 'idle', ready: false };
+    let pending = ids.length;
+    const done = () => { if (--pending === 0) { if (Object.keys(niumaZt.cache).length) { niumaZt.ready = true; niumaPlay('idle'); } else { niumaZt = null; } } };
+    ids.forEach((id) => { const a = d.actions[id]; const im = new Image();
+      im.onload = () => { try { const c = document.createElement('canvas'); c.width = fw; c.height = fh; const g = c.getContext('2d'); g.imageSmoothingEnabled = false; const arr = [];
+        for (let i = 0; i < a.frames; i++) { g.clearRect(0, 0, fw, fh); g.drawImage(im, (i % cols) * fw, Math.floor(i / cols) * fh, fw, fh, 0, 0, fw, fh); arr.push(c.toDataURL('image/png')); }
+        niumaZt.cache[id] = arr; } catch { /* 单动作坏不拖垮整体 */ } done(); };
+      im.onerror = () => done();
+      im.src = base + a.sheet; });
+    return true;
+  }
+  function niumaPlay(id) {
+    if (!niumaZt || !niumaZt.ready) return false;
+    const a = niumaZt.d.actions[id]; const fr = niumaZt.cache[id];
+    if (!a || !fr || !fr.length) return false;
+    niumaZt.cur = id; niumaZt.i = 0; niumaZt.last = 0; niumaZt.fps = a.fps || 12; niumaZt.loop = a.loop !== false; niumaZt.next = a.next || 'idle';
+    sheetZt = { frames: fr, img: niumaZt.img, i: 0, fps: niumaZt.fps, last: 0 }; /* 复用 sheetZt 使背面层隐藏/探针可读 */
+    niumaZt.img.src = fr[0];
+    if (!niumaLoop) { const step = (t) => { if (!niumaZt) { niumaLoop = null; return; }
+      if (!niumaZt.last || t - niumaZt.last >= 1000 / niumaZt.fps) { niumaZt.last = t; niumaZt.i++;
+        const fr2 = niumaZt.cache[niumaZt.cur];
+        if (niumaZt.i >= fr2.length) { if (niumaZt.loop) { niumaZt.i = 0; } else { niumaPlay(niumaZt.next); niumaLoop = requestAnimationFrame(step); return; } }
+        if (sheetZt) sheetZt.i = niumaZt.i; niumaZt.img.src = fr2[niumaZt.i]; }
+      niumaLoop = requestAnimationFrame(step); }; niumaLoop = requestAnimationFrame(step); }
+    return true;
+  }
   function yingYongSheet(srcJson, imgEl, baseDir) {
     try {
       const d = typeof srcJson === 'string' ? JSON.parse(srcJson) : srcJson;
+      if (d && d.actions && Object.keys(d.actions).length) { tingZhiSheet(); return niumaInit(d, imgEl, baseDir); }
       if (!d || !d.frames || !Array.isArray(d.frames) || !d.frames.length) return false;
       const base = String(baseDir || '');
       const jieXi = (f) => {
@@ -1235,6 +1271,8 @@
   }
   function tingZhiSheet() {
     if (sheetLoop) { try { cancelAnimationFrame(sheetLoop); } catch { /* noop */ } sheetLoop = null; }
+    if (niumaLoop) { try { cancelAnimationFrame(niumaLoop); } catch { /* noop */ } niumaLoop = null; }
+    niumaZt = null;
     sheetZt = null;
   }
   window.__mimicSheet = yingYongSheet;

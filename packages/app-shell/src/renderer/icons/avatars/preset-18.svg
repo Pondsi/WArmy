@@ -1,6 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100">
-  <rect width="100" height="100" rx="20" fill="#263238"/>
-  <path d="M32,36 C24,28 20,18 26,10 M23,24 L16,20 M25,18 L20,12" stroke="#B0BEC5" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M68,36 C76,28 80,18 74,10 M77,24 L84,20 M75,18 L80,12" stroke="#B0BEC5" stroke-width="4" fill="none" stroke-linecap="round"/>
-  <polygon points="32,36 68,36 68,56 50,76 32,56" fill="none" stroke="#B0BEC5" stroke-width="4" stroke-linejoin="round"/>
-  <rect x="40.5" y="44" width="3" height="8" rx="1.5" fill="#B0BEC5"/><rect x="56.5" y="44" width="3" height="8" rx="1.5" fill="#B0BEC5"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#140a08"/><path d="M24,34 C14,28 12,16 20,10 C20,20 26,26 32,28 Z" fill="#2b1710"/><path d="M76,34 C86,28 88,16 80,10 C80,20 74,26 68,28 Z" fill="#2b1710"/><path d="M30,26 L70,26 L74,52 L62,74 L50,80 L38,74 L26,52 Z" fill="#2b1710"/><path d="M34,56 L66,56 L60,78 L50,84 L40,78 Z" fill="#2b1710"/><circle cx="38" cy="47" r="5" fill="#ff6a00"/><circle cx="62" cy="47" r="5" fill="#ff6a00"/><path d="M36,32 L44,40 L40,50 M60,32 L56,42 L62,52 M46,62 L52,70" stroke="#ff6a00" stroke-width="2" fill="none"/></svg>

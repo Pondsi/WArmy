@@ -1,6 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100">
-  <rect width="100" height="100" fill="#3E2723"/>
-  <g fill="#D7CCC8"><rect x="22" y="14" width="9" height="9"/><rect x="28" y="23" width="9" height="9"/><rect x="31" y="32" width="9" height="9"/><rect x="69" y="14" width="9" height="9"/><rect x="63" y="23" width="9" height="9"/><rect x="60" y="32" width="9" height="9"/></g>
-  <g fill="#D7CCC8"><rect x="32" y="36" width="36" height="9"/><rect x="32" y="45" width="9" height="9"/><rect x="59" y="45" width="9" height="9"/><rect x="32" y="54" width="9" height="9"/><rect x="59" y="54" width="9" height="9"/><rect x="41" y="63" width="18" height="9"/><rect x="45" y="72" width="10" height="6"/></g>
-  <circle cx="42" cy="48" r="3" fill="#3E2723"/><circle cx="58" cy="48" r="3" fill="#3E2723"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#7a2230"/><path d="M6,40 H20 M4,52 H18 M6,64 H20" stroke="#f0c9cf" stroke-width="3"/><path d="M26,30 L16,10 L38,22 Z" fill="#e08a97"/><path d="M74,30 L84,10 L62,22 Z" fill="#e08a97"/><path d="M30,26 L70,26 L74,52 L62,74 L50,80 L38,74 L26,52 Z" fill="#a83a4a"/><path d="M34,56 L66,56 L60,78 L50,84 L40,78 Z" fill="#f4d8dc"/><circle cx="38" cy="47" r="5" fill="#3a0d15"/><circle cx="62" cy="47" r="5" fill="#3a0d15"/></svg>

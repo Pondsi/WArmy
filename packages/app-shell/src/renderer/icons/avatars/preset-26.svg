@@ -1,6 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100">
-  <rect width="100" height="100" rx="20" fill="#0D0D0D"/>
-  <path d="M32,36 C22,30 18,18 26,10" stroke="#00E676" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M68,36 C78,30 82,18 74,10" stroke="#00E676" stroke-width="4" fill="none" stroke-linecap="round"/>
-  <polygon points="32,36 68,36 68,56 50,76 32,56" fill="none" stroke="#00E676" stroke-width="4" stroke-linejoin="round"/>
-  <circle cx="42" cy="48" r="3" fill="#00E676"/><circle cx="58" cy="48" r="3" fill="#00E676"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><linearGradient id="g26" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0f3d3a"/><stop offset="1" stop-color="#1f6f62"/></linearGradient></defs><rect width="100" height="100" fill="url(#g26)"/><path d="M26,32 C10,30 6,14 18,8 C14,20 22,26 32,26 Z" fill="#7fd0c0"/><path d="M74,32 C90,30 94,14 82,8 C86,20 78,26 68,26 Z" fill="#7fd0c0"/><path d="M30,26 L70,26 L74,52 L62,74 L50,80 L38,74 L26,52 Z" fill="#2a8577"/><path d="M34,56 L66,56 L60,78 L50,84 L40,78 Z" fill="#cdeee6"/><circle cx="38" cy="47" r="5" fill="#0c2b28"/><circle cx="62" cy="47" r="5" fill="#0c2b28"/><path d="M50,6 C54,12 56,16 50,22 C44,16 46,12 50,6 Z" fill="#ffb347"/></svg>

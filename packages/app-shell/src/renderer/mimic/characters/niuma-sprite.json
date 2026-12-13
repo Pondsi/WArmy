@@ -1,0 +1,178 @@
+{
+  "name": "牛马logo·精灵",
+  "sheet": "niuma-static.png",
+  "meta": {
+    "frameW": 640,
+    "frameH": 400,
+    "scale": 4,
+    "cols": 4,
+    "fps": 12,
+    "source": "logo-color.svg",
+    "rotate": false,
+    "flipX": true
+  },
+  "actions": {
+    "idle": {
+      "sheet": "niuma-idle.png",
+      "frames": 24,
+      "fps": 12,
+      "loop": true,
+      "next": "idle",
+      "priority": 0,
+      "durationSec": 2
+    },
+    "blink": {
+      "sheet": "niuma-blink.png",
+      "frames": 3,
+      "fps": 12,
+      "loop": true,
+      "next": "blink",
+      "priority": 0,
+      "durationSec": 0.25
+    },
+    "walk": {
+      "sheet": "niuma-walk.png",
+      "frames": 12,
+      "fps": 12,
+      "loop": true,
+      "next": "walk",
+      "priority": 0,
+      "durationSec": 1
+    },
+    "run": {
+      "sheet": "niuma-run.png",
+      "frames": 8,
+      "fps": 12,
+      "loop": true,
+      "next": "run",
+      "priority": 0,
+      "durationSec": 0.667
+    },
+    "think": {
+      "sheet": "niuma-think.png",
+      "frames": 24,
+      "fps": 12,
+      "loop": true,
+      "next": "think",
+      "priority": 0,
+      "durationSec": 2
+    },
+    "work": {
+      "sheet": "niuma-work.png",
+      "frames": 12,
+      "fps": 12,
+      "loop": true,
+      "next": "work",
+      "priority": 0,
+      "durationSec": 1
+    },
+    "wait": {
+      "sheet": "niuma-wait.png",
+      "frames": 36,
+      "fps": 12,
+      "loop": true,
+      "next": "wait",
+      "priority": 0,
+      "durationSec": 3
+    },
+    "sleep": {
+      "sheet": "niuma-sleep.png",
+      "frames": 36,
+      "fps": 12,
+      "loop": true,
+      "next": "sleep",
+      "priority": 0,
+      "durationSec": 3
+    },
+    "doze": {
+      "sheet": "niuma-doze.png",
+      "frames": 30,
+      "fps": 12,
+      "loop": true,
+      "next": "doze",
+      "priority": 0,
+      "durationSec": 2.5
+    },
+    "happy": {
+      "sheet": "niuma-happy.png",
+      "frames": 12,
+      "fps": 12,
+      "loop": false,
+      "next": "idle",
+      "priority": 5,
+      "durationSec": 1
+    },
+    "cheer": {
+      "sheet": "niuma-cheer.png",
+      "frames": 14,
+      "fps": 12,
+      "loop": false,
+      "next": "idle",
+      "priority": 5,
+      "durationSec": 1.167
+    },
+    "sad": {
+      "sheet": "niuma-sad.png",
+      "frames": 24,
+      "fps": 12,
+      "loop": true,
+      "next": "sad",
+      "priority": 0,
+      "durationSec": 2
+    },
+    "angry": {
+      "sheet": "niuma-angry.png",
+      "frames": 10,
+      "fps": 12,
+      "loop": false,
+      "next": "idle",
+      "priority": 5,
+      "durationSec": 0.833
+    },
+    "surprised": {
+      "sheet": "niuma-surprised.png",
+      "frames": 6,
+      "fps": 12,
+      "loop": false,
+      "next": "idle",
+      "priority": 5,
+      "durationSec": 0.5
+    },
+    "confused": {
+      "sheet": "niuma-confused.png",
+      "frames": 12,
+      "fps": 12,
+      "loop": false,
+      "next": "idle",
+      "priority": 5,
+      "durationSec": 1
+    },
+    "greet": {
+      "sheet": "niuma-greet.png",
+      "frames": 14,
+      "fps": 12,
+      "loop": false,
+      "next": "idle",
+      "priority": 5,
+      "durationSec": 1.167
+    },
+    "nod": {
+      "sheet": "niuma-nod.png",
+      "frames": 10,
+      "fps": 12,
+      "loop": false,
+      "next": "idle",
+      "priority": 5,
+      "durationSec": 0.833
+    },
+    "shake": {
+      "sheet": "niuma-shake.png",
+      "frames": 10,
+      "fps": 12,
+      "loop": false,
+      "next": "idle",
+      "priority": 5,
+      "durationSec": 0.833
+    }
+  }
+}

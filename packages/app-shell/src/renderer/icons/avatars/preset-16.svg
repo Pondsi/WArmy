@@ -1,6 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100">
-  <polygon points="50,4 92,27 92,73 50,96 8,73 8,27" fill="#00695C"/>
-  <path d="M32,36 C22,30 18,18 26,10" stroke="#80CBC4" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M68,36 C78,30 82,18 74,10" stroke="#80CBC4" stroke-width="5" fill="none" stroke-linecap="round"/>
-  <polygon points="32,36 68,36 68,56 50,76 32,56" fill="#80CBC4"/>
-  <circle cx="42" cy="48" r="4" fill="none" stroke="#00695C" stroke-width="2"/><circle cx="58" cy="48" r="4" fill="none" stroke="#00695C" stroke-width="2"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#efe6d0"/><path d="M24,34 C14,28 12,16 20,10 C20,20 26,26 32,28 Z" fill="#171310"/><path d="M76,34 C86,28 88,16 80,10 C80,20 74,26 68,28 Z" fill="#171310"/><path d="M30,26 L70,26 L74,52 L62,74 L50,80 L38,74 L26,52 Z" fill="#171310"/><path d="M34,56 L66,56 L60,78 L50,84 L40,78 Z" fill="#171310"/><circle cx="38" cy="47" r="5" fill="#efe6d0"/><circle cx="62" cy="47" r="5" fill="#efe6d0"/><path d="M34,34 L44,34 M56,34 L66,34 M40,60 L60,60" stroke="#efe6d0" stroke-width="2"/></svg>
