@@ -1,13 +1,13 @@
 {
-  "version": "0.4.132",
-  "notes": "0.4.132: default 2D mimic appearance replaced by the top-left logo pixel-horse sprite — an 18-action state machine (idle/blink/walk/run/think/work/wait/sleep/doze/happy/cheer/sad/angry/surprised/confused/greet/nod/shake) driven by PNG atlases + JSON manifest, with actions redesigned per animation principles (clear intent, anticipation-action-overshoot three-beat, moving holds, secondary follow-through, squash & stretch, smear frames, in-front-of-face props ?/!/zzz/keyboard); avatar dedup: the 10 most-similar pairs among the 30 presets each lost one member and 10 new presets with distinct meaningful styles were remade (porcelain / neon-cyber / paper-cut / woodcut / constellation / lava / ice / PCB / prism / ink-wash), all keeping the unified niuma DNA. Inherits 0.4.131.",
-  "url": "https://github.com/Pondsi/WArmy/releases/download/v0.4.132/WArmy-Setup-0.4.132.exe",
-  "downloadUrl": "https://github.com/Pondsi/WArmy/releases/download/v0.4.132/WArmy-Setup-0.4.132.exe",
-  "blockmapUrl": "https://github.com/Pondsi/WArmy/releases/download/v0.4.132/WArmy-Setup-0.4.132.exe.warmyblocks",
-  "sha256": "105a6a84997f9c1953f70ed24f21b76a393fc949b6224f30dc3548f22b4ea5f0",
-  "size": 264435694,
+  "version": "0.4.143",
+  "notes": "0.4.143: mengdong six-coordinate upgrade + six math-proven improvements; nm_browser prefers nm-viewer browser mode; acceptance system (session gates, five-zone permission+auth card, callId evidence hard-closure, layered gate orchestration, monotonic soft-gate evolution, independent review+quality thresholds). Inherits 0.4.142.",
+  "url": "https://github.com/Pondsi/WArmy/releases/download/v0.4.143/WArmy-Setup-0.4.143.exe",
+  "downloadUrl": "https://github.com/Pondsi/WArmy/releases/download/v0.4.143/WArmy-Setup-0.4.143.exe",
+  "blockmapUrl": "https://github.com/Pondsi/WArmy/releases/download/v0.4.143/WArmy-Setup-0.4.143.exe.warmyblocks",
+  "sha256": "15361813f36b46e392ce1bf7f7267b5a1ba5b39cacb4f53ec18cf8441bdb57c3",
+  "size": 264585137,
   "mandatory": false,
-  "publishedAt": "2026-12-13T18:00:00.000Z",
+  "publishedAt": "2026-12-17T08:28:50.395Z",
   "repo": "https://github.com/Pondsi/WArmy",
-  "releasePage": "https://github.com/Pondsi/WArmy/releases/tag/v0.4.132"
+  "releasePage": "https://github.com/Pondsi/WArmy/releases/tag/v0.4.143"
 }
