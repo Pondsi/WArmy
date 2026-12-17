@@ -17,9 +17,12 @@
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import path from 'node:path';
-import { bianMaXiangLiang, yuXianInt8, normalizeCosine, rrfRonghePaixu, unpackInt8 } from './vectors.js';
+import { bianMaXiangLiang, yuXianInt8, normalizeCosine, rrfRonghePaixu, unpackInt8, congInt8FanLiangHua, yuXianXiangSiDu } from './vectors.js';
 import type { RankedList, RongheMingzhong } from './vectors.js';
 import { OnnxQianruqi, morenMoxingHouxuan, ortSearchCandidates } from './embedder.js';
+import { AnnIndex, type AnnPeiZhi } from './ann.js';
+import { Tier1Index } from './ann-tier1.js';
+import { annZiWoYouHua, annPingGu, type AnnCanShu, type AnnPingGuJieGuo } from './ann-ziwo.js';
 import type { XiangliangZhuangtai } from './embedder.js';
 import { JsonlSuo } from './lock.js';
 
@@ -177,6 +180,8 @@ export interface XiangliangXuanxiang {
   minCosine?: number;
   /** query 的分词 [UNK] 占比超过该值时跳过向量通道（默认 0.5，稠密向量此时不可信） */
   maxUnkRatio?: number;
+  /** R515：有界 ANN（HNSW 主干+JL+PQ+硬上限）。enabled 默认 true；N<threshold 时回退精确暴力。 */
+  ann?: AnnPeiZhi & { enabled?: boolean; threshold?: number; tier1Threshold?: number };
 }
 
 export interface MemoryOsOptions {
@@ -264,6 +269,15 @@ export class JiyiCangFuwu {
   private vectorInitError = '';
   private vectorTried: string[] = [];
   private queryVecCache = new Map<string, Float32Array>();
+  /** R515：全局有界 ANN 索引（HNSW 主干）＋已索引 seq 集合＋当前参数（总结时可单调自改进） */
+  private annIndex: AnnIndex | null = null;
+  private annIndexed = new Set<number>();
+  private annCanShu: AnnCanShu = { efSearch: 128, M: 16, efConstruction: 200, maxCosines: 20000, jlDim: 0, pqM: 0, threshold: 5000 };
+  private annLastPingGu: AnnPingGuJieGuo | null = null;
+  /** R516 Tier1：千万级二值量化+分片+分段+持久化索引（大 N 启用） */
+  private tier1Index: Tier1Index | null = null;
+  private tier1Indexed = new Set<number>();
+  private tier1Dirty = false;
   /** 水合 single-flight：并发召回共用同一次补算，同一记录不会重复嵌入 */
   private hydrateInFlight: Promise<{ embedded: number; ms: number; shengYu: number; skipped?: string }> | null = null;
   /** 在途水合取最早 deadline（后到的更急请求可以把等待收紧，不能放宽） */
@@ -754,6 +768,57 @@ export class JiyiCangFuwu {
      */
     const k = Math.max(0, Math.floor(Number(limit) || 0));
     if (!k) return { idJi: [], scoreById: new Map(), cosines: rows.length, belowThreshold: rows.length };
+    /**
+     * R515：有界 ANN 加速（E HNSW 主干 + H JL + G PQ + D 硬上限）。
+     * N≥threshold 启用；scope 过滤；候选不足（scope  restrictive）回退下方精确暴力以保召回。
+     * A 词法并集由上层三路 RRF 承担。距离计算受 maxCosines 硬上限。
+     */
+    const annCfg = this.vectorOpts().ann || {};
+    // R516 Tier1：大 N（≥tier1Threshold，默认 5 万）走二值量化+分片+分段+持久化（千万级）
+    if (annCfg.enabled !== false) {
+      const t1 = this.ensureTier1Index(annCfg);
+      if (t1) {
+        let filterT: Set<number> | undefined;
+        if (scopeStats.scopeActive && scopeStats.table) {
+          filterT = new Set((this.db.prepare(`SELECT seq FROM ${scopeStats.table}`).all() as Array<{ seq: number }>).map((r) => r.seq));
+        }
+        const rT = t1.search(qvec, k, filterT);
+        if (!filterT || rT.hits.length >= k) {
+          const idJiT: string[] = [];
+          const scoreByIdT = new Map<string, number>();
+          let belowT = 0;
+          for (const h of rT.hits) {
+            if (h.cos < minCosine) { belowT += 1; continue; }
+            const id = String(h.id);
+            idJiT.push(id);
+            scoreByIdT.set(id, normalizeCosine(h.cos));
+          }
+          return { idJi: idJiT, scoreById: scoreByIdT, cosines: rT.cosines, belowThreshold: belowT };
+        }
+      }
+    }
+    if (annCfg.enabled !== false) {
+      const idx = this.ensureAnnIndex(annCfg);
+      if (idx) {
+        let filter: Set<number> | undefined;
+        if (scopeStats.scopeActive && scopeStats.table) {
+          filter = new Set((this.db.prepare(`SELECT seq FROM ${scopeStats.table}`).all() as Array<{ seq: number }>).map((r) => r.seq));
+        }
+        const r = idx.search(qvec, k, filter, annCfg.efSearch ?? this.annCanShu.efSearch);
+        if (!filter || r.hits.length >= k) {
+          const idJiA: string[] = [];
+          const scoreByIdA = new Map<string, number>();
+          let belowA = 0;
+          for (const h of r.hits) {
+            if (h.cos < minCosine) { belowA += 1; continue; }
+            const id = String(h.id);
+            idJiA.push(id);
+            scoreByIdA.set(id, normalizeCosine(h.cos));
+          }
+          return { idJi: idJiA, scoreById: scoreByIdA, cosines: r.cosines, belowThreshold: belowA };
+        }
+      }
+    }
     const heap: Array<{ seq: number; cos: number }> = [];
     const up = (i: number) => {
       while (i > 0) {
@@ -795,6 +860,115 @@ export class JiyiCangFuwu {
       scoreById.set(id, normalizeCosine(s.cos));
     }
     return { idJi, scoreById, cosines: rows.length, belowThreshold };
+  }
+
+  /** R515：确保全局 ANN 索引就绪（惰性建图＋增量插入）；N<threshold 返回 null（走精确暴力） */
+  private ensureAnnIndex(annCfg: AnnPeiZhi & { enabled?: boolean; threshold?: number }): AnnIndex | null {
+    try {
+      const total = (this.db.prepare('SELECT COUNT(*) AS n FROM vec_index').get() as { n: number }).n;
+      const threshold = annCfg.threshold ?? this.annCanShu.threshold;
+      if (total < threshold) return null;
+      if (total >= ((annCfg as { tier1Threshold?: number }).tier1Threshold ?? 50000)) return null; // 大 N 让位 Tier1
+      const first = this.db.prepare('SELECT dim FROM vec_index LIMIT 1').get() as { dim: number } | undefined;
+      const d = Number(first?.dim) || 0;
+      if (!d) return null;
+      if (!this.annIndex) {
+        const rows = this.db.prepare('SELECT seq, scale, data FROM vec_index').all() as Array<{ seq: number; scale: number; data: Buffer }>;
+        const idx = new AnnIndex(d, { ...this.annCanShu, ...annCfg });
+        idx.build(rows.map((r) => ({ id: r.seq, vec: congInt8FanLiangHua(unpackInt8(r.data), Number(r.scale)) })));
+        this.annIndex = idx;
+        this.annIndexed = new Set(rows.map((r) => r.seq));
+        return idx;
+      }
+      // 增量插入新向量（避免每次全量重建）
+      if (this.annIndexed.size < total) {
+        const allSeqs = (this.db.prepare('SELECT seq FROM vec_index').all() as Array<{ seq: number }>).map((r) => r.seq);
+        const missing = allSeqs.filter((s) => !this.annIndexed.has(s));
+        if (missing.length) {
+          const stmt = this.db.prepare('SELECT seq, scale, data FROM vec_index WHERE seq = ?');
+          for (const s of missing) {
+            const r = stmt.get(s) as { seq: number; scale: number; data: Buffer } | undefined;
+            if (r) { this.annIndex.insert(s, congInt8FanLiangHua(unpackInt8(r.data), Number(r.scale))); this.annIndexed.add(s); }
+          }
+        }
+      }
+      return this.annIndex;
+    } catch { return null; }
+  }
+
+  /** R516 Tier1：确保千万级索引就绪（持久化加载优先，否则建图；增量插入；脏则落盘）。N<tier1Threshold 返回 null。 */
+  private ensureTier1Index(annCfg: AnnPeiZhi & { enabled?: boolean; threshold?: number; tier1Threshold?: number }): Tier1Index | null {
+    try {
+      const total = (this.db.prepare('SELECT COUNT(*) AS n FROM vec_index').get() as { n: number }).n;
+      const threshold = annCfg.tier1Threshold ?? 50000;
+      if (total < threshold) return null;
+      const first = this.db.prepare('SELECT dim FROM vec_index LIMIT 1').get() as { dim: number } | undefined;
+      const d = Number(first?.dim) || 0;
+      if (!d) return null;
+      const p = path.join(this.opts.CangLu, 'ann-tier1.json');
+      if (!this.tier1Index) {
+        if (fs.existsSync(p)) { try { this.tier1Index = Tier1Index.load(p); } catch { this.tier1Index = null; } }
+        if (!this.tier1Index) {
+          const rows = this.db.prepare('SELECT seq, scale, data FROM vec_index').all() as Array<{ seq: number; scale: number; data: Buffer }>;
+          const idx = new Tier1Index(d, { seed: 42, segmentSize: 50000, maxSegments: 8 });
+          idx.build(rows.map((r) => ({ id: r.seq, vec: congInt8FanLiangHua(unpackInt8(r.data), Number(r.scale)) })));
+          this.tier1Index = idx;
+          this.tier1Dirty = true;
+        }
+        this.tier1Indexed = new Set((this.db.prepare('SELECT seq FROM vec_index').all() as Array<{ seq: number }>).map((r) => r.seq));
+      }
+      if (this.tier1Indexed.size < total) {
+        const allSeqs = (this.db.prepare('SELECT seq FROM vec_index').all() as Array<{ seq: number }>).map((r) => r.seq);
+        const missing = allSeqs.filter((s) => !this.tier1Indexed.has(s));
+        if (missing.length) {
+          const stmt = this.db.prepare('SELECT seq, scale, data FROM vec_index WHERE seq = ?');
+          for (const s of missing) {
+            const r = stmt.get(s) as { seq: number; scale: number; data: Buffer } | undefined;
+            if (r) { this.tier1Index.insert(s, congInt8FanLiangHua(unpackInt8(r.data), Number(r.scale))); this.tier1Indexed.add(s); this.tier1Dirty = true; }
+          }
+        }
+      }
+      if (this.tier1Dirty) { try { this.tier1Index.save(p); this.tier1Dirty = false; } catch { /* 落盘失败不阻断 */ } }
+      return this.tier1Index;
+    } catch { return null; }
+  }
+
+  /** R515：总结时 ANN 参数单调正向自改进（真实回放评估，Pareto 改进自动，权衡走批准）。 */
+  annZiWoYouHuaCanShu(sampleSize = 24, k = 10): { changed: boolean; auto: boolean; needApprove: boolean; why: string[]; base: AnnPingGuJieGuo; next: AnnCanShu } {
+    const idx = this.ensureAnnIndex(this.vectorOpts().ann || {});
+    if (!idx || idx.size < 16) return { changed: false, auto: false, needApprove: false, why: ['索引未就绪或样本不足'], base: { recall: 1, avgCosines: 0, n: 0, score: 1 }, next: this.annCanShu };
+    // 取最近记录文本作查询，嵌入；ground-truth 用全维暴力 top-k
+    const rows = this.db.prepare('SELECT seq, ti FROM records ORDER BY seq DESC LIMIT ?').all(sampleSize) as Array<{ seq: number; ti: string }>;
+    const all = this.db.prepare('SELECT seq, scale, data FROM vec_index').all() as Array<{ seq: number; scale: number; data: Buffer }>;
+    const vecs = all.map((r) => ({ id: r.seq, v: congInt8FanLiangHua(unpackInt8(r.data), Number(r.scale)) }));
+    const samples: Array<{ qvec: Float32Array; truth: number[] }> = [];
+    for (const r of rows) {
+      const qv = this.queryVecCache.get(String(r.ti).slice(0, 512));
+      if (!qv) continue;
+      const truth = vecs.map((x) => ({ id: x.id, cos: yuXianXiangSiDu(qv, x.v) })).sort((a, b) => b.cos - a.cos).slice(0, k).map((x) => x.id);
+      samples.push({ qvec: qv, truth });
+    }
+    if (samples.length < 4) return { changed: false, auto: false, needApprove: false, why: ['评估样本不足'], base: { recall: 1, avgCosines: 0, n: 0, score: 1 }, next: this.annCanShu };
+    const evalFn = (c: AnnCanShu): AnnPingGuJieGuo => {
+      const tmp = new AnnIndex(this.annIndexDim(), { ...c });
+      tmp.build(vecs.map((x) => ({ id: x.id, vec: x.v })));
+      return annPingGu(tmp, samples, k, c.efSearch);
+    };
+    const res = annZiWoYouHua(this.annCanShu, evalFn);
+    this.annLastPingGu = res.base;
+    if (res.ok && res.auto) {
+      this.annCanShu = res.next;
+      this.annIndex = null; this.annIndexed.clear(); // 参数变了 ⇒ 下次重建
+      return { changed: true, auto: true, needApprove: false, why: res.why, base: res.base, next: res.next };
+    }
+    return { changed: false, auto: false, needApprove: res.needApprove, why: res.why, base: res.base, next: res.next };
+  }
+  private annIndexDim(): number {
+    const first = this.db.prepare('SELECT dim FROM vec_index LIMIT 1').get() as { dim: number } | undefined;
+    return Number(first?.dim) || 0;
+  }
+  annStats(): { size: number; canShu: AnnCanShu; lastPingGu: AnnPingGuJieGuo | null } {
+    return { size: this.annIndexed.size, canShu: this.annCanShu, lastPingGu: this.annLastPingGu };
   }
 
   // ─────────────────────────────────────────────
@@ -1368,6 +1542,10 @@ export class JiyiCangFuwu {
       const vec = await this.embedder.embed(text);
       const enc = bianMaXiangLiang(vec);
       shiLi.run(hang.seq, enc.dim, enc.scale, enc.blob);
+      // R515：增量插入 ANN 索引（若已建），保持索引与 vec_index 同步
+      if (this.annIndex) { try { this.annIndex.insert(hang.seq, vec); this.annIndexed.add(hang.seq); } catch { /* noop */ } }
+      // R516 Tier1：增量插入千万级索引（若已建）
+      if (this.tier1Index) { try { this.tier1Index.insert(hang.seq, vec); this.tier1Indexed.add(hang.seq); this.tier1Dirty = true; } catch { /* noop */ } }
       n += 1;
     }
     const qiYu = (this.db
@@ -1796,6 +1974,9 @@ export function qishiJiyiCangFuwuIpc(CangLu: string, opts?: { dbKeyHex?: string 
     },
     hydrate: async (xiaoXi) => ({ ok: true, result: await fuwu.hydrateVectors(xiaoXi.budget ?? 256) }),
     stats: () => ({ ok: true, stats: fuwu.stats() }),
+    /** R515：ANN 参数总结时单调正向自改进 / 统计 */
+    annEvolve: (xiaoXi) => ({ ok: true, result: fuwu.annZiWoYouHuaCanShu(xiaoXi?.sampleSize ?? 24, xiaoXi?.k ?? 10) }),
+    annStats: () => ({ ok: true, result: fuwu.annStats() }),
     embed: async (xiaoXi) => {
       const v = await fuwu.embedText(xiaoXi.text);
       return { ok: true, dim: v?.length ?? 0, vector: v ? Array.from(v) : null };

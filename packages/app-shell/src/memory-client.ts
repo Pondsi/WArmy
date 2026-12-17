@@ -246,6 +246,15 @@ export class JiyiCangKeHu implements MemoryStore {
     return this.call({ op: 'stats' }, 8_000);
   }
 
+  /** R515：ANN 参数总结时单调正向自改进（真实回放，Pareto 改进自动，权衡走批准） */
+  annEvolve(sampleSize = 24, k = 10) {
+    return this.call({ op: 'annEvolve', sampleSize, k }, 30_000);
+  }
+  /** R515：ANN 索引统计（规模/当前参数/最近评估） */
+  annStats() {
+    return this.call({ op: 'annStats' }, 8_000);
+  }
+
   async stop(): Promise<void> {
     const zhi = this.Zhi;
     if (!zhi) return;

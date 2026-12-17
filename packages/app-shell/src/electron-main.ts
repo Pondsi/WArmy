@@ -6825,6 +6825,14 @@ async function yunXingLiaoTianXunHuan(
                           audit?.log('mengdong.feedback', { sessionId, added: fb.stat.added, updated: fb.stat.updated, rejected: fb.stat.rejected, protectedCore: fb.stat.protectedCore, tiQuImproved: ws.improved, tiQuF1: ws.after.f1, tiQuRejected: ws.rejected });
                         }
                       } catch { /* 反哺失败不阻断收尾 */ }
+                      /* R515：ANN 检索参数总结时单调正向自改进（与提取器/软门禁同边界：真实回放评估、Pareto 改进自动采纳、召回/成本权衡走批准、无改进保持）。 */
+                      try {
+                        if (memory?.isReady && typeof memory.annEvolve === 'function') {
+                          const ae = await memory.annEvolve(24, 10) as { result?: { changed: boolean; auto: boolean; needApprove: boolean; why: string[]; base: unknown } } | null;
+                          const r = ae?.result;
+                          if (r) audit?.log('ann.evolve', { sessionId, changed: r.changed, auto: r.auto, needApprove: r.needApprove, why: (r.why || []).slice(0, 2), base: r.base });
+                        }
+                      } catch { /* ANN 自改进失败不阻断收尾 */ }
                       /* R467：独立验收器——只在调用链有 ≥2 个可用大模型时启用；异步执行，不阻塞工具返回。 */
                       void (async () => {
                         try {
