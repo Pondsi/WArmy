@@ -124,7 +124,7 @@ export const RCC8: Rcc8[] = ['DC', 'EC', 'PO', 'EQ', 'TPP', 'NTPP', 'TPPi', 'NTP
 
 /** AABB 逐轴区间关系 → 粗略 RCC-8（包含/相等/相交/相离）。精确拓扑需区域，这里用盒近似。 */
 export function aabbRcc8(A: KongJian, B: KongJian): Rcc8 | null {
-  if (A.kind !== 'aabb' || B.kind !== 'aabb') return null;
+  if (!A.chang || !A.kuan || !A.gao || !B.chang || !B.kuan || !B.gao) return null;
   const ax = [A.chang, A.kuan, A.gao], bx = [B.chang, B.kuan, B.gao];
   let allEq = true, aInB = true, bInA = true, anyDisjoint = false, anyOverlap = false;
   for (let k = 0; k < 3; k++) {
@@ -182,4 +182,49 @@ export function kongJianXiangRong(n: number, constraints: Array<{ i: number; j: 
     }
   }
   return { consistent: true };
+}
+
+/* ───────── R508：区间算术（包含单调性定理保证包络）＋ Umeyama 相似对齐 ───────── */
+/** 区间加：[a,b]+[c,d]=[a+c,b+d]（端点独立，无依赖问题） */
+export function quJianJia(a: QuJian, b: QuJian): QuJian { return [a[0]! + b[0]!, a[1]! + b[1]!]; }
+/** 区间减：[a,b]-[c,d]=[a-d,b-c] */
+export function quJianJian(a: QuJian, b: QuJian): QuJian { return [a[0]! - b[1]!, a[1]! - b[0]!]; }
+/** 区间乘：四端点积取 min/max（精确包络） */
+export function quJianCheng(a: QuJian, b: QuJian): QuJian {
+  const p = [a[0]! * b[0]!, a[0]! * b[1]!, a[1]! * b[0]!, a[1]! * b[1]!];
+  return [Math.min(...p), Math.max(...p)];
+}
+/** 区间除：除区间含 0 ⇒ 无界（返回 null 表不可除）；否则四端点商取 min/max */
+export function quJianChu(a: QuJian, b: QuJian): QuJian | null {
+  if (b[0]! <= 0 && b[1]! >= 0) return null;
+  const p = [a[0]! / b[0]!, a[0]! / b[1]!, a[1]! / b[0]!, a[1]! / b[1]!];
+  return [Math.min(...p), Math.max(...p)];
+}
+/** 中心形式：mid±rad（供 affine/依赖追踪减膨胀） */
+export function quJianZhongXin(a: QuJian): { mid: number; rad: number } { return { mid: (a[0]! + a[1]!) / 2, rad: (a[1]! - a[0]!) / 2 }; }
+/**
+ * R508 Umeyama 2D 相似对齐（闭式解）：求 s,θ,t 最小化 Σ||s·R·a_i+t-b_i||²。
+ * 数学证明：复数表示下 s·e^{iθ} = Σ(b_i-b̄)·conj(a_i-ā) / Σ|a_i-ā|²（最小二乘闭式），t = b̄ - s·e^{iθ}·ā。
+ * 分母>0（非退化）时唯一存在；故可行。返回 {scale, yaw, tx, ty}。
+ */
+export function umeyama2D(A: Array<[number, number]>, B: Array<[number, number]>): { scale: number; yaw: number; tx: number; ty: number } | null {
+  const n = Math.min(A.length, B.length);
+  if (n < 2) return null;
+  let ax = 0, ay = 0, bx = 0, by = 0;
+  for (let i = 0; i < n; i++) { ax += A[i]![0]; ay += A[i]![1]; bx += B[i]![0]; by += B[i]![1]; }
+  ax /= n; ay /= n; bx /= n; by /= n;
+  let numRe = 0, numIm = 0, den = 0;
+  for (let i = 0; i < n; i++) {
+    const ar = A[i]![0] - ax, ai = A[i]![1] - ay;
+    const br = B[i]![0] - bx, bi = B[i]![1] - by;
+    // (b)·conj(a) = (br+bi·i)(ar-ai·i) = (br·ar+bi·ai) + (bi·ar-br·ai)i
+    numRe += br * ar + bi * ai;
+    numIm += bi * ar - br * ai;
+    den += ar * ar + ai * ai;
+  }
+  if (den <= 1e-12) return null;
+  const sr = numRe / den, si = numIm / den;
+  const scale = Math.hypot(sr, si);
+  const yaw = Math.atan2(si, sr);
+  return { scale, yaw, tx: bx - (sr * ax - si * ay), ty: by - (si * ax + sr * ay) };
 }

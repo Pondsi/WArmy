@@ -1298,6 +1298,9 @@ export function runWorkTool(baseDir: string, call: { function?: { name?: string;
   if (!jie.ok) return fail(name || 'work', new Error(jie.error || 'bad-json-arguments'));
   /** 路径字段归一 + 生成器缺扩展名自动补 */
   const args = { ...jie.args };
+  /* R514：会话根受保护区（.warmy 门禁/元数据、chat 聊天记录）由 protected-paths 统一判定：
+     主进程会弹授权卡（即使完全授权也要单独确认），同意后 grantProtectedOnce 一次性放行；
+     这里不再硬拦截，否则用户授权后仍写不进去。 */
   const p0 = quLuJingCanShu(args);
   if (p0) args.path = p0;
   if (name === 'write_file' && !args.path) {
@@ -2150,8 +2153,16 @@ export function hostToolSpecs(): Array<{ type: 'function'; function: { name: str
       type: 'function',
       function: {
         name: 'run_tests',
-        description: '**测试+反馈环**（R259）：自动识别本会话工作区的测试命令（package.json scripts.test / pytest / cargo test）并运行，返回退出码+输出尾部。失败后据此修复再跑，形成反馈环。',
-        parameters: { type: 'object', properties: { timeoutSec: { type: 'number', description: '超时秒（默认 120，最大 600）' } } },
+        description: '**测试+反馈环**（R259）：自动识别本会话工作区的测试命令（package.json scripts.test / pytest / cargo test）并运行，返回退出码+输出尾部。失败后据此修复再跑，形成反馈环。R514：可选 scope=fast|slow|all 分门禁编排（fast=类型/lint/单测，slow=构建/e2e，all=全部）；跑 test 前若配置了构建命令会先构建（防旧产物），产物比源码旧时提示；每次调用会被登记为可引用的证据 callId（plan_verify 用 evidence=call:cN）。',
+        parameters: { type: 'object', properties: { timeoutSec: { type: 'number', description: '超时秒（默认 120，最大 600）' }, scope: { type: 'string', description: 'fast|slow|all（可选；不给按旧行为只跑测试）' } } },
+      },
+    },
+    {
+      type: 'function',
+      function: {
+        name: 'run_gate',
+        description: '**运行会话门禁**（R514）：读取本会话工作区 .warmy/gates.json 里的门禁（用户配置的硬/软门禁），按 fast|slow|all 分层执行并返回每条通过/失败与输出尾部。硬门禁失败会阻断 plan_verify；软门禁仅提示。每次调用登记 callId，供 plan_verify 的 evidence=call:cN 引用。',
+        parameters: { type: 'object', properties: { scope: { type: 'string', description: 'fast|slow|all（默认 all）' } }, required: [] },
       },
     },
     {
@@ -2253,12 +2264,12 @@ export function hostToolSpecs(): Array<{ type: 'function'; function: { name: str
       type: 'function',
       function: {
         name: 'nm_browser',
-        description: '**内置浏览器操控**：在 nm 浏览器窗口里像真人一样浏览网页——打开/导航、读页面文本、点坐标、打字、页面内查找高亮、截图、多标签。适合**需要交互**的网页任务（登录后的页面、点按钮、填表单、看动态渲染结果）；纯查资料优先 web_search / web_extract / fetch_url。坐标 (x,y) 以**网页可视区左上角**为原点（CSS 像素，可先 find/read 定位元素再点）。'
-          + 'action 取值：open=打开网址（没有窗口就新建）；nav=导航到新网址（需已 open）；new-tab=在新标签页打开；back/forward/reload/stop=浏览控制；read=读当前页文本（返回 text/url/title）；elements=提取可交互元素清单（a/button/input/select 的文本/href/中心坐标，R259 browser-use 式自主浏览：open→elements→规划 click/type/nav 循环）；click=点击（x,y,button=left|right|middle,count=1|2|3）；type=在当前焦点输入文本（\\n=回车，先 click 输入框再 type）；find=页面内查找并滚动高亮（text）；shot=截图返回图片绝对路径；status=当前页状态（url/title/loading/可前进后退）。',
+        description: '**内置浏览器操控（控制浏览器首选）**：需要控制/交互浏览器时**优先用本工具**——自动打开 **nm 查看器的浏览器模式**（没有窗口就新建）并在其中像真人一样浏览网页；不要改用系统浏览器或 computer_use 控外部浏览器。打开/导航、读页面文本、点坐标、打字、页面内查找高亮、截图、多标签。适合**需要交互**的网页任务（登录后的页面、点按钮、填表单、看动态渲染结果）；纯查资料（不需交互）才用 web_search / web_extract / fetch_url。坐标 (x,y) 以**网页可视区左上角**为原点（CSS 像素，可先 find/read/elements 定位元素再点）。'
+          + 'action 取值：open=打开网址（没有窗口就新建 nm 查看器浏览器模式）；nav=导航到新网址（需已 open）；new-tab=在新标签页打开；back/forward/reload/stop=浏览控制；read=读当前页文本（返回 text/url/title）；elements=提取可交互元素清单（a/button/input/select 的文本/href/中心坐标，R259 browser-use 式自主浏览：open→elements→规划 click/type/nav 循环）；click=点击（x,y,button=left|right|middle,count=1|2|3）；type=在当前焦点输入文本（\\n=回车，先 click 输入框再 type）；find=页面内查找并滚动高亮（text）；shot=截图返回图片绝对路径；status=当前页状态（url/title/loading/可前进后退）。',
         parameters: {
           type: 'object',
           properties: {
-            action: { type: 'string', description: 'open|nav|new-tab|back|forward|reload|stop|read|click|type|find|shot|status' },
+            action: { type: 'string', description: 'open|nav|new-tab|back|forward|reload|stop|read|elements|click|type|find|shot|status' },
             url: { type: 'string', description: 'open/nav/new-tab 的 http/https 网址' },
             x: { type: 'number', description: 'click 横坐标（网页可视区，CSS 像素）' },
             y: { type: 'number', description: 'click 纵坐标' },

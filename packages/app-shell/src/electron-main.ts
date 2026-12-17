@@ -389,6 +389,12 @@ import {
 } from './nm-viewer-win.js';
 import { JsonlSuo } from '@warmy/memory-os/lock';
 import { saoMiaoJiNeng, duSkillMuLu, zhaiYao, zhengWen, jiNengDaFen, fenLanJiNeng, jiNengSuoYin, souSuoJiNeng, qingKongJiNengSuoYin, qingKongYiLaiManCun, chaYiLaiQueShao, jieXiYiLai, queShaoShuoMing } from './skill-md.js';
+import {
+  ZhengJuDengJi, YAN_ZHENG_GONG_JU, chuShiHuaGongZuoQu, duMenJin, cunMenJin, yunXingFenCeng, yanZhengZhengJu,
+  jianChaGuJiuChanWu, jianChaZiQi, jieShouJinHua, jianHuaTiAn, duFuYan, cunFuYan, gongZuoQuQuYu, quYuXuYaoShouQuan,
+  heBingMenJin, jiLuYanShouLiShi, duYanShouLiShi, huiFangYanShouDeFen,
+  type MenJinHuanJing, type MenJinJieGuo, type FuYanPeiZhi, type MenJinTiao,
+} from './yan-shou-men-jin.js';
 import { jiaMiSheJiao, jieMiSheJiao, jiaMiWenBen, jieMiWenBen, type MiMaBaoHuQi } from './cred-vault.js';
 import { chuangJuJueZhang, huiBaoShouQuanJu, huiBaoYongHuJu } from './ju-jue-zhang.js';
 import { chuangJianSheJiao, SHE_JIAO_PING_TAI, type SheJiaoAdapter, type SheJiaoXiaoXi, type SheJiaoPingZheng } from './she-jiao-adapter.js';
@@ -3610,6 +3616,18 @@ const huiHuaTuKuai = new Map<string, { kuai: Array<{ type: 'image_url'; image_ur
 const benCiRenWuGongJu = new Map<string, Set<string>>();
 const benCiRenWuKaiShi = new Map<string, number>();
 const benCiRenWuChanPin = new Map<string, Array<{ abs: string; name: string; ts: number }>>();
+/* R514：验收证据登记（callId）+ 步骤 doing 起始时间 + 本轮门禁失败记录（供软门禁进化） */
+const _yanShouZhengJu = new ZhengJuDengJi();
+const _buZhouKaiShi = new Map<string, Map<string, number>>();
+const _menJinShiBai = new Map<string, Array<{ tiao: MenJinTiao; detail: string; callId: string }>>();
+const _menJinHuanJing: MenJinHuanJing = {
+  pao: async (cmd, args, cwd, timeoutMs) => {
+    const r = await paoMingLingZiJinCheng(cmd, args, cwd, timeoutMs);
+    return { ok: !!r.ok, code: Number(r.code) || 0, out: String(r.out || '') };
+  },
+  cunZai: (abs) => { try { return fs.existsSync(abs); } catch { return false; } },
+  du: (abs) => { try { return fs.readFileSync(abs, 'utf8'); } catch { return ''; } },
+};
 /** 本次任务里模型面向用户写出的正文字数（含续派轮，不计空白）：判"有没有作答"用 */
 const benCiRenWuZiShu = new Map<string, number>();
 /** 其中**单条够长**（≥800 字）的回复合计：判"写 N 字"只认它 —— "已完成，文件在…"这类收尾汇报不是正文 */
@@ -6029,6 +6047,8 @@ async function yunXingLiaoTianXunHuan(
          */
         const t1h = Date.now();
         const baseH = workspaceDirOf(app.getPath('userData'), sessionId);
+        /* R514：工作区＝会话根，强制新布局（projects/tmp/artifacts/chat/.warmy） */
+        try { chuShiHuaGongZuoQu(baseH); } catch { /* noop */ }
         const rawArgsH = call && call.function ? (call.function as { arguments?: unknown }).arguments : undefined;
         try {
           const ra = String(rawArgsH || '');
@@ -6590,6 +6610,12 @@ async function yunXingLiaoTianXunHuan(
               for (const x of zuoZhong.slice(1)) x.status = 'pending';
               if (zuoZhong.length > 1) menJin.push(`同一时刻只能有 1 步 doing：保留 ${zuoZhong[0]!.id}，${zuoZhong.slice(1).map((x) => x.id).join('、')} 退回 pending`);
               r307SavePlan(sessionId, heBing);
+              /* R514：记录每步进入 doing 的时间（验收硬闭环：验证调用必须发生在本步开始之后） */
+              try {
+                const m = _buZhouKaiShi.get(sessionId) || new Map<string, number>();
+                for (const x of heBing) if (x.status === 'doing' && !m.has(x.id)) m.set(x.id, Date.now());
+                _buZhouKaiShi.set(sessionId, m);
+              } catch { /* noop */ }
               jiHuaIdYingShe.set(sessionId, ys);
               const ji = (s: string) => benCiHou.filter((x) => x.status === s).length;
               const shengXia = ji('pending') + ji('doing');
@@ -6634,8 +6660,29 @@ async function yunXingLiaoTianXunHuan(
                  */
                 const hd = buZhouZhengJuHeDui(sessionId, jiuX);
                 const queDong = hd.que.filter((q) => !/作答/.test(q));
-                const zhengYan = zhengJuZhiZhen(argsH.evidence);
-                if (!zhengYan.ok) {
+                /** R514：硬闭环——代码类/已配门禁的步骤，必须在本步开始后有成功的验证类工具调用（run_tests/run_gate/lsp_diagnostics） */
+                const bsWen = String(jiuX.title || '') + ' ' + String(jiuX.acceptance || '');
+                const wenLei = /文档|说明|回答|分析|设计|计划|总结|报告|问答/.test(bsWen);
+                const maLei = /代码|实现|修复|构建|测试|编译|重构|发布|bug/i.test(bsWen);
+                const cfgV = duMenJin(baseH);
+                const xuYan = !wenLei && (maLei || cfgV.hard.length + cfgV.soft.length > 0);
+                const stV = _buZhouKaiShi.get(sessionId)?.get(id0) || benCiRenWuKaiShi.get(sessionId) || 0;
+                const vok = _yanShouZhengJu.zuiJinChengGong(String(sessionId || ''), stV);
+                /** R514：支持 evidence=call:cN（内容级证据） */
+                let callZhi = '';
+                let callCuo = '';
+                if (/^call:c\d+$/.test(String(argsH.evidence || '').trim())) {
+                  const cr = yanZhengZhengJu(baseH, argsH.evidence, _yanShouZhengJu, String(sessionId || ''));
+                  if (!cr.ok) callCuo = cr.why || 'callId 无效'; else callZhi = cr.zhi || '';
+                }
+                const zhengYan = callCuo
+                  ? { ok: false, why: callCuo }
+                  : callZhi ? { ok: true, zhi: callZhi } : zhengJuZhiZhen(argsH.evidence);
+                if (xuYan && !vok) {
+                  okH = false;
+                  huiBaoH = `[plan_verify] 先不标 verified：宿主硬闭环要求本步开始后有**成功的验证类工具调用**（run_gate / run_tests / lsp_diagnostics）；目前没有。先跑门禁/测试（返回的 callId 可用 evidence=call:cN 引用），再验证。`;
+                  audit?.log('plan.verify-need-gate', { sessionId, id: id0, maLei, youMenJin: cfgV.hard.length + cfgV.soft.length });
+                } else if (!zhengYan.ok) {
                   okH = false;
                   huiBaoH = `[plan_verify] 证据指针被拒绝：${zhengYan.why}`;
                   audit?.log('plan.evidence-pointer-rejected', { sessionId, id: id0, why: zhengYan.why });
@@ -6644,13 +6691,53 @@ async function yunXingLiaoTianXunHuan(
                   huiBaoH = `[plan_verify] 先不标 verified：宿主没有可核验的工具、产物或正文证据${queDong.length ? '（' + queDong.join('；') + '）' : ''}。请先完成这一步，再用 evidence 给出 tool:工具名 或 path:工作区内相对路径；不能只靠 note 自述。`;
                   audit?.log('plan.verify-rejected', { sessionId, id: id0, que: queDong.slice(0, 4) });
                 } else {
+                  /** R514：独立复验（启用且最后一步）＋质量度量——失败则拒绝 verified */
+                  let fuYanCuo = '';
+                  try {
+                    const fyc = duFuYan(baseH);
+                    if (fyc.enabled) {
+                      const other = jiu.filter((x) => x.leiXing !== 'info' && shiBenCiBuZhou(sessionId, x) && x.id !== id0 && (x.status === 'pending' || x.status === 'doing')).length;
+                      if (fyc.review && other === 0) {
+                        let ms: string[] = fyc.chain.slice();
+                        if (!ms.length) {
+                          const insts = (settingsStore?.load() as { instances?: Array<{ availableModels?: string[]; chain?: string[] }> } | undefined)?.instances || [];
+                          ms = [...new Set(insts.flatMap((x) => [...(x.availableModels || []), ...(x.chain || [])]))];
+                        }
+                        if (!ms.length) { try { ms = await provider.listModels(AbortSignal.timeout(8000)); } catch { ms = []; } }
+                        const zhu = String(fyc.chain[0] || ms[0] || '');
+                        const nq = nengQiDongYanShou(ms, zhu);
+                        if (nq.ok) {
+                          const zjF: ZhengJu[] = [];
+                          for (const n of (benCiRenWuGongJu.get(sessionId) || new Set<string>())) zjF.push({ kind: 'tool', name: n, ok: true });
+                          const rr = await duLiYanShou({
+                            yuanWen: jiu.map((x) => String(x.title || '')).join('；'),
+                            jiHua: jiu.map((x) => ({ id: x.id, title: String(x.title || ''), status: x.status, evidence: String((x as { evidence?: string }).evidence || '') })),
+                            zhengJu: zjF,
+                            dod: { ok: true, missing: [] },
+                          }, ms, yanShouMoXingDiaoYong, zhu);
+                          if (rr.used && !rr.pass) fuYanCuo = rr.gaps.slice(0, 3).join('；') || rr.reason || '证据不足';
+                          audit?.log('plan.independent-verify-sync', { sessionId, used: rr.used, pass: rr.pass, by: rr.by });
+                        }
+                      }
+                      if (!fuYanCuo && fyc.metrics) {
+                        try {
+                          const m = JSON.parse(fs.readFileSync(path.join(baseH, '.warmy', 'metrics.json'), 'utf8')) as Record<string, number>;
+                          const th = fyc.thresholds || {};
+                          if (th.coverage != null && Number(m.coverage) < th.coverage) fuYanCuo = `coverage ${m.coverage} < ${th.coverage}`;
+                          else if (th.mutation != null && Number(m.mutation) < th.mutation) fuYanCuo = `mutation ${m.mutation} < ${th.mutation}`;
+                          else if (th.flakyMax != null && Number(m.flaky) > th.flakyMax) fuYanCuo = `flaky ${m.flaky} > ${th.flakyMax}`;
+                          else if (th.perfMs != null && Number(m.perfMs) > th.perfMs) fuYanCuo = `perfMs ${m.perfMs} > ${th.perfMs}`;
+                        } catch { /* 未测量不阻断 */ }
+                      }
+                    }
+                  } catch { /* 复验失败不阻断既有验收 */ }
                   const ziZheng = !hd.you.length;
                   const shuoMing = String(argsH.note || '').trim() || hd.you.join('；') || String(jiuX.note || '');
                   const zhengWen = zhengYan.zhi ? `证据指针：${zhengYan.zhi}${shuoMing ? '；' + shuoMing : ''}` : shuoMing;
                   const note = (zhengWen.slice(0, 280) + (ziZheng ? '（宿主未见同类工具记录，已核验指针）' : '')).slice(0, 300);
                   /** 标题不许拿 id 顶替：老步骤没标题时退回进展备注首句 */
                   const biaoTi = String(jiuX.title || '').trim() || (String(jiuX.note || '').split(/\r?\n/)[0] || '').slice(0, 60).trim();
-                  jiu[i0] = { ...jiuX, title: biaoTi, status: 'verified', note, evidence: zhengYan.zhi || jiuX.evidence };
+                  jiu[i0] = { ...jiuX, title: biaoTi, status: fuYanCuo ? 'done' : 'verified', note, evidence: zhengYan.zhi || jiuX.evidence };
                   jiHuaBaoCun(sessionId, jiu);
                   try { guoChengJianDu(sessionId).tuiJin(); } catch { /* noop */ }
                   if (ziZheng) audit?.log('plan.verify-pointer-only', { sessionId, id: id0, que: queDong.slice(0, 4) });
@@ -6658,6 +6745,7 @@ async function yunXingLiaoTianXunHuan(
                   huiBaoH = `[plan_verify] ${yuanId} 已标记为 verified（证据：${note || '—'}）。本次任务还剩 ${sheng} 步没做。`
                     + (sheng ? '' : '步骤都做完了：直接给用户最终答复。')
                     + (() => { const s0 = jianDuTiShiQu(sessionId); return s0 ? '\n[监督] ' + s0 : ''; })();
+                  if (fuYanCuo) { okH = false; huiBaoH = `[plan_verify] 独立复验未通过：${fuYanCuo}。先补齐差距再验证（第四列「独立复验与质量度量」）。`; }
                   /**
                    * R467：DoD 必做项覆盖检查（仅最后一步 verified 时）。
                    * 按任务类型核对必做证据；缺就拒绝收尾，并把缺什么写清。
@@ -6684,6 +6772,22 @@ async function yunXingLiaoTianXunHuan(
                       } else {
                         audit?.log('plan.dod-ok', { sessionId, lei, covered: dod.covered });
                       }
+                      /* R514：会话软门禁单调进化——本轮失败项转“回归软门禁”（纯新增+证据，自动采纳；回放退化由守卫拦） */
+                      try {
+                        const cfgG = duMenJin(baseH);
+                        const fails = _menJinShiBai.get(String(sessionId || '')) || [];
+                        if (fails.length) {
+                          const youIds = new Set([...cfgG.hard, ...cfgG.soft].map((x) => x.id));
+                          const add: MenJinTiao[] = [];
+                          for (const f of fails) { const id = f.tiao.id + '-soft'; if (!youIds.has(id)) { youIds.add(id); add.push({ ...f.tiao, id, hard: false, enabled: true, name: '回归软门禁：' + f.tiao.name }); } }
+                          if (add.length) {
+                            const ti = jianHuaTiAn('本轮失败项转回归软门禁', fails.map((f) => f.callId), add);
+                            const rr = jieShouJinHua(cfgG, ti, (c) => huiFangYanShouDeFen(c, duYanShouLiShi(baseH)));
+                            if (rr.ok && rr.next) { cunMenJin(baseH, rr.next); audit?.log('gate.evolve', { sessionId, add: add.map((x) => x.id) }); }
+                          }
+                        }
+                        _menJinShiBai.delete(String(sessionId || ''));
+                      } catch { /* 进化失败不影响收尾 */ }
                       /* R467：轨迹奖励（PRM 轻量版）——打分并自我调整语义路由参数，下一轮生效。 */
                       try {
                         const gj = [...(benCiRenWuGongJu.get(sessionId) || new Set<string>())].map((n) => ({ name: n, ok: true }));
@@ -7696,17 +7800,70 @@ async function yunXingLiaoTianXunHuan(
               okH = r.ok; huiBaoH = '[git ' + dong + '] exit ' + r.code + '\n' + (r.out || '(无输出)');
             }
           } else if (gongJuMing === 'run_tests') {
-            /** R259：测试+反馈环——自动识别测试命令并跑，返回退出码+输出尾部。 */
+            /** R259：测试+反馈环；R514：可选 scope=fast|slow|all 分层门禁编排 + 防旧产物 */
             const timeoutSec = Math.min(600, Math.max(5, Number(argsH.timeoutSec) || 120));
-            let cmd = ''; let args: string[] = [];
-            try {
-              const pj = JSON.parse(fs.readFileSync(path.join(baseH, 'package.json'), 'utf8')) as { scripts?: Record<string, string> };
-              if (pj.scripts?.test && !/no test specified/.test(pj.scripts.test)) { cmd = process.platform === 'win32' ? 'cmd.exe' : 'npm'; args = process.platform === 'win32' ? ['/d', '/s', '/c', 'npm', 'test'] : ['test']; }
-            } catch { /* noop */ }
-            if (!cmd && (fs.existsSync(path.join(baseH, 'pytest.ini')) || fs.existsSync(path.join(baseH, 'tests')))) { cmd = 'pytest'; args = ['-q']; }
-            if (!cmd && fs.existsSync(path.join(baseH, 'Cargo.toml'))) { cmd = 'cargo'; args = ['test']; }
-            if (!cmd) { okH = false; huiBaoH = '[run_tests] 未识别到测试命令（package.json scripts.test / pytest / cargo test）'; }
-            else { const r = await paoMingLingZiJinCheng(cmd, args, baseH, timeoutSec * 1000); okH = r.ok; huiBaoH = '[run_tests] exit ' + r.code + '\n' + (r.out || '(无输出)'); }
+            const scope0 = String(argsH.scope || '').trim().toLowerCase();
+            const baseT = workspaceDirOf(app.getPath('userData'), sessionId);
+            const cfg = heBingMenJin(duMenJin(baseT), baseT);
+            if ((scope0 === 'fast' || scope0 === 'slow' || scope0 === 'all') && (cfg.hard.length + cfg.soft.length)) {
+              const stale = jianChaGuJiuChanWu(baseT);
+              const rs = await yunXingFenCeng(cfg, _menJinHuanJing, baseT, scope0 as 'fast' | 'slow' | 'all');
+              const okT = rs.every((x) => x.ok || !x.hard);
+              const rec = _yanShouZhengJu.ji(String(sessionId || ''), 'run_tests', okT, okT ? 0 : 1, JSON.stringify(rs.slice(0, 4)));
+              const shi = _menJinShiBai.get(String(sessionId || '')) || [];
+              for (const x of rs) if (!x.ok) { const t = [...cfg.hard, ...cfg.soft].find((z) => z.id === x.id); if (t) shi.push({ tiao: t, detail: x.detail, callId: rec.callId }); }
+              _menJinShiBai.set(String(sessionId || ''), shi);
+              const runT = Date.now();
+              try { jiLuYanShouLiShi(baseT, rs.map((x) => ({ at: runT, runId: runT, id: x.id, ok: x.ok }))); } catch { /* noop */ }
+              okH = okT;
+              huiBaoH = '[run_tests] scope=' + scope0 + (stale.stale ? '（警告：' + stale.detail + '）' : '') + '\n'
+                + rs.map((x) => `${x.ok ? 'OK' : 'FAIL'} [${x.hard ? '硬' : '软'}] ${x.name}\n${String(x.detail).slice(-300)}`).join('\n')
+                + `\ncallId=${rec.callId}（可用 evidence=call:${rec.callId}）`;
+            } else {
+              let cmd = ''; let args: string[] = [];
+              try {
+                const pj = JSON.parse(fs.readFileSync(path.join(baseT, 'package.json'), 'utf8')) as { scripts?: Record<string, string> };
+                if (pj.scripts?.test && !/no test specified/.test(pj.scripts.test)) { cmd = process.platform === 'win32' ? 'cmd.exe' : 'npm'; args = process.platform === 'win32' ? ['/d', '/s', '/c', 'npm', 'test'] : ['test']; }
+              } catch { /* noop */ }
+              if (!cmd && (fs.existsSync(path.join(baseT, 'pytest.ini')) || fs.existsSync(path.join(baseT, 'tests')))) { cmd = 'pytest'; args = ['-q']; }
+              if (!cmd && fs.existsSync(path.join(baseT, 'Cargo.toml'))) { cmd = 'cargo'; args = ['test']; }
+              if (!cmd) {
+                okH = false;
+                huiBaoH = '[run_tests] 未识别到测试命令（package.json scripts.test / pytest / cargo test）';
+                _yanShouZhengJu.ji(String(sessionId || ''), 'run_tests', false, 1, 'no-test-command');
+              } else {
+                const r = await paoMingLingZiJinCheng(cmd, args, baseT, timeoutSec * 1000);
+                okH = r.ok;
+                const rec = _yanShouZhengJu.ji(String(sessionId || ''), 'run_tests', !!r.ok, Number(r.code) || 0, String(r.out || '').slice(-200));
+                huiBaoH = '[run_tests] exit ' + r.code + '\n' + (r.out || '(无输出)') + `\ncallId=${rec.callId}（可用 evidence=call:${rec.callId}）`;
+              }
+            }
+          } else if (gongJuMing === 'run_gate') {
+            /** R514：运行本会话门禁（硬/软），分层执行；硬失败阻断 plan_verify */
+            const baseG = workspaceDirOf(app.getPath('userData'), sessionId);
+            chuShiHuaGongZuoQu(baseG);
+            const cfg = heBingMenJin(duMenJin(baseG), baseG);
+            const scopeG = (String(argsH.scope || 'all').toLowerCase() === 'fast' ? 'fast' : String(argsH.scope || '').toLowerCase() === 'slow' ? 'slow' : 'all') as 'fast' | 'slow' | 'all';
+            if (!cfg.hard.length && !cfg.soft.length) {
+              okH = false;
+              huiBaoH = '[run_gate] 本会话没有门禁：请先在第四列「会话门禁」卡添加（硬/软）。';
+            } else {
+              const stale = jianChaGuJiuChanWu(baseG);
+              const rs = await yunXingFenCeng(cfg, _menJinHuanJing, baseG, scopeG);
+              const okG = rs.every((x) => x.ok || !x.hard);
+              const rec = _yanShouZhengJu.ji(String(sessionId || ''), 'run_gate', okG, okG ? 0 : 1, JSON.stringify(rs.slice(0, 4)));
+              const shi = _menJinShiBai.get(String(sessionId || '')) || [];
+              for (const x of rs) if (!x.ok) { const t = [...cfg.hard, ...cfg.soft].find((z) => z.id === x.id); if (t) shi.push({ tiao: t, detail: x.detail, callId: rec.callId }); }
+              _menJinShiBai.set(String(sessionId || ''), shi);
+              const runG = Date.now();
+              try { jiLuYanShouLiShi(baseG, rs.map((x) => ({ at: runG, runId: runG, id: x.id, ok: x.ok }))); } catch { /* noop */ }
+              const ziQi = jianChaZiQi({ changedPaths: [], results: rs, stale: stale.stale });
+              okH = okG;
+              huiBaoH = '[run_gate] scope=' + scopeG + (stale.stale ? '（警告：' + stale.detail + '）' : '') + '\n'
+                + rs.map((x) => `${x.ok ? 'OK' : 'FAIL'} [${x.hard ? '硬' : '软'}] ${x.name}`).join('\n')
+                + (ziQi.flags.length ? '\n[防自欺] ' + ziQi.flags.map((f) => f.detail).join('；') : '')
+                + `\ncallId=${rec.callId}（可用 evidence=call:${rec.callId}）`;
+            }
           } else if (gongJuMing === 'office_convert') {
             /** R259：LibreOffice headless 只读转换（MPL）。 */
             const src = String(argsH.path || '');
@@ -13870,6 +14027,10 @@ const MIMIC_NEI_ZHI_DONG_ZUO: Array<{ id: string; ming: string }> = [
   { id: 'paXia', ming: '趴下' }, { id: 'qiLi', ming: '起立' }, { id: 'shenLan', ming: '伸懒腰' },
   { id: 'daHaQian', ming: '打哈欠' }, { id: 'yiHuo', ming: '疑惑' }, { id: 'daGun', ming: '打滚' },
   { id: 'shuiJiao', ming: '睡觉' }, { id: 'shenZhua', ming: '伸爪' },
+  /* R501：走路/奔跑/转身——精灵态下真实位移＋朝向翻转 */
+  { id: 'zouLu', ming: '走路' }, { id: 'benPao', ming: '奔跑' }, { id: 'zhuanShen', ming: '转身' },
+  /* R502：被提起/吃草/顶图标 */
+  { id: 'held', ming: '被提起' }, { id: 'graze', ming: '吃草' }, { id: 'headbutt', ming: '顶图标' },
 ];
 
 /** 扫描动作模型（每个子目录一个 action.json） */
@@ -13980,11 +14141,12 @@ chuliIpc('warmy:mimicStart', async (_e, p0?: { character?: string }) => {
       return { ok: true, already: true };
     }
     const disp = screen.getPrimaryDisplay();
-    const wa = disp.workAreaSize;
-    const W = 240, H = 260;
+    const wa = disp.workArea;
+    const W = 240, H = 420; /* R504：加高容纳气泡，太高不截断 */
     mimicWin = new BrowserWindow({
       width: W, height: H,
-      x: Math.round(wa.width - W - 40), y: Math.round(wa.height - H - 20),
+      /* R502：首次/隐藏后重化形 均屏幕左下角 */
+      x: Math.round(wa.x + 20), y: Math.round(wa.y + wa.height - H - 20),
       frame: false, transparent: true, resizable: false, movable: true,
       alwaysOnTop: true, skipTaskbar: true, focusable: false, hasShadow: false,
       webPreferences: {
@@ -14047,32 +14209,75 @@ chuliIpc('warmy:mimicZhuangTai', () => ({ ok: true, on: !!(mimicWin && !mimicWin
  *  找活（查看授权文件帮整理/补写）须先询问用户，属待决策的审批流，暂不自动执行。 */
 let mimicXianGuangTick: NodeJS.Timeout | null = null;
 /** R269 项16：随意漫步——本地随机航点＋贝塞尔微弯；只有路过图标才随机决定是否互动，非机械走-停-互动循环 */
+/* R505：前台窗口矩形（吃屏幕文字/打字区用），5s 缓存 */
+let qianTaiJuCache: { t: number; r: { x: number; y: number; width: number; height: number } | null } = { t: 0, r: null };
+async function qianTaiChuangKouJu(): Promise<{ x: number; y: number; width: number; height: number } | null> {
+  const now = Date.now(); if (now - qianTaiJuCache.t < 5000) return qianTaiJuCache.r;
+  qianTaiJuCache.t = now;
+  try {
+    const cp = await import('node:child_process');
+    const ps = 'Add-Type @"\nusing System;using System.Runtime.InteropServices;public class FW{[DllImport("user32.dll")]public static extern IntPtr GetForegroundWindow();[DllImport("user32.dll")]public static extern bool GetWindowRect(IntPtr h,out RECT r);public struct RECT{public int L,T,R,B;}}\n"@; $h=[FW]::GetForegroundWindow(); $r=New-Object RECT; [FW]::GetWindowRect($h,[ref]$r)|Out-Null; "$($r.L),$($r.T),$($r.R),$($r.B)"';
+    const out = cp.execFileSync('powershell.exe', ['-NoProfile', '-Command', ps], { encoding: 'utf8', timeout: 3000 }).trim();
+    const parts = out.split(',').map(Number);
+    const l = parts[0] ?? NaN, t = parts[1] ?? NaN, r = parts[2] ?? NaN, b = parts[3] ?? NaN;
+    qianTaiJuCache.r = (Number.isFinite(l) && Number.isFinite(t) && Number.isFinite(r) && Number.isFinite(b) && r > l && b > t) ? { x: l, y: t, width: r - l, height: b - t } : null;
+  } catch { qianTaiJuCache.r = null; }
+  return qianTaiJuCache.r;
+}
 async function mimicSuiJiManBu(): Promise<void> {
   const win = mimicWin; if (!win || win.isDestroyed()) return;
-  if (Math.random() < 0.4) { try { win.webContents.send('warmy:mimicZouLu', { phase: 'idle', op: 'rest' }); } catch { /* noop */ } return; }
+  if (Math.random() < 0.35) { try { win.webContents.send('warmy:mimicZouLu', { phase: 'idle', op: 'rest' }); } catch { /* noop */ } return; }
   const b = win.getBounds();
   const dpr = screen.getPrimaryDisplay().scaleFactor || 1;
   const wa = screen.getPrimaryDisplay().workArea;
-  const cx = b.x + b.width / 2, cy = b.y + b.height / 2;
+  const cx = b.x + b.width / 2, cy = b.y + b.height - 80;
   const kuai = await duZhuoMianTuBiao(); const icons = kuai.icons || [];
-  const ju = (ic: { rect: { x: number; y: number; width: number; height: number } }) => Math.hypot((ic.rect.x + ic.rect.width / 2) / dpr - cx, (ic.rect.y + ic.rect.height / 2) / dpr - cy);
-  const near = icons.map((ic) => ({ ic, d: ju(ic) })).filter((x) => x.d < 260).sort((a, z) => a.d - z.d);
-  let rect: { x: number; y: number; width: number; height: number } | undefined;
-  let huDong = false;
-  if (near.length && Math.random() < 0.5) {
+  /* R502：用户使用区＝屏幕中央块；大概率避开、偶尔闯入 */
+  const ux0 = wa.x + wa.width * 0.25, ux1 = wa.x + wa.width * 0.75, uy0 = wa.y + wa.height * 0.2, uy1 = wa.y + wa.height * 0.7;
+  const near = icons.map((ic) => ({ ic, d: Math.hypot((ic.rect.x + ic.rect.width / 2) / dpr - cx, (ic.rect.y + ic.rect.height / 2) / dpr - cy) })).filter((x) => x.d < 400).sort((a, z) => a.d - z.d);
+  /* R505：空闲且贴近图标→偶尔原地顶一下（保证顶图标可见） */
+  if (Math.random() < 0.35) {
+    const n0 = near[0];
+    if (n0 && n0.d < 140 && Math.random() < 0.5) {
+      const ic = n0.ic; const mx = ic.rect.x / dpr, my = (ic.rect.y + ic.rect.height / 2) / dpr;
+      try { win.webContents.send('warmy:mimicZouLu', { phase: 'arrive', op: 'icon', dongZuo: 'headbutt' }); } catch { /* noop */ }
+      broadcastToWindows('warmy:zhuoMianDongHua', { op: 'headbutt', ok: true, path: ic.filePath || '', x: mx * dpr, y: my * dpr });
+      await new Promise((r) => setTimeout(r, 1000));
+      try { win.webContents.send('warmy:mimicZouLu', { phase: 'idle', op: '' }); } catch { /* noop */ }
+      return;
+    }
+    try { win.webContents.send('warmy:mimicZouLu', { phase: 'idle', op: 'rest' }); } catch { /* noop */ }
+    return;
+  }
+  let tx: number | undefined, ty: number | undefined;
+  let iconTarget: { rect: { x: number; y: number; width: number; height: number }; filePath?: string | null } | null = null;
+  let eatX = 0, eatY = 0, eatPath = '';
+  if (near.length && Math.random() < 0.7) {
     const pick = near[Math.floor(Math.random() * Math.min(3, near.length))];
-    if (pick) { rect = pick.ic.rect; huDong = Math.random() < 0.7; }
+    if (pick) { iconTarget = pick.ic; eatPath = pick.ic.filePath || ''; eatX = pick.ic.rect.x / dpr; eatY = (pick.ic.rect.y + pick.ic.rect.height / 2) / dpr; tx = eatX - 60; ty = eatY; }
   }
-  if (!rect) {
-    const ang = Math.random() * Math.PI * 2; const rad = 120 + Math.random() * 220;
-    let x = cx + Math.cos(ang) * rad, y = cy + Math.sin(ang) * rad;
-    x = Math.min(wa.x + wa.width - 60, Math.max(wa.x + 40, x));
-    y = Math.min(wa.y + wa.height - 60, Math.max(wa.y + 40, y));
-    rect = { x: x * dpr, y: y * dpr, width: 44, height: 44 };
-    const zuiJin = icons.map((ic) => Math.hypot((ic.rect.x + ic.rect.width / 2) / dpr - x, (ic.rect.y + ic.rect.height / 2) / dpr - y)).sort((a, z) => a - z)[0] ?? 1e9;
-    huDong = zuiJin < 70 && Math.random() < 0.6;
+  /* R505：吃屏幕可见内容——40% 改吃前台窗口文字/打字区 */
+  if (tx === undefined || Math.random() < 0.4) {
+    const fg = await qianTaiChuangKouJu();
+    if (fg && fg.width > 80) { iconTarget = null; eatPath = ''; eatX = fg.x + fg.width / 2; eatY = fg.y + fg.height * 0.72; tx = eatX - 60; ty = eatY; }
   }
-  await mimicZouQuHuDong('wander', '', { rect, dongZuo: 'zhaoshou', huDong, wanQu: true });
+  if (tx === undefined) {
+    for (let k = 0; k < 8; k++) {
+      const x = wa.x + 40 + Math.random() * (wa.width - 80), y = wa.y + 40 + Math.random() * (wa.height - 80);
+      const inUser = x > ux0 && x < ux1 && y > uy0 && y < uy1;
+      if (!inUser || Math.random() < 0.1) { tx = x; ty = y; break; }
+    }
+    if (tx === undefined) { tx = wa.x + 40; ty = wa.y + wa.height - 60; }
+    eatX = tx ?? 0; eatY = ty ?? 0;
+  }
+  const reached = await mimicSteerTo(tx, ty as number, 0.15);
+  if (reached) {
+    const dz = Math.random() < 0.5 ? 'graze' : 'headbutt';
+    try { win.webContents.send('warmy:mimicZouLu', { phase: 'arrive', op: 'icon', dongZuo: dz }); } catch { /* noop */ }
+    broadcastToWindows('warmy:zhuoMianDongHua', { op: dz, ok: true, path: eatPath, x: eatX * dpr, y: eatY * dpr });
+    await new Promise((r) => setTimeout(r, 1800));
+    try { win.webContents.send('warmy:mimicZouLu', { phase: 'idle', op: '' }); } catch { /* noop */ }
+  }
 }
 function qiDongMimicXianGuang(): void {
   if (mimicXianGuangTick) return;
@@ -14238,6 +14443,16 @@ function mimicPingMuFanWei(): { minX: number; minY: number; maxX: number; maxY: 
   }
   return { minX, minY, maxX, maxY };
 }
+/** R501：拟态夹取——以**本体宠物矩形**(160×160 底居中)而非整窗为准：
+ *  窗顶可高于工作区顶(补偿窗内上方留白)，窗底不可低于工作区底(宠物不出屏)。 */
+function mimicJiaQu(b: { x: number; y: number; width: number; height: number }, nx: number, ny: number): { x: number; y: number } {
+  const fw = mimicPingMuFanWei();
+  const petW = 160, petH = 160;
+  const ox = (b.width - petW) / 2, oy = b.height - petH;
+  const cx = Math.max(fw.minX - ox, Math.min(fw.maxX - ox - petW, nx));
+  const cy = Math.max(fw.minY - oy, Math.min(fw.maxY - oy - petH, ny));
+  return { x: Math.round(cx), y: Math.round(cy) };
+}
 /** 拖动拟态：用屏幕坐标差移动窗口（不是 CSS 位移）；R226 项1：可在所有屏幕间移动 */
 ipcMain.on('warmy:mimicDragStart', (_e, p0?: { x?: number; y?: number }) => {
   try {
@@ -14253,14 +14468,64 @@ ipcMain.on('warmy:mimicDragMove', (_e, p0?: { x?: number; y?: number }) => {
     const dx = (Number(p0?.x) || 0) - mimicDragCun.x;
     const dy = (Number(p0?.y) || 0) - mimicDragCun.y;
     const b = mimicWin.getBounds();
-    /* R226 项1：钳制范围 = 全部显示器工作区并集（保留边缘 1/3 容差，不会整个拖出视野） */
-    const fw = mimicPingMuFanWei();
-    const nx = Math.max(fw.minX - b.width / 3, Math.min(fw.maxX - b.width * 2 / 3, mimicDragCun.bx + dx));
-    const ny = Math.max(fw.minY, Math.min(fw.maxY - b.height / 3, mimicDragCun.by + dy));
-    mimicWin.setBounds({ x: Math.round(nx), y: Math.round(ny), width: b.width, height: b.height });
+    /* R501：夹取以本体矩形为准（修复：上方留白拖不上去／下方能拖出屏） */
+    const { x: nx, y: ny } = mimicJiaQu(b, mimicDragCun.bx + dx, mimicDragCun.by + dy);
+    mimicWin.setBounds({ x: nx, y: ny, width: b.width, height: b.height });
   } catch { /* noop */ }
 });
 ipcMain.on('warmy:mimicDragEnd', () => { mimicDragCun = null; mimicDragging = false; });
+/** R501：走路/奔跑真实位移（渲染层按朝向给 dx）；夹取同拖动 */
+ipcMain.on('warmy:mimicZouBu', (_e, p0?: { dx?: number; dy?: number }) => {
+  try {
+    if (!mimicWin || mimicWin.isDestroyed() || mimicDragging) return;
+    const dx = Number(p0?.dx) || 0, dy = Number(p0?.dy) || 0; if (!dx && !dy) return;
+    const b = mimicWin.getBounds();
+    const { x: nx, y: ny } = mimicJiaQu(b, b.x + dx, b.y + dy);
+    if (nx !== b.x || ny !== b.y) mimicWin.setBounds({ x: nx, y: ny, width: b.width, height: b.height });
+    else { /* R503：贴边无位移→通知渲染层停步，不原地踏步 */
+      const now = Date.now(); if (now - mimicBlockedLast > 400) { mimicBlockedLast = now; try { mimicWin.webContents.send('warmy:mimicBlocked', {}); } catch { /* noop */ } } }
+  } catch { /* noop */ }
+});
+let mimicBlockedLast = 0;
+/** R502：仅 6 移动方向量化（左/右/±15° 四斜） */
+function mimicLiuFangXiang(dx: number, dy: number): string {
+  const ang = Math.atan2(dy, dx) * 180 / Math.PI;
+  const opts: Array<[string, number]> = [['right', 0], ['left', 180], ['ur15', -15], ['dr15', 15], ['ul15', -165], ['dl15', 165]];
+  let best = 'right', bd = 1e9;
+  for (const [k, a] of opts) { let d = Math.abs(ang - a); if (d > 180) d = 360 - d; if (d < bd) { bd = d; best = k; } }
+  return best;
+}
+/** R502：平滑转向目标（渲染层按 6 方向走/跑位移，主进程只 steer；每步夹取→无突拉回） */
+async function mimicSteerTo(tx: number, ty: number, runProb: number): Promise<boolean> {
+  const win = mimicWin; if (!win || win.isDestroyed()) return false;
+  const t0 = Date.now(); let mode = 'walk'; let lastSwitch = 0; let prevDist = 1e9; let stall = 0; let curDir: string | null = null; let segStart = 0;
+  while (Date.now() - t0 < 15000) {
+    if (win.isDestroyed() || mimicDragging) return false;
+    const b = win.getBounds(); const cx = b.x + b.width / 2, cy = b.y + b.height - 80;
+    const dx = tx - cx, dy = ty - cy; const dist = Math.hypot(dx, dy);
+    if (dist < 26) { try { win.webContents.send('warmy:mimicZouLu', { phase: 'idle', op: '' }); } catch { /* noop */ } return true; }
+    /* R503：连续无进展（贴边/被挡）→放弃本次漫步，不原地踏步 */
+    if (dist >= prevDist - 2) { stall++; if (stall >= 3) { try { win.webContents.send('warmy:mimicZouLu', { phase: 'idle', op: '' }); } catch { /* noop */ } return false; } } else stall = 0;
+    prevDist = dist;
+    if (Date.now() - lastSwitch > 2500) { mode = Math.random() < runProb ? 'run' : 'walk'; lastSwitch = Date.now(); }
+    /* R504：方向≥5s 保持＋水平滞回→不快速左右切换，换向后走一段/站住 */
+    if (!curDir || Date.now() - segStart >= 5000) {
+      let nd = mimicLiuFangXiang(dx, dy);
+      const curLeft = (curDir === 'left' || curDir === 'ul15' || curDir === 'dl15');
+      const newLeft = (nd === 'left' || nd === 'ul15' || nd === 'dl15');
+      if (curDir && curLeft !== newLeft && Math.abs(dx) < 60) nd = curDir;
+      if (nd !== curDir) { curDir = nd; segStart = Date.now(); }
+    }
+    try { win.webContents.send('warmy:mimicZouLu', { phase: mode === 'run' ? 'run' : 'walk', dir: curDir, op: '' }); } catch { /* noop */ }
+    await new Promise((r) => setTimeout(r, 400));
+  }
+  try { win.webContents.send('warmy:mimicZouLu', { phase: 'idle', op: '' }); } catch { /* noop */ }
+  return false;
+}
+/** R501：测试/调试回读拟态窗口边界 */
+chuliIpc('warmy:mimicBounds', () => {
+  try { return { ok: true, bounds: mimicWin && !mimicWin.isDestroyed() ? mimicWin.getBounds() : null, fanwei: mimicPingMuFanWei() }; } catch { return { ok: false }; }
+}, ['mimic.html']);
 
 /**
  * **本体矩形上报**（渲染层 → 主进程）：命中测试用。见 `mimicStartHoverPoll`。
@@ -18315,6 +18580,14 @@ async function zhenZhengFaSongBen(
               '不切题或质量不高时**重新搜索**：换关键词（换说法、加限定词、改用英文关键词），或改 topic/days 参数，' +
               '最多重搜 3 次；仍不足就对排名靠前的 URL 用 web_extract 抓原文核对，或**如实告诉用户查到了什么、还缺什么**。\n' +
               '写结论时**必须带出处 URL**；没有任何搜索结果支撑的内容不要写成事实。'
+          ));
+          /** R509：浏览器控制优先 nm 查看器浏览器模式（用户要求） */
+          ju.push(tMain(
+            'llm.browserControlRule',
+            '【浏览器控制优先 nm 查看器】凡需**控制/交互浏览器**（点按钮/填表单/登录后的页面/看动态渲染/多标签操作），'
+              + '**优先调用 nm_browser**：它会自动打开 **nm 查看器的浏览器模式**（没有窗口就新建）并在其中操控页面；'
+              + '不要改用系统默认浏览器或 computer_use 去控外部浏览器。纯查资料（不需交互）才用 web_search / web_extract / fetch_url。'
+              + '用法：nm_browser(action=open,url=…) 打开→elements 取可交互元素→click/type/nav 循环→read/shot 取证。'
           ));
           /**
            * **社交档案按需注入**（产品要求）：只告诉模型「你有档案、怎么取」，
@@ -38379,8 +38652,37 @@ chuliIpc('warmy:nmWangYePeiZhiShe', (_e, p0?: { xinKai?: boolean; qiDongMoShi?: 
     return { ok: true };
   } catch { return { ok: false }; }
 });
+/** R514：会话门禁 / 独立复验配置（第四列卡片；存会话根 .warmy/） */
+chuliIpc('warmy:menJinDu', (_e, p0?: { sessionId?: string }) => {
+  const sid = String(p0?.sessionId || '');
+  if (!sid) return { ok: false, cuo: 'no-session' };
+  const base = workspaceDirOf(app.getPath('userData'), sid);
+  chuShiHuaGongZuoQu(base);
+  return { ok: true, gates: duMenJin(base), review: duFuYan(base), base };
+});
+chuliIpc('warmy:menJinCun', (_e, p0?: { sessionId?: string; gates?: unknown }) => {
+  const sid = String(p0?.sessionId || '');
+  if (!sid) return { ok: false, cuo: 'no-session' };
+  const base = workspaceDirOf(app.getPath('userData'), sid);
+  cunMenJin(base, (p0?.gates || {}) as never);
+  return { ok: true };
+});
+chuliIpc('warmy:fuYanCun', (_e, p0?: { sessionId?: string; review?: unknown }) => {
+  const sid = String(p0?.sessionId || '');
+  if (!sid) return { ok: false, cuo: 'no-session' };
+  const base = workspaceDirOf(app.getPath('userData'), sid);
+  cunFuYan(base, (p0?.review || {}) as FuYanPeiZhi);
+  return { ok: true };
+});
 /** R128 N6：浏览器数据清单 / 清理（按内容/网站/时间；设置清理在本层执行） */
 chuliIpc('warmy:nmWangYeShuJuGaiLan', (_e, p0?: { liuLan?: string[] }) => nmWangYeShuJuGaiLan(Array.isArray(p0?.liuLan) ? p0.liuLan : []));
+/** R509 测试钩子：仅 WARMY_TEST_HOOKS 下驱动 nm_browser，验证“控制浏览器优先 nm 查看器浏览器模式” */
+chuliIpc('warmy:nmBrowserCeShi', async (_e, p0?: { action?: string; args?: Record<string, unknown> }) => {
+  if (process.env.WARMY_TEST_HOOKS !== '1') return { ok: false, cuo: 'test-only' };
+  const r = await nmBrowserTool(String(p0?.action || ''), (p0?.args || {}) as Record<string, unknown>, 'nm-ce-shi');
+  const urls = BrowserWindow.getAllWindows().filter((w) => !w.isDestroyed()).map((w) => w.webContents.getURL());
+  return { r, nmChuang: urls.some((u) => /nm-viewer\.html/.test(u)) };
+}, ['index.html']);
 /* ── R278 项8：nm 浏览器模式记录的网站账号密码（本机加密保管）＋导入 Chrome/Edge/Firefox CSV ── */
 function nmWangYeZhangHaoWenJian(): string { return path.join(app.getPath('userData'), 'nm-website-creds.json'); }
 function duNmWangYeZhangHao(): Array<{ url: string; username: string; password: string; ts: number }> {
@@ -45584,32 +45886,10 @@ async function mimicZouQuHuDong(op: string, abs: string, opts?: { rect?: { x: nu
       rect = ic.rect;
     }
     const dpr = screen.getPrimaryDisplay().scaleFactor || 1;
-    const tx = (rect.x + rect.width / 2) / dpr;
+    /* R502：嘴贴图标边＝图标左缘-60；平滑 steer（渲染层走/跑位移＋夹取），不再贝塞尔硬设 bounds（消除突拉回/超屏） */
+    const tx = rect.x / dpr - 60;
     const ty = (rect.y + rect.height / 2) / dpr;
-    const b0 = win.getBounds();
-    const ox = b0.x, oy = b0.y;
-    const nx = Math.round(tx - b0.width / 2);
-    const ny = Math.round(ty - b0.height + 24);
-    const zou = async (fx: number, fy: number, tx2: number, ty2: number, phase: string) => {
-      try { win.webContents.send('warmy:mimicZouLu', { phase, op }); } catch { /* noop */ }
-      /* R269 项16：漫步走贝塞尔微弯路径（非直溜溜），速度随距离自然换算 */
-      const wan = !!opts?.wanQu;
-      const mx = (fx + tx2) / 2 + (wan ? (Math.random() * 2 - 1) * 46 : 0);
-      const my = (fy + ty2) / 2 + (wan ? (Math.random() * 2 - 1) * 30 : 0);
-      const dist = Math.hypot(tx2 - fx, ty2 - fy);
-      const steps = Math.max(12, Math.min(60, Math.round(dist / 140 / 0.03)));
-      for (let i = 1; i <= steps; i++) {
-        if (win.isDestroyed() || mimicDragging) return;
-        const t = i / steps; const e = t * t * (3 - 2 * t);
-        const u = 1 - e;
-        const px = wan ? (u * u * fx + 2 * u * e * mx + e * e * tx2) : (fx + (tx2 - fx) * e);
-        const py = wan ? (u * u * fy + 2 * u * e * my + e * e * ty2) : (fy + (ty2 - fy) * e);
-        const bob = i % 4 < 2 ? -3 : 0;
-        try { win.setBounds({ x: Math.round(px), y: Math.round(py) + bob, width: b0.width, height: b0.height }); } catch { return; }
-        await new Promise((r) => setTimeout(r, 30));
-      }
-    };
-    await zou(ox, oy, nx, ny, 'walk');
+    await mimicSteerTo(tx, ty, 0.1);
     /* R269 项16：huDong=false ⇒ 只是漫步到此处，不互动（就近才可能互动） */
     if (opts?.huDong === false) {
       try { win.webContents.send('warmy:mimicZouLu', { phase: 'idle', op }); } catch { /* noop */ }

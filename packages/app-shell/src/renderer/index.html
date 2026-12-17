@@ -629,6 +629,42 @@
               <div style="margin-top:6px"><button class="anNiuXiao" id="anNiuChengBenCsv" data-i18n="cost.export"></button></div>
             </div>
           </div>
+
+          <!-- R514 会话门禁（第四列可选卡片，默认不添加；硬/软两区，存会话根 .warmy/） -->
+          <div class="mianBanKuai yinCang" id="mianBanMenJinKuai">
+            <div class="mianBanKaiGuan" id="menJinKaiGuan"><span>会话门禁</span><span class="jianTou" id="menJinJianTou">›</span></div>
+            <div id="menJinTi">
+              <div id="menJinLieBiao" style="display:flex;flex-direction:column;gap:6px"></div>
+              <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap">
+                <select id="menJinLeiXing" class="anNiuXiao"><option value="command">命令</option><option value="file">文件</option><option value="regex">内容匹配</option><option value="probe">探针</option><option value="screenshot">截图</option></select>
+                <select id="menJinQiangDu" class="anNiuXiao"><option value="hard">硬门禁</option><option value="soft">软门禁</option></select>
+                <select id="menJinCeng" class="anNiuXiao"><option value="fast">快</option><option value="slow">慢</option></select>
+                <input id="menJinMing" placeholder="名称" style="width:90px">
+                <input id="menJinMingLing" placeholder="命令；或 路径|期望片段" style="flex:1;min-width:140px">
+                <button class="anNiuXiao" id="menJinTianJia">添加</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- R514 独立复验与质量度量（第四列可选卡片，默认不添加不启用；调用链可增删） -->
+          <div class="mianBanKuai yinCang" id="mianBanFuYanKuai">
+            <div class="mianBanKaiGuan" id="fuYanKaiGuan"><span>独立复验与质量度量</span><span class="jianTou" id="fuYanJianTou">›</span></div>
+            <div id="fuYanTi">
+              <label><input type="checkbox" id="fuYanKai"> 启用</label>
+              <label style="margin-left:8px"><input type="checkbox" id="fuYanReview"> 智能体独立复验</label>
+              <label style="margin-left:8px"><input type="checkbox" id="fuYanMetrics"> 质量度量</label>
+              <div style="margin-top:6px">调用链模型（默认全部；可增删）：
+                <div id="fuYanChainBox" style="display:flex;flex-direction:column;gap:4px;margin-top:4px"></div>
+                <div style="display:flex;gap:6px;margin-top:4px">
+                  <select id="fuYanChainAdd" class="anNiuXiao" style="flex:1;min-width:120px"></select>
+                  <button class="anNiuXiao" id="fuYanChainAddBtn">加入</button>
+                </div>
+                <input id="fuYanChain" type="hidden">
+              </div>
+              <div style="margin-top:6px">阈值 coverage,mutation,flakyMax,perfMs：<input id="fuYanTh" style="width:100%" placeholder="0.8,0.6,0.05,2000"></div>
+              <button class="anNiuXiao" id="fuYanCun" style="margin-top:6px">保存</button>
+            </div>
+          </div>
         </aside>
       </div>
 

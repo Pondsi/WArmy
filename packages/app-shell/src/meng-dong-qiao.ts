@@ -4,7 +4,7 @@
  */
 
 import {
-  ShiJieMoXing, xinShiWu, juHeKeXin, kongKeXin, zhiXinDu, fuGaiDu,
+  ShiJieMoXing, xinShiWu, juHeKeXin, kongKeXin, zhiXinDu, fuGaiDu, kongJianXingTai, tuiLunCiShu,
   type ShiWu, type CanKaoJia, type ShiWuLeiXing, type QuJian,
 } from './meng-dong-shi-jie.js';
 import { MENG_DONG_GONG_JU_SPEC, zhiXingGongJu, yingDangSouSuo } from './meng-dong-gong-ju.js';
@@ -42,7 +42,7 @@ function qianYiJiuShiWu(things: Array<Record<string, unknown>>, frameId: string,
       id: String(t.id || 'legacy-' + i), type: 'object', name,
       grounding: [{ msgId: 'legacy-manual', span: name }],
       frameId, now,
-      spatial: hasSpatial ? { kind: 'aabb', chang, kuan, gao } : { kind: 'none' },
+      spatial: hasSpatial ? { chang, kuan, gao } : {},
       temporal: { valid: [jiuDuan(t.shiJian)].filter((q) => q[0] !== null || q[1] !== null), transaction: now },
       affect: qg.map((p) => ({
         attr: String(p.attr || ''), scene: String(p.scene || ''),
@@ -124,9 +124,9 @@ export function mengDongZhuRuWen(m: MengDongPeiZhi | undefined, now: number): st
   const all = w.quanBu();
   const hang = all.slice(0, 24).map((s) => {
     const qg = s.affect.map((p) => `${p.attr}@${p.scene}:好恶${p.valence}/强度${p.arousal}`).join('、') || '无';
-    const kj = s.spatial.kind === 'none' ? '缺位' : `${s.spatial.kind}`;
+    const kj = kongJianXingTai(s.spatial).join('+') || '缺位';
     const sj = s.temporal.valid.length ? s.temporal.valid.map((q) => `${q[0] ?? '?'}→${q[1] ?? '?'}`).join(',') : '缺位';
-    return `- ${s.name}（${s.type}）：空间[${kj}] 时间[${sj}] 情感[${qg}] 可信度overall=${s.credibility.overall.toFixed(2)}/置信${zhiXinDu(s.credibility).toFixed(2)}（体验${s.credibility.experienceCount}/听说${s.credibility.hearsayCount}/推论${s.credibility.inferred.toFixed(2)}）`;
+    return `- ${s.name}（${s.type}）：空间[${kj}] 时间[${sj}] 情感[${qg}] 可信度overall=${s.credibility.overall.toFixed(2)}/置信${zhiXinDu(s.credibility).toFixed(2)}（体验${s.credibility.experienceCount}/听说${s.credibility.hearsayCount}/推论${tuiLunCiShu(s.credibility)}次@${s.credibility.inferred.toFixed(2)}）`;
   }).join('\n');
   const cov = w.fuGaiTongJi();
   return '【懵懂 · 六维世界坐标】原点＝你第一次建立事物坐标时自身的坐标；所有坐标是相对刻度（比较关系），非现实绝对值。'

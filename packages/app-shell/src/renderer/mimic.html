@@ -24,19 +24,20 @@
   #cengHou { position: absolute; inset: 0; opacity: 0; }
   #cengBian { position: absolute; left: 50%; top: 12%; bottom: 8%; width: 4px; margin-left: -2px;
     border-radius: 2px; opacity: 0; background: linear-gradient(180deg, rgba(0,0,0,.04), rgba(0,0,0,.34), rgba(0,0,0,.04)); }
-  /* 漫画式对话框（字幕） */
-  #bubble { position: absolute; left: 50%; bottom: 168px; transform: translateX(-50%);
-    max-width: 260px; min-width: 90px; padding: 9px 13px; border-radius: 14px;
+  /* 漫画式对话框（字幕）；R504：限高+内滚+自定义滚动条，太高不截断 */
+  #bubble { position: absolute; left: 50%; bottom: 168px; transform: translateX(-50%); box-sizing: border-box;
+    max-width: 224px; min-width: 90px; max-height: 244px; overflow-y: auto; padding: 9px 13px; border-radius: 14px;
     background: rgba(255,255,255,.97); color: #1d2430; box-shadow: 0 6px 20px rgba(0,0,0,.28);
     display: none; word-break: break-word; }
+  #bubble::-webkit-scrollbar { width: 8px; }
+  #bubble::-webkit-scrollbar-track { background: rgba(0,0,0,.06); border-radius: 8px; }
+  #bubble::-webkit-scrollbar-thumb { background: #a0522d; border-radius: 8px; }
+  #bubble::-webkit-scrollbar-thumb:hover { background: #c1663b; }
   #bubble::after { content: ''; position: absolute; left: 50%; bottom: -7px; transform: translateX(-50%);
     border: 7px solid transparent; border-top-color: rgba(255,255,255,.97); border-bottom: 0; }
   #bubble.kai { display: block; }
-  /* 状态小灯：语音模式可见 */
-  #dot { position: absolute; left: 50%; bottom: 164px; transform: translateX(-50%);
-    width: 8px; height: 8px; border-radius: 50%; background: #6fd18f; display: none; }
-  #dot.kai { display: block; animation: tan 1.2s ease-in-out infinite; }
-  @keyframes tan { 0%,100% { opacity:.35 } 50% { opacity:1 } }
+  /* R501：绿点状态灯已删除（用户要求）；精灵态/全禁用时 CSS 常驻动画让位 */
+  #dongZuo.niuma, #dongZuo.quanJin { animation: none !important; }
   /* R228 项3：右键 HTML 菜单（拟态窗内；展开时上报并集矩形防穿透） */
   #caiDan { position: absolute; z-index: 9; min-width: 150px; max-width: 224px;
     background: rgba(24,28,38,.96); border: 1px solid rgba(120,190,255,.35); border-radius: 10px;
@@ -108,12 +109,12 @@
 </head>
 <body>
   <div id="stage">
-    <div id="dot"></div>
     <div id="bubble"></div>
     <div id="pet">
       <div id="xuanZhuan"><div id="dongZuo">
         <img id="cengHou" alt=""/>
         <img id="tupian" alt=""/>
+        <canvas id="niumaCv" width="320" height="320" style="position:absolute;inset:0;width:100%;height:100%;display:none;pointer-events:none"></canvas>
         <div id="cengBian"></div>
         <canvas id="tiInochi" width="320" height="320" style="display:none"></canvas>
       </div></div>
@@ -129,7 +130,6 @@
     /* R324⑫：2D 动作类挂在动作层上（图形层要留给角度变换，两者互不覆盖） */
     const dongZuoEl = document.getElementById('dongZuo');
     const bubble = document.getElementById('bubble');
-    const dot = document.getElementById('dot');
 
     // 主进程注入当前人物模型
     window.__setTi = (src) => {
@@ -147,7 +147,8 @@
       clearTimeout(zmTimer);
       zmTimer = setTimeout(() => bubble.classList.remove('kai'), Number(ms) || Math.max(2600, String(wen || '').length * 140));
     };
-    window.__dian = (on) => { dot.classList.toggle('kai', !!on); };
+    /* R501：绿点已删，__dian 保留为空操作兼容旧调用 */
+    window.__dian = () => {};
 
     // 拖动：按住拟态移动整个窗口（主进程用 win.setBounds，R226 跨屏保留）
     // R228 项2：左键单击=1次抚摸、双击=2次抚摸（不再开聊天）；按住不动=持续摸；按住移动=拖着摸(stroke)，都上报模型
@@ -166,6 +167,7 @@
       if (e.button !== 0) return; /* 右键留给 3D 旋转/右键菜单 */
       dragging = true; sx = e.screenX; sy = e.screenY;
       djX = e.screenX; djY = e.screenY; djShi = Date.now(); holdMo = false; yiDong = false;
+      try { window.__mimicWake?.(); } catch { /* noop */ } /* R502：点击/拖动唤醒睡眠 */
       clearTimeout(holdTimer);
       holdTimer = setTimeout(() => {
         if (dragging && !yiDong) { holdMo = true; try { window.warmyMimic?.moPart?.({ part: moPartBu(), kind: 'hold', ms: 0 }); } catch { /* noop */ } }
@@ -175,12 +177,13 @@
     });
     window.addEventListener('mousemove', (e) => {
       if (!dragging) return;
-      if (Math.abs(e.screenX - djX) >= 5 || Math.abs(e.screenY - djY) >= 5) { yiDong = true; clearTimeout(holdTimer); }
+      if (Math.abs(e.screenX - djX) >= 5 || Math.abs(e.screenY - djY) >= 5) { if (!yiDong) { try { window.__mimicHeld?.(true); } catch { /* noop */ } } yiDong = true; clearTimeout(holdTimer); }
       window.warmyMimic?.dragMove?.({ x: e.screenX, y: e.screenY });
     });
     window.addEventListener('mouseup', (e) => {
       if (e.button !== 0 || !dragging) return;
       dragging = false; clearTimeout(holdTimer);
+      try { window.__mimicHeld?.(false); } catch { /* noop */ } /* R502：放下→回 idle */
       window.warmyMimic?.dragEnd?.();
       const ms = Date.now() - djShi;
       try {
@@ -333,7 +336,7 @@
         tongBuYuYinMoShi();
       }
     });
-    window.warmyMimic?.onDot?.((d) => window.__dian(d && d.on));
+    /* R501：onDot 不再订阅（绿点已删） */
     window.warmyMimic?.onSetTi?.((d) => {
       /* R218：外观对象（{xingTai, zhuSe, fuSe, ...} 或 {src} 旧格式） → 2D/3D 渲染 */
       if (d && typeof d === 'object' && (d.xingTai || d.zhuSe || d.fuSe)) {
@@ -350,10 +353,15 @@
     window.warmyMimic?.onZouLu?.((d) => {
       const ph = String((d && d.phase) || '');
       dongZuoEl.classList.remove('dz-zouLu', 'dz-huDong');
+      /* R502：精灵态由主进程给 6 方向/走跑模式；渲染层设朝向+倾斜+位移 */
+      if (ph === 'walk' || ph === 'back' || ph === 'run') { try { window.__mimicZouLuDir?.(String((d && d.dir) || 'right'), ph === 'run' ? 'run' : 'walk'); } catch { /* noop */ } }
+      else { try { window.__mimicZouLuDir?.(null); } catch { /* noop */ } }
       if (ph === 'walk' || ph === 'back') { dongZuoEl.classList.add('dz-zouLu'); try { window.__mimicDongZuo('zouLu'); } catch { /* noop */ } }
       else if (ph === 'arrive') { dongZuoEl.classList.add('dz-huDong'); try { window.__mimicDongZuo(String((d && d.dongZuo) || 'tuiShou')); } catch { /* noop */ } }
       if (ph === 'arrive') window.__shuo({ open: '打开看看～', create: '放好啦～', delete: '收走啦～', modify: '改好～', move: '搬好～' }[String((d && d.op) || '')] || '到啦～', 1400);
     });
+    /* R503：贴边无位移→停步不原地踏步 */
+    window.warmyMimic?.onBlocked?.(() => { try { window.__mimicBlocked?.(); } catch { /* noop */ } });
     /* R218：说话口型（语音合成/ASR 期间） */
     window.warmyMimic?.onKouXing?.((d) => window.__mimicKouXing(!!(d && d.on)));
     // 语音回复播放（主进程合成好的音频）
@@ -417,8 +425,8 @@
       try {
         window.warmyMimic?.yuYinMoShiQu?.().then((r) => {
           const moShi = String((r && r.moShi) || 'off');
-          if (moShi !== 'off') { kaiShiLuYin(); window.__dian(true); }
-          else { guanLuYin(); mimSheBeiFang('mic'); window.__dian(false); }
+          if (moShi !== 'off') { kaiShiLuYin(); }
+          else { guanLuYin(); mimSheBeiFang('mic'); }
         }).catch(() => { /* 查不到按 off */ });
       } catch { /* noop */ }
     }

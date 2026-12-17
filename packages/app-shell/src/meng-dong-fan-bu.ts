@@ -9,8 +9,8 @@
  */
 
 import {
-  juHeKeXin, zhiXinDu, wuZhi, jieDiYouXiao, mingChengJieDi, tuiLunJieDiYouXiao,
-  type ShiWu, type KeXinDu, type JieDi, type QingGanDian, type QuJian, type TuiLun, type ShiWuLaiYuan,
+  juHeKeXin, zhiXinDu, wuZhi, jieDiYouXiao, mingChengJieDi, tuiLunJieDiYouXiao, jiaTuiLun, jiLuDefeater,
+  type ShiWu, type KeXinDu, type JieDi, type QingGanDian, type QuJian, type TuiLun, type ShiWuLaiYuan, type TuiLunJiLu,
 } from './meng-dong-shi-jie.js';
 import { tiQuWanZheng, MO_REN_TI_QU, ziWoWanShanTiQu, type TiQuPeiZhi, type YangBen, type WanShanJieGuo } from './meng-dong-ti-qu.js';
 
@@ -19,9 +19,12 @@ export interface ZhengJu {
   experiencePos?: number; experienceNeg?: number;
   hearsayPos?: number; hearsayNeg?: number;
   inferred?: number;
+  inferences?: TuiLunJiLu[];
 }
 /** revision：独立证据相加（NARS），再自动聚合。置信随总证据单调增。 */
 export function xiuZhengKeXin(old: KeXinDu, ev: ZhengJu): KeXinDu {
+  let inf = old.inferences || [];
+  for (const t of (ev.inferences || [])) inf = jiaTuiLun({ ...old, inferences: inf }, t).inferences;
   const merged: KeXinDu = {
     ...old,
     experiencePos: old.experiencePos + (ev.experiencePos || 0),
@@ -31,8 +34,14 @@ export function xiuZhengKeXin(old: KeXinDu, ev: ZhengJu): KeXinDu {
     experienceCount: old.experienceCount + (ev.experiencePos || 0) + (ev.experienceNeg || 0),
     hearsayCount: old.hearsayCount + (ev.hearsayPos || 0) + (ev.hearsayNeg || 0),
     inferred: ev.inferred !== undefined ? ev.inferred : old.inferred,
+    inferences: inf,
   };
-  return juHeKeXin(merged);
+  let out = juHeKeXin(merged);
+  /* R508：defeater——旧正信被新反证推翻 ⇒ 留痕（AGM 收缩迹） */
+  if (old.experiencePos > old.experienceNeg && (ev.experienceNeg || 0) > (ev.experiencePos || 0)) {
+    out = jiLuDefeater(out, 'experience-neg', '新反证推翻旧正信', Date.now());
+  }
+  return out;
 }
 
 /* ───────── 双速固化（C6） ───────── */
@@ -195,11 +204,11 @@ export function zongJieFanBu(
         id, type: g.type, name: g.name, grounding: g.grounding, frameId,
         origin: g.origin || 'extracted',
         ...(g.inference ? { inference: g.inference } : {}),
-        spatial: g.spatial || { kind: 'none' },
+        spatial: g.spatial || {},
         temporal: { valid: g.temporalValid || [], transaction: now },
         affect: g.affect || [],
-        credibility: juHeKeXin({ ...({ overall: 0.5, experienceCount: 0, hearsayCount: 0, inferred: 0.5, experiencePos: 0, experienceNeg: 0, hearsayPos: 0, hearsayNeg: 0 }), ...(g.evidence ? { experiencePos: g.evidence.experiencePos || 0, experienceNeg: g.evidence.experienceNeg || 0, hearsayPos: g.evidence.hearsayPos || 0, hearsayNeg: g.evidence.hearsayNeg || 0, experienceCount: (g.evidence.experiencePos || 0) + (g.evidence.experienceNeg || 0), hearsayCount: (g.evidence.hearsayPos || 0) + (g.evidence.hearsayNeg || 0), inferred: g.evidence.inferred ?? 0.5 } : {}), ...(g.origin === 'inferred' ? { inferred: g.evidence?.inferred ?? 0.6 } : {}) }),
-        relations: [], createdAt: now, updatedAt: now,
+        credibility: juHeKeXin({ ...({ overall: 0.5, experienceCount: 0, hearsayCount: 0, inferred: 0.5, inferences: [], conflict: 0, defeated: [], experiencePos: 0, experienceNeg: 0, hearsayPos: 0, hearsayNeg: 0 }), ...(g.evidence ? { experiencePos: g.evidence.experiencePos || 0, experienceNeg: g.evidence.experienceNeg || 0, hearsayPos: g.evidence.hearsayPos || 0, hearsayNeg: g.evidence.hearsayNeg || 0, experienceCount: (g.evidence.experiencePos || 0) + (g.evidence.experienceNeg || 0), hearsayCount: (g.evidence.hearsayPos || 0) + (g.evidence.hearsayNeg || 0), inferred: g.evidence.inferred ?? 0.5 } : {}), ...(g.origin === 'inferred' ? { inferred: g.evidence?.inferred ?? 0.6 } : {}) }),
+        relations: [], negations: [], createdAt: now, updatedAt: now,
       } as ShiWu);
       if (r.ok) { res.added++; res.details.push(`新增 ${g.name}`); }
       else res.rejected++;

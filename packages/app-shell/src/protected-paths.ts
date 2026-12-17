@@ -124,6 +124,13 @@ export function protectedPathReason(abs: string, baseDir: string): string | null
       if (d === 'workspace') continue;
       if (inside(p, path.join(userData, d))) return '会话历史 / 记忆数据';
     }
+    /** R514：会话根受保护区——.warmy（会话门禁/元数据）与 chat（聊天记录）即使完全授权也要单独确认 */
+    const relB = path.relative(base, p);
+    if (relB && !relB.startsWith('..') && !path.isAbsolute(relB)) {
+      const first = relB.split(path.sep)[0];
+      if (first === '.warmy') return '会话门禁/会话元数据';
+      if (first === 'chat') return '聊天记录';
+    }
     const rel = path.relative(userData, p);
     if (rel && !rel.startsWith('..') && !path.isAbsolute(rel) && PROTECTED_FILES.includes(rel)) return '账号 / 会话历史文件';
     return null;

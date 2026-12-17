@@ -238,6 +238,8 @@
           const biao = {};
           for (const x of ((r && r.items) || [])) { if (x && x.enabled === false) biao[String(x.id)] = true; }
           jinYongDongZuo = biao;
+          /* R501：呼吸+眨眼都禁→CSS 常驻动画也停（非精灵态同样静） */
+          try { const el = document.getElementById('dongZuo'); if (el) el.classList.toggle('quanJin', !!(biao.huXi && biao.zhaYan)); } catch { /* noop */ }
         } catch { /* noop */ }
       }).catch(() => { /* noop */ });
     } catch { /* noop */ }
@@ -295,6 +297,25 @@
       { obj: 'armL', key: 'rotation.x', from: 0.4, to: -0.4, ms: 240, fanFu: true },
       { obj: 'armR', key: 'rotation.x', from: -0.4, to: 0.4, ms: 240, fanFu: true },
     ], 700, 'trigger'));
+    /* R501：奔跑/转身（精灵态真实位移＋朝向翻转；3D 映射蹦跳/摇头） */
+    li.push(dingDongZuo('benPao', '奔跑', 'shejiao', [
+      { obj: 'legL', key: 'rotation.x', from: -0.8, to: 0.8, ms: 140, fanFu: true },
+      { obj: 'legR', key: 'rotation.x', from: 0.8, to: -0.8, ms: 140, fanFu: true },
+    ], 500, 'trigger'));
+    li.push(dingDongZuo('zhuanShen', '转身', 'shejiao', [
+      { obj: 'root', key: 'rotation.y', from: 0, to: Math.PI, ms: 400 },
+    ], 500, 'trigger'));
+    /* R502：被提起/吃草/顶图标 */
+    li.push(dingDongZuo('held', '被提起', 'shejiao', [
+      { obj: 'legL', key: 'rotation.x', from: -0.3, to: 0.3, ms: 300, fanFu: true },
+      { obj: 'legR', key: 'rotation.x', from: 0.3, to: -0.3, ms: 300, fanFu: true },
+    ], 1200, 'trigger'));
+    li.push(dingDongZuo('graze', '吃草', 'idle', [
+      { obj: 'tou', key: 'rotation.x', from: 0, to: 0.6, ms: 400, fanFu: true },
+    ], 2000, 'trigger'));
+    li.push(dingDongZuo('headbutt', '顶图标', 'shejiao', [
+      { obj: 'tou', key: 'position.z', from: 0, to: 0.5, ms: 200 },
+    ], 800, 'trigger'));
     // 点头
     li.push(dingDongZuo('dianTou', '点头', 'shejiao', [
       { obj: 'tou', key: 'rotation.x', from: 0, to: 0.5, ms: 220, fanFu: true },
@@ -1204,37 +1225,96 @@
   let sheetZt = null;
   /* R498：内置像素马多动作精灵（manifest.actions + 每动作图集）。
      所学原则落地：预备/挤压拉伸/跟随重叠/smear 已在帧内；此处只负责状态机与帧切换，不做 transform 旋转（合 2D 不可旋转）。 */
-  let niumaZt = null; let niumaLoop = null;
-  const NIUMA_MAP = { huXi:'idle', zhaYan:'blink', yaoWei:'idle', duZui:'idle', kaiXin:'happy', zhaoshou:'greet', tuiShou:'greet', tiJiao:'angry', zouLu:'walk', dianTou:'nod', yaoTou:'shake', waiTou:'confused', bengTiao:'happy', keShui:'doze', haiXiu:'sad', shengQi:'angry', weiQu:'sad', jingYa:'surprised', siKao:'think', zhuanQuan:'happy', tiaoWu:'happy', guZhang:'cheer', huiShou:'greet', huanYing:'greet', paXia:'sleep', qiLi:'idle', shenLan:'idle', daHaQian:'doze', yiHuo:'confused', daGun:'happy', shuiJiao:'sleep', shenZhua:'greet' };
+  let niumaZt = null; let niumaLoop = null; let niumaFacing = 1; let niumaLean = 0; let niumaDir = null; let niumaMoving = false; let niumaSteer = false;
+  let niumaFatigue = 0; let niumaSleepStart = 0; let niumaWakeCount = 0; let niumaWakeNeed = 1; let niumaDecelUntil = 0;
+  let niumaSx = 1; let niumaWobble = 0; let niumaMicroTimer = 0; let niumaLastKey = '';
+  const NIUMA_FATIGUE_MAX = 2600; /* 累计位移 px → 累→休息/瞌睡/睡 */
+  const NIUMA_REV = { idle:'huXi', blink:'zhaYan', walk:'zouLu', run:'benPao', turn:'zhuanShen', think:'siKao', work:'siKao', wait:'huXi', sleep:'shuiJiao', doze:'keShui', happy:'kaiXin', cheer:'guZhang', sad:'weiQu', angry:'shengQi', surprised:'jingYa', confused:'yiHuo', greet:'zhaoshou', nod:'dianTou', shake:'yaoTou', held:'held', graze:'graze', headbutt:'headbutt', tail:'yaoWei' };
+  const NIUMA_SPEED = { walk: 60, run: 160 }; /* 屏幕 px/s */
+  /* R502：仅 6 方向；15° 斜移身体同倾 15° */
+  const NIUMA_DIRV = { right:[1,0], left:[-1,0], ur15:[Math.cos(Math.PI/12),-Math.sin(Math.PI/12)], dr15:[Math.cos(Math.PI/12),Math.sin(Math.PI/12)], ul15:[-Math.cos(Math.PI/12),-Math.sin(Math.PI/12)], dl15:[-Math.cos(Math.PI/12),Math.sin(Math.PI/12)] };
+  const NIUMA_LEAN = { right:0, left:0, ur15:-15, dr15:15, ul15:-15, dl15:15 }; /* R503：左斜镜像后视觉方向修正 */
+  function niumaClass(on) { try { const el = document.getElementById('dongZuo'); if (el) el.classList.toggle('niuma', !!on); } catch { /* noop */ } }
+  const NIUMA_MAP = { huXi:'idle', zhaYan:'blink', yaoWei:'idle', duZui:'idle', kaiXin:'happy', zhaoshou:'greet', tuiShou:'greet', tiJiao:'angry', zouLu:'walk', dianTou:'nod', yaoTou:'shake', waiTou:'confused', bengTiao:'happy', keShui:'doze', haiXiu:'sad', shengQi:'angry', weiQu:'sad', jingYa:'surprised', siKao:'think', zhuanQuan:'happy', tiaoWu:'happy', guZhang:'cheer', huiShou:'greet', huanYing:'greet', paXia:'sleep', qiLi:'idle', shenLan:'idle', daHaQian:'doze', yiHuo:'confused', daGun:'happy', shuiJiao:'sleep', shenZhua:'greet', benPao:'run', zhuanShen:'turn', held:'held', graze:'graze', headbutt:'headbutt', yaoWei:'tail' };
+  /* R504：朝向/倾斜/悬摆烘焙进 canvas（ctx transform＋平滑），不再 CSS transform→消除复合重采样脏闪 */
+  function niumaTransform(sx, extraRot) { niumaSx = (sx === undefined ? niumaFacing : sx); niumaWobble = extraRot || 0;
+    try { const el = document.getElementById('dongZuo'); if (el) el.style.transform = ''; } catch { /* noop */ } niumaDraw(); }
+  function niumaDraw() { const z = niumaZt; if (!z || !z.cv) return; const im = z.atlases[z.cur]; if (!im) return;
+    /* R505：仅当帧/变换变化才重绘→避免透明窗 60fps 冗余复合闪 */
+    const key = z.cur + ':' + z.i + ':' + niumaSx + ':' + niumaLean + ':' + niumaWobble;
+    if (key === niumaLastKey) return; niumaLastKey = key;
+    const g = z.ctx, cw = z.cv.width, ch = z.cv.height;
+    g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cw, ch);
+    g.translate(cw / 2, ch); g.rotate((niumaLean + niumaWobble) * Math.PI / 180); g.scale(niumaSx, 1); g.translate(-cw / 2, -ch);
+    g.imageSmoothingEnabled = false; /* R505：nearest→无半透脏边闪 */
+    const dw = cw, dh = cw * (z.fh / z.fw), dy = ch - dh;
+    g.drawImage(im, (z.i % z.cols) * z.fw, Math.floor(z.i / z.cols) * z.fh, z.fw, z.fh, 0, dy, dw, dh);
+    g.setTransform(1, 0, 0, 1, 0, 0); }
   function niumaInit(d, imgEl, base) {
     const meta = d.meta || {}; const fw = meta.frameW || 640, fh = meta.frameH || 400, cols = meta.cols || 4;
     const ids = Object.keys(d.actions || {}); if (!ids.length) return false;
-    niumaZt = { d, img: imgEl, base, fw, fh, cols, cache: {}, cur: 'idle', i: 0, last: 0, fps: 12, loop: true, next: 'idle', ready: false };
+    const cv = document.getElementById('niumaCv'); if (!cv) return false;
+    /* R503：内部 640(4×源) crisp；CSS 整数倍平滑缩放→旋转/倾斜边缘抗锯齿干净，无脏像素闪 */
+    cv.width = 640; cv.height = 640;
+    niumaZt = { d, img: imgEl, base, fw, fh, cols, atlases: {}, cur: 'idle', i: 0, last: 0, fps: 12, loop: true, next: 'idle', ready: false, cv, ctx: cv.getContext('2d') };
     let pending = ids.length;
-    const done = () => { if (--pending === 0) { if (Object.keys(niumaZt.cache).length) { niumaZt.ready = true; niumaPlay('idle'); } else { niumaZt = null; } } };
+    const done = () => { if (--pending === 0) { if (Object.keys(niumaZt.atlases).length) { niumaZt.ready = true; niumaClass(true); cv.style.display = 'block';
+      try { imgEl.style.display = 'none'; const hou = document.getElementById('cengHou'); if (hou) hou.style.display = 'none'; } catch { /* noop */ }
+      niumaPlay('idle'); niumaMicro(); } else { niumaZt = null; } } };
+    /* R502：只加载图集 Image，逐帧 drawImage 直绘（不再批量 toDataURL，消除化形初卡顿） */
     ids.forEach((id) => { const a = d.actions[id]; const im = new Image();
-      im.onload = () => { try { const c = document.createElement('canvas'); c.width = fw; c.height = fh; const g = c.getContext('2d'); g.imageSmoothingEnabled = false; const arr = [];
-        for (let i = 0; i < a.frames; i++) { g.clearRect(0, 0, fw, fh); g.drawImage(im, (i % cols) * fw, Math.floor(i / cols) * fh, fw, fh, 0, 0, fw, fh); arr.push(c.toDataURL('image/png')); }
-        niumaZt.cache[id] = arr; } catch { /* 单动作坏不拖垮整体 */ } done(); };
-      im.onerror = () => done();
-      im.src = base + a.sheet; });
+      im.onload = () => { niumaZt.atlases[id] = im; done(); }; im.onerror = () => done(); im.src = base + a.sheet; });
     return true;
   }
   function niumaPlay(id) {
     if (!niumaZt || !niumaZt.ready) return false;
-    const a = niumaZt.d.actions[id]; const fr = niumaZt.cache[id];
-    if (!a || !fr || !fr.length) return false;
+    const a = niumaZt.d.actions[id]; if (!a || !niumaZt.atlases[id]) return false;
     niumaZt.cur = id; niumaZt.i = 0; niumaZt.last = 0; niumaZt.fps = a.fps || 12; niumaZt.loop = a.loop !== false; niumaZt.next = a.next || 'idle';
-    sheetZt = { frames: fr, img: niumaZt.img, i: 0, fps: niumaZt.fps, last: 0 }; /* 复用 sheetZt 使背面层隐藏/探针可读 */
-    niumaZt.img.src = fr[0];
+    if (id === 'sleep') { niumaSleepStart = Date.now(); niumaWakeCount = 0; niumaWakeNeed = 1; }
+    if (id === 'turn') niumaLean = 0;
+    if ((id === 'walk' || id === 'run') && !niumaSteer) { niumaDir = niumaFacing < 0 ? 'left' : 'right'; niumaMoving = true; niumaLean = 0; niumaTransform(); }
+    sheetZt = { frames: new Array(a.frames), img: niumaZt.img, i: 0, fps: niumaZt.fps, last: 0 };
+    niumaTransform(); niumaDraw();
     if (!niumaLoop) { const step = (t) => { if (!niumaZt) { niumaLoop = null; return; }
-      if (!niumaZt.last || t - niumaZt.last >= 1000 / niumaZt.fps) { niumaZt.last = t; niumaZt.i++;
-        const fr2 = niumaZt.cache[niumaZt.cur];
-        if (niumaZt.i >= fr2.length) { if (niumaZt.loop) { niumaZt.i = 0; } else { niumaPlay(niumaZt.next); niumaLoop = requestAnimationFrame(step); return; } }
-        if (sheetZt) sheetZt.i = niumaZt.i; niumaZt.img.src = fr2[niumaZt.i]; }
+      const z = niumaZt;
+      if (jinYongDongZuo[NIUMA_REV[z.cur] || '']) { z.i = 0; if (sheetZt) sheetZt.i = 0; niumaDraw(); niumaLoop = requestAnimationFrame(step); return; }
+      if (!z.last || t - z.last >= 1000 / z.fps) { z.last = t; z.i++;
+        const N = z.d.actions[z.cur].frames;
+        if (z.cur === 'turn') { const p = Math.min(1, z.i / N); niumaTransform(niumaFacing * Math.cos(Math.PI * p)); if (z.i >= N) niumaFacing = -niumaFacing; }
+        if (z.i >= N) { if (z.loop) { z.i = 0; } else { niumaPlay(z.next); niumaLoop = requestAnimationFrame(step); return; } }
+        if (sheetZt) sheetZt.i = z.i;
+        niumaDraw(); if (z.cur === 'turn' && z.i === 0) niumaTransform();
+        if (z.cur === 'held') niumaTransform(undefined, Math.sin(t / 260) * 5); /* R503：被提起悬摆 */
+        if (niumaDecelUntil && Date.now() > niumaDecelUntil && !niumaSteer) { niumaDecelUntil = 0; niumaMoving = false; niumaPlay('idle'); niumaLoop = requestAnimationFrame(step); return; }
+        const sp = NIUMA_SPEED[z.cur];
+        if (sp && niumaMoving && niumaDir) { const v = NIUMA_DIRV[niumaDir] || [niumaFacing, 0];
+          try { window.warmyMimic?.zouBu?.({ dx: sp / z.fps * v[0], dy: sp / z.fps * v[1] }); } catch { /* noop */ }
+          niumaFatigue += sp / z.fps;
+          if (niumaFatigue > NIUMA_FATIGUE_MAX) { niumaFatigue = 0; niumaMoving = false; niumaPlay(Math.random() < 0.5 ? 'doze' : 'sleep'); niumaLoop = requestAnimationFrame(step); return; } } }
       niumaLoop = requestAnimationFrame(step); }; niumaLoop = requestAnimationFrame(step); }
     return true;
   }
+  /* R502：主进程漫步给方向/模式；渲染层设朝向+倾斜+走/跑并位移 */
+  function niumaSetDir(dir, mode) { niumaDir = dir || null; niumaMoving = !!dir; niumaSteer = !!dir;
+    if (dir) { niumaDecelUntil = 0; niumaFacing = (dir === 'left' || dir === 'ul15' || dir === 'dl15') ? -1 : 1; niumaLean = NIUMA_LEAN[dir] || 0;
+      /* R504：同模式不重置帧相位→腿完整步态不被抵消 */
+      const want = mode === 'run' ? 'run' : 'walk';
+      if (niumaZt && niumaZt.cur !== want) niumaPlay(want); else niumaTransform(); }
+    else { niumaLean = 0;
+      if (niumaZt && niumaZt.cur === 'run') { niumaDecelUntil = Date.now() + 2500; niumaMoving = true; niumaPlay('walk'); }
+      else { niumaDecelUntil = 0; niumaMoving = false; if (niumaZt && (niumaZt.cur === 'walk' || niumaZt.cur === 'run')) niumaPlay('idle'); }
+      niumaTransform(); } }
+  /* R505：眨眼降频——微动作 6-20s 随机，blink 仅 30%（其余甩尾），仅 idle 未移动 */
+  function niumaMicro() { if (niumaMicroTimer) clearTimeout(niumaMicroTimer);
+    niumaMicroTimer = setTimeout(() => { niumaMicroTimer = 0;
+      if (niumaZt && niumaZt.ready && niumaZt.cur === 'idle' && !niumaMoving) niumaPlay(Math.random() < 0.3 ? 'blink' : 'tail');
+      niumaMicro(); }, 6000 + Math.random() * 14000); }
+  /* R503：贴边被夹取无位移→停步不原地踏步 */
+  function niumaBlocked() { if (!niumaZt) return; niumaDecelUntil = 0; niumaMoving = false; niumaSteer = false; niumaLean = 0; niumaTransform(); if (niumaZt.cur === 'walk' || niumaZt.cur === 'run') niumaPlay('idle'); }
+  function niumaHeld(on) { if (!niumaZt || !niumaZt.ready) return; niumaMoving = false; niumaPlay(on ? 'held' : 'idle'); }
+  function niumaWake() { if (!niumaZt) return; if (niumaZt.cur !== 'sleep' && niumaZt.cur !== 'doze') return;
+    const slept = Date.now() - niumaSleepStart; niumaWakeNeed = slept > 15000 ? 3 : 1; niumaWakeCount++;
+    if (niumaWakeCount >= niumaWakeNeed) { niumaFatigue = 0; niumaPlay('idle'); } }
   function yingYongSheet(srcJson, imgEl, baseDir) {
     try {
       const d = typeof srcJson === 'string' ? JSON.parse(srcJson) : srcJson;
@@ -1272,11 +1352,28 @@
   function tingZhiSheet() {
     if (sheetLoop) { try { cancelAnimationFrame(sheetLoop); } catch { /* noop */ } sheetLoop = null; }
     if (niumaLoop) { try { cancelAnimationFrame(niumaLoop); } catch { /* noop */ } niumaLoop = null; }
-    niumaZt = null;
+    if (niumaMicroTimer) { clearTimeout(niumaMicroTimer); niumaMicroTimer = 0; }
+    niumaZt = null; niumaFacing = 1; niumaLean = 0; niumaDir = null; niumaMoving = false; niumaSteer = false; niumaFatigue = 0; niumaClass(false);
+    try { const cv = document.getElementById('niumaCv'); if (cv) cv.style.display = 'none';
+      const im = document.getElementById('tupian'); if (im) { im.style.display = ''; im.style.transform = ''; }
+      const hou = document.getElementById('cengHou'); if (hou) hou.style.display = '';
+      const dz = document.getElementById('dongZuo'); if (dz) dz.style.transform = ''; } catch { /* noop */ }
     sheetZt = null;
   }
   window.__mimicSheet = yingYongSheet;
   window.__mimicSheetTing = tingZhiSheet;
   /* R221：探针暴露点（帧数/fps/当前帧） */
   window.__mimicSheetZt = () => (sheetZt ? { frames: sheetZt.frames.length, fps: sheetZt.fps, i: sheetZt.i } : null);
+  /* R501：精灵态探针（当前动作/帧/朝向）供验收 */
+  window.__mimicNiuma = () => (niumaZt ? { cur: niumaZt.cur, i: niumaZt.i, facing: niumaFacing, ready: niumaZt.ready, lean: niumaLean, dir: niumaDir, moving: niumaMoving, fatigue: Math.round(niumaFatigue), sleepStart: niumaSleepStart, wakeCount: niumaWakeCount, wakeNeed: niumaWakeNeed } : null);
+  /* R502：被提起/唤醒/漫步方向 钩子 */
+  window.__mimicHeld = niumaHeld;
+  window.__mimicWake = niumaWake;
+  window.__mimicZouLuDir = niumaSetDir;
+  window.__mimicBlocked = niumaBlocked;
+  /* R504：微动作验收钩子（idle 时立即播 blink/tail） */
+  window.__mimicWeiDong = () => { if (niumaZt && niumaZt.ready && niumaZt.cur === 'idle') niumaPlay(Math.random() < 0.5 ? 'blink' : 'tail'); return niumaZt ? niumaZt.cur : null; };
+  /* R501：禁用表/轮询探针（验收直触发，不依赖 10s 轮询） */
+  window.__mimicJinYong = () => jinYongDongZuo;
+  window.__mimicGengXinJinYong = gengXinJinYongBiao;
 })();

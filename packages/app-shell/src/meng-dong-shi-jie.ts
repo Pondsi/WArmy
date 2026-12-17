@@ -49,15 +49,27 @@ export function quJianYouXiao(q: QuJian): boolean {
 }
 export function quJianQueWei(q: QuJian): boolean { return q[0] === null && q[1] === null; }
 
-/* ───────── 空间（C10：可选，AABB / 点+半径 / 有向盒 / 无） ───────── */
+/* ───────── 空间（R507：四形态**同时共存**、各自可空缺；大小/形状/位置/模糊区域互不排斥） ───────── */
 export interface KongJian {
-  kind: 'aabb' | 'point-radius' | 'oriented' | 'none';
-  chang?: QuJian; kuan?: QuJian; gao?: QuJian;          // AABB 三轴区间
-  center?: [number, number, number]; radius?: number;   // 点+半径
-  // 有向盒：中心+半轴+旋转（弧度），略去完整矩阵，用 yaw 近似
-  half?: [number, number, number]; yaw?: number;
+  chang?: QuJian; kuan?: QuJian; gao?: QuJian;          // 大小：AABB 三轴区间
+  half?: [number, number, number]; yaw?: number;        // 形状：有向盒半轴+朝向
+  position?: [number, number, number];                  // 位置：在哪里（点）
+  center?: [number, number, number]; radius?: number;   // 模糊区域：点+半径
 }
-export const KONG_JIAN: KongJian = { kind: 'none' };
+export const KONG_JIAN: KongJian = {};
+/** 空间是否有任一形态（全缺位=none） */
+export function kongJianYouXiao(k: KongJian): boolean {
+  return !!(k && (k.chang || k.kuan || k.gao || k.half || k.position || k.center));
+}
+/** 空间已填形态列表（供展示/覆盖度） */
+export function kongJianXingTai(k: KongJian): string[] {
+  const r: string[] = [];
+  if (k.chang || k.kuan || k.gao) r.push('大小');
+  if (k.half) r.push('形状');
+  if (k.position) r.push('位置');
+  if (k.center) r.push('区域');
+  return r;
+}
 
 /* ───────── 双时态（C3：valid time 可多区间 + transaction time） ───────── */
 export interface ShuangShiTai {
@@ -78,18 +90,47 @@ export function qingGanHeFa(p: QingGanDian): boolean {
   return Number.isFinite(p.valence) && Number.isFinite(p.arousal) && p.arousal >= 0;
 }
 
-/* ───────── 可信度四元组（C1：选项 A 自动聚合） ───────── */
+/* ───────── 可信度四元组（C1 选项A自动聚合；R507 推论改为**去重计数+置信**） ───────── */
+export interface TuiLunJiLu {
+  basis: string[];      // 依据证据标识（span/msgId）；同一证据集只算一次
+  reasoning: string;    // 推理链
+  confidence: number;   // 推论置信度 [0,1]
+}
 export interface KeXinDu {
   overall: number;         // 整体可能性 [0,1]（自动聚合得出）
   experienceCount: number; // 亲自尝试/体验次数（比率，真零）
   hearsayCount: number;    // 听说/被告知次数（比率，真零）
-  inferred: number;        // 自行证明/推论（非严格）后可能性 [0,1]
+  inferred: number;        // 推论后可能性 [0,1]（由 inferences 置信聚合得出）
+  inferences: TuiLunJiLu[]; // 推论记录（去重计数来源）
+  conflict: number;        // R508：DS 冲突度 K∈[0,1]（体验与听说对立程度）
+  defeated: DefeaterJiLu[]; // R508：被推翻留痕（AGM 收缩迹）
   // 内部证据计数（用于聚合与置信导出）
   experiencePos: number; experienceNeg: number;
   hearsayPos: number; hearsayNeg: number;
 }
+export interface DefeaterJiLu { at: number; overall: number; by: string; reason: string }
 export function kongKeXin(): KeXinDu {
-  return { overall: 0.5, experienceCount: 0, hearsayCount: 0, inferred: 0.5, experiencePos: 0, experienceNeg: 0, hearsayPos: 0, hearsayNeg: 0 };
+  return { overall: 0.5, experienceCount: 0, hearsayCount: 0, inferred: 0.5, inferences: [], conflict: 0, defeated: [], experiencePos: 0, experienceNeg: 0, hearsayPos: 0, hearsayNeg: 0 };
+}
+/** 推论次数＝**不同证据集**的个数（同证据集中间多次推论只算一次） */
+export function tuiLunCiShu(k: KeXinDu): number {
+  const sets = new Set((k.inferences || []).map((x) => [...(x.basis || [])].sort().join('|')));
+  return sets.size;
+}
+/** 推论聚合置信＝各推论置信均值（无推论退 0.5） */
+export function tuiLunJuHeZhiXin(k: KeXinDu): number {
+  const list = k.inferences || [];
+  if (!list.length) return 0.5;
+  return list.reduce((s, x) => s + Math.max(0, Math.min(1, x.confidence)), 0) / list.length;
+}
+/** 添加推论：同证据集去重（合并置信取较高），不同证据集新增一次 */
+export function jiaTuiLun(k: KeXinDu, t: TuiLunJiLu): KeXinDu {
+  const key = [...(t.basis || [])].sort().join('|');
+  const list = [...(k.inferences || [])];
+  const i = list.findIndex((x) => [...(x.basis || [])].sort().join('|') === key);
+  if (i >= 0) { const cur = list[i]!; list[i] = { basis: t.basis || cur.basis, reasoning: t.reasoning || cur.reasoning, confidence: Math.max(cur.confidence, t.confidence) }; }
+  else list.push({ basis: t.basis || [], reasoning: t.reasoning, confidence: t.confidence });
+  return { ...k, inferences: list };
 }
 /** 来源可靠性权重（体验 > 可信听说 > 非严格推论），随证据量调整。 */
 export const LAI_YUAN_QUAN_ZHONG = { experience: 1.0, hearsay: 0.6, inference: 0.35 };
@@ -104,36 +145,59 @@ export function juHeKeXin(k: KeXinDu): KeXinDu {
   const we = k.experienceCount, wh = k.hearsayCount;
   const fe = (we > 0) ? k.experiencePos / we : null;
   const fh = (wh > 0) ? k.hearsayPos / wh : null;
-  // 权重 = 来源可靠性 × 证据量（证据量越大越主导）
+  // 权重 = 来源可靠性 × 证据量；推论按去重次数计权
   const wE = LAI_YUAN_QUAN_ZHONG.experience * we;
   const wH = LAI_YUAN_QUAN_ZHONG.hearsay * wh;
-  const wI = LAI_YUAN_QUAN_ZHONG.inference * 1; // 推论恒有一份弱权重
-  let overall: number;
+  const wI = LAI_YUAN_QUAN_ZHONG.inference * Math.max(1, tuiLunCiShu(k));
+  const inferred = (k.inferences && k.inferences.length) ? tuiLunJuHeZhiXin(k) : k.inferred;
   const parts: Array<[number, number]> = [];
   if (fe !== null) parts.push([wE, fe]);
   if (fh !== null) parts.push([wH, fh]);
-  parts.push([wI, k.inferred]);
-  const wSum = parts.reduce((s, p) => s + p[0], 0);
-  overall = wSum > 0 ? parts.reduce((s, p) => s + p[0] * p[1], 0) / wSum : 0.5;
-  overall = Math.max(0, Math.min(1, overall));
-  return { ...k, overall };
+  parts.push([wI, inferred]);
+  /* R508 数学证明：logit:(0,1)→ℝ 双射，clamp 保证定义域；加权均值有限；sigmoid:ℝ→(0,1)。
+     故对数几率池化是**全函数**（无除零），优于线性加权平均（掩盖冲突）与 Dempster（K=1 无定义）。 */
+  const EPS = 1e-6;
+  const cl = (p: number) => Math.max(EPS, Math.min(1 - EPS, p));
+  const logit = (p: number) => Math.log(cl(p) / (1 - cl(p)));
+  const sigmoid = (x: number) => 1 / (1 + Math.exp(-x));
+  let L = 0, wSum = 0;
+  for (const [w, p] of parts) { L += w * logit(p); wSum += w; }
+  const overall = wSum > 0 ? sigmoid(L / wSum) : 0.5;
+  /* DS 冲突度 K = fe(1-fh)+(1-fe)fh ∈[0,1]；K→1 表全冲突（诊断用，池化仍全定义） */
+  const conflict = (fe !== null && fh !== null) ? (fe * (1 - fh) + (1 - fe) * fh) : 0;
+  return { ...k, inferred, overall, conflict };
 }
-/** 隐式置信度（NARS）：总证据量越大越自信；w=0 ⇒ c=0（无知），与 overall 数值无关。 */
+/** R508：记录 defeater（被推翻留痕，AGM 收缩迹） */
+export function jiLuDefeater(k: KeXinDu, by: string, reason: string, now: number): KeXinDu {
+  return { ...k, defeated: [...(k.defeated || []), { at: now, overall: k.overall, by, reason }] };
+}
+/** 隐式置信度（NARS）：总证据量（体验+听说+去重推论）越大越自信；w=0 ⇒ c=0（无知）。 */
 export function zhiXinDu(k: KeXinDu): number {
-  const w = k.experienceCount + k.hearsayCount;
+  const w = k.experienceCount + k.hearsayCount + tuiLunCiShu(k);
   return w / (w + K_ZHI_XIN);
 }
-/** 是否无知（无任何证据）——与"证据均衡但高置信"严格区分。 */
-export function wuZhi(k: KeXinDu): boolean { return k.experienceCount + k.hearsayCount === 0; }
+/** 是否无知（无任何证据，含推论）——与"证据均衡但高置信"严格区分。 */
+export function wuZhi(k: KeXinDu): boolean { return k.experienceCount + k.hearsayCount + tuiLunCiShu(k) === 0; }
 
-/* ───────── 接地（C8：必须来自聊天原文，完全自主） ───────── */
+/* ───────── 接地（C8 必须来自聊天原文；R507 加证据来源+推论置信） ───────── */
+export type ZhengJuLaiYuan = 'experience' | 'hearsay' | 'inference';
 export interface JieDi {
   msgId: string;   // 来源消息 id
   span: string;    // 聊天原文片段（证据）
+  source?: ZhengJuLaiYuan; // 亲自经历/听说/推论
+  confidence?: number;     // 推论置信度 [0,1]（source=inference 必填）
+  reasoning?: string;      // 推论推理链（source=inference 必填）
 }
 /** 提取式接地校验：实体必须有非空原文 span；无接地拒绝。 */
 export function jieDiYouXiao(g: JieDi[]): boolean {
   return Array.isArray(g) && g.length > 0 && g.every((x) => x && typeof x.span === 'string' && x.span.trim().length > 0 && typeof x.msgId === 'string' && x.msgId.length > 0);
+}
+/** 接地来源合法：inference 须带置信[0,1]+非空推理链；experience/hearsay 不需 */
+export function jieDiLaiYuanHeFa(g: JieDi[]): boolean {
+  return (g || []).every((x) => {
+    if (x.source !== 'inference') return true;
+    return Number.isFinite(x.confidence) && (x.confidence as number) >= 0 && (x.confidence as number) <= 1 && typeof x.reasoning === 'string' && x.reasoning.trim().length > 0;
+  });
 }
 /** 校验实体名/指称是否出现在原文 span 中（接地一致性）。允许指称（如"朋友"）细节缺位。 */
 export function mingChengJieDi(name: string, g: JieDi[]): boolean {
@@ -165,18 +229,34 @@ export interface CanKaoJia {
   originSelf: string;     // 原点＝当时牛马自身标识
   // 相对上一版的平移（转移函数）：新坐标 = 旧坐标 - delta
   delta: [number, number, number];
+  scale?: number;                 // R508：相似变换缩放（>0）
+  rot?: [number, number, number]; // R508：旋转 yaw/pitch/roll（弧度）
   parent?: string;
 }
 export function chuShiCanKaoJia(selfId: string, now: number): CanKaoJia {
-  return { id: 'frame-0', version: 0, originAt: now, originSelf: selfId, delta: [0, 0, 0] };
+  return { id: 'frame-0', version: 0, originAt: now, originSelf: selfId, delta: [0, 0, 0], scale: 1, rot: [0, 0, 0] };
 }
-/** 参考架转移：把旧架坐标换算到新架（相对刻度，平移）。 */
+/** R508 参考架相似转移：p' = s·R·p + t（相似变换群封闭）。数学证明：旋转正交、s>0、平移向量，
+ *  复合仍为相似变换；故跨架换算封闭可行。默认 scale=1/rot=0 退化为纯平移（兼容旧架）。 */
 export function zhuanYiZuoBiao(p: [number, number, number], from: CanKaoJia, to: CanKaoJia): [number, number, number] {
-  // 累计 delta 差（简化：直接差）；坐标是相对的，按两架 delta 差平移
-  const dx = to.delta[0] - from.delta[0];
-  const dy = to.delta[1] - from.delta[1];
-  const dz = to.delta[2] - from.delta[2];
-  return [p[0] - dx, p[1] - dy, p[2] - dz];
+  const s = (to.scale ?? 1) / (from.scale ?? 1);
+  const yaw = (to.rot?.[0] ?? 0) - (from.rot?.[0] ?? 0);
+  const pitch = (to.rot?.[1] ?? 0) - (from.rot?.[1] ?? 0);
+  const roll = (to.rot?.[2] ?? 0) - (from.rot?.[2] ?? 0);
+  // R = Rz(yaw)·Ry(pitch)·Rx(roll)
+  const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch), cr = Math.cos(roll), sr = Math.sin(roll);
+  const R = [
+    [cy * cp, cy * sp * sr - sy * cr, cy * sp * cr + sy * sr],
+    [sy * cp, sy * sp * sr + cy * cr, sy * sp * cr - cy * sr],
+    [-sp, cp * sr, cp * cr],
+  ];
+  const rp: [number, number, number] = [
+    R[0]![0]! * p[0] + R[0]![1]! * p[1] + R[0]![2]! * p[2],
+    R[1]![0]! * p[0] + R[1]![1]! * p[1] + R[1]![2]! * p[2],
+    R[2]![0]! * p[0] + R[2]![1]! * p[1] + R[2]![2]! * p[2],
+  ];
+  const dx = to.delta[0] - from.delta[0], dy = to.delta[1] - from.delta[1], dz = to.delta[2] - from.delta[2];
+  return [s * rp[0] - dx, s * rp[1] - dy, s * rp[2] - dz];
 }
 
 /* ───────── 统一实体格式（六维可空缺，但格式对每事物统一） ───────── */
@@ -193,8 +273,24 @@ export interface ShiWu {
   credibility: KeXinDu;        // 四元组
   frameId: string;             // 所属参考架
   relations: Array<{ kind: string; to: string }>;
+  negations: FouDing[];         // R508：否定知识一等公民（apophatic，开放世界防误闭包）
   createdAt: number;
   updatedAt: number;
+}
+export interface FouDing { what: string; reason: string; confidence: number }
+/** R508：加否定知识（“不是X”）；开放世界下否定与肯定共存不矛盾 */
+export function jiaFouDing(s: ShiWu, f: FouDing): ShiWu { return { ...s, negations: [...(s.negations || []), f] }; }
+/** R508：查高置信否定（≥阈）——用于阻止误闭包断言 */
+export function beiFouDing(s: ShiWu, what: string, yu = 0.7): FouDing | null {
+  return (s.negations || []).find((f) => f.what === what && f.confidence >= yu) || null;
+}
+/** R508：好恶锚定校准（z-score 线性双射）：个体基线归一使跨主体可比；sigma=0 退 0 */
+export function valenceGuiYi(points: QingGanDian[]): QingGanDian[] {
+  if (!points.length) return [];
+  const mu = points.reduce((s, p) => s + p.valence, 0) / points.length;
+  const va = points.reduce((s, p) => s + (p.valence - mu) ** 2, 0) / points.length;
+  const sigma = Math.sqrt(va);
+  return points.map((p) => ({ ...p, valence: sigma > 1e-9 ? (p.valence - mu) / sigma : 0 }));
 }
 
 /** 统一格式工厂：任何事物都有完整六维格式，缺位用空值，不省略字段。 */
@@ -205,17 +301,24 @@ export function xinShiWu(args: {
   spatial?: KongJian; temporal?: ShuangShiTai; affect?: QingGanDian[]; credibility?: KeXinDu;
   relations?: Array<{ kind: string; to: string }>;
 }): ShiWu {
+  const grounding = (args.grounding || []).map((g) => ({ ...g, source: g.source || 'hearsay' }));
+  let cred: KeXinDu = { ...kongKeXin(), ...(args.credibility || {}), inferences: (args.credibility && args.credibility.inferences) || [] };
+  /* 推论事物：把 inference 推理链注入为一条推论记录（basis=接地证据 span，置信默认 0.6） */
+  if (args.origin === 'inferred' && args.inference && args.inference.reasoning) {
+    cred = jiaTuiLun(cred, { basis: grounding.map((g) => g.span), reasoning: args.inference.reasoning, confidence: cred.inferred || 0.6 });
+  }
   return {
     id: args.id, type: args.type, name: args.name,
-    grounding: args.grounding || [],
+    grounding,
     origin: args.origin || 'extracted',
     ...(args.inference ? { inference: args.inference } : {}),
     spatial: args.spatial || { ...KONG_JIAN },
     temporal: args.temporal || kongShiTai(args.now),
     affect: args.affect || [],
-    credibility: juHeKeXin(args.credibility || kongKeXin()),
+    credibility: juHeKeXin(cred),
     frameId: args.frameId,
     relations: args.relations || [],
+    negations: [],
     createdAt: args.now, updatedAt: args.now,
   };
 }
@@ -224,7 +327,7 @@ export function xinShiWu(args: {
 /** 六维覆盖度：非缺位的维度比例。情感/可信度按是否有有效内容计。 */
 export function fuGaiDu(s: ShiWu): number {
   let filled = 0; const total = 6;
-  if (s.spatial.kind !== 'none') filled++;
+  if (kongJianYouXiao(s.spatial)) filled++;
   if (s.temporal.valid.some(quJianYouXiao)) filled++;
   if (s.affect.length > 0 && s.affect.every(qingGanHeFa)) filled++;
   if (!wuZhi(s.credibility)) filled++;
@@ -301,6 +404,7 @@ export class ShiJieMoXing {
       this.yiLai.audit?.('mengdong.reject-ungrounded', { id: s.id, name: s.name });
       return { ok: false, reason: 'ungrounded（无聊天原文接地，拒绝入库）' };
     }
+    if (!jieDiLaiYuanHeFa(s.grounding)) return { ok: false, reason: 'bad-grounding-source（推论接地缺置信/推理链）' };
     if (s.affect.some((p) => !qingGanHeFa(p))) return { ok: false, reason: 'bad-affect（好恶度/强度非法）' };
     s.credibility = juHeKeXin(s.credibility);
     this.entities.set(s.id, s);

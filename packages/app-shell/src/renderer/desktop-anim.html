@@ -9,6 +9,10 @@
   .spr.push{animation:push .9s ease;} .spr.shake{animation:shake .8s ease;} .spr.kick{animation:kick .9s ease;} .spr.squash{animation:squash 1s ease;}
   .spr.move{animation:moveA 1.2s ease;} .spr.create{animation:createA 1.1s ease;} .spr.delete{animation:deleteA 1.1s ease;} .spr.modify{animation:modifyA 1.2s ease;} .spr.open{animation:openA .9s ease;}
   .spr.fail{animation:failA .6s ease;background:radial-gradient(circle at 35% 30%, #ffd7d7, #c0392b 70%);}
+  .spr.graze{animation:grazeA 1.6s ease;background:radial-gradient(circle at 35% 30%, #d9f2c9, #6a994e 70%);}
+  .spr.headbutt{animation:headbuttA .8s ease;background:radial-gradient(circle at 35% 30%, #ffe9a8, #e07b39 70%);}
+  @keyframes grazeA{0%{transform:scale(1);opacity:1}30%{transform:scale(.82,.9)}60%{transform:scale(.6,.75);opacity:.9}100%{transform:scale(.3,.4);opacity:0}}
+  @keyframes headbuttA{0%{transform:translateX(0) scale(1)}30%{transform:translateX(10px) scale(1.15)}60%{transform:translateX(-4px) scale(.95)}100%{transform:translateX(0) scale(1);opacity:0}}
   @keyframes push{0%{transform:translateX(0)}40%{transform:translateX(26px) rotate(8deg)}100%{transform:translateX(0)}}
   @keyframes shake{0%,100%{transform:rotate(0)}25%{transform:rotate(-10deg)}50%{transform:rotate(9deg)}75%{transform:rotate(-6deg)}}
   @keyframes kick{0%{transform:translate(0,0)}35%{transform:translate(18px,-22px) rotate(14deg)}70%{transform:translate(6px,4px)}100%{transform:translate(0,0)}}
@@ -39,12 +43,15 @@
   // 覆盖层只负责真实操作结果动画（onZhuoMianDongHua）。
   // 真实操作结果驱动动画（仅拟态可见时）
   window.warmyMimic.onZhuoMianDongHua((d) => { if (!d || !mimicOn) return;
-    const ic = icons.find((i) => i.filePath === d.path); const c = ic ? centerOf(ic) : { x: innerWidth * dpr / 2, y: innerHeight * dpr / 2 };
+    /* R505：优先用主进程给的屏幕坐标（吃图标/吃前台文字/顶） */
+    const ic = icons.find((i) => i.filePath === d.path);
+    const c = (Number.isFinite(d.x) && Number.isFinite(d.y)) ? { x: d.x, y: d.y } : (ic ? centerOf(ic) : { x: innerWidth * dpr / 2, y: innerHeight * dpr / 2 });
     if (!d.ok) { spr(c.x, c.y, 'fail', '✕'); return; }
-    const emo = { move: '➜', create: '✨', delete: '🗑', modify: '🔧', open: '📂' }[d.op] || '';
+    const emo = { move: '➜', create: '✨', delete: '🗑', modify: '🔧', open: '📂', graze: '🍃', headbutt: '💥' }[d.op] || '';
     let dx = 0, dy = 0;
     if (d.op === 'move') { dx = 120; dy = -60; }
     if (d.op === 'delete') { dx = 0; dy = 140; }
+    if (d.op === 'graze') { dx = 0; dy = 30; }
     spr(c.x, c.y, d.op, emo, dx, dy);
   });
 </script></body></html>

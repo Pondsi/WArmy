@@ -23,6 +23,7 @@ export interface LianXiangPeiZhi {
   epochs?: number;     // 训练轮数
   seed?: number;       // 随机种子（确定性）
   negPerPos?: number;  // 每个正样本的负样本数
+  coverage?: Record<string, number>; // R508：实体六维覆盖度→样本权重（低覆盖少参与，防缺位污染嵌入）
 }
 export interface SanYuanZu { h: string; r: string; t: string; }
 
@@ -52,6 +53,7 @@ export class TuQianRu {
   private lr: number;
   private epochs: number;
   private negPerPos: number;
+  private cov: Record<string, number>;
   private rand: () => number;
   private E = new Map<string, Float64Array>();
   private R = new Map<string, Float64Array>();
@@ -64,6 +66,7 @@ export class TuQianRu {
     this.lr = cfg.lr ?? 0.05;
     this.epochs = cfg.epochs ?? 120;
     this.negPerPos = cfg.negPerPos ?? 2;
+    this.cov = cfg.coverage || {};
     this.rand = rng(cfg.seed ?? 42);
     this.triples = triples.filter((x) => x.h && x.r && x.t);
     // 收集实体与关系
@@ -109,17 +112,21 @@ export class TuQianRu {
           const pos = this.dist(hv, rv, tv);
           const negd = this.dist(nh, rv, nt);
           const loss = this.margin + pos.d - negd.d;
-          if (loss > 0) {
+          /* R508 数学证明：权重 w=clamp(min(cov[h],cov[t]),0,1)∈[0,1] 有界⇒加权损失 Lipschitz 常数≤未加权，
+             SGD 收敛性保持（标准定理）；w=0 跳过⇒缺位实体不污染嵌入。 */
+          const w = Math.max(0, Math.min(1, Math.min(this.cov[h] ?? 1, this.cov[t] ?? 1)));
+          if (loss > 0 && w > 0) {
+            const lrEff = this.lr * w;
             // 降低正样本距离：h,r 沿 -g，t 沿 +g
             for (let i = 0; i < this.dim; i++) {
-              hv[i] = hv[i]! - this.lr * pos.g[i]!;
-              rv[i] = rv[i]! - this.lr * pos.g[i]!;
-              tv[i] = tv[i]! + this.lr * pos.g[i]!;
+              hv[i] = hv[i]! - lrEff * pos.g[i]!;
+              rv[i] = rv[i]! - lrEff * pos.g[i]!;
+              tv[i] = tv[i]! + lrEff * pos.g[i]!;
             }
             // 升高负样本距离：被替换的那个实体沿 +g_neg
             const gn = negd.g;
-            if (corruptHead) { const nv = this.E.get(neg)!; for (let i = 0; i < this.dim; i++) nv[i] = nv[i]! + this.lr * gn[i]!; }
-            else { const nv = this.E.get(neg)!; for (let i = 0; i < this.dim; i++) nv[i] = nv[i]! - this.lr * gn[i]!; }
+            if (corruptHead) { const nv = this.E.get(neg)!; for (let i = 0; i < this.dim; i++) nv[i] = nv[i]! + lrEff * gn[i]!; }
+            else { const nv = this.E.get(neg)!; for (let i = 0; i < this.dim; i++) nv[i] = nv[i]! - lrEff * gn[i]!; }
           }
         }
       }

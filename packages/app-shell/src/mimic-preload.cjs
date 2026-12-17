@@ -5,6 +5,9 @@ contextBridge.exposeInMainWorld('warmyMimic', {
   dragStart: (p) => ipcRenderer.send('warmy:mimicDragStart', p),
   dragMove: (p) => ipcRenderer.send('warmy:mimicDragMove', p),
   dragEnd: () => ipcRenderer.send('warmy:mimicDragEnd'),
+  /** R501：走路/奔跑真实位移（渲染层按朝向给 dx）；回读窗口边界供验收 */
+  zouBu: (p) => ipcRenderer.send('warmy:mimicZouBu', p),
+  bounds: () => ipcRenderer.invoke('warmy:mimicBounds'),
   /**
    * 拟态本体矩形（窗口内 CSS 像素）：主进程据此做**命中测试**（见 main 里的 `mimicStartHoverPoll`）。
    * 之所以要上报而不是让渲染层自己判断：Windows 上 `forward:true` 的 hover 事件不可靠
@@ -31,6 +34,8 @@ contextBridge.exposeInMainWorld('warmyMimic', {
   onZhuoMianDongHua: (cb) => { const h = (_e, d) => cb(d); ipcRenderer.on('warmy:zhuoMianDongHua', h); return () => ipcRenderer.removeListener('warmy:zhuoMianDongHua', h); },
   /** R259：本体走路/互动阶段（walk/arrive/back/idle） */
   onZouLu: (cb) => { const h = (_e, d) => cb(d); ipcRenderer.on('warmy:mimicZouLu', h); return () => ipcRenderer.removeListener('warmy:mimicZouLu', h); },
+  /** R503：贴边无位移→停步 */
+  onBlocked: (cb) => { const h = () => cb(); ipcRenderer.on('warmy:mimicBlocked', h); return () => ipcRenderer.removeListener('warmy:mimicBlocked', h); },
   mimicTuBiaoHuDong: (p) => ipcRenderer.invoke('warmy:mimicTuBiaoHuDong', p),
   /** R264：拟态显隐状态（隐藏时不应与桌面图标互动） */
   mimicZhuangTai: () => ipcRenderer.invoke('warmy:mimicZhuangTai'),

@@ -791,6 +791,12 @@ contextBridge.exposeInMainWorld('warmy', {
   nmWangYePeiZhiShe: (p) => ipcRenderer.invoke('warmy:nmWangYePeiZhiShe', p),
     /* R278 项8：启动页配置保存后主进程广播回 nm 窗 */
     onNmWangYePeiZhiGengXin: (cb) => { const h = (_e, d) => cb(d); ipcRenderer.on('warmy:nmWangYePeiZhiGengXin', h); return () => ipcRenderer.removeListener('warmy:nmWangYePeiZhiGengXin', h); },
+    /* R509 测试钩子（主进程仅 WARMY_TEST_HOOKS 放行） */
+    nmBrowserCeShi: (p) => ipcRenderer.invoke('warmy:nmBrowserCeShi', p),
+    /* R514 会话门禁 / 独立复验（第四列卡片） */
+    menJinDu: (p) => ipcRenderer.invoke('warmy:menJinDu', p),
+    menJinCun: (p) => ipcRenderer.invoke('warmy:menJinCun', p),
+    fuYanCun: (p) => ipcRenderer.invoke('warmy:fuYanCun', p),
     /* R278 项8：nm 浏览器模式记录的网站账号密码＋导入 Chrome/Edge/Firefox CSV */
     nmWangYeZhangHaoLieBiao: () => ipcRenderer.invoke('warmy:nmWangYeZhangHaoLieBiao'),
     nmWangYeZhangHaoBaoCun: (p) => ipcRenderer.invoke('warmy:nmWangYeZhangHaoBaoCun', p),

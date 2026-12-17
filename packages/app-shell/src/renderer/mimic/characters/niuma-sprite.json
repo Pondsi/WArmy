@@ -173,6 +173,51 @@
       "next": "idle",
       "priority": 5,
       "durationSec": 0.833
+    },
+    "turn": {
+      "sheet": "niuma-turn.png",
+      "frames": 6,
+      "fps": 12,
+      "loop": false,
+      "next": "idle",
+      "priority": 5,
+      "durationSec": 0.5
+    },
+    "held": {
+      "sheet": "niuma-held.png",
+      "frames": 14,
+      "fps": 12,
+      "loop": true,
+      "next": "held",
+      "priority": 0,
+      "durationSec": 1.167
+    },
+    "graze": {
+      "sheet": "niuma-graze.png",
+      "frames": 24,
+      "fps": 12,
+      "loop": true,
+      "next": "graze",
+      "priority": 0,
+      "durationSec": 2
+    },
+    "headbutt": {
+      "sheet": "niuma-headbutt.png",
+      "frames": 10,
+      "fps": 12,
+      "loop": false,
+      "next": "idle",
+      "priority": 5,
+      "durationSec": 0.833
+    },
+    "tail": {
+      "sheet": "niuma-tail.png",
+      "frames": 14,
+      "fps": 12,
+      "loop": false,
+      "next": "idle",
+      "priority": 5,
+      "durationSec": 1.167
     }
   }
 }

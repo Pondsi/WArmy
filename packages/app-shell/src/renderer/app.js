@@ -4549,7 +4549,8 @@ async function langDuWenBen(text, btnEl) {
         if (!ziJi.length && !(z.id === 'moren' && !items.length)) {
           nei.innerHTML = '<div class="lieBiaoFenZuKong jingYin">—</div>';
         } else {
-          ziJi.forEach((c) => {
+          /* R504：懒加载——首屏 CHUNK 行＋组底哨兵，滚到再追加，会话不设限不卡顿 */
+          const zhiHang = (c) => {
             const hangYuanSu = makeRow(c);
             /* 会话拖拽：拖动时全部分组折叠，完成后恢复原样 */
             hangYuanSu.draggable = true;
@@ -4580,13 +4581,26 @@ async function langDuWenBen(text, btnEl) {
               fenZuZheLinShi = null;
             });
             nei.appendChild(hangYuanSu);
-          });
+          };
+          const CHUNK = 30;
+          let yi = 0;
+          const zhuiJia = () => { const end = Math.min(ziJi.length, yi + CHUNK); for (; yi < end; yi++) zhiHang(ziJi[yi]); };
+          zhuiJia();
+          if (yi < ziJi.length) {
+            const shao = document.createElement('div');
+            shao.className = 'lieBiaoLazyShao';
+            shao.style.height = '1px';
+            nei.appendChild(shao);
+            shao.__zhuiJia = () => { zhuiJia(); if (yi >= ziJi.length) { try { lazyShaoOb.unobserve(shao); } catch { /* noop */ } shao.remove(); } };
+            lazyShaoOb.observe(shao);
+          }
         }
       }
       heZi.appendChild(nei);
     });
   }
   let fenZuZheLinShi = null;
+  let lazyShaoOb = null; /* R504：列表懒加载哨兵观察器 */
   let fenZuZheLinShiNav = ''; /* R229：临时折叠快照的归属视图 */
 
   function renderList() {
@@ -4594,6 +4608,16 @@ async function langDuWenBen(text, btnEl) {
     try { gengXinDiYiLieYuanDian(); } catch { /* 圆点失败不影响列表 */ }
     try { refreshPanelVisibility(); } catch { /* 分区失败不影响列表 */ }
   }
+  /* R504：懒加载验收钩子（临时填充 n 条单聊→重绘→读行数/哨兵→还原） */
+  window.__ceShiLieBiao = (n) => {
+    const bak = state.chats;
+    window.__ceShiLieBiaoBak = bak;
+    state.chats = Array.from({ length: n }, (_, i) => ({ id: 't' + i, kind: 'single', name: 'T' + i, lastPreview: 'p', lastTs: i }));
+    renderList();
+    return { rows: document.querySelectorAll('#lieBiaoTi .lieBiaoTiaoMu').length, shao: document.querySelectorAll('.lieBiaoLazyShao').length };
+  };
+  window.__ceShiLieBiaoHuan = () => { if (window.__ceShiLieBiaoBak) { state.chats = window.__ceShiLieBiaoBak; window.__ceShiLieBiaoBak = null; renderList(); } return document.querySelectorAll('#lieBiaoTi .lieBiaoTiaoMu').length; };
+  window.__ceShiLieBiaoGun = () => { const he = $('lieBiaoTi'); if (he) he.scrollTop = he.scrollHeight; return he ? he.scrollTop : 0; };
 
   /** 消息洪峰：单行徽标即时更新，整列重排每 250ms 最多一次，避免每条回复都重建全部 DOM。 */
   let lieBiaoHongFengTimer = null;
@@ -4686,6 +4710,11 @@ async function langDuWenBen(text, btnEl) {
     const q = ($('lieBiaoSouSuo').value || '').trim().toLowerCase();
     const heZi = $('lieBiaoTi');
     heZi.innerHTML = '';
+    /* R504：懒加载——每次重绘重建哨兵观察器，滚动到组底再追加行 */
+    if (lazyShaoOb) { try { lazyShaoOb.disconnect(); } catch { /* noop */ } }
+    lazyShaoOb = new IntersectionObserver((es) => {
+      for (const en of es) { if (en.isIntersecting && en.target.__zhuiJia) en.target.__zhuiJia(); }
+    }, { root: heZi, rootMargin: '240px 0px' });
 
     if (state.nav === 'singleAi') {
       /* R218：拟态本体（mimic-pet）不在「我的牛马」列表显示 —— 拟态设置页就是它的本体 */
@@ -9834,6 +9863,9 @@ async function langDuWenBen(text, btnEl) {
      */
     mianBanShouQuanKuai: 'auth',
     xiangMuJiYiKuai: 'pm',
+    /** R514：会话门禁 / 独立复验（第四列可选卡片，默认不添加） */
+    mianBanMenJinKuai: 'menjin',
+    mianBanFuYanKuai: 'fuyan',
   };
   /** R325⑤：第四列布局键 —— 群聊用独立 'qun'，避免与项目共用 internal 而互相改布局；联系人沿用 internal。 */
   function panCardsKey(kind) {
@@ -11625,6 +11657,8 @@ async function langDuWenBen(text, btnEl) {
           <option value="mianBanZhiBiaoKuai">${escapeHtml(tOr('metrics.biaoTi', '性能指标'))}</option>
           <option value="mianBanZhiShiKuQunKuai">${escapeHtml(tOr('knowledge.biaoTi', '知识库'))}</option>
           <option value="mianBanYaoQiuKuai">${escapeHtml(tOr('panel.yaoqiu.biaoTi', '要求'))}</option>
+          <option value="mianBanMenJinKuai">${escapeHtml(tOr('panel.menJin', '会话门禁'))}</option>
+          <option value="mianBanFuYanKuai">${escapeHtml(tOr('panel.fuYan', '独立复验与质量度量'))}</option>
           <option value="diagMianBanKuai">${escapeHtml(tOr('console.biaoTi', '诊断事件流'))}</option>
         </select>
         <button class="anNiuXiao" id="panKaTianJia">${escapeHtml(tOr('panel.addCard', '添加'))}</button>`;
@@ -11741,6 +11775,144 @@ async function langDuWenBen(text, btnEl) {
     dongZuoJi.append(cancel, save);
     root.classList.remove('yinCang');
   }
+  /* ── R514：会话门禁 / 独立复验卡片 ── */
+  function menJinSid() { return String((state.selectedChat && state.selectedChat.id) || ''); }
+  function kuangEl(tag, cls, txt) { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
+  let _menJinCfg = null;
+  let _fuYanChain = [];
+  async function cunMenJinCfg() {
+    const sid = menJinSid(); if (!sid || !_menJinCfg) return;
+    try { await window.warmy.menJinCun?.({ sessionId: sid, gates: _menJinCfg }); } catch { /* noop */ }
+  }
+  /* R514：复验配置读取/保存（供拖拽排序后自动落盘） */
+  function fuYanPayload() {
+    const arr = String(document.getElementById('fuYanTh')?.value || '').split(/[,，\s]+/).map(Number);
+    const thresholds = {};
+    if (Number.isFinite(arr[0])) thresholds.coverage = arr[0];
+    if (Number.isFinite(arr[1])) thresholds.mutation = arr[1];
+    if (Number.isFinite(arr[2])) thresholds.flakyMax = arr[2];
+    if (Number.isFinite(arr[3])) thresholds.perfMs = arr[3];
+    return {
+      enabled: !!document.getElementById('fuYanKai')?.checked,
+      review: !!document.getElementById('fuYanReview')?.checked,
+      metrics: !!document.getElementById('fuYanMetrics')?.checked,
+      chain: _fuYanChain.slice(),
+      thresholds,
+    };
+  }
+  async function cunFuYanCfg() {
+    const sid = menJinSid(); if (!sid) return;
+    try { await window.warmy.fuYanCun?.({ sessionId: sid, review: fuYanPayload() }); } catch { /* noop */ }
+  }
+  async function renderMenJinKa() {
+    const host = document.getElementById('menJinLieBiao');
+    if (!host) return;
+    const sid = menJinSid();
+    if (!sid) { host.textContent = '—'; return; }
+    let r = null;
+    try { r = await window.warmy.menJinDu?.({ sessionId: sid }); } catch { /* noop */ }
+    if (!r || !r.ok) { host.textContent = '读取失败（或版本不支持）'; return; }
+    _menJinCfg = r.gates || { version: 0, changelog: [], hard: [], soft: [] };
+    host.textContent = '';
+    const rows = [...(_menJinCfg.hard || []).map((g) => ({ g, hard: true })), ...(_menJinCfg.soft || []).map((g) => ({ g, hard: false }))];
+    if (!rows.length) host.append(kuangEl('div', 'jingYin', '暂无门禁（下方可添加；硬门禁失败会阻断验收）'));
+    for (const { g, hard } of rows) {
+      const row = kuangEl('div', ''); row.style.cssText = 'display:flex;gap:6px;align-items:center;flex-wrap:wrap';
+      const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = g.enabled !== false;
+      cb.addEventListener('change', () => { g.enabled = cb.checked; void cunMenJinCfg(); });
+      const tag = kuangEl('span', 'jingYin', hard ? '硬' : '软');
+      const nm = kuangEl('span', '', `${g.name}（${g.kind}${g.scope ? '/' + g.scope : ''}）`); nm.style.flex = '1';
+      const del = kuangEl('button', 'anNiuXiao', '删');
+      del.addEventListener('click', () => { const arr = hard ? _menJinCfg.hard : _menJinCfg.soft; const i = arr.findIndex((x) => x.id === g.id); if (i >= 0) arr.splice(i, 1); void cunMenJinCfg().then(() => renderMenJinKa()); });
+      row.append(cb, tag, nm, del); host.append(row);
+    }
+    const btn = document.getElementById('menJinTianJia');
+    if (btn && !btn.dataset.bound) {
+      btn.dataset.bound = '1';
+      btn.addEventListener('click', async () => {
+        const sid2 = menJinSid(); if (!sid2) return;
+        const kind = document.getElementById('menJinLeiXing')?.value || 'command';
+        const hard = (document.getElementById('menJinQiangDu')?.value || 'hard') === 'hard';
+        const scope = (document.getElementById('menJinCeng')?.value || 'fast') === 'slow' ? 'slow' : 'fast';
+        const name = String(document.getElementById('menJinMing')?.value || '').trim() || (kind + (hard ? '-硬' : '-软'));
+        const val = String(document.getElementById('menJinMingLing')?.value || '').trim();
+        if (!val) return;
+        const id = 'g' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+        const t = { id, name, kind, hard, enabled: true, scope };
+        if (kind === 'command' || kind === 'probe') { const parts = val.split(/\s+/); t.command = parts[0]; t.args = parts.slice(1); }
+        else { const [p, ex] = val.split('|'); t.path = p; if (ex) t.expect = ex; }
+        let cur = null;
+        try { const rr = await window.warmy.menJinDu?.({ sessionId: sid2 }); cur = rr && rr.ok ? rr.gates : null; } catch { /* noop */ }
+        const cfg = cur || { version: 0, changelog: [], hard: [], soft: [] };
+        (hard ? cfg.hard : cfg.soft).push(t);
+        cfg.version = (Number(cfg.version) || 0) + 1;
+        try { await window.warmy.menJinCun?.({ sessionId: sid2, gates: cfg }); } catch { /* noop */ }
+        void renderMenJinKa();
+      });
+    }
+  }
+  async function renderFuYanKa() {
+    const sid = menJinSid(); if (!sid) return;
+    let rv = null;
+    try { const r = await window.warmy.menJinDu?.({ sessionId: sid }); rv = r && r.ok ? r.review : null; } catch { /* noop */ }
+    if (!rv) return;
+    const setv = (id, v) => { const e = document.getElementById(id); if (e) e.value = v; };
+    const setc = (id, v) => { const e = document.getElementById(id); if (e) e.checked = !!v; };
+    setc('fuYanKai', rv.enabled); setc('fuYanReview', rv.review); setc('fuYanMetrics', rv.metrics);
+    _fuYanChain = Array.isArray(rv.chain) ? rv.chain.map(String) : [];
+    /* 调用链外观复用现有 .lianHang/.lianMing；模型候选来自该会话实例的 availableModels/chain */
+    const inst = (state.instances || []).find((x) => x && (x.id === sid || x.ming === sid));
+    const cand = [...new Set([...(inst?.availableModels || []), ...(inst?.chain || [])])].filter(Boolean);
+    const box = document.getElementById('fuYanChainBox');
+    if (box) {
+      box.textContent = '';
+      if (!_fuYanChain.length) box.append(kuangEl('div', 'jingYin', '（空＝全部可用模型）'));
+      for (let i = 0; i < _fuYanChain.length; i++) {
+        const m = _fuYanChain[i];
+        const row = kuangEl('div', 'lianHang'); row.style.cssText = 'display:flex;gap:6px;align-items:center';
+        row.draggable = true; row.dataset.idx = String(i);
+        const nm = kuangEl('span', 'lianMing', m); nm.style.flex = '1'; nm.dataset.m = m;
+        const up = kuangEl('button', 'anNiuXiao', '↑'); const down = kuangEl('button', 'anNiuXiao', '↓');
+        up.addEventListener('click', () => { if (i <= 0) return; const [x] = _fuYanChain.splice(i, 1); _fuYanChain.splice(i - 1, 0, x); void cunFuYanCfg().then(() => renderFuYanKa()); });
+        down.addEventListener('click', () => { if (i >= _fuYanChain.length - 1) return; const [x] = _fuYanChain.splice(i, 1); _fuYanChain.splice(i + 1, 0, x); void cunFuYanCfg().then(() => renderFuYanKa()); });
+        const del = kuangEl('button', 'anNiuXiao', '删');
+        del.addEventListener('click', () => { _fuYanChain = _fuYanChain.filter((x) => x !== m); void cunFuYanCfg().then(() => renderFuYanKa()); });
+        row.addEventListener('dragstart', (e) => { try { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', String(i)); } catch { /* noop */ } });
+        row.addEventListener('dragover', (e) => { e.preventDefault(); try { e.dataTransfer.dropEffect = 'move'; } catch { /* noop */ } });
+        row.addEventListener('drop', (e) => {
+          e.preventDefault();
+          let from = -1; try { from = Number(e.dataTransfer.getData('text/plain')); } catch { /* noop */ }
+          if (!Number.isFinite(from) || from < 0 || from === i) return;
+          const [x] = _fuYanChain.splice(from, 1); _fuYanChain.splice(i, 0, x);
+          void cunFuYanCfg().then(() => renderFuYanKa());
+        });
+        row.append(nm, up, down, del); box.append(row);
+      }
+    }
+    const selAdd = document.getElementById('fuYanChainAdd');
+    if (selAdd) {
+      selAdd.textContent = '';
+      for (const m of cand) { const op = document.createElement('option'); op.value = m; op.textContent = m; selAdd.append(op); }
+      if (!cand.length) { const op = document.createElement('option'); op.value = ''; op.textContent = '（无可用模型列表，可在下方手动输入）'; selAdd.append(op); }
+    }
+    const addBtn = document.getElementById('fuYanChainAddBtn');
+    if (addBtn && !addBtn.dataset.bound) {
+      addBtn.dataset.bound = '1';
+      addBtn.addEventListener('click', () => {
+        const v = String(document.getElementById('fuYanChainAdd')?.value || '').trim();
+        if (v && !_fuYanChain.includes(v)) { _fuYanChain.push(v); void renderFuYanKa(); }
+      });
+    }
+    const th = rv.thresholds || {};
+    setv('fuYanTh', [th.coverage, th.mutation, th.flakyMax, th.perfMs].filter((x) => x != null).join(','));
+    const btn = document.getElementById('fuYanCun');
+    if (btn && !btn.dataset.bound) {
+      btn.dataset.bound = '1';
+      btn.addEventListener('click', async () => {
+        void cunFuYanCfg();
+      });
+    }
+  }
   function applyPanelVisibility(kindRaw) {
     const v = panelVisibilityFor(kindRaw);
     try {
@@ -11778,6 +11950,8 @@ async function langDuWenBen(text, btnEl) {
       /** 第 34 轮 项 6：授权卡纳入统一布局（以前它由 renderShouQuanKa 直接改 class，顺序/显隐都不落盘） */
       mianBanShouQuanKuai: want.has('mianBanShouQuanKuai'),
       mianBanYaoQiuKuai: want.has('mianBanYaoQiuKuai'),
+      mianBanMenJinKuai: want.has('mianBanMenJinKuai'),
+      mianBanFuYanKuai: want.has('mianBanFuYanKuai'),
     };
     set('xiangMuTaiKuai', vis.xiangMuTaiKuai);
     set('xiangMuWenJianJiKuai', vis.xiangMuWenJianJiKuai);
@@ -11801,8 +11975,14 @@ async function langDuWenBen(text, btnEl) {
     set('mianBanZhiShiKuQunKuai', kind === 'single' ? false : vis.mianBanZhiShiKuQunKuai);
     set('xiangMuJiYiKuai', vis.xiangMuJiYiKuai);
     set('mianBanShouQuanKuai', vis.mianBanShouQuanKuai);
+    /** R514：会话门禁 / 独立复验（可选卡片） */
+    set('mianBanMenJinKuai', vis.mianBanMenJinKuai);
+    set('mianBanFuYanKuai', vis.mianBanFuYanKuai);
     // 自定义卡片容器
     try { renderPanCustomCards(kind); } catch { /* noop */ }
+    /** R514：会话门禁 / 独立复验卡片渲染 */
+    try { void renderMenJinKa(); } catch { /* noop */ }
+    try { void renderFuYanKa(); } catch { /* noop */ }
     // T16：群聊的「添加卡片」下拉隐藏项目四件套选项；R132：联系人不给添加知识库卡
     try {
       const sel = $('panKaXuanZe');
