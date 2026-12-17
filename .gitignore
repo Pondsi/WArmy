@@ -131,3 +131,9 @@ packages/app-shell/scripts/*
 /_head-app.js
 packages/sync-protocol/scripts/
 
+# R514 发布卫生政策（主人拍板·边界文件方案A）：CI/依赖机器人/密钥扫描配置属开发工具，不入远端（本地保留）；
+# Issues 模板与 SECURITY.md 属平台功能，保留入库。
+/.github/workflows/
+/.github/dependabot.yml
+/.gitleaks.toml
+
