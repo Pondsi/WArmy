@@ -20449,7 +20449,8 @@ async function renderDashboard(host) {
         const yuanSu = $('aboutUpd');
         const btn = $('anNiuAboutGengXin');
         const r = await window.warmy.gengXinZhuangTaiQu?.().catch(() => null);
-        __updItems = (r && r.items) || [];
+        /* R531：插件/技能更新保留各自行内入口，统一入口不包含这两类。 */
+        __updItems = ((r && r.items) || []).filter((x) => x && x.kind !== 'plugin' && x.kind !== 'skill');
         const pend = updPending();
         if (btn) btn.textContent = pend.length ? tOr('upd.installAll', '安装更新') : tOr('upd.check', '检查更新');
         if (yuanSu) {
@@ -20504,6 +20505,7 @@ async function renderDashboard(host) {
       };
       try { if (!window.__updListenerBound) { window.__updListenerBound = true; window.warmy.onGengXinZhuangTai?.(() => { void renderUnifiedUpdate(); }); } } catch { /* noop */ }
       void renderUnifiedUpdate();
+      window.__renderUnifiedUpdate = renderUnifiedUpdate;
 
       $('anNiuHuiFuMoRen')?.addEventListener('click', async () => {
         if (!(await uiConfirm(tOr('settings.restoreConfirm', '将清空所有设置并恢复出厂默认（含供应商/密钥引用/外观）。此操作不可撤销。是否继续？')))) return;
@@ -21185,7 +21187,8 @@ async function renderDashboard(host) {
               ? '<button class="anNiuXiao" disabled style="opacity:0.45;cursor:not-allowed" title="' + escapeHtml(tOr('plugin.builtinNoDelete', '内置插件不可删除')) + '">' + escapeHtml(t('settings.pluginDelete')) + '</button>'
               : '<button class="anNiuXiao" data-plug-act="del" data-idx="' + suoYin + '">' + escapeHtml(t('settings.pluginDelete')) + '</button>') +
             (isBuiltin ? '' :
-              /* R530：插件行内更新按钮移除，统一走关于页 */
+              '<button class="anNiuXiao" data-plug-act="gxjc" data-idx="' + suoYin + '">' + escapeHtml(tOr('upd.check', '检查更新')) + '</button>' +
+              '<button class="anNiuXiao" data-plug-act="gxaz" data-idx="' + suoYin + '"' + (gx0 && gx0.hasUpdate ? '' : ' style="display:none"') + '>' + escapeHtml(tOr('upd.install', '安装更新')) + '</button>' +
               '<span class="jingYin" data-plug-gxzt="' + escapeHtml(p.id) + '">' + escapeHtml(gxWen0) + '</span>') +
             '</div></div>';
         }).join('') || '<div class="jingYin">' + escapeHtml(t('settings.skillsEmpty') || '—') + '</div>';
@@ -40359,7 +40362,8 @@ try {
             (removable
               ? '<button class="anNiuXiao" data-skill-del="' + id + '">' + escapeHtml(t('settings.skillRemove')) + '</button>'
               : '<button class="anNiuXiao" disabled title="' + escapeHtml(t('settings.skillDeleteLocked')) + '">' + escapeHtml(t('settings.skillRemove')) + '</button>') +
-            /* R530：技能行内更新按钮移除，统一走关于页（状态 span 保留原有） */
+            '<button class="anNiuXiao" data-skill-gxjc="' + id + '">' + escapeHtml(tOr('upd.check', '检查更新')) + '</button>' +
+            '<button class="anNiuXiao" data-skill-gxaz="' + id + '"' + (gx0 && gx0.hasUpdate ? '' : ' style="display:none"') + '>' + escapeHtml(tOr('upd.install', '安装更新')) + '</button>' +
             '</div>' +
             '<div class="ctgDim">' + escapeHtml(s.description || '—') + '</div>' +
             '<div class="jingYin">' + escapeHtml(t('settings.skillFrom')) + ': ' + escapeHtml(skillSourceLabel(s)) +
