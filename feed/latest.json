@@ -1,13 +1,13 @@
 {
-  "version": "0.4.147",
-  "notes": "0.4.147: unified three-layer scope (KB=mengdong) + per-session view-layer override; scope+sourceSession on entities/relations + sensitivity layering (no default); bounded injection (top-k+char budget+incremental+aging/hot-cold) with monotonic self-improvement; soft-gate permission tiers. Inherits 0.4.146.",
-  "url": "https://github.com/Pondsi/WArmy/releases/download/v0.4.147/WArmy-Setup-0.4.147.exe",
-  "downloadUrl": "https://github.com/Pondsi/WArmy/releases/download/v0.4.147/WArmy-Setup-0.4.147.exe",
-  "blockmapUrl": "https://github.com/Pondsi/WArmy/releases/download/v0.4.147/WArmy-Setup-0.4.147.exe.warmyblocks",
-  "sha256": "56232b1a55d7d2cf484a3c03e5edca9d679cef96f83355d475f96e4a91ea7d1a",
-  "size": 264647803,
+  "version": "0.4.148",
+  "notes": "0.4.148: KB sourceSession stamping + private source-session visibility; mengdong usage tracking (access-reset decay, frequency scoring); empty view-layer override = see-none. Inherits 0.4.147.",
+  "url": "https://github.com/Pondsi/WArmy/releases/download/v0.4.148/WArmy-Setup-0.4.148.exe",
+  "downloadUrl": "https://github.com/Pondsi/WArmy/releases/download/v0.4.148/WArmy-Setup-0.4.148.exe",
+  "blockmapUrl": "https://github.com/Pondsi/WArmy/releases/download/v0.4.148/WArmy-Setup-0.4.148.exe.warmyblocks",
+  "sha256": "1bc678f5d2af2833926ccf7295ecd28154d6e1fc3edd3c76116b5aecfa3753db",
+  "size": 264649024,
   "mandatory": false,
-  "publishedAt": "2026-12-18T15:16:02.077Z",
+  "publishedAt": "2026-12-18T15:45:35.985Z",
   "repo": "https://github.com/Pondsi/WArmy",
-  "releasePage": "https://github.com/Pondsi/WArmy/releases/tag/v0.4.147"
+  "releasePage": "https://github.com/Pondsi/WArmy/releases/tag/v0.4.148"
 }
