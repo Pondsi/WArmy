@@ -198,6 +198,24 @@ export class KnowledgeBase {
   /** R526：本次写入的来源会话（upsertEntity/addEvent 缺省时盖章）。 */
   private writeSource?: string;
   setWriteSource(sid: string): void { this.writeSource = String(sid || '') || undefined; }
+  /** R529：legacy 来源迁移——缺 sourceSessionId 的旧实体/事件补来源：
+   *  实体 id 'sess-<sid>' → sid；事件经 entityIds 关联的 sess- 实体 → sid；其余 'legacy'。 */
+  qianYiLaiYuan(): number {
+    const sidOf = (id: string) => (String(id || '').startsWith('sess-') ? String(id).slice(5) : '');
+    let n = 0;
+    for (const e of this.entities.values()) {
+      if (!e.sourceSessionId) { e.sourceSessionId = sidOf(e.id) || 'legacy'; n++; }
+    }
+    for (const v of this.events.values()) {
+      if (!v.sourceSessionId) {
+        let s = '';
+        for (const eid of v.entityIds || []) { const t = sidOf(eid); if (t) { s = t; break; } }
+        v.sourceSessionId = s || 'legacy'; n++;
+      }
+    }
+    if (n) { this.dirty = true; this.scheduleUseSave(); }
+    return n;
+  }
 
   private get storePath() {
     return path.join(this.CangLu, `knowledge-${this.ceng}.json`);
@@ -638,6 +656,12 @@ export class ZhishiCang {
   flushAll(): number {
     let n = 0;
     for (const kb of [this.session, this.internal, this.private]) { try { if (kb.flush()) n++; } catch { /* 落盘失败保留 dirty */ } }
+    return n;
+  }
+  /** R529：三层 legacy 来源迁移，返回补齐条数。 */
+  qianYiLaiYuan(): number {
+    let n = 0;
+    for (const kb of [this.session, this.internal, this.private]) { try { n += kb.qianYiLaiYuan(); } catch { /* noop */ } }
     return n;
   }
   queryLayers(layers: readonly ZhishiCeng[], q: string) {

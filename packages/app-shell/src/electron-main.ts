@@ -333,6 +333,7 @@ import { taoTtsChatBody, jieXiTtsChatResponse, taoAsrChatBody, jieXiAsrChatRespo
 import { daKaiZhiNengPeiZhi } from './smart-config.js';
 import { luoDianDiwenHua, yongHuKeJianLuoDian, DIWEN_LUO_DIAN, luoDianTongJi, moXingShuRuWenBen } from './diwen-integration.js';
 import { chuShiHuaDiwenSiYou, sheZhiDiwenQiYong, diwenZhuangTai, duSiYouDiwen, tianJiaSiYouDiwen, shanChuSiYouDiwen, diwenShiTan, zongJieGaiJinDiwen, sheZhiDiwenUpdateDir, chongQiDiwenWorker, diwenSiYouBaoLieBiao, diwenSiYouBaoDaoRu, diwenSiYouBaoDaoChu, diwenSiYouBaoShanChu, diwenHua, diwenZhuanZiRanYu, diwenQiYong, duDiwenBao, diwenBaoHouXuan, biJiaoDiwenBanBen } from './diwen-bridge.js';
+import { jieTgz, sha256Hex } from './diwen-tgz.js';
 import { QUE_DING_CUN, hashWenBen, guiFanSidecar, daiGaiZao, fuJiaGaiZao, moXingWenBen as diwenMoXingWenBen, type Sidecar, type QueDingCunTiaoMu } from './ying-yong/diwen-que-ding-cun.js';
 import { GZ_MO_REN, guiFanGzLiang, panDuanGongZuoLiang, fuPanGongZuoLiang, type GzLiangZhuangTai } from './ying-yong/zong-jie-gong-zuo-liang.js';
 import { chuangJianJinHuaZhiLi, type JinHuaTiAn } from './ying-yong/zi-wo-jin-hua-zhi-li.js';
@@ -11290,6 +11291,16 @@ async function yindao() {
   board = new KanbanCang(path.join(userData, 'board'));
   knowledge = new ZhishiCang(path.join(userData, 'knowledge'));
   qidong('startup knowledge opened');
+  /* R529：KB legacy 来源迁移（一次性）：旧实体/事件补 sourceSessionId，使来源会话可见自己的旧内容。 */
+  try {
+    const yiQian = (settingsStore?.load() as { kbSourceMigrated?: boolean } | undefined)?.kbSourceMigrated === true;
+    if (!yiQian && knowledge) {
+      const n = knowledge.qianYiLaiYuan();
+      knowledge.flushAll();
+      settingsStore?.save({ kbSourceMigrated: true } as never);
+      qidong('startup kb source migration n=' + n);
+    }
+  } catch { /* 迁移失败不挡启动 */ }
   for (const layer of ZHISHI_CENG) knowledge.allow(layer).onContentChange = () => {
     if (!zongJieYuJing.getStore()) jiZongJieYuanBianHua('knowledge:' + layer);
   };
@@ -33745,38 +33756,78 @@ chuliIpc('warmy:diwenGengXinJianCha', async () => {
     const running = await diwenZhuangTai();
     const installed = running.version || diwenYiAnZhuangBanBen();
     let latest: string | null = null; let err = '';
-    try {
-      const r = await fetch('https://registry.npmjs.org/diwen', { signal: AbortSignal.timeout(20000) });
-      if (!r.ok) throw new Error('registry-http-' + r.status);
-      const j = (await r.json()) as { 'dist-tags'?: { latest?: string } };
-      latest = /^\d+\.\d+\.\d+$/.test(String(j?.['dist-tags']?.latest || '')) ? String(j['dist-tags']?.latest) : null;
-      if (!latest) err = 'registry-empty';
-    } catch (e) { err = xiJingCuoWu(e).slice(0, 160); }
-    return { ok: true, installed, latest, hasUpdate: !!(latest && (!installed || biJiaoDiwenBanBen(latest, installed) > 0)), error: err || undefined };
+    /* R529：双源 feed 优先（免 npm）；feed 无 diwen 字段时才回退 registry 只读检查。 */
+    const feed = await duDiwenFeed();
+    if (feed?.diwen?.version && /^\d+\.\d+\.\d+$/.test(String(feed.diwen.version))) latest = String(feed.diwen.version);
+    if (!latest) {
+      try {
+        const r = await fetch('https://registry.npmjs.org/diwen', { signal: AbortSignal.timeout(20000) });
+        if (!r.ok) throw new Error('registry-http-' + r.status);
+        const j = (await r.json()) as { 'dist-tags'?: { latest?: string } };
+        latest = /^\d+\.\d+\.\d+$/.test(String(j?.['dist-tags']?.latest || '')) ? String(j['dist-tags']?.latest) : null;
+        if (!latest) err = 'registry-empty';
+      } catch (e) { err = xiJingCuoWu(e).slice(0, 160); }
+    }
+    return { ok: true, installed, latest, hasUpdate: !!(latest && (!installed || biJiaoDiwenBanBen(latest, installed) > 0)), source: feed?.diwen?.version ? 'dual-source' : 'registry', error: err || undefined };
   } catch (e) { return { ok: false, error: xiJingCuoWu(e) }; }
 });
 let diwenGengXinZaiTu = false;
+/** R529：双源 feed（GitHub 主／Gitee 备），含 diwen{version,sha256,size}；免 npm。 */
+async function duDiwenFeed(): Promise<{ version?: string; diwen?: { version?: string; sha256?: string; size?: number } } | null> {
+  const urls = [
+    'https://raw.githubusercontent.com/Pondsi/WArmy/main/feed/latest.json',
+    'https://gitee.com/pondsi/WArmy/raw/main/feed/latest.json',
+  ];
+  for (const u of urls) {
+    try {
+      const r = await fetch(u, { signal: AbortSignal.timeout(15000) });
+      if (!r.ok) continue;
+      const j = await r.json() as { version?: string; diwen?: { version?: string; sha256?: string; size?: number } };
+      if (j && j.version) return j;
+    } catch { /* 换源 */ }
+  }
+  return null;
+}
+/** R529：双源下载 diwen tgz（GitHub 主／Gitee 备），校验 sha256。 */
+async function xiaZaiDiwenTgz(tag: string, ver: string, sha: string): Promise<Buffer> {
+  const file = `diwen-${ver}.tgz`;
+  const urls = [
+    `https://github.com/Pondsi/WArmy/releases/download/v${tag}/${file}`,
+    `https://gitee.com/pondsi/WArmy/releases/download/v${tag}/${file}`,
+  ];
+  let lastErr = 'no-source';
+  for (const u of urls) {
+    try {
+      const r = await fetch(u, { signal: AbortSignal.timeout(120000) });
+      if (!r.ok) { lastErr = 'http-' + r.status; continue; }
+      const buf = Buffer.from(await r.arrayBuffer());
+      if (sha && sha256Hex(buf) !== sha) { lastErr = 'sha256-mismatch'; continue; }
+      return buf;
+    } catch (e) { lastErr = xiJingCuoWu(e).slice(0, 80); }
+  }
+  throw new Error('diwen-tgz-download-failed:' + lastErr);
+}
 chuliIpc('warmy:diwenGengXinAnZhuang', async () => {
   if (diwenGengXinZaiTu || zaiTuLiao.size) return { ok: false, error: 'diwen-update-busy' };
   diwenGengXinZaiTu = true;
   const oldDir = String((settingsStore?.load() as { diwenUpdateDir?: string })?.diwenUpdateDir || '');
   let switched = false;
   try {
-    const r0 = await fetch('https://registry.npmjs.org/diwen', { signal: AbortSignal.timeout(20000) });
-    if (!r0.ok) throw new Error('registry-http-' + r0.status);
-    const j = (await r0.json()) as { 'dist-tags'?: { latest?: string } };
-    const jc = String(j?.['dist-tags']?.latest || '');
-    if (!/^\d+\.\d+\.\d+$/.test(jc)) return { ok: false, error: 'registry-version-invalid' };
+    /* R529：双源 feed 取最新版本＋sha；不再依赖系统 npm。 */
+    const feed = await duDiwenFeed();
+    const jc = String(feed?.diwen?.version || '');
+    const sha = String(feed?.diwen?.sha256 || '');
+    const tag = String(feed?.version || '');
+    if (!/^\d+\.\d+\.\d+$/.test(jc) || !tag) return { ok: false, error: 'feed-diwen-missing' };
     const running = await diwenZhuangTai();
     if (running.available && running.version && biJiaoDiwenBanBen(jc, running.version) <= 0) return { ok: true, version: running.version };
-    /* 按版本安装，下载失败不覆盖现用包；npm 校验 registry 的包完整性，禁止执行安装脚本。 */
+    /* 下载官方 tgz（双源）→ 校验 sha → 纯 JS 解压；失败不覆盖现用包；不执行任何安装脚本。 */
+    const buf = await xiaZaiDiwenTgz(tag, jc, sha);
     const dir = path.join(app.getPath('userData'), 'diwen-update', jc);
-    fs.mkdirSync(dir, { recursive: true });
-    const bj = path.join(dir, 'package.json');
-    if (!fs.existsSync(bj)) fs.writeFileSync(bj, JSON.stringify({ name: 'warmy-diwen-update', private: true, dependencies: {} }, null, 2));
-    const r = await npmSpawnSync(['install', 'diwen@' + jc, '--prefix', dir, '--registry=https://registry.npmjs.org', '--save-exact', '--ignore-scripts', '--no-audit', '--no-fund', '--min-release-age=0'], { timeout: 10 * 60 * 1000 });
-    if (r.status !== 0) return { ok: false, error: xiJingCuoWu(r.stderr || r.error || 'npm-failed').slice(0, 200) };
     const mu = path.join(dir, 'node_modules', 'diwen');
+    fs.mkdirSync(mu, { recursive: true });
+    const n = jieTgz(buf, mu, 'package/');
+    if (n < 1) return { ok: false, error: 'tgz-empty' };
     if (duDiwenBao(mu)?.version !== jc) return { ok: false, error: 'install-version-mismatch' };
     if (zaiTuLiao.size) return { ok: false, error: 'diwen-update-busy' };
     sheZhiDiwenUpdateDir(mu);
@@ -33786,7 +33837,7 @@ chuliIpc('warmy:diwenGengXinAnZhuang', async () => {
     const mapped = state.available ? await diwenShiTan('分派执行召回') : null;
     if (!state.available || state.version !== jc || !mapped?.words.length) throw new Error('diwen-update-health-failed');
     settingsStore?.save({ diwenUpdateDir: mu } as never);
-    return { ok: true, version: state.version, dir: mu };
+    return { ok: true, version: state.version, dir: mu, source: 'dual-source' };
   } catch (e) {
     if (switched) { sheZhiDiwenUpdateDir(oldDir); chongQiDiwenWorker(); }
     return { ok: false, error: xiJingCuoWu(e) };
