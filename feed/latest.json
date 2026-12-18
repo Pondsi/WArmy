@@ -1,13 +1,13 @@
 {
-  "version": "0.4.149",
-  "notes": "0.4.149: unified visibility (own-session source always visible; all-unchecked hides shared layers but keeps own-session content); KB query source-exemption+allowed-layer filter; manual/chat KB writes stamp sourceSession. Inherits 0.4.148.",
-  "url": "https://github.com/Pondsi/WArmy/releases/download/v0.4.149/WArmy-Setup-0.4.149.exe",
-  "downloadUrl": "https://github.com/Pondsi/WArmy/releases/download/v0.4.149/WArmy-Setup-0.4.149.exe",
-  "blockmapUrl": "https://github.com/Pondsi/WArmy/releases/download/v0.4.149/WArmy-Setup-0.4.149.exe.warmyblocks",
-  "sha256": "31d7371b9c19ccb28f0275427457722c1260a8ff795408570353b5740d9a6cf1",
-  "size": 264649018,
+  "version": "0.4.150",
+  "notes": "0.4.150: diwen update via dual-source tgz+sha256+pure-JS extract (no npm); bundled diwen 8.45.3; KB legacy sourceSession migration. Inherits 0.4.149.",
+  "url": "https://github.com/Pondsi/WArmy/releases/download/v0.4.150/WArmy-Setup-0.4.150.exe",
+  "downloadUrl": "https://github.com/Pondsi/WArmy/releases/download/v0.4.150/WArmy-Setup-0.4.150.exe",
+  "blockmapUrl": "https://github.com/Pondsi/WArmy/releases/download/v0.4.150/WArmy-Setup-0.4.150.exe.warmyblocks",
+  "sha256": "473511ba82a58b13db5fe386117b42effaf5eb98cc52bfe5b3110dc06edf2c4d",
+  "size": 258654000,
   "mandatory": false,
-  "publishedAt": "2026-12-18T22:10:43.689Z",
+  "publishedAt": "2026-12-18T22:54:49.768Z",
   "repo": "https://github.com/Pondsi/WArmy",
-  "releasePage": "https://github.com/Pondsi/WArmy/releases/tag/v0.4.149"
+  "releasePage": "https://github.com/Pondsi/WArmy/releases/tag/v0.4.150"
 }
