@@ -33883,11 +33883,16 @@ async function jianChaQuanBuGengXin(): Promise<{ checkedAt: number; items: Array
     const j = (await r.json()) as { 'dist-tags'?: { latest?: string } };
     push('runtime', 'sherpa-onnx', 'sherpa-onnx', cur, String(j?.['dist-tags']?.latest || '') || null);
   } catch (e) { push('runtime', 'sherpa-onnx', 'sherpa-onnx', null, null, xiJingCuoWu(e).slice(0, 120)); }
-  /* 迪文 */
+  /* 迪文（R530：双源 feed 优先，免 npm；feed 无 diwen 才回退 registry 只读） */
   try {
-    const r = await fetch('https://registry.npmjs.org/diwen', { signal: AbortSignal.timeout(20000) });
-    const j = (await r.json()) as { 'dist-tags'?: { latest?: string } };
-    push('diwen', 'diwen', '迪文 (Diwen)', diwenYiAnZhuangBanBen(), String(j?.['dist-tags']?.latest || '') || null);
+    const feed = await duDiwenFeed();
+    let latest: string | null = feed?.diwen?.version && /^\d+\.\d+\.\d+$/.test(String(feed.diwen.version)) ? String(feed.diwen.version) : null;
+    if (!latest) {
+      const r = await fetch('https://registry.npmjs.org/diwen', { signal: AbortSignal.timeout(20000) });
+      const j = (await r.json()) as { 'dist-tags'?: { latest?: string } };
+      latest = String(j?.['dist-tags']?.latest || '') || null;
+    }
+    push('diwen', 'diwen', '迪文 (Diwen)', diwenYiAnZhuangBanBen(), latest);
   } catch (e) { push('diwen', 'diwen', '迪文 (Diwen)', diwenYiAnZhuangBanBen(), null, xiJingCuoWu(e).slice(0, 120)); }
   /* 插件（非内置）：索引推荐版 */
   try {
@@ -33943,15 +33948,29 @@ chuliIpc('warmy:gengXinZhuangTaiQu', () => {
   try { return { ok: true, ...( (settingsStore?.load() as { idleUpdateCheck?: unknown })?.idleUpdateCheck || { checkedAt: 0, items: [] }) }; }
   catch { return { ok: true, checkedAt: 0, items: [] }; }
 });
-setInterval(() => {
+/* R530：统一更新调度——自动检查**30 小时内最多一次**；超 30h 未查则安排在**空闲时**查；永远只在空闲时查（不启动即查、不非空闲查）。
+ * 手动「检查更新」按钮为用户显式行为，不受 30h 限制。安装必须用户亲自点击。 */
+const GENG_XIN_JIAN_CHA_JIAN_GE = 30 * 3600 * 1000;
+function changShiKongXianJianCha(): boolean {
   try {
+    if (!kongXian()) return false;
     const s = settingsStore?.load() as { idleUpdateCheck?: { checkedAt?: number } } | undefined;
     const last = Number(s?.idleUpdateCheck?.checkedAt || 0);
-    if (!kongXian()) return;
-    if (Date.now() - last < 24 * 3600 * 1000) return;
-    void jianChaQuanBuGengXin().catch(() => { /* 检查失败不重试轰炸，下个空闲窗口再试 */ });
-  } catch { /* noop */ }
-}, 20 * 60 * 1000);
+    if (Date.now() - last < GENG_XIN_JIAN_CHA_JIAN_GE) return false;
+    void jianChaQuanBuGengXin().catch(() => { /* 失败等下个空闲窗口 */ });
+    return true;
+  } catch { return false; }
+}
+setInterval(() => { changShiKongXianJianCha(); }, 20 * 60 * 1000);
+/* 启动后空闲 watcher：每 30s 探一次，直到「空闲＋超 30h」成功查一次即停。 */
+const qiDongJianChaTimer = setInterval(() => {
+  if (changShiKongXianJianCha()) clearInterval(qiDongJianChaTimer);
+}, 30 * 1000);
+/* 手动「检查更新」（用户显式点击，不受 30h/空闲限制）。 */
+chuliIpc('warmy:gengXinJianChaQuanBu', async () => {
+  try { return { ok: true, ...(await jianChaQuanBuGengXin()) }; }
+  catch (e) { return { ok: false, error: xiJingCuoWu(e) }; }
+});
 
 /**
  * 关于页「检查更新」要一并查 DeepSeek Shell（产品要求）。

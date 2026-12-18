@@ -48,6 +48,7 @@ contextBridge.exposeInMainWorld('warmy', {
   onZiJinHua: (cb) => { const h = (_e, d) => cb(d); ipcRenderer.on('warmy:ziJinHuaGengXin', h); return () => ipcRenderer.removeListener('warmy:ziJinHuaGengXin', h); },
   /* R262：空闲全量更新检查状态＋迪文导入/导出/更新 */
   gengXinZhuangTaiQu: () => ipcRenderer.invoke('warmy:gengXinZhuangTaiQu'),
+  gengXinJianChaQuanBu: () => ipcRenderer.invoke('warmy:gengXinJianChaQuanBu'),
   onGengXinZhuangTai: (cb) => { const h = (_e, d) => cb(d); ipcRenderer.on('warmy:gengXinZhuangTai', h); return () => ipcRenderer.removeListener('warmy:gengXinZhuangTai', h); },
   diwenSiYouDaoChu: () => ipcRenderer.invoke('warmy:diwenSiYouDaoChu'),
   diwenSiYouDaoRu: () => ipcRenderer.invoke('warmy:diwenSiYouDaoRu'),

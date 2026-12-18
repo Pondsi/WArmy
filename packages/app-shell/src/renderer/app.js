@@ -13455,7 +13455,7 @@ window.__keYiLiaoTian = keYiLiaoTian;
       if (id === 'diwenSiYouBaoDaoRuAn') { void (async () => { const r = await window.warmy.diwenSiYouBaoDaoRu?.().catch(() => null); const x = xiao(); if (x) x.textContent = r && r.ok ? tOr('diwen.pkgImported', '已导入 {a} 个概念（重映射 {r}）').replace('{a}', String(r.added || 0)).replace('{r}', String(r.remapped || 0)) : (r && r.canceled ? '' : ((r && (r.errors || [r.error])) || [tOr('common.error', '出错了')]).join('；').slice(0, 200)); void shuaZhuangTai(); })(); return; }
       if (id === 'diwenSiYouBaoDaoChuAn') { void (async () => { const r = await window.warmy.diwenSiYouBaoDaoChu?.().catch(() => null); const x = xiao(); if (x) x.textContent = r && r.ok ? tOr('diwen.pkgExported', '已导出 {n} 个概念为私有包').replace('{n}', String(r.concepts || 0)) : (r && r.canceled ? '' : String((r && (r.errors || [r.error])) || tOr('common.error', '出错了')).slice(0, 200)); })(); return; }
       if (id === 'diwenSiYouBaoShanChuAn') { void shanChuBao(); return; }
-      if (id === 'diwenGengXinAn') { void gxJianCha(); return; }
+      if (id === 'diwenGengXinAn') { return; } /* R530：更新统一走关于页，此入口已移除 */
     });
     const shanChuBao = async () => {
       const r = await window.warmy.diwenSiYouBaoLieBiao?.().catch(() => null);
@@ -19477,7 +19477,7 @@ async function renderDashboard(host) {
             <button class="anNiuXiao" id="diwenSiYouBaoDaoRuAn" type="button">${escapeHtml(tOr('diwen.pkgImport', '导入私有包'))}</button>
             <button class="anNiuXiao" id="diwenSiYouBaoDaoChuAn" type="button">${escapeHtml(tOr('diwen.pkgExport', '导出私有包'))}</button>
             <button class="anNiuXiao" id="diwenSiYouBaoShanChuAn" type="button">${escapeHtml(tOr('diwen.pkgDelete', '删除私有包'))}</button>
-            <button class="anNiuXiao" id="diwenGengXinAn" type="button">${escapeHtml(tOr('diwen.checkUpdate', '检查更新'))}</button>
+            <!-- R530：迪文更新入口移除，统一走设置→关于→版本更新 -->
             <span class="jingYin" id="diwenGengXinWen"></span>
           </div>
           <div class="jingYin" id="diwenXiaoXi" style="margin-top:4px"></div>
@@ -20442,96 +20442,68 @@ async function renderDashboard(host) {
       // 更新源 UI 已从「关于」移除（产品要求）。设置项 updateFeedUrl 仍然生效：
       // 可由 settings.json / 环境变量 WARMY_UPDATE_FEED_URL / IPC updateSourceSet 写入。
       // 这里不再渲染入口，也不再调用 updateSourceGet/Set。
-      /** 有更新时：按钮变成「开始更新」，点下去下载；无更新/未配置：保持「检查更新」 */
-      let __updAvail = null;
-      async function applyUpdateUi(r) {
+      /** R530：统一更新入口（设置→关于→版本更新）。无更新→「检查更新」；有更新→「安装更新」；安装必须用户亲自点击。 */
+      let __updItems = [];
+      const updPending = () => (__updItems || []).filter((x) => x && x.hasUpdate);
+      async function renderUnifiedUpdate() {
         const yuanSu = $('aboutUpd');
         const btn = $('anNiuAboutGengXin');
-        __updAvail = r && r.status === 'update-available' ? r : null;
-        if (__updAvail) {
-          if (btn) btn.textContent = t('about.startUpdate');
-          if (yuanSu) {
-            const latest = __updAvail.latestVersion || __updAvail.latest || '';
-            yuanSu.textContent = latest
-              ? (t('update.status.latestIs') + ' ' + latest)
-              : t('update.status.available');
+        const r = await window.warmy.gengXinZhuangTaiQu?.().catch(() => null);
+        __updItems = (r && r.items) || [];
+        const pend = updPending();
+        if (btn) btn.textContent = pend.length ? tOr('upd.installAll', '安装更新') : tOr('upd.check', '检查更新');
+        if (yuanSu) {
+          if (!__updItems.length) yuanSu.textContent = tOr('upd.notChecked', '尚未检查更新（启动后空闲时自动检查，或点「检查更新」）');
+          else if (!pend.length) yuanSu.textContent = tOr('upd.allCurrent', '所有组件已是最新') + ' · ' + new Date(r.checkedAt || Date.now()).toLocaleString();
+          else {
+            yuanSu.innerHTML = '';
+            for (const it of pend) {
+              const d = document.createElement('div');
+              d.textContent = (it.name || it.id) + '：' + (it.current || '?') + ' → ' + (it.latest || '?');
+              yuanSu.appendChild(d);
+            }
           }
-        } else {
-          if (btn) btn.textContent = t('about.checkUpdate');
-          if (yuanSu) yuanSu.textContent = updateStatusText(r);
         }
       }
-      async function doCheckUpdate(fromAuto) {
+      async function unifiedInstall() {
+        const pend = updPending();
         const yuanSu = $('aboutUpd');
-        if (yuanSu && !fromAuto) yuanSu.textContent = t('about.checking');
-        const r = await window.warmy.checkUpdate().catch(() => null);
-        // 自动检查失败时不要打扰（不弹窗）；界面若在关于页则仍更新文案
-        if (r && r.status === 'update-available') await applyUpdateUi(r);
-        else if (!fromAuto || (r && (r.status === 'up-to-date' || r.status))) await applyUpdateUi(r);
-        // 一并检查 DeepSeek Shell 是否需要更新（产品要求）；有更新时给一键升级
-        try {
-          const dsh = await (window.warmy.dshGengXinJianCha && window.warmy.dshGengXinJianCha());
-          if (dsh && dsh.ok) {
-            const buChong = dsh.needUpdate
-              ? tOr('dsh.hasUpdate', 'DeepSeek Shell 有更新：{from} → {to}').replace('{from}', dsh.installed || '?').replace('{to}', dsh.latest || '?')
-              : (!dsh.installed
-                ? tOr('dsh.notInstalled', 'DeepSeek Shell 未安装')
-                : (dsh.latest
-                  ? tOr('dsh.upToDate', 'DeepSeek Shell 已是最新') + ' · ' + dsh.installed
-                  : tOr('dsh.registryUnknown', 'DeepSeek Shell 版本未知（npm registry 查询失败：可能是网络不可达，或本机未安装 @deepseek-ai/dsh）')));
-            if (yuanSu) {
-              const jiu = (yuanSu.textContent || '').replace(/\s*\[?DeepSeek Shell[^\]]*$/, '');
-              yuanSu.innerHTML = '';
-              const span = document.createElement('span');
-              span.textContent = jiu ? (jiu + ' · ' + buChong) : buChong;
-              yuanSu.appendChild(span);
-              if (dsh.needUpdate || !dsh.installed) {
-                const btn = document.createElement('button');
-                btn.className = 'anNiuXiao';
-                btn.style.marginLeft = '8px';
-                btn.textContent = dsh.needUpdate ? tOr('dsh.upgrade', '升级 DeepSeek Shell') : tOr('dsh.anZhuang', '一键安装 dsh');
-                btn.onclick = async () => {
-                  btn.disabled = true;
-                  btn.textContent = tOr('dsh.anZhuangZhong', '安装中…');
-                  const r2 = await window.warmy.dshInstall?.({ force: true }).catch(() => null);
-                  btn.textContent = (r2 && r2.ok) ? (tOr('dsh.anZhuangChengGong', '安装成功') + (r2.version ? ' · ' + r2.version : '')) : (tOr('dsh.anZhuangShiBai', '安装失败') + (r2 && r2.error ? ' · ' + String(r2.error).slice(0, 100) : ''));
-                };
-                yuanSu.appendChild(btn);
-              }
+        for (const it of pend) {
+          if (yuanSu) yuanSu.textContent = tOr('upd.installing', '正在安装') + ' ' + (it.name || it.id) + ' …';
+          let rr = null;
+          try {
+            if (it.kind === 'app') {
+              const d = await window.warmy.autoUpdateDownload?.().catch(() => null);
+              if (d && d.status === 'downloaded' && d.yiYanZheng) {
+                const yao = await uiConfirm(tOr('update.install.confirm', '更新包已下载并校验通过。现在安装吗？安装时应用会自动关闭，安装完成后重新打开即可。'));
+                if (!yao) continue;
+                rr = await window.warmy.autoUpdateInstall?.().catch(() => null);
+              } else rr = d;
+            } else if (it.kind === 'dsh') rr = await window.warmy.dshInstall?.({ force: true }).catch(() => null);
+            else if (it.kind === 'diwen') rr = await window.warmy.diwenGengXinAnZhuang?.().catch(() => null);
+            else if (it.kind === 'runtime' && it.id === 'whisper') rr = await window.warmy.whisperAnZhuang?.().catch(() => null);
+            else if (it.kind === 'runtime') rr = await window.warmy.benDiYuYinAnZhuang?.().catch(() => null);
+            else if (it.kind === 'plugin') rr = await window.warmy.chaJianGengXin?.({ plugin: it.id }).catch(() => null);
+            else if (it.kind === 'skill') {
+              const mr = await window.warmy.skillMarketList?.({ query: it.id, limit: 100 }).catch(() => null);
+              const hit = ((mr && mr.items) || []).find((x) => String(x.name || '') === it.id);
+              const s = ((window.__skillsState && window.__skillsState.items) || []).find((x) => String(x.id || '').split(':').pop() === it.id);
+              rr = await window.warmy.skillMarketInstall?.({ id: it.id, name: it.id, owner: (hit && hit.owner) || '', repo: (hit && hit.repo) || '', targetDir: (s && (s.dir || s.root)) || '' }).catch(() => null);
             }
-            try { window.__dshGengXin = dsh; } catch { /* noop */ }
-          }
-        } catch { /* dsh 检查失败不挡主更新 */ }
-        return r;
+          } catch (e) { rr = { ok: false, error: String((e && e.message) || e) }; }
+          if (!rr || rr.ok === false) showToast(tOr('upd.updateFail', '更新失败') + ' ' + (it.name || it.id) + '：' + String((rr && rr.error) || '').slice(0, 100));
+        }
+        await renderUnifiedUpdate();
       }
       $('anNiuAboutGengXin').onclick = async () => {
-        if (__updAvail) {
-          const yuanSu = $('aboutUpd');
-          if (yuanSu) yuanSu.textContent = t('about.updating');
-          const d = await window.warmy.autoUpdateDownload?.().catch(() => null)
-            || await window.warmy.checkUpdate?.().catch(() => null);
-          /**
-           * **下载并校验通过 ⇒ 问用户要不要现在安装**（本轮补齐自动安装）。
-           * 安装会退出应用，所以必须先确认；主进程执行前还会再算一次 SHA-256。
-           */
-          if (d && d.status === 'downloaded' && d.yiYanZheng) {
-            if (yuanSu) yuanSu.textContent = tOr('update.install.ready', '更新包已下载并校验通过') + (d.version ? ' · ' + d.version : '');
-            const yao = await uiConfirm(tOr('update.install.confirm', '更新包已下载并校验通过。现在安装吗？安装时应用会自动关闭，安装完成后重新打开即可。'));
-            if (!yao) return;
-            if (yuanSu) yuanSu.textContent = tOr('update.install.launching', '正在启动安装程序…');
-            const r = await window.warmy.autoUpdateInstall?.().catch(() => null);
-            if (!r || !r.ok) {
-              if (yuanSu) yuanSu.textContent = tOr('update.install.failed', '安装未启动') + '：' + String((r && r.message) || t('common.error'));
-            }
-            return;
-          }
-          if (yuanSu) yuanSu.textContent = d?.ok === false
-            ? (t('update.status.networkError'))
-            : (t('about.updateStarted') + (d?.path || d?.file || d?.version ? ' · ' + (d.path || d.file || d.version) : ''));
-          return;
-        }
-        await doCheckUpdate(false);
+        if (updPending().length) { await unifiedInstall(); return; }
+        const yuanSu = $('aboutUpd');
+        if (yuanSu) yuanSu.textContent = t('about.checking');
+        await window.warmy.gengXinJianChaQuanBu?.().catch(() => null);
+        await renderUnifiedUpdate();
       };
+      try { if (!window.__updListenerBound) { window.__updListenerBound = true; window.warmy.onGengXinZhuangTai?.(() => { void renderUnifiedUpdate(); }); } } catch { /* noop */ }
+      void renderUnifiedUpdate();
 
       $('anNiuHuiFuMoRen')?.addEventListener('click', async () => {
         if (!(await uiConfirm(tOr('settings.restoreConfirm', '将清空所有设置并恢复出厂默认（含供应商/密钥引用/外观）。此操作不可撤销。是否继续？')))) return;
@@ -20590,8 +20562,7 @@ async function renderDashboard(host) {
             }
           } catch { /* noop */ }
         } catch { /* noop */ }
-        // 启动时自动检测更新（不打断：只在有更新时改按钮）
-        try { await doCheckUpdate(true); } catch { /* noop */ }
+        // R530：不启动即查更新；统一由主进程「启动后空闲＋超30h」调度，结果经广播渲染到关于页。
       })();
       // 记忆系统状态（产品重点：JSONL + FTS + 向量；未就绪如实显示）
       (async () => {
@@ -21214,8 +21185,7 @@ async function renderDashboard(host) {
               ? '<button class="anNiuXiao" disabled style="opacity:0.45;cursor:not-allowed" title="' + escapeHtml(tOr('plugin.builtinNoDelete', '内置插件不可删除')) + '">' + escapeHtml(t('settings.pluginDelete')) + '</button>'
               : '<button class="anNiuXiao" data-plug-act="del" data-idx="' + suoYin + '">' + escapeHtml(t('settings.pluginDelete')) + '</button>') +
             (isBuiltin ? '' :
-              '<button class="anNiuXiao" data-plug-act="gxjc" data-idx="' + suoYin + '">' + escapeHtml(tOr('upd.check', '检查更新')) + '</button>' +
-              '<button class="anNiuXiao" data-plug-act="gxaz" data-idx="' + suoYin + '"' + (gx0 && gx0.hasUpdate ? '' : ' style="display:none"') + '>' + escapeHtml(tOr('upd.install', '安装更新')) + '</button>' +
+              /* R530：插件行内更新按钮移除，统一走关于页 */
               '<span class="jingYin" data-plug-gxzt="' + escapeHtml(p.id) + '">' + escapeHtml(gxWen0) + '</span>') +
             '</div></div>';
         }).join('') || '<div class="jingYin">' + escapeHtml(t('settings.skillsEmpty') || '—') + '</div>';
@@ -40183,8 +40153,10 @@ try {
        * 第 32 轮 项 5：装好后主按钮变「检查更新」（重跑安装 = 幂等更新检查），
        * 删除挪到独立按钮，避免"装完之后主按钮变成删除"这种反直觉。
        */
+      /* R530：已装→隐藏主按钮（更新统一走关于页）；未装→保留安装按钮 */
+      an.hidden = quanAn;
       an.textContent = quanAn
-        ? tOr('localSpeech.checkUpdate', '检查更新')
+        ? ''
         : tOr('localSpeech.install', '安装（约 {mb} MB）').replace('{mb}', String(mb));
       an.disabled = zhuangHe(wR) === 'an_zhuang_zhong' || zhuangHe(sR) === 'an_zhuang_zhong';
       if (!an.dataset.bound) {
@@ -40387,8 +40359,7 @@ try {
             (removable
               ? '<button class="anNiuXiao" data-skill-del="' + id + '">' + escapeHtml(t('settings.skillRemove')) + '</button>'
               : '<button class="anNiuXiao" disabled title="' + escapeHtml(t('settings.skillDeleteLocked')) + '">' + escapeHtml(t('settings.skillRemove')) + '</button>') +
-            '<button class="anNiuXiao" data-skill-gxjc="' + id + '">' + escapeHtml(tOr('upd.check', '检查更新')) + '</button>' +
-            '<button class="anNiuXiao" data-skill-gxaz="' + id + '"' + (gx0 && gx0.hasUpdate ? '' : ' style="display:none"') + '>' + escapeHtml(tOr('upd.install', '安装更新')) + '</button>' +
+            /* R530：技能行内更新按钮移除，统一走关于页（状态 span 保留原有） */
             '</div>' +
             '<div class="ctgDim">' + escapeHtml(s.description || '—') + '</div>' +
             '<div class="jingYin">' + escapeHtml(t('settings.skillFrom')) + ': ' + escapeHtml(skillSourceLabel(s)) +
