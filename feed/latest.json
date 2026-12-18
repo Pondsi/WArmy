@@ -1,13 +1,13 @@
 {
-  "version": "0.4.145",
-  "notes": "0.4.145: acceptance system (session gates, five-zone permission+auth card, callId evidence hard-closure, layered gate orchestration, monotonic soft-gate evolution, independent review+quality thresholds); mengdong six-coordinate upgrade + six math-proven improvements; bounded vector retrieval (HNSW+PQ+JL+hard cap; Tier1 binary quantization+IVF sharding+LSM segments+persistence). Inherits 0.4.143.",
-  "url": "https://github.com/Pondsi/WArmy/releases/download/v0.4.145/WArmy-Setup-0.4.145.exe",
-  "downloadUrl": "https://github.com/Pondsi/WArmy/releases/download/v0.4.145/WArmy-Setup-0.4.145.exe",
-  "blockmapUrl": "https://github.com/Pondsi/WArmy/releases/download/v0.4.145/WArmy-Setup-0.4.145.exe.warmyblocks",
-  "sha256": "51a81def8d9fc41016f09d919adfa1e76729a9d98e4b7be70f7a5772b3b92b04",
-  "size": 264639927,
+  "version": "0.4.147",
+  "notes": "0.4.147: unified three-layer scope (KB=mengdong) + per-session view-layer override; scope+sourceSession on entities/relations + sensitivity layering (no default); bounded injection (top-k+char budget+incremental+aging/hot-cold) with monotonic self-improvement; soft-gate permission tiers. Inherits 0.4.146.",
+  "url": "https://github.com/Pondsi/WArmy/releases/download/v0.4.147/WArmy-Setup-0.4.147.exe",
+  "downloadUrl": "https://github.com/Pondsi/WArmy/releases/download/v0.4.147/WArmy-Setup-0.4.147.exe",
+  "blockmapUrl": "https://github.com/Pondsi/WArmy/releases/download/v0.4.147/WArmy-Setup-0.4.147.exe.warmyblocks",
+  "sha256": "56232b1a55d7d2cf484a3c03e5edca9d679cef96f83355d475f96e4a91ea7d1a",
+  "size": 264647803,
   "mandatory": false,
-  "publishedAt": "2026-12-17T14:29:36.349Z",
+  "publishedAt": "2026-12-18T15:16:02.077Z",
   "repo": "https://github.com/Pondsi/WArmy",
-  "releasePage": "https://github.com/Pondsi/WArmy/releases/tag/v0.4.145"
+  "releasePage": "https://github.com/Pondsi/WArmy/releases/tag/v0.4.147"
 }
