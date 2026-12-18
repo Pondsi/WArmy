@@ -12182,7 +12182,8 @@ async function langDuWenBen(text, btnEl) {
       const openLayers = ['session', 'internal', 'private'].filter((c) => !!openCfg[c]);
       /* R525：本会话可见层（inbound override）：默认=类型语义(layers)，勾选可放宽/收窄，只影响本会话。 */
       const permR = (!viewUser) ? await window.warmy.kbPermDu?.({ sessionId: qunId }).catch(() => null) : null;
-      const readOverride = (permR && Array.isArray(permR.read) && permR.read.length) ? permR.read : null;
+      /* R526：isDefault=false 才算设过 override（含空数组=全不勾）；未设过才用类型默认。 */
+      const readOverride = (permR && permR.isDefault === false && Array.isArray(permR.read)) ? permR.read : null;
       const effRead = readOverride || layers;
       const viewArea = (!viewUser)
         ? `<div class="kbKaiFangBiao"><span class="kbOpenMing">${escapeHtml(tOr('kb.viewLayers', '本会话可见层'))}</span>${['session', 'internal', 'private'].map((c) => `<label class="kbOpenCk"><input type="checkbox" data-kb-view="${c}" ${effRead.includes(c) ? 'checked' : ''}>${escapeHtml(cengMing(c))}</label>`).join('')}<span class="jingYin" style="font-size:10px">${escapeHtml(tOr('kb.viewLayersHint', '勾选决定本会话能看哪些层（可放宽/收窄），只影响当前会话，不影响其他会话。'))}</span></div>`

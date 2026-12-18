@@ -2915,15 +2915,15 @@ function kbLayersFor(sessionId: string): ZhishiCeng[] {
   const fw = zhuJiShouQuanFanWei({ groupStore, sessionId, settings: settingsStore?.load() as { kbDuiWaiKaiFang?: boolean; instances?: Array<{ id?: string }> } | undefined });
   const bianJie = kbCengFanWei(fw);
   const p = kbPermOf(sessionId).read;
-  /* R525：本会话勾选 override = 用户显式授权（可放宽/收窄），取代类型默认与授权边界；只影响本会话。无 override 才走类型默认∩授权边界。 */
-  if (Array.isArray(p) && p.length) return kbJiao(p);
+  /* R525/R526：本会话勾选 override = 用户显式授权（可放宽/收窄，含全不勾=什么都不看）；只影响本会话。无 override 才走类型默认∩授权边界。 */
+  if (Array.isArray(p)) return kbJiao(p);
   return hard.filter((c) => bianJie.includes(c));
 }
-/** R525：懵懂/知识库统一 viewer 上下文（会话类型 + 本会话勾选 override）。 */
+/** R525：懵懂/知识库统一 viewer 上下文（会话类型 + 本会话勾选 override，含空数组）。 */
 function mengDongViewerCtx(sessionId: string): { sessionId: string; kind: 'my' | 'project' | 'group' | 'contact'; override?: Array<'session' | 'internal' | 'private'> } {
   const sid = String(sessionId || '');
   const p = kbPermOf(sid).read;
-  return { sessionId: sid, kind: huiHuaLeiXing(sid), ...(Array.isArray(p) && p.length ? { override: kbJiao(p) } : {}) };
+  return { sessionId: sid, kind: huiHuaLeiXing(sid), ...(Array.isArray(p) ? { override: kbJiao(p) } : {}) };
 }
 /**
  * **写入作用域与读取分开**（用户："总结可以写入私密/内部，与读权限不冲突"）：
@@ -2967,16 +2967,28 @@ function kbWritable(sessionId: string, ceng?: ZhishiCeng, neiRong?: string): Zhi
 }
 const ZHISHI_CENG_FOR_WRITE: ZhishiCeng[] = ['session', 'internal', 'private'];
 
-/** 按会话作用域检索（越权层不参与） */
+/** 按会话作用域检索（越权层不参与）。R526：private 层另按来源会话过滤（来源天然可见；我的牛马/override 除外）。 */
 function kbQueryFor(sessionId: string, q: string) {
   const layers = kbLayersFor(sessionId);
-  return knowledge ? knowledge.queryLayers(layers, q) : { entities: [], events: [] };
+  if (!knowledge) return { entities: [], events: [] };
+  const r = knowledge.queryLayers(layers, q);
+  const ctx = mengDongViewerCtx(sessionId);
+  const keep = (it: { _ceng?: string; sourceSessionId?: string }) =>
+    it._ceng !== 'private' || ctx.kind === 'my' || !!ctx.override || !it.sourceSessionId || String(it.sourceSessionId) === String(sessionId);
+  return { entities: (r.entities || []).filter(keep), events: (r.events || []).filter(keep) };
+}
+/** R526：给三层 KB 盖本次会话来源（覆盖归档/总结等所有写路径）；private 层来源会话天然可见。 */
+function kbStampSource(sessionId: string): void {
+  if (!knowledge) return;
+  for (const c of ZHISHI_CENG) { try { knowledge.allow(c).setWriteSource(sessionId); } catch { /* noop */ } }
 }
 /** 写一条实体/事件到指定层（越权直接拒绝并说明；内容更敏感时自动升到更严的层） */
 function kbWriteFor(sessionId: string, ceng: ZhishiCeng | undefined, xie: (kb: KnowledgeBase) => unknown, neiRong?: string): { ok: boolean; ceng?: ZhishiCeng; error?: string } {
   const kai = kbWritable(sessionId, ceng, neiRong);
   if (!kai || !knowledge) return { ok: false, error: 'kb-layer-denied' };
   try {
+    /* R526：盖章来源会话（private 层来源会话天然可见）。 */
+    knowledge.allow(kai).setWriteSource(sessionId);
     xie(knowledge.allow(kai));
     return { ok: true, ceng: kai };
   } catch (e) { return { ok: false, error: xiJingCuoWu(e) }; }
@@ -5922,7 +5934,14 @@ async function yunXingLiaoTianXunHuan(
         const md = (settingsStore?.load() as { mengDong?: MengDongPeiZhi } | undefined)?.mengDong;
         const jieM = jieXiGongJuCanShu(call && call.function ? call.function.arguments : undefined);
         const argsM = (jieM.args || {}) as { keyword?: string; conflict_claim?: string };
-        const wenM = mengDongZhiXing(md, argsM, Date.now(), mengDongViewerCtx(String(sessionId || '')));
+        const wenM = mengDongZhiXing(md, argsM, Date.now(), mengDongViewerCtx(String(sessionId || '')), (ids) => {
+          /* R526：检索即访问，使用计数落盘。 */
+          try {
+            const usage: Record<string, number> = { ...(md?.usage || {}) };
+            for (const id of ids) usage[id] = (usage[id] || 0) + 1;
+            settingsStore?.save({ mengDong: { ...md, usage } } as never);
+          } catch { /* noop */ }
+        });
         try { audit?.log('chat.mengdong-search', { sessionId, keyword: argsM.keyword }); } catch { /* noop */ }
         fachuKongzhitai({ cat: 'tool', code: 'tool.finish', data: { tool: gongJuMing, round: ctx.round, sessionId, ok: true, chars: wenM.length, ms: Date.now() - t1 } });
         return wenM;
@@ -6823,6 +6842,7 @@ async function yunXingLiaoTianXunHuan(
                         if (mdCfg?.enabled) {
                           const msgs = quHuiHuaXiaoXiJi(String(sessionId || '')).slice(-40).map((m, i) => ({ msgId: 'h' + i, text: String(m.content || '') }));
                           const mdCtx = mengDongViewerCtx(String(sessionId || ''));
+                          kbStampSource(String(sessionId || ''));
                           const fb = mengDongFanBu(mdCfg, msgs, Date.now(), undefined, mdCtx);
                           /* R492：总结时自我完善提取器（单调棘轮，严禁越改越差）。 */
                           const ws = mengDongWanShanTiQu({ ...mdCfg, world: fb.world }, Date.now());
@@ -18341,8 +18361,10 @@ async function zhenZhengFaSongBen(
                     const zr = mengDongZhuRu(m, Date.now(), mengDongViewerCtx(String(sessionId || '')));
                     try {
                       const last: Record<string, number> = {};
-                      for (const id of zr.ids) { const e = (m?.world?.entities || []).find((x) => x.id === id); last[id] = e?.updatedAt || 0; }
-                      settingsStore?.save({ mengDong: { ...m, zhuRuLast: last } } as never);
+                      /* R526：注入即访问——使用计数+1（打分频率因子/老化「未用」判据真实生效）。 */
+                      const usage: Record<string, number> = { ...(m?.usage || {}) };
+                      for (const id of zr.ids) { const e = (m?.world?.entities || []).find((x) => x.id === id); last[id] = e?.updatedAt || 0; usage[id] = (usage[id] || 0) + 1; }
+                      settingsStore?.save({ mengDong: { ...m, zhuRuLast: last, usage } } as never);
                     } catch { /* 快照失败不挡注入 */ }
                     return zr.text;
                   } catch { return ''; }

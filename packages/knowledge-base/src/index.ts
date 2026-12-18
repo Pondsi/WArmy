@@ -64,6 +64,8 @@ export interface Shiti {
   updatedAt: number;
   /** 实体第一次被记下的时刻（写一次不改；`updatedAt` 只反映最后一次改动） */
   chuangJianTs?: number;
+  /** R526：来源会话（private 层来源会话天然可见）；旧数据缺省=仅我的牛马/override。 */
+  sourceSessionId?: string;
 }
 
 export interface ZhishiShijian {
@@ -83,6 +85,8 @@ export interface ZhishiShijian {
    * 不是 `Date.now()`。写一次不再改（重新索引、补写、整理都不能覆盖它）。缺省时回落到 `ts`。
    */
   jiluTs?: number;
+  /** R526：来源会话（private 层来源会话天然可见）。 */
+  sourceSessionId?: string;
   /** **发生时间**：事情本身发生在什么时候，只有原文真写了才填（精度只到月/年时取区间起点） */
   fashengTs?: number;
   /** 原文里那句时间表述（"上个月5号"），一字不改留着，回复时可直接引用 */
@@ -191,6 +195,9 @@ export class KnowledgeBase {
     try { fs.mkdirSync(CangLu, { recursive: true }); } catch { /* 稍后 save() 自愈 */ }
     this.load();
   }
+  /** R526：本次写入的来源会话（upsertEntity/addEvent 缺省时盖章）。 */
+  private writeSource?: string;
+  setWriteSource(sid: string): void { this.writeSource = String(sid || '') || undefined; }
 
   private get storePath() {
     return path.join(this.CangLu, `knowledge-${this.ceng}.json`);
@@ -307,6 +314,8 @@ export class KnowledgeBase {
       /** 首次落地才记创建时间（与事件侧的"记录时间写一次"同一口径） */
       chuangJianTs: prev?.chuangJianTs ?? partial.chuangJianTs ?? Date.now(),
     };
+    /* R526：来源会话盖章（写一次；旧数据/未设 writeSource 保持缺省）。 */
+    if (!e.sourceSessionId && this.writeSource) e.sourceSessionId = this.writeSource;
     this.entities.set(e.id, e);
     this.dirty = true; this.scheduleUseSave();
     return e;
@@ -346,7 +355,8 @@ export class KnowledgeBase {
      */
     const jiu = this.events.get(Shi.id);
     const jiluTs = jiu?.jiluTs ?? Shi.jiluTs ?? Shi.ts;
-    this.events.set(Shi.id, { ...jiu, ...Shi, jiluTs });
+    /* R526：来源会话盖章（保留已有；缺省用本次 writeSource）。 */
+    this.events.set(Shi.id, { ...jiu, ...Shi, jiluTs, sourceSessionId: Shi.sourceSessionId || jiu?.sourceSessionId || this.writeSource });
     for (const shitiId of Shi.entityIds) {
       const tiaoMu = this.entities.get(shitiId);
       if (tiaoMu && !tiaoMu.eventIds.includes(Shi.id)) {

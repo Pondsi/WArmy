@@ -27,9 +27,9 @@ export function moRenCeng(ctx: ViewerCtx): Ceng[] {
   if (ctx.kind === 'project') return ['session', 'internal'];
   return ['session'];
 }
-/** 本会话实际可见层 = override ?? 类型默认 */
+/** 本会话实际可见层 = override（含空数组=全不勾）?? 类型默认 */
 export function keJianCeng(ctx: ViewerCtx): Ceng[] {
-  return Array.isArray(ctx.override) && ctx.override.length ? ctx.override : moRenCeng(ctx);
+  return Array.isArray(ctx.override) ? ctx.override : moRenCeng(ctx);
 }
 /** 事物对当前会话是否可见 */
 export function shiWuKeJian(s: ShiWu, ctx: ViewerCtx): boolean {

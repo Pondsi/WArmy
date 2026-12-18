@@ -86,7 +86,7 @@ export function mengDongGongJuGuiGe(m: MengDongPeiZhi | undefined): Array<typeof
 }
 
 /** 工具执行：搜索（+冲突裁决），返回给模型的文字。R525：按会话 scope 过滤（越权不返回）。 */
-export function mengDongZhiXing(m: MengDongPeiZhi | undefined, args: { keyword?: string; conflict_claim?: string }, now: number, ctx?: ViewerCtx): string {
+export function mengDongZhiXing(m: MengDongPeiZhi | undefined, args: { keyword?: string; conflict_claim?: string }, now: number, ctx?: ViewerCtx, onUse?: (ids: string[]) => void): string {
   if (!m?.enabled) return '[mengdong_search] 懵懂未启用。';
   const v: ViewerCtx = ctx || { sessionId: '', kind: 'my' };
   const w = duShiJie(m, now);
@@ -98,6 +98,8 @@ export function mengDongZhiXing(m: MengDongPeiZhi | undefined, args: { keyword?:
     return e ? shiWuKeJian(e, v) : false;
   });
   if (!hits.length) return `[mengdong_search] 世界模型中无「${keyword}」相关事物（门控：${men.reason}；或越权不可见）。可如实回答不知道，或在总结时从原文补充。`;
+  /* R526：检索即访问——记使用计数（访问重置衰减/打分频率因子）。 */
+  try { onUse?.(hits.map((h) => h.id)); } catch { /* noop */ }
   const lines = hits.map((h) => {
     const qg = h.affect.map((p) => `${p.attr}@${p.scene}:好恶${p.valence}/强度${p.arousal}`).join('、') || '无';
     const e = w.quanBu().find((x) => x.id === h.id || x.name === h.name);
