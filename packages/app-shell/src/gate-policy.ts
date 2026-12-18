@@ -132,13 +132,15 @@ export interface RuanGaiShenQing {
   lunZheng: string[];
   /** 其他替代方案及其置信度（0-1）；置信度 <0.5 视为**没有替代方案** */
   qiTaFangAn: Array<{ fangAn: string; zhiXinDu: number }>;
+  /** R525：权限等级。default=软门禁更改需用户授权；full=完全授权模型可自由改（仍守单调正向/硬门禁冲突优先）。 */
+  quanXian?: 'default' | 'full';
 }
 
 export interface RuanGaiJueDing {
   /** 能否改 */
   yunXu: boolean;
-  /** 走的是哪条路径（冲突优先 / 用户明确要求 / 三论证 / 拒绝） */
-  luJing: 'conflict-hard-wins' | 'user-explicit' | 'three-proofs' | 'rejected';
+  /** 走的是哪条路径（冲突优先 / 用户明确要求 / 完全授权自由 / 三论证 / 需用户授权 / 拒绝） */
+  luJing: 'conflict-hard-wins' | 'user-explicit' | 'full-auth' | 'three-proofs' | 'need-user-auth' | 'rejected';
   /** 必须主动告知用户的内容（改了什么/好处/风险/是否恢复） */
   gaoZhi: string;
   /** 需要先修正/删除的软门禁条目（冲突时） */
@@ -184,7 +186,28 @@ export function panDuanRuanGai(shen: RuanGaiShenQing): RuanGaiJueDing {
     };
   }
 
-  // ③ 没有明确要求：要 ≥3 条互不相同的论证，且替代方案置信度都 <0.5
+  // ③ R525：完全授权 ⇒ 模型可自由改软门禁（免批准/免三论证），但仍须告知；单调正向由调用方守卫。
+  if (shen.quanXian === 'full') {
+    return {
+      yunXu: true,
+      luJing: 'full-auth',
+      yingXiuZheng: [],
+      gaoZhi: '完全授权下由模型自主修改软门禁。'
+        + '\n改了什么：' + zhaiYao(shen.neiRong)
+        + '\n约束：仍不得与硬门禁冲突、仍须单调正向（不删旧/回放不退化）。'
+        + '\n需要恢复原样的话告诉我，我立刻改回去。',
+    };
+  }
+
+  // ④ R525：默认权限 ⇒ 软门禁更改需用户授权（模型不能自改）；返回需授权，由宿主弹授权卡。
+  if ((shen.quanXian || 'default') === 'default') {
+    return {
+      yunXu: false, luJing: 'need-user-auth', yingXiuZheng: [], gaoZhi: '',
+      liYou: '默认权限下软门禁更改需用户授权：请向用户发起授权卡，获同意后再改（或切换到完全授权）。',
+    };
+  }
+
+  // ⑤ 没有明确要求：要 ≥3 条互不相同的论证，且替代方案置信度都 <0.5
   const lun = (shen.lunZheng || []).map((s) => String(s || '').trim()).filter(Boolean);
   const buTong = new Set(lun.map((s) => s.replace(/[\s，,。.；;：:]/g, ''))).size;
   const youTiDai = (shen.qiTaFangAn || []).filter((x) => Number(x.zhiXinDu) >= FANG_AN_ZHI_XIN_DU_XIAN);

@@ -911,6 +911,9 @@ contextBridge.exposeInMainWorld('warmy', {
   executorsRunBrief: (payload) => ipcRenderer.invoke('warmy:zhiXingQiJiYunXingJianYao', payload),
   stateSave: (s) => ipcRenderer.invoke('warmy:taiBaoCun', s),
   stateLoad: () => ipcRenderer.invoke('warmy:taiJiaZai'),
+  /* R519：草稿即时落盘（主进程同步原子写）/ 启动读回 */
+  caoGaoBaoCun: (d) => ipcRenderer.invoke('warmy:caoGaoBaoCun', d),
+  caoGaoDuQu: () => ipcRenderer.invoke('warmy:caoGaoDuQu'),
   asrTranscribe: (p) => ipcRenderer.invoke('warmy:asrZhuanXie', p),
   asrCloudGet: () => ipcRenderer.invoke('warmy:asrYunPeiZhi'),
   asrCloudSave: (p) => ipcRenderer.invoke('warmy:asrYunBaoCun', p),

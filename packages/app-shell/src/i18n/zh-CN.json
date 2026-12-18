@@ -2581,7 +2581,7 @@
   "shejiao.qrAlreadyBound": "已绑定此应用，请关闭窗口，在已有账号旁点连接。",
   "shejiao.qrCanceled": "扫码已取消，请重新申请",
   "shejiao.qrCodeBlocked": "验证码尝试已受限，请重新申请二维码。",
-  "shejiao.qrConnect": "微信扫码连接",
+  "shejiao.qrConnect": "扫描接入",
   "shejiao.qrExpired": "二维码已过期，请重新申请",
   "shejiao.qrFail": "申请二维码失败：",
   "shejiao.qrNeedCode": "请输入微信提示的验证码，再点确认。",

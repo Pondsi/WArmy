@@ -1,4 +1,3 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
-<rect width="128" height="128" rx="26" fill="#FDF0E6"/>
-<circle cx="64" cy="64" r="20" fill="#E08A2E"/><g stroke="#E08A2E" stroke-width="7" stroke-linecap="round"><path d="M64 20v12M64 96v12M20 64h12M96 64h12M31 31l9 9M88 88l9 9M97 31l-9 9M40 88l-9 9"/></g>
+<rect width="128" height="128" rx="26" fill="#D98E4A"/><g fill="#3A2417"><ellipse cx="64" cy="64" rx="16" ry="20"/><circle cx="56" cy="48" r="5"/><circle cx="72" cy="48" r="5"/></g><g stroke="#3A2417" stroke-width="6" fill="none" stroke-linecap="round"><path d="M50 56 L34 44 L30 56 M78 56 L94 44 L98 56 M50 74 L34 86 L30 74 M78 74 L94 86 L98 74"/></g>
 </svg>

@@ -761,18 +761,12 @@
     if (k === 'ArrowDown' || k === 'PageDown' || k === navKeys.down1 || k === navKeys.down2) { yi(1); return; }
     if (k === 'ArrowUp' || k === 'PageUp' || k === navKeys.up1 || k === navKeys.up2) { yi(-1); return; }
     if (k === 'Enter' || k === ' ') { e.preventDefault(); e.stopPropagation(); xuanZe(); return; }
-    if (k === 'Escape') { e.preventDefault(); e.stopPropagation(); guan(true); return; }
+    /* R518：退出键(Escape)或后退键(Backspace)都关闭/取消候选菜单 */
+    if (k === 'Escape' || k === 'Backspace') { e.preventDefault(); e.stopPropagation(); guan(true); return; }
     if (k === 'Control' || k === 'Alt' || k === 'Shift' || k === 'Meta' || k === 'CapsLock' || k === 'Tab') return;
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (inSou) return;
-    /* R324⑤：焦点不在搜索框时，字母/退格也一律送进搜索框（不关菜单、不漏字） */
-    if (k === 'Backspace') {
-      e.preventDefault(); e.stopPropagation();
-      souInput.focus();
-      souInput.value = souInput.value.slice(0, -1);
-      souSuo = souInput.value; xuanIdx = 0; huaLie();
-      return;
-    }
+    /* R324⑤：焦点不在搜索框时，字母一律送进搜索框（不关菜单、不漏字）；Backspace 已在上面用于关闭 */
     if (k.length === 1) {
       e.preventDefault(); e.stopPropagation();
       souInput.focus();

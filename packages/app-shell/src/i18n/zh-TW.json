@@ -2581,7 +2581,7 @@
   "shejiao.qrAlreadyBound": "已綁定此應用程式，請關閉視窗，在現有帳號旁點選「連線」。",
   "shejiao.qrCanceled": "掃碼已取消，請重新申請",
   "shejiao.qrCodeBlocked": "驗證碼嘗試已受限，請重新申請二維碼。",
-  "shejiao.qrConnect": "微信掃碼連接",
+  "shejiao.qrConnect": "掃描接入",
   "shejiao.qrExpired": "二維碼已過期，請重新申請",
   "shejiao.qrFail": "申請二維碼失敗：",
   "shejiao.qrNeedCode": "請輸入微信提示的驗證碼，再點選確認。",

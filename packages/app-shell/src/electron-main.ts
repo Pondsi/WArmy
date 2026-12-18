@@ -199,7 +199,7 @@ import { GuoChengJianDu, shiChangRenWu, pingFen, ziWoYouHua, nengQiDongYanShou, 
 import { chuangJianLuPingKongZhi, luPingToolSpecs } from './lu-ping-kong-zhi.js';
 import { tanCePowerShell } from './powershell-xuan-ze.js';
 import { fengZhuangV2, jieFengV2, shouJianLuYou, type XinFengV2 } from './xin-feng-v2.js';
-import { mengDongGongJuGuiGe, mengDongZhiXing, mengDongZhuRuWen, mengDongFanBu, mengDongWanShanTiQu, type MengDongPeiZhi } from './meng-dong-qiao.js';
+import { mengDongGongJuGuiGe, mengDongZhiXing, mengDongZhuRuWen, mengDongZhuRu, mengDongFanBu, mengDongWanShanTiQu, mengDongZhuRuZiWoYouHua, type MengDongPeiZhi } from './meng-dong-qiao.js';
 import { PqMaoDing } from './pq-mao-ding.js';
 import { chuangJianQunYao, qianQunQingDan, qunQingDanHash } from './qun-qing-dan.js';
 import { jieShouQunQingDan, jieShouQunLian, type QunLianCun } from './qun-qing-dan-lian.js';
@@ -2836,19 +2836,16 @@ function kbHardReadLayers(sessionId: string): ZhishiCeng[] {
   try {
     const sid = String(sessionId || '');
     /**
-     * R132 用户口径（替代 R52 矩阵 + R131 授权勾选）：
-     *  · 我的牛马会话：**总是全部三层**（卡片不给勾选）；
-     *  · 群聊/项目：本会话的牛马与成员可见层 = 知识库卡「可被其他人读」勾选集
-     *    （默认：项目=会话+项目；群聊=会话。勾了私密就能看私密）；
-     *  · 联系人（无知识库卡）/判不出：只有会话层。
+     * R525 统一三层语义（知识库=懵懂）：
+     *  · session=对外公开，所有会话可看；
+     *  · internal=仅我的牛马 + 项目；
+     *  · private=仅我的牛马 + 该原文来源会话（来源限制在 kbQueryFor/懵懂读侧按 sourceSession 过滤）。
+     * 类型默认：我的牛马=三层；项目=session+internal；群聊/联系人=session。
+     * 本会话勾选 override（kbPerms.read）可放宽/收窄，只影响本会话（见 kbLayersFor）。
      */
     if (shiFouWoDeNiuMa(sid)) return ['private', 'internal', 'session'];
     const g = groupStore?.getGroup?.(sid) as { type?: string } | undefined;
-    if (g) {
-      const kai = kbDuiWaiKaiFang(sid);
-      const lie = (['private', 'internal', 'session'] as ZhishiCeng[]).filter((c) => kai[c]);
-      return lie.length ? lie : ['session'];
-    }
+    if (g && g.type === 'internal') return ['internal', 'session'];
     return ['session'];
   } catch {
     return ['session'];
@@ -2917,9 +2914,16 @@ function kbLayersFor(sessionId: string): ZhishiCeng[] {
   /* R301：显式套用宿主统一授权边界（与硬层同口径交集，不放宽）。 */
   const fw = zhuJiShouQuanFanWei({ groupStore, sessionId, settings: settingsStore?.load() as { kbDuiWaiKaiFang?: boolean; instances?: Array<{ id?: string }> } | undefined });
   const bianJie = kbCengFanWei(fw);
-  const jiaoJi = hard.filter((c) => bianJie.includes(c));
   const p = kbPermOf(sessionId).read;
-  return p === undefined ? jiaoJi : jiaoJi.filter((c) => p.includes(c));
+  /* R525：本会话勾选 override = 用户显式授权（可放宽/收窄），取代类型默认与授权边界；只影响本会话。无 override 才走类型默认∩授权边界。 */
+  if (Array.isArray(p) && p.length) return kbJiao(p);
+  return hard.filter((c) => bianJie.includes(c));
+}
+/** R525：懵懂/知识库统一 viewer 上下文（会话类型 + 本会话勾选 override）。 */
+function mengDongViewerCtx(sessionId: string): { sessionId: string; kind: 'my' | 'project' | 'group' | 'contact'; override?: Array<'session' | 'internal' | 'private'> } {
+  const sid = String(sessionId || '');
+  const p = kbPermOf(sid).read;
+  return { sessionId: sid, kind: huiHuaLeiXing(sid), ...(Array.isArray(p) && p.length ? { override: kbJiao(p) } : {}) };
 }
 /**
  * **写入作用域与读取分开**（用户："总结可以写入私密/内部，与读权限不冲突"）：
@@ -5918,7 +5922,7 @@ async function yunXingLiaoTianXunHuan(
         const md = (settingsStore?.load() as { mengDong?: MengDongPeiZhi } | undefined)?.mengDong;
         const jieM = jieXiGongJuCanShu(call && call.function ? call.function.arguments : undefined);
         const argsM = (jieM.args || {}) as { keyword?: string; conflict_claim?: string };
-        const wenM = mengDongZhiXing(md, argsM, Date.now());
+        const wenM = mengDongZhiXing(md, argsM, Date.now(), mengDongViewerCtx(String(sessionId || '')));
         try { audit?.log('chat.mengdong-search', { sessionId, keyword: argsM.keyword }); } catch { /* noop */ }
         fachuKongzhitai({ cat: 'tool', code: 'tool.finish', data: { tool: gongJuMing, round: ctx.round, sessionId, ok: true, chars: wenM.length, ms: Date.now() - t1 } });
         return wenM;
@@ -6818,11 +6822,14 @@ async function yunXingLiaoTianXunHuan(
                         const mdCfg = (settingsStore?.load() as { mengDong?: MengDongPeiZhi } | undefined)?.mengDong;
                         if (mdCfg?.enabled) {
                           const msgs = quHuiHuaXiaoXiJi(String(sessionId || '')).slice(-40).map((m, i) => ({ msgId: 'h' + i, text: String(m.content || '') }));
-                          const fb = mengDongFanBu(mdCfg, msgs, Date.now());
+                          const mdCtx = mengDongViewerCtx(String(sessionId || ''));
+                          const fb = mengDongFanBu(mdCfg, msgs, Date.now(), undefined, mdCtx);
                           /* R492：总结时自我完善提取器（单调棘轮，严禁越改越差）。 */
                           const ws = mengDongWanShanTiQu({ ...mdCfg, world: fb.world }, Date.now());
-                          settingsStore?.save({ mengDong: { ...mdCfg, world: fb.world, tiQu: ws.tiQu } } as never);
-                          audit?.log('mengdong.feedback', { sessionId, added: fb.stat.added, updated: fb.stat.updated, rejected: fb.stat.rejected, protectedCore: fb.stat.protectedCore, tiQuImproved: ws.improved, tiQuF1: ws.after.f1, tiQuRejected: ws.rejected });
+                          /* R525：总结时有界注入参数单调正向自改进（Pareto 只升不降）。 */
+                          const zr = mengDongZhuRuZiWoYouHua({ ...mdCfg, world: fb.world }, Date.now(), mdCtx);
+                          settingsStore?.save({ mengDong: { ...mdCfg, world: fb.world, tiQu: ws.tiQu, zhuRu: zr.zhuRu } } as never);
+                          audit?.log('mengdong.feedback', { sessionId, added: fb.stat.added, updated: fb.stat.updated, rejected: fb.stat.rejected, protectedCore: fb.stat.protectedCore, tiQuImproved: ws.improved, tiQuF1: ws.after.f1, tiQuRejected: ws.rejected, zhuRuChanged: zr.changed });
                         }
                       } catch { /* 反哺失败不阻断收尾 */ }
                       /* R515：ANN 检索参数总结时单调正向自改进（与提取器/软门禁同边界：真实回放评估、Pareto 改进自动采纳、召回/成本权衡走批准、无改进保持）。 */
@@ -18330,7 +18337,14 @@ async function zhenZhengFaSongBen(
                 + (function () {
                   try {
                     const m = (settingsStore?.load() as { mengDong?: MengDongPeiZhi } | undefined)?.mengDong;
-                    return mengDongZhuRuWen(m, Date.now());
+                    /* R525：有界注入（scope 过滤+top-k+字符预算+增量），按本会话 viewer ctx；更新增量快照。 */
+                    const zr = mengDongZhuRu(m, Date.now(), mengDongViewerCtx(String(sessionId || '')));
+                    try {
+                      const last: Record<string, number> = {};
+                      for (const id of zr.ids) { const e = (m?.world?.entities || []).find((x) => x.id === id); last[id] = e?.updatedAt || 0; }
+                      settingsStore?.save({ mengDong: { ...m, zhuRuLast: last } } as never);
+                    } catch { /* 快照失败不挡注入 */ }
+                    return zr.text;
                   } catch { return ''; }
                 })()
                 + '工具结果处理：**禁止输出「动作结果待核实……没有自动重做」这类模糊提示**。install_skill / uninstall_skill 成功就直接给一行结果（已安装/已卸载到哪个目录）并保留可撤销入口提示；delete_file / 删除会话 等不可撤销操作只记录审计、不向用户弹提示；未列入的未知工具如实说“已执行，结果见上方工具输出”。\n'
@@ -23710,8 +23724,9 @@ chuliIpc('warmy:kbPermShe', (_e, p0?: { sessionId?: string; read?: string[]; wri
     const hardR = kbHardReadLayers(sid);
     const hardW = kbHardWriteLayers(sid);
     const xuan = (lie: unknown, hard: ZhishiCeng[]) => kbJiao(Array.isArray(lie) ? lie.map(String) : []).filter((c) => hard.includes(c));
+    /* R525：read 为本会话可见层 override，可放宽/收窄（不 intersect 硬层）；宿主授权边界在 kbLayersFor 把关。write/archive 仍守硬写层。 */
     const next = {
-      read: xuan(p0?.read, hardR),
+      read: kbJiao(Array.isArray(p0?.read) ? p0.read.map(String) : []),
       write: xuan(p0?.write, hardW),
       archive: xuan(p0?.archive, hardW),
     };
@@ -25877,7 +25892,7 @@ chuliIpc('warmy:peiZhiBaoCun', (e, partial: Record<string, unknown>) => {
         const o = (g || {}) as Record<string, unknown>;
         return [o.id, o.ming, o.name, o.cmd, o.script, o.desc, o.body, o.text].map((v) => String(v || '')).join(' \n ');
       }).join('\n');
-      const jue = panDuanRuanGai({ neiRong: wenBen, yongHuMingQue: mingQue, lunZheng: lun, qiTaFangAn: qiTa });
+      const jue = panDuanRuanGai({ neiRong: wenBen, yongHuMingQue: mingQue, lunZheng: lun, qiTaFangAn: qiTa, quanXian: (String(p1?.security.getMode() || (settingsStore?.load() as { globalSecurity?: string } | undefined)?.globalSecurity || 'normal') === 'full') ? 'full' : 'default' });
       if (!jue.yunXu) {
         try { audit?.log('gate.soft-save-denied', { liYou: jue.liYou }); } catch { /* noop */ }
         return { ok: false, error: 'soft-gate-denied', liYou: jue.liYou, gaoZhi: '', yingXiuZheng: jue.yingXiuZheng };
@@ -37709,6 +37724,16 @@ chuliIpc('warmy:zhiXingQiJiYunXingJianYao', async (_e, payload: { brief: string;
  * 读回时解密还给渲染层 —— 界面与搜索逻辑不用改，只有磁盘上是密文。
  * 系统保护不可用时**如实标记** `miMaBaoHu: 'plain'`，不冒充当加密。
  */
+/* R519：聊天草稿即时落盘（主进程同步原子写，防意外卡死/闪退/关机丢草稿）。
+   独立小文件 input-drafts.json，不随整份 settings 异步写，输入即写、写完即返。 */
+function caoGaoWenJian(): string { return path.join(app.getPath('userData'), 'input-drafts.json'); }
+chuliIpc('warmy:caoGaoBaoCun', (_e, drafts: unknown) => {
+  try { yuanZiXieJson(caoGaoWenJian(), (drafts && typeof drafts === 'object') ? drafts : {}); return { ok: true }; }
+  catch (e) { return { ok: false, error: xiJingCuoWu(e) }; }
+});
+chuliIpc('warmy:caoGaoDuQu', () => {
+  try { return duJsonWenJian(caoGaoWenJian(), {}) as Record<string, unknown>; } catch { return {}; }
+});
 chuliIpc('warmy:taiBaoCun', (_e, state: { chaJianJi?: unknown[]; instances?: unknown[]; groups?: unknown[]; chats?: unknown[] }) => {
   try {
     if (!settingsStore) return { ok: false };

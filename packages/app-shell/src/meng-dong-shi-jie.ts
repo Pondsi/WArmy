@@ -272,10 +272,18 @@ export interface ShiWu {
   affect: QingGanDian[];       // 可空
   credibility: KeXinDu;        // 四元组
   frameId: string;             // 所属参考架
-  relations: Array<{ kind: string; to: string }>;
+  relations: Array<{ kind: string; to: string; scope?: ShiWuScope }>;
   negations: FouDing[];         // R508：否定知识一等公民（apophatic，开放世界防误闭包）
+  /** R525：作用域（三层+来源会话）。所有事物必须有明确分层（无默认层，走敏感度分层流程）。 */
+  scope?: ShiWuScope;
   createdAt: number;
   updatedAt: number;
+}
+/** R525：统一作用域标记（知识库=懵懂同口径）。layer 必填语义由分层流程赋予；sourceSessionId 写清来自哪个会话。 */
+export interface ShiWuScope {
+  layer: 'session' | 'internal' | 'private';
+  sourceSessionId?: string;
+  projectIds?: string[];
 }
 export interface FouDing { what: string; reason: string; confidence: number }
 /** R508：加否定知识（“不是X”）；开放世界下否定与肯定共存不矛盾 */
@@ -299,7 +307,8 @@ export function xinShiWu(args: {
   frameId: string; now: number;
   origin?: ShiWuLaiYuan; inference?: TuiLun;
   spatial?: KongJian; temporal?: ShuangShiTai; affect?: QingGanDian[]; credibility?: KeXinDu;
-  relations?: Array<{ kind: string; to: string }>;
+  relations?: Array<{ kind: string; to: string; scope?: ShiWuScope }>;
+  scope?: ShiWuScope;
 }): ShiWu {
   const grounding = (args.grounding || []).map((g) => ({ ...g, source: g.source || 'hearsay' }));
   let cred: KeXinDu = { ...kongKeXin(), ...(args.credibility || {}), inferences: (args.credibility && args.credibility.inferences) || [] };
@@ -319,6 +328,7 @@ export function xinShiWu(args: {
     frameId: args.frameId,
     relations: args.relations || [],
     negations: [],
+    ...(args.scope ? { scope: args.scope } : {}),
     createdAt: args.now, updatedAt: args.now,
   };
 }

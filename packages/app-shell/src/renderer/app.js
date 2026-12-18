@@ -4835,6 +4835,35 @@ async function langDuWenBen(text, btnEl) {
     try { globalThis.__wanTouDiShuaXin?.(cur.id); } catch { /* noop */ }
   }, 5000);
 
+  /* R519：聊天草稿即时落盘——每次输入立即送主进程同步原子写 input-drafts.json，
+     防意外卡死/闪退/关机丢草稿；关应用下次打开仍在；仅会话删除或草稿清空才移除。 */
+  function cunCaoGaoR519() {
+    try {
+      const sel = state.selectedChat; if (!sel) return;
+      const sid = String(sel.id || ''); if (!sid) return;
+      state.inputDrafts = state.inputDrafts || {};
+      const taA = $('shuRu'); const taB = $('shuRuB');
+      const a = taA ? String((window.warmyMdFormat?.serialize(taA) ?? taA.value) || '') : '';
+      const b = taB ? String((window.warmyMdFormat?.serialize(taB) ?? taB.value) || '') : '';
+      if (a || b) state.inputDrafts[sid] = { a, b }; else delete state.inputDrafts[sid];
+      /* 即时送主进程同步写盘（不 debounce，崩溃窗口≈0） */
+      try { window.warmy.caoGaoBaoCun?.(state.inputDrafts); } catch { /* noop */ }
+    } catch { /* noop */ }
+  }
+  function shanCaoGaoR519(sid) {
+    try {
+      if (state.inputDrafts) delete state.inputDrafts[String(sid || '')];
+      try { window.warmy.caoGaoBaoCun?.(state.inputDrafts || {}); } catch { /* noop */ }
+    } catch { /* noop */ }
+  }
+  window.__cunCaoGaoR519 = cunCaoGaoR519;
+  window.__shanCaoGaoR519 = shanCaoGaoR519;
+  /* R519：启动读回即时落盘的草稿（优先于 settings 里的冗余副本） */
+  try { window.warmy.caoGaoDuQu?.().then((d) => { if (d && typeof d === 'object') state.inputDrafts = Object.assign({}, state.inputDrafts || {}, d); }).catch(() => {}); } catch { /* noop */ }
+  /* R519：关窗/退出前再即时写一次兜底 */
+  try { window.addEventListener('beforeunload', () => { try { cunCaoGaoR519(); } catch { /* noop */ } }); } catch { /* noop */ }
+  try { window.addEventListener('pagehide', () => { try { cunCaoGaoR519(); } catch { /* noop */ } }); } catch { /* noop */ }
+
   function openChat(kind, id, ming) {
     if (String(state.selectedChat?.id || '') !== String(id || '')) guanLiaoTianSouSuo(false);
     /**
@@ -4844,7 +4873,30 @@ async function langDuWenBen(text, btnEl) {
      */
     const sidKai = String(id == null ? '' : id).trim();
     if (!sidKai) { try { showToast(tOr('chat.badSession', '这条会话缺少标识，暂时打不开')); } catch { /* noop */ } return; }
+    /* R518④：输入框草稿按会话隔离——切走前存旧会话草稿（修复"所有聊天共用同一个输入框"）。 */
+    const jiuSelR518 = state.selectedChat;
+    const qieHuanR518 = String(jiuSelR518?.id || '') !== sidKai;
+    if (qieHuanR518 && jiuSelR518) {
+      try {
+        state.inputDrafts = state.inputDrafts || {};
+        const taA = $('shuRu'); const taB = $('shuRuB');
+        state.inputDrafts[String(jiuSelR518.id || '')] = {
+          a: taA ? String((window.warmyMdFormat?.serialize(taA) ?? taA.value) || '') : '',
+          b: taB ? String((window.warmyMdFormat?.serialize(taB) ?? taB.value) || '') : '',
+        };
+        try { window.__saveState?.(); } catch { /* noop */ }
+      } catch { /* noop */ }
+    }
     state.selectedChat = { kind, id: sidKai, ming };
+    /* R518④：切入新会话恢复它自己的草稿（没有则清空），互不串字。 */
+    if (qieHuanR518) {
+      try {
+        const d = (state.inputDrafts || {})[sidKai] || { a: '', b: '' };
+        const taA = $('shuRu'); const taB = $('shuRuB');
+        if (taA) { try { window.warmyMdFormat?.setValue(taA, d.a || ''); } catch { taA.value = d.a || ''; } try { taA.dispatchEvent(new Event('input')); } catch { /* noop */ } }
+        if (taB) { try { window.warmyMdFormat?.setValue(taB, d.b || ''); } catch { taB.value = d.b || ''; } try { taB.dispatchEvent(new Event('input')); } catch { /* noop */ } }
+      } catch { /* noop */ }
+    }
     /* R319：切会话立即套用该会话自己的三点菜单设置，互不影响 */
     syncHuiHuaMenuPrefs(sidKai);
     /* R310④：切会话即时刷值班横幅（不等 1s 巡查，打开项目立刻可见） */
@@ -12128,6 +12180,13 @@ async function langDuWenBen(text, btnEl) {
         ? kaiFangR.config
         : (kKind === 'project' ? { session: true, internal: true, private: false } : { session: true, internal: false, private: false });
       const openLayers = ['session', 'internal', 'private'].filter((c) => !!openCfg[c]);
+      /* R525：本会话可见层（inbound override）：默认=类型语义(layers)，勾选可放宽/收窄，只影响本会话。 */
+      const permR = (!viewUser) ? await window.warmy.kbPermDu?.({ sessionId: qunId }).catch(() => null) : null;
+      const readOverride = (permR && Array.isArray(permR.read) && permR.read.length) ? permR.read : null;
+      const effRead = readOverride || layers;
+      const viewArea = (!viewUser)
+        ? `<div class="kbKaiFangBiao"><span class="kbOpenMing">${escapeHtml(tOr('kb.viewLayers', '本会话可见层'))}</span>${['session', 'internal', 'private'].map((c) => `<label class="kbOpenCk"><input type="checkbox" data-kb-view="${c}" ${effRead.includes(c) ? 'checked' : ''}>${escapeHtml(cengMing(c))}</label>`).join('')}<span class="jingYin" style="font-size:10px">${escapeHtml(tOr('kb.viewLayersHint', '勾选决定本会话能看哪些层（可放宽/收窄），只影响当前会话，不影响其他会话。'))}</span></div>`
+        : '';
       /** 层标签主题色：项目 → 仅「私密」；群聊 → 「私密」+「内部」；我的牛马/看别人 → 无 */
       const zhuTiS = !viewUser ? (kKind === 'project' ? ['private'] : kKind === 'group' ? ['private', 'internal'] : []) : [];
       const jiaoSe = viewUser
@@ -12211,7 +12270,7 @@ async function langDuWenBen(text, btnEl) {
       }
       // R174：删除「知识库（可见层）·角色·层」标题行；可见层勾选第一行，其后成员下拉/搜索/结果(限高滚动)
       host.innerHTML =
-        openArea + userSel + searchRow + toolRow
+        viewArea + openArea + userSel + searchRow + toolRow
         + `<div class="kbJieGuoQu">${zhengWen}</div>`;
       if (!host.dataset.kbBound) {
         host.dataset.kbBound = '1';
@@ -12236,6 +12295,17 @@ async function langDuWenBen(text, btnEl) {
             if (!sid) return;
             const cfg = (k) => { const el = host.querySelector(`input[data-kb-open="${k}"]`); return !!el && el.checked; };
             const r = await window.warmy.kbDuiWaiKaiFangShe?.({ sessionId: sid, session: cfg('session'), internal: cfg('internal'), private: cfg('private') });
+            if (!r || !r.ok) showToast(String((r && r.error) || t('common.error')));
+            void renderPanelKnowledge();
+            return;
+          }
+          /* R525：本会话可见层勾选 → kbPermShe(read)，只影响本会话 */
+          const vk = te.closest && te.closest('input[data-kb-view]');
+          if (vk) {
+            const sid = state.selectedChat ? String(state.selectedChat.id || '') : '';
+            if (!sid) return;
+            const read = ['session', 'internal', 'private'].filter((k) => { const el = host.querySelector(`input[data-kb-view="${k}"]`); return !!el && el.checked; });
+            const r = await window.warmy.kbPermShe?.({ sessionId: sid, read });
             if (!r || !r.ok) showToast(String((r && r.error) || t('common.error')));
             void renderPanelKnowledge();
             return;
@@ -13154,7 +13224,15 @@ window.__keYiLiaoTian = keYiLiaoTian;
         counter.classList.toggle('over', n >= MAX);
       };
       input.addEventListener('input', upd);
+      /* R519：输入即存草稿（debounce 落盘） */
+      input.addEventListener('input', () => { try { cunCaoGaoR519(); } catch { /* noop */ } });
       upd();
+    }
+    /* R519：B 栏（进化分栏）输入同样存草稿 */
+    const inputB = $('shuRuB');
+    if (inputB && !inputB.dataset.draftBound) {
+      inputB.dataset.draftBound = '1';
+      inputB.addEventListener('input', () => { try { cunCaoGaoR519(); } catch { /* noop */ } });
     }
     try { anZhuangAiTiDao(); } catch { /* 绑定失败不影响聊天 */ }
   })();
@@ -16097,6 +16175,7 @@ async function deliver(chatId, text, u, fuJian) {
       }
       $('shuRu').value = '';
       try { window.warmyMdFormat?.clear($('shuRu')); } catch { /* noop */ }
+      try { shanCaoGaoR519(id); } catch { /* noop */ }
       state.attachments = [];
       xuanranFujian();
       renderQueueBar();
@@ -16116,6 +16195,7 @@ async function deliver(chatId, text, u, fuJian) {
     });
     $('shuRu').value = '';
     try { window.warmyMdFormat?.clear($('shuRu')); } catch { /* noop */ }
+    try { shanCaoGaoR519(id); } catch { /* noop */ }
     state.attachments = [];
     qingYinYong();
     xuanranFujian();
@@ -32309,6 +32389,8 @@ async function renderDashboard(host) {
             sheFenZuGui(isProject ? 'internalGroup' : 'externalGroup', id, (zu[1] && zu[1].id) || 'moren');
           } catch { /* noop */ }
           guanBi();
+          /* R518③：项目/群聊创建完成后直接进入该聊天界面 */
+          try { openChat(isProject ? 'internal' : 'extgroup', id, ming); } catch { /* noop */ }
         } catch (e) {
           if (createMsg) createMsg.textContent = String(e.message || e);
           createBtn.disabled = false;
@@ -32594,9 +32676,8 @@ async function renderDashboard(host) {
         sheFenZuGui('singleAi', id, (zu[1] && zu[1].id) || 'moren');
       } catch { /* noop */ }
       renderList();
-      /* R274 项1：创建立即打开设置——原来等 spawnInstance＋listInstances 两次 IPC（子进程拉起要数秒）
-       * 才开弹窗，就是“楞一下”的真因。登记改后台跑；失败再回滚并关弹窗。 */
-      try { openNiuMaSettings(state.instances.find((x) => x.id === id) || inst); } catch { /* 弹窗失败不影响已创建 */ }
+      /* R518③：牛马创建完成后直接进入该牛马的聊天界面（产品要求：创建后即进入聊天，而非停在设置弹窗）。 */
+      try { setNav('singleAi'); openChat('single', id, ming); } catch { /* noop */ }
       // 登记到主进程；失败则回滚本地条目，避免"假成功"
       void (async () => {
         const huiGunTanChu = () => { try { if (instanceDetailInDialog && state.selectedInstance && state.selectedInstance.id === id) closeNiuMaSettings(); } catch { /* noop */ } };
@@ -32610,6 +32691,7 @@ async function renderDashboard(host) {
             huiGunTanChu();
             state.instances = (state.instances || []).filter((x) => x.id !== id);
             state.selectedInstance = (state.instances || [])[0] || null;
+            if (state.selectedChat?.id === id) state.selectedChat = null;
             uiAlert(String(r.error || t('common.error')));
           } else {
             try {
@@ -32619,6 +32701,7 @@ async function renderDashboard(host) {
         } catch (e) {
           huiGunTanChu();
           state.instances = (state.instances || []).filter((x) => x.id !== id);
+          if (state.selectedChat?.id === id) state.selectedChat = null;
           uiAlert(String(e && e.message || e));
         }
         renderList();
@@ -34248,6 +34331,7 @@ async function renderDashboard(host) {
           state.queues[inst.id] = [];
           window.__msgs = window.__msgs || {};
           delete window.__msgs[inst.id];
+          try { shanCaoGaoR519(inst.id); } catch { /* noop */ } // R519
           state.instances = (state.instances || []).filter((x) => x.id !== inst.id);
           try { window.__saveState?.(); } catch { /* noop */ }
           if (state.selectedInstance?.id === inst.id) state.selectedInstance = null;
@@ -34608,6 +34692,7 @@ async function renderDashboard(host) {
     if (r && r.ok === false) { uiAlert(String(r.error || t('common.error'))); return; }
     state.chats = (state.chats || []).filter((x) => x.id !== c.id);
     if (window.__msgs) delete window.__msgs[c.id]; // R241：本地聊天镜像一并清（主进程已 purge+墓碑）
+    try { shanCaoGaoR519(c.id); } catch { /* noop */ } // R519：会话删除⇒草稿一并删
     if (state.selectedChat?.id === c.id) state.selectedChat = null;
     renderList(); window.__saveState?.();
     showToast(tOr('ctx.deletedSoft', '已删除，可在「设置 → 最近删除」48 小时内恢复'));
@@ -34736,6 +34821,7 @@ async function renderDashboard(host) {
               }
               state.groups = state.groups.filter((x) => x.id !== g.id);
               if (window.__msgs) delete window.__msgs[g.id]; // R241：本地聊天镜像一并清（主进程已 purge+墓碑）
+              try { shanCaoGaoR519(g.id); } catch { /* noop */ } // R519
               if (state.selectedChat?.id === g.id) state.selectedChat = null;
               renderList();
               setNav(state.nav);
@@ -34754,6 +34840,7 @@ async function renderDashboard(host) {
               await window.warmy.groupDissolve(g.id).catch(() => null);
               state.groups = state.groups.filter((x) => x.id !== g.id);
               if (window.__msgs) delete window.__msgs[g.id]; // R241：退出=真实删除，本地镜像一并清
+              try { shanCaoGaoR519(g.id); } catch { /* noop */ } // R519
               if (state.selectedChat?.id === g.id) state.selectedChat = null;
               try { window.__saveState?.(); } catch { /* noop */ }
               renderList();
@@ -35094,6 +35181,7 @@ async function renderDashboard(host) {
         state.instances = (state.instances || []).filter((x) => x.id !== id);
         let bian = (state.groups.length !== qianG) || (state.chats.length !== qianC) || (state.instances.length !== qianI);
         if (window.__msgs && window.__msgs[id]) { delete window.__msgs[id]; bian = true; }
+        try { shanCaoGaoR519(id); } catch { /* noop */ } // R519
         if (state.selectedChat && state.selectedChat.id === id) { state.selectedChat = null; bian = true; }
         if (state.selectedInstance && state.selectedInstance.id === id) { state.selectedInstance = null; bian = true; }
         if (state.queues && state.queues[id]) state.queues[id] = [];
@@ -38596,6 +38684,7 @@ try {
       e.preventDefault();
       $('shuRu').value = '';
       try { window.warmyMdFormat?.clear($('shuRu')); } catch { /* noop */ }
+      try { shanCaoGaoR519(state.selectedChat?.id); } catch { /* noop */ }
       showToast(tOr('chat.inputCleared', '已清空输入框'));
     }
   });
@@ -39510,7 +39599,7 @@ try {
         '<div class="sheJiaoDong">' +
         (p.id === 'ilink'
           ? '<button type="button" class="anNiuZhuYao" data-sj-qr="' + escapeHtml(p.id) + '"' + ((Array.isArray(z.accounts) && z.accounts.length >= (Number(z.accountMax) || 5)) ? ' disabled title="' + escapeHtml(tOr('shejiao.wxFull', '已到 5 个账号上限，请先断开/删除一个')) + '"' : '') + '>' +
-            escapeHtml(tOr('shejiao.qrConnect', '微信扫码连接')) + '</button>'
+            escapeHtml(tOr('shejiao.qrConnect', '扫描接入')) + '</button>'
           : (SI_SAO_PING_TAI.includes(p.id)
               ? '<span class="jingYin" data-sj-bind-zt="' + escapeHtml(p.id) + '">' + escapeHtml(tOr('shejiao.saoBind', '扫码：') + (saoZt(p.id) ? tOr('social.bound', '已接入') : tOr('social.unbound', '未接入'))) + '</span>' +
                 (saoZt(p.id)
@@ -39639,7 +39728,7 @@ try {
       if (jiu) jiu.remove();
       const zhe = document.createElement('div');
       zhe.className = 'saoMaZheZhao';
-      zhe.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.45);display:grid;place-items:center';
+      zhe.style.cssText = 'position:fixed;inset:0;z-index:1000001;background:rgba(0,0,0,.45);display:grid;place-items:center';
       const link = 'warmy://social/bind?platform=' + encodeURIComponent(pid) + '&nonce=' + crypto.getRandomValues(new Uint32Array(2)).join('');
       const svg = qrSvg(link, 200, 'M');
       zhe.innerHTML =
@@ -39668,7 +39757,7 @@ try {
       if (jiu) jiu.remove();
       const zhe = document.createElement('div');
       zhe.id = 'jieBangQueRenZheZhao';
-      zhe.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.45);display:grid;place-items:center';
+      zhe.style.cssText = 'position:fixed;inset:0;z-index:1000001;background:rgba(0,0,0,.45);display:grid;place-items:center';
       zhe.innerHTML =
         '<div style="background:var(--card,#fff);border-radius:12px;padding:18px;max-width:380px;box-sizing:border-box;text-align:center">'
         + '<h3 style="margin:0 0 10px">' + escapeHtml(tOr('social.unbindTitle', '解绑')) + '</h3>'
@@ -39725,7 +39814,7 @@ try {
         document.querySelectorAll('.sjQrCeng').forEach((n) => { n._sjClose?.(); n.remove(); });
         const ceng = document.createElement('div');
         ceng.className = 'sjQrCeng';
-        ceng.style.cssText = 'position:fixed;inset:0;z-index:12000;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center';
+        ceng.style.cssText = 'position:fixed;inset:0;z-index:1000001;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center';
         ceng.innerHTML = '<div style="background:var(--card);border-radius:12px;padding:16px 18px;max-width:320px;text-align:center">'
           + '<div style="font-weight:600;margin-bottom:8px">' + escapeHtml(tOr('shejiao.qrTitle', '用手机微信扫这个码')) + '</div>'
           + qrHtml
@@ -43702,6 +43791,8 @@ try {
         if (Array.isArray(st.state.chats) && st.state.chats.length) state.chats = st.state.chats;
         if (st.state.listSort === 'ming' || st.state.listSort === 'time') state.listSort = st.state.listSort;
         if (st.state.pinned && typeof st.state.pinned === 'object') state.pinned = st.state.pinned;
+        /* R519：恢复本地持久化的聊天草稿（关应用重启仍在） */
+        if (st.state.inputDrafts && typeof st.state.inputDrafts === 'object') state.inputDrafts = st.state.inputDrafts;
         /* R218：分组配置 / 会话归属 / 对接会话 从设置恢复 */
         if (st.state.liBieFenZu && typeof st.state.liBieFenZu === 'object') state.liBieFenZu = st.state.liBieFenZu;
         if (st.state.liBieFenZuGui && typeof st.state.liBieFenZuGui === 'object') state.liBieFenZuGui = st.state.liBieFenZuGui;
@@ -43763,6 +43854,7 @@ try {
         instanceAvatars,
         listSort: state.listSort,
         pinned: state.pinned || {},
+        inputDrafts: state.inputDrafts || {},
       };
       /**
        * 牛马定义一并落盘（主进程 `warmy:taiBaoCun` 本来就收这个字段，只是以前没人发）：
