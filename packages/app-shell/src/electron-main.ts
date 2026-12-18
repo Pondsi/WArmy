@@ -2967,14 +2967,13 @@ function kbWritable(sessionId: string, ceng?: ZhishiCeng, neiRong?: string): Zhi
 }
 const ZHISHI_CENG_FOR_WRITE: ZhishiCeng[] = ['session', 'internal', 'private'];
 
-/** 按会话作用域检索（越权层不参与）。R526：private 层另按来源会话过滤（来源天然可见；我的牛马/override 除外）。 */
+/** 按会话作用域检索（越权层不参与）。R527 统一语义：本会话来源内容始终可见；其余按允许层（override??类型默认）；全不勾=共享三层不可看但本会话内容仍可见。 */
 function kbQueryFor(sessionId: string, q: string) {
   const layers = kbLayersFor(sessionId);
   if (!knowledge) return { entities: [], events: [] };
-  const r = knowledge.queryLayers(layers, q);
-  const ctx = mengDongViewerCtx(sessionId);
+  const r = knowledge.queryLayers(['session', 'internal', 'private'], q);
   const keep = (it: { _ceng?: string; sourceSessionId?: string }) =>
-    it._ceng !== 'private' || ctx.kind === 'my' || !!ctx.override || !it.sourceSessionId || String(it.sourceSessionId) === String(sessionId);
+    (it.sourceSessionId && String(it.sourceSessionId) === String(sessionId)) || layers.includes((it._ceng || 'session') as ZhishiCeng);
   return { entities: (r.entities || []).filter(keep), events: (r.events || []).filter(keep) };
 }
 /** R526：给三层 KB 盖本次会话来源（覆盖归档/总结等所有写路径）；private 层来源会话天然可见。 */
@@ -24095,8 +24094,10 @@ chuliIpc('warmy:kbDuiWaiKaiFangShe', (_e, p0?: { sessionId?: string; session?: b
 
 chuliIpc(
   'warmy:zhiShiTianJiaShiJian',
-  (_e, Shi: { id: string; biaoTi: string; entityIds?: string[]; result?: string; ceng?: ZhishiCeng }) => {
+  (_e, Shi: { id: string; biaoTi: string; entityIds?: string[]; result?: string; ceng?: ZhishiCeng; sessionId?: string }) => {
     const ceng = Shi.ceng && (ZHISHI_CENG as readonly string[]).includes(Shi.ceng) ? Shi.ceng : 'internal';
+    /* R527：手动添加路径也盖来源会话（有 sessionId 时）。 */
+    if (Shi.sessionId) knowledge?.allow(ceng).setWriteSource(Shi.sessionId);
     knowledge?.allow(ceng).upsertEntity({
       id: 'default',
       kind: 'project',
@@ -36884,6 +36885,8 @@ chuliIpc('warmy:ziChanJiSweep', () => anQuanChuLi(() => ({ ok: true, n: 0 }), { 
 // ── P6 知识库：从对话写入 ──
 chuliIpc('warmy:zhiShiKuCongLiaoTian', (_e, payload: { sessionId: string; biaoTi: string; ti: string }) => {
   try {
+    /* R527：从聊天写入也盖来源会话。 */
+    knowledge?.internal.setWriteSource(payload.sessionId);
     knowledge?.internal.upsertEntity({
       id: 'sess-' + payload.sessionId,
       kind: 'project',

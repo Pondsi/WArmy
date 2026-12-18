@@ -31,17 +31,14 @@ export function moRenCeng(ctx: ViewerCtx): Ceng[] {
 export function keJianCeng(ctx: ViewerCtx): Ceng[] {
   return Array.isArray(ctx.override) ? ctx.override : moRenCeng(ctx);
 }
-/** 事物对当前会话是否可见 */
+/** 事物对当前会话是否可见。R527 统一语义：
+ *  ① 本会话产生/原文来自本会话的内容（sourceSessionId==viewer）**始终可见**（即使全不勾）；
+ *  ② 其余内容按允许层（override ?? 类型默认）判定；全不勾=共享三层都不可看。 */
 export function shiWuKeJian(s: ShiWu, ctx: ViewerCtx): boolean {
   const sc = s.scope;
   if (!sc) return false; // 无明确层 ⇒ 不可见（必须先分层）
-  const ceng = keJianCeng(ctx);
-  if (sc.layer === 'private') {
-    // 有 override：用户显式授予/收回整层；无 override：默认我的牛马 + 原文来源会话
-    if (ctx.override) return ceng.includes('private');
-    return ctx.kind === 'my' || String(sc.sourceSessionId || '') === String(ctx.sessionId || '');
-  }
-  return ceng.includes(sc.layer);
+  if (sc.sourceSessionId && String(sc.sourceSessionId) === String(ctx.sessionId || '')) return true;
+  return keJianCeng(ctx).includes(sc.layer);
 }
 /** 关系可见 = 两端事物都可见（关系 scope 继承更严端，另需自身层在可见集） */
 export function guanXiKeJian(rel: { scope?: ShiWuScope }, from: ShiWu | undefined, to: ShiWu | undefined, ctx: ViewerCtx): boolean {
