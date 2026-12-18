@@ -1,13 +1,13 @@
 {
-  "version": "0.4.148",
-  "notes": "0.4.148: KB sourceSession stamping + private source-session visibility; mengdong usage tracking (access-reset decay, frequency scoring); empty view-layer override = see-none. Inherits 0.4.147.",
-  "url": "https://github.com/Pondsi/WArmy/releases/download/v0.4.148/WArmy-Setup-0.4.148.exe",
-  "downloadUrl": "https://github.com/Pondsi/WArmy/releases/download/v0.4.148/WArmy-Setup-0.4.148.exe",
-  "blockmapUrl": "https://github.com/Pondsi/WArmy/releases/download/v0.4.148/WArmy-Setup-0.4.148.exe.warmyblocks",
-  "sha256": "1bc678f5d2af2833926ccf7295ecd28154d6e1fc3edd3c76116b5aecfa3753db",
-  "size": 264649024,
+  "version": "0.4.149",
+  "notes": "0.4.149: unified visibility (own-session source always visible; all-unchecked hides shared layers but keeps own-session content); KB query source-exemption+allowed-layer filter; manual/chat KB writes stamp sourceSession. Inherits 0.4.148.",
+  "url": "https://github.com/Pondsi/WArmy/releases/download/v0.4.149/WArmy-Setup-0.4.149.exe",
+  "downloadUrl": "https://github.com/Pondsi/WArmy/releases/download/v0.4.149/WArmy-Setup-0.4.149.exe",
+  "blockmapUrl": "https://github.com/Pondsi/WArmy/releases/download/v0.4.149/WArmy-Setup-0.4.149.exe.warmyblocks",
+  "sha256": "31d7371b9c19ccb28f0275427457722c1260a8ff795408570353b5740d9a6cf1",
+  "size": 264649018,
   "mandatory": false,
-  "publishedAt": "2026-12-18T15:45:35.985Z",
+  "publishedAt": "2026-12-18T22:10:43.689Z",
   "repo": "https://github.com/Pondsi/WArmy",
-  "releasePage": "https://github.com/Pondsi/WArmy/releases/tag/v0.4.148"
+  "releasePage": "https://github.com/Pondsi/WArmy/releases/tag/v0.4.149"
 }
