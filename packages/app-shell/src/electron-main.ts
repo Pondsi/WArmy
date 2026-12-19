@@ -5968,6 +5968,7 @@ async function yunXingLiaoTianXunHuan(
         const args: { task?: string; title?: string } = (jieXd.args || {}) as { task?: string; title?: string };
         // 本牛马的小弟数量上限（牛马管理里设的）：到顶就如实拒绝
         if (yiPaiXiaoDi >= xiaoDiShangXian) {
+          houTaiJiZhang({ reject: 1, resource: yiPaiXiaoDi });
           return `[spawn_subagent] 已达本牛马的小弟数量上限（${xiaoDiShangXian}），请等小弟完成或调高「小弟数量」。`;
         }
         /**
@@ -6027,8 +6028,31 @@ async function yunXingLiaoTianXunHuan(
           broadcastToWindows('warmy:xiaoDiBianGeng', { sessionId, id: lu.id, status: 'background' });
           const shiFang = () => { try { const jian = paiFaZiYuanJian(String(argsX.task || '')); const yu = (paiFaZhanYong.get(sessionId) || []).filter((k) => !jian.includes(k)); if (yu.length) paiFaZhanYong.set(sessionId, yu); else paiFaZhanYong.delete(sessionId); } catch { /* noop */ } };
           void paoXiaoDiRenWu({ lu, provider, moXing: moXingId, zuiDaJieGuoZiShu: ctx.zuiDaJieGuoZiShu, gongJuBiao: workToolSpecs() as unknown as GongJuGuiGe[], zuiDaLunShu: 4 })
-            .then((jg) => { xiaoDiBu().gengXin(lu.id, { status: 'done', endedAt: Date.now(), shouWeiWan: true }); shiFang(); houTaiWake(sessionId, 'done', lu, String(jg).slice(0, 300)); broadcastToWindows('warmy:xiaoDiBianGeng', { sessionId, id: lu.id, status: 'done' }); })
-            .catch((e) => { xiaoDiBu().gengXin(lu.id, { status: 'failed', endedAt: Date.now(), shouWeiWan: true }); shiFang(); houTaiWake(sessionId, 'failed', lu, String((e as Error)?.message || e).slice(0, 200)); broadcastToWindows('warmy:xiaoDiBianGeng', { sessionId, id: lu.id, status: 'failed' }); });
+            .then((jg) => {
+              xiaoDiBu().gengXin(lu.id, { status: 'done', endedAt: Date.now(), shouWeiWan: true }); shiFang();
+              /* R539b：后台但很快完成⇒误派记账 */
+              if (Date.now() - xdKai < pz0.paiFaYuZhi / 2) houTaiJiZhang({ mis: 1 });
+              houTaiWake(sessionId, 'done', lu, String(jg).slice(0, 300)); broadcastToWindows('warmy:xiaoDiBianGeng', { sessionId, id: lu.id, status: 'done' });
+            })
+            .catch(async (e) => {
+              const cur = xiaoDiBu().all().find((x) => x.id === lu.id);
+              const cs = Number(cur?.chongShi || 0);
+              /* R539b：分身内部异常重试≤2；仍失败⇒升级牛马静默内部轮处理（不产生用户可见回复） */
+              if (cs < HOUTAI.FEN_SHEN_CHONG_SHI_SHANG_XIAN && String((e as Error)?.message || '') !== 'aborted-by-user') {
+                xiaoDiBu().gengXin(lu.id, { status: 'background', chongShi: cs + 1 });
+                broadcastToWindows('warmy:xiaoDiBianGeng', { sessionId, id: lu.id, status: 'background' });
+                try {
+                  const jg2 = await paoXiaoDiRenWu({ lu, provider, moXing: moXingId, zuiDaJieGuoZiShu: ctx.zuiDaJieGuoZiShu, gongJuBiao: workToolSpecs() as unknown as GongJuGuiGe[], zuiDaLunShu: 4 });
+                  xiaoDiBu().gengXin(lu.id, { status: 'done', endedAt: Date.now(), shouWeiWan: true }); shiFang();
+                  houTaiWake(sessionId, 'done', lu, String(jg2).slice(0, 300)); broadcastToWindows('warmy:xiaoDiBianGeng', { sessionId, id: lu.id, status: 'done' });
+                  return;
+                } catch { /* 重试仍失败⇒落下面升级 */ }
+              }
+              xiaoDiBu().gengXin(lu.id, { status: 'failed', endedAt: Date.now(), shouWeiWan: true }); shiFang();
+              const chuLi = await houTaiJingMoLun(sessionId, `后台分身「${lu.ming}」任务失败（重试${cs}次仍失败）：${String((e as Error)?.message || e).slice(0, 300)}。原任务：${String(argsX.task || '').slice(0, 400)}。请内部判断能否修复/换策略/再派更小任务；给出结论与下一步（不面向用户回复）。`, 2);
+              houTaiWake(sessionId, 'failed', lu, `${String((e as Error)?.message || e).slice(0, 160)}｜牛马内部处理：${chuLi.slice(0, 200) || '（无可用模型，留待下一轮说明）'}`);
+              broadcastToWindows('warmy:xiaoDiBianGeng', { sessionId, id: lu.id, status: 'failed' });
+            });
           const huiBao0 = `[派出后台小弟] ${lu.ming}（第${lu.hao}号）已转后台执行，前台空闲，可继续聊天或派新任务；完成/异常会自动唤醒处理。预计 ${Math.round((dl - Date.now()) / 1000)}s（预测上限内）。`;
           fachuKongzhitai({ cat: 'tool', code: 'tool.finish', data: { tool: gongJuMing, round: ctx.round, sessionId, ok: true, chars: huiBao0.length, ms: Date.now() - t1 } });
           return jieGuoShouWei(huiBao0, ctx.zuiDaJieGuoZiShu, gongJuMing);
@@ -6043,6 +6067,8 @@ async function yunXingLiaoTianXunHuan(
         /** 「等待某个行动完成」：子代理真干完一次就量一次（到点/到次走完整判断流程） */
         try {
           const haoShi = Date.now() - xdKai;
+          /* R539b：前台 await 但耗时超阈值⇒漏派记账 */
+          if (haoShi > houTaiPeiZhiOf().paiFaYuZhi) houTaiJiZhang({ miss: 1 });
           const jie = await chaXingWei({
             xingWei: 'dengDaiXingDong', sessionId,
             moXing: moXingId,
@@ -40976,18 +41002,23 @@ async function xiaoDiShanChuLiuCheng(id: string): Promise<{ ok: boolean; error?:
 let houTaiSaoMiaoQi: ReturnType<typeof setInterval> | null = null;
 function startHouTaiSaoMiao(): void {
   if (houTaiSaoMiaoQi) return;
-  houTaiSaoMiaoQi = setInterval(() => {
+  houTaiSaoMiaoQi = setInterval(async () => {
     try {
       const bu = xiaoDiBu();
       const now = Date.now();
+      /* R539b：资源压力采样（供上限自改进） */
+      houTaiJiZhang({ resource: bu.all().filter((x) => ['running', 'background'].includes(String(x.status))).length });
       for (const lu of bu.all()) {
         if (!lu.bg || !lu.deadline) continue;
         if (!['background', 'running', 'await-wake'].includes(String(lu.status))) continue;
         if (now < lu.deadline) continue;
         bu.gengXin(lu.id, { status: 'timeout-judging' });
         const pz = houTaiPeiZhiOf();
-        // 模型判异常（静默）：此处用启发式兼底（连续超时/无动态），真实模型判定由继续轮补充
-        const abnormal = (lu.chaoShiLun || 0) >= 1;
+        /* R539b：真实模型判异常（静默内部轮）；无模型时启发式兜底 */
+        let abnormal = (lu.chaoShiLun || 0) >= 1;
+        const pan = await houTaiJingMoLun(String(lu.sessionId || ''), `后台分身「${lu.ming}」已超过预测 deadline（第${(lu.chaoShiLun || 0) + 1}轮）。任务：${String(lu.task || '').slice(0, 300)}。请判断是否异常（卡死/错方向/资源不足）。只输出 JSON {"abnormal":true或false,"reason":"..."}。`, 1);
+        const mm = /\{[\s\S]*\}/.exec(pan || '');
+        if (mm) { try { const j = JSON.parse(mm[0]) as { abnormal?: boolean }; if (typeof j.abnormal === 'boolean') abnormal = j.abnormal; } catch { /* 解析失败用兜底 */ } }
         const cai = HOUTAI.chaoShiCaiJue({ deadline: lu.deadline, rounds: lu.chaoShiLun || 0, baseMs: lu.baseMs || 60000 }, now, abnormal, pz);
         pz.history = [...pz.history, cai.record].slice(-200);
         saveHouTaiPeiZhi(pz);
@@ -41052,6 +41083,47 @@ function houTaiZongJieZiWoYouHua(sid: string): void {
     saveHouTaiPeiZhi(best);
     audit?.log('houtai.self-improve', { sessionId: sid, fenWei: best.fenWei, maxCap: best.maxCap, shangXian: best.shangXianAuto, yuZhi: best.paiFaYuZhi });
   } catch { /* 自改进失败不挡总结 */ }
+}
+/** R539b：静默内部模型轮（不广播/不产生用户可见回复）——用于超时判异常与异常升级牛马处理 */
+async function houTaiJingMoLun(sid: string, prompt: string, lunShu = 2): Promise<string> {
+  try {
+    const s = settingsStore?.load() as { instances?: Array<Record<string, unknown>>; providers?: Array<Record<string, unknown>> } | undefined;
+    let moXing = '';
+    const inst = (s?.instances || []).find((x) => String((x as { id?: unknown }).id || '') === sid);
+    moXing = String((inst && ((inst as { model?: string }).model || (inst as { defaultModel?: string }).defaultModel)) || '');
+    if (!moXing) {
+      const p0 = (s?.providers || [])[0] as { defaultModel?: string; models?: unknown[] } | undefined;
+      moXing = String((p0 && (p0.defaultModel || (Array.isArray(p0.models) ? p0.models[0] : ''))) || '');
+    }
+    if (!moXing) return '';
+    const gyXinXi = await jieMoXingGongYingShang(moXing);
+    if (!gyXinXi) return '';
+    const gy = congYuSheChuangJian(gyXinXi.presetId, { apiKey: gyXinXi.apiKey, baseURL: gyXinXi.baseURL || undefined, protocol: gyXinXi.protocol } as never, gyXinXi.protocol);
+    const base = workspaceDirOf(app.getPath('userData'), sid);
+    try { fs.mkdirSync(base, { recursive: true }); } catch { /* noop */ }
+    const loop = await liaoTianDaiGongJu(
+      gy,
+      { model: moXing, xiaoXiJi: [{ role: 'system', content: '你是后台监督内部轮：只输出结论或 JSON，不面向用户回复；可在工作区内用工具核实/修复。' }, { role: 'user', content: prompt }], maxTokens: 1024, tools: workToolSpecs() as unknown as GongJuGuiGe[] },
+      async (call) => String(runWorkTool(base, call as { function?: { name?: string; arguments?: unknown } }).content).slice(0, 2000),
+      { zuiDaLunShu: lunShu, zuiDaJieGuoZiShu: 2000, maxToolResultChars: 4000, signal: new AbortController().signal, wuYuSuanTiShi: true },
+    );
+    return String(loop.xiangYingTi?.choices?.[0]?.message?.content || '').slice(0, 2000);
+  } catch { return ''; }
+}
+/** R539b：自改进历史记账（派发误/漏 + 上限拒派/资源） */
+function houTaiJiZhang(p: { mis?: number; miss?: number; reject?: number; resource?: number }): void {
+  try {
+    const pz = houTaiPeiZhiOf();
+    if (p.mis !== undefined || p.miss !== undefined) {
+      const last = pz.dispatchHistory[pz.dispatchHistory.length - 1];
+      pz.dispatchHistory = [...pz.dispatchHistory, { mis: (last?.mis || 0) + (p.mis || 0), miss: (last?.miss || 0) + (p.miss || 0), value: pz.paiFaYuZhi, ts: Date.now() }].slice(-100);
+    }
+    if (p.reject !== undefined || p.resource !== undefined) {
+      const last = pz.capHistory[pz.capHistory.length - 1];
+      pz.capHistory = [...pz.capHistory, { rejectQueue: (last?.rejectQueue || 0) + (p.reject || 0), resource: p.resource ?? (last?.resource || 0), value: pz.shangXianAuto, ts: Date.now() }].slice(-100);
+    }
+    saveHouTaiPeiZhi(pz);
+  } catch { /* noop */ }
 }
 /** 供应商的显示名（卡片要显示全称：「MiMo token plan（cn） · mimo-v2.6-flash」，不是只有模型 id） */
 function gongYingShangXianShiMing(presetId: string): string {

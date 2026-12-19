@@ -46,6 +46,8 @@ export interface XiaoDiJiLu {
   chaoShiLun?: number;
   baseMs?: number;
   shouWeiWan?: boolean;
+  /** R539b：分身内部异常重试次数（≤2 后升级牛马） */
+  chongShi?: number;
 }
 
 /** 从已有名字里挑出下一个编号（1 起；跳过已占用） */
