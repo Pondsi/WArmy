@@ -48,6 +48,8 @@ export interface XiaoDiJiLu {
   shouWeiWan?: boolean;
   /** R539b：分身内部异常重试次数（≤2 后升级牛马） */
   chongShi?: number;
+  /** R539c：断点续跑检查点（已完成交付摘要；resumeFrom 续跑时先检查再补） */
+  checkpoint?: string;
 }
 
 /** 从已有名字里挑出下一个编号（1 起；跳过已占用） */
@@ -175,6 +177,7 @@ export function xiaoDiToolSpecs(): Array<{ type: 'function'; function: { name: s
             background: { type: 'boolean', description: 'R539：强制转后台 detach（可选）' },
             estSeconds: { type: 'number', description: 'R539：预计耗时秒数（供派发判据与 deadline 预测，可选）' },
             interactive: { type: 'boolean', description: 'R539：需 AI 逐步介入⇒不转后台（可选）' },
+            resumeFrom: { type: 'string', description: 'R539c：续跑某个被中断/停止的分身 id（先检查工作区已有交付物再补未完成部分；不自动重跑）' },
           },
           required: ['task'],
         },

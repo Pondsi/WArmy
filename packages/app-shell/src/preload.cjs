@@ -1047,6 +1047,7 @@ diagOpenFolder: () => ipcRenderer.invoke('warmy:zhenDuanWenJianJiaDaKai'), // R3
   xiaoDiShanChu: (payload) => ipcRenderer.invoke('warmy:xiaoDiShanChu', payload),
   houTaiShenPi: (payload) => ipcRenderer.invoke('warmy:houTaiShenPi', payload),
   houTaiPeiZhiDu: () => ipcRenderer.invoke('warmy:houTaiPeiZhiDu'),
+  houTaiAuthJue: (payload) => ipcRenderer.invoke('warmy:houTaiAuthJue', payload),
   /** 删除会话：连带本会话知识库 + 工作区；牛马在群聊/项目里会被拒绝 */
   sessionDelete: (payload) => ipcRenderer.invoke('warmy:huiHuaShanChu', payload),
   /** R260 项8：主进程广播「会话已删」（解散/删除/延迟真删完成）⇒ 渲染层统一移出列表 */

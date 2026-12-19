@@ -6006,6 +6006,16 @@ async function yunXingLiaoTianXunHuan(
         }
         const lu = pai.lu;
         yiPaiXiaoDi += 1;
+        /* R539c：resumeFrom 续跑——带检查点上下文（先检查已有交付物再补未完成） */
+        const argsX0 = args as { resumeFrom?: string };
+        if (argsX0.resumeFrom) {
+          const old = xiaoDiBu().all().find((x) => x.id === String(argsX0.resumeFrom));
+          if (old) {
+            const xu = `【续跑·检查点】原分身「${old.ming}」已完成部分交付：${String(old.checkpoint || '（无摘要，请先 list_dir/read_file 检查工作区已有产物）').slice(0, 600)}。请先检查工作区已有交付物，只补未完成部分，不要重做已完成的部分。\n`;
+            xiaoDiBu().gengXin(lu.id, { task: xu + String(lu.task || '') });
+            lu.task = xu + String(lu.task || '');
+          }
+        }
         /** 派遣记录（用户要求：每次子代理行为都记录，总结时分析写入经验文件） */
         try {
           const muDiM = String(rawArgs || '').match(/【隔离目的】?\s*([^\n]{0,40})/);
@@ -18308,6 +18318,14 @@ async function zhenZhengFaSongBen(
          *  ⇒ 优先级越高，上下文不足时留下越多）。
          */
         const shenFenTou: LiaoTianXiaoXi[] = [];
+        /* R539c：后台终止/中断/审批记录＝上一轮结尾历史，**下一轮**注入模型（不马上回复） */
+        try {
+          const dai = houTaiXiaLunZhuRu.get(String(sessionId || '')) || [];
+          if (dai.length) {
+            shenFenTou.push({ role: 'system', content: '【后台事件·上一轮结尾记录】\n' + dai.join('\n') + '\n（这些是已发生的后台终止/中断/审批记录；你可按实际情况决定是否在本轮回复中讨论/续跑。）' } as LiaoTianXiaoXi);
+            houTaiXiaLunZhuRu.delete(String(sessionId || ''));
+          }
+        } catch { /* noop */ }
         /**
          * **即时记忆**（第 93 轮）：用户这句里明确说“记住/以后/每次/别再…”时，
          * 不等总结，当场写进本会话可写的知识层，并在本轮告诉模型“已经记下”。
@@ -41292,7 +41310,7 @@ async function paoXiaoDiRenWu(zhi: {
     );
     jieGuo = String(subLoop.xiangYingTi?.choices?.[0]?.message?.content || '').slice(0, zhi.zuiDaJieGuoZiShu);
     if (kong.signal.aborted) throw new Error('aborted-by-user');
-    try { bu.gengXin(lu.id, { status: 'done', endedAt: Date.now() }); } catch { /* noop */ }
+    try { bu.gengXin(lu.id, { status: 'done', endedAt: Date.now(), checkpoint: jieGuo.slice(0, 600) }); } catch { /* noop */ }
   } catch (e) {
     const beiTing = kong.signal.aborted || /abort/i.test(xiJingCuoWu(e));
     jieGuo = beiTing ? `[${lu.ming}] 已被用户停止` : `[${lu.ming}] 执行失败：${xiJingCuoWu(e)}`;
@@ -41318,6 +41336,23 @@ chuliIpc('warmy:houTaiShenPi', (_e, p0?: { approve?: boolean }) => anQuanChuLi((
   return { ok: true, maxCap: pz.maxCap, rejected: true };
 }, { ok: false, error: 'bad' }));
 chuliIpc('warmy:houTaiPeiZhiDu', () => anQuanChuLi(() => ({ ok: true, pz: houTaiPeiZhiOf(), pending: (settingsStore?.load() as { houTaiShenPiPending?: number } | undefined)?.houTaiShenPiPending || 0 }), { ok: false, pz: HOUTAI.MO_REN_PEI_ZHI, pending: 0 }));
+/* R539c：重启后挂起待授权的分身⇒用户批准/拒绝；批准后由牛马下一轮决定续跑（不自动重跑） */
+chuliIpc('warmy:houTaiAuthJue', (_e, p0?: { id?: string; approve?: boolean }) => anQuanChuLi(() => {
+  const id = String(p0?.id || '');
+  const bu = xiaoDiBu();
+  const lu = bu.all().find((x) => x.id === id);
+  if (!lu || String(lu.status) !== 'await-auth') return { ok: false, error: 'not-await-auth' };
+  const sid = String(lu.sessionId || '');
+  if (p0?.approve === true) {
+    bu.gengXin(id, { status: 'interrupted', endedAt: Date.now() });
+    houTaiJiLuXiTong(sid, `任务「${lu.ming}」（小弟${lu.hao}号）授权已批准；因重启进程不可恢复，可由牛马用 resumeFrom=${id} 续跑。`, true);
+  } else {
+    bu.gengXin(id, { status: 'stopped', endedAt: Date.now() });
+    houTaiJiLuXiTong(sid, HOUTAI.zhongZhiWenBen(String(lu.ming || ''), Number(lu.hao || 0), 'user'), true);
+  }
+  broadcastToWindows('warmy:xiaoDiBianGeng', { sessionId: sid, id });
+  return { ok: true };
+}, { ok: false, error: 'bad' }));
 let houTaiQiDongGuo = false;
 chuliIpc('warmy:xiaoDiLieBiao', (_e, sessionId?: string) => anQuanChuLi(
   () => {
@@ -41327,9 +41362,12 @@ chuliIpc('warmy:xiaoDiLieBiao', (_e, sessionId?: string) => anQuanChuLi(
       houTaiQiDongGuo = true;
       /* R539 重启对账：在途子进程已死 ⇒ interrupted（不自动重跑）+ 告知牛马 */
       for (const lu of bu.all()) {
-        if (['running', 'background', 'await-wake', 'await-auth', 'timeout-judging'].includes(String(lu.status))) {
+        if (['running', 'background', 'await-wake', 'timeout-judging'].includes(String(lu.status))) {
           bu.gengXin(lu.id, { status: 'interrupted', endedAt: Date.now() });
-          houTaiJiLuXiTong(String(lu.sessionId || ''), `任务「${lu.ming}」（小弟${lu.hao}号）因应用重启被中断，未自动重跑。`, true);
+          houTaiJiLuXiTong(String(lu.sessionId || ''), `任务「${lu.ming}」（小弟${lu.hao}号）因应用重启被中断，未自动重跑；可由牛马用 spawn_subagent 带 resumeFrom=${lu.id} 续跑（工作区已有交付物会先检查再补未完成部分）。`, true);
+        } else if (String(lu.status) === 'await-auth') {
+          /* R539c：重启后仍挂起待授权（不超时）；用户批准/拒绝后由牛马决定续跑 */
+          houTaiJiLuXiTong(String(lu.sessionId || ''), `任务「${lu.ming}」（小弟${lu.hao}号）重启后仍挂起待授权；请在分身卡右击批准/拒绝，批准后由牛马决定续跑。`, true);
         }
       }
       startHouTaiSaoMiao();

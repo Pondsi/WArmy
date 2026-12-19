@@ -11416,6 +11416,11 @@ async function langDuWenBen(text, btnEl) {
           if (!okDel) return;
           await window.warmy.xiaoDiShanChu?.({ id });
         });
+        /* R539c：重启后仍挂起待授权⇒批准/拒绝（批准后由牛马决定续跑） */
+        if (zt === 'await-auth') {
+          xiang(tOr('panel.fenshen.authApprove', '批准授权'), true, () => window.warmy.houTaiAuthJue?.({ id, approve: true }));
+          xiang(tOr('panel.fenshen.authReject', '拒绝授权'), true, () => window.warmy.houTaiAuthJue?.({ id, approve: false }));
+        }
         document.body.appendChild(menu);
         const close = (ev) => { if (!menu.contains(ev.target)) { menu.remove(); document.removeEventListener('click', close); } };
         setTimeout(() => document.addEventListener('click', close), 0);

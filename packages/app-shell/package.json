@@ -1,6 +1,6 @@
 {
   "name": "@warmy/app-shell",
-  "version": "0.4.155",
+  "version": "0.4.156",
   "private": true,
   "description": "Electron main/renderer shell (no native modules)",
   "main": "./dist/electron-main.js",
