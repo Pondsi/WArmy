@@ -15,8 +15,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-/** 单个父牛马最多能有多少个小弟 */
-export const XIAO_DI_SHANG_XIAN = 32;
+/** 单个父牛马最多能有多少个小弟（R541：与合并上限自改进 clamp[1,50] 对齐） */
+export const XIAO_DI_SHANG_XIAN = 50;
 
 export interface XiaoDiJiLu {
   id: string;
@@ -131,6 +131,17 @@ export class XiaoDiDengJiBu {
     this.items.splice(i, 1);
     this.save();
     return true;
+  }
+  /** R541：账本瘦身——只保留最近 N 条终态记录（防 xiaodi.json 无限增长） */
+  jianShen(maxZhongTai = 200): number {
+    const zhong = new Set(['done', 'failed', 'stopped', 'destroyed', 'interrupted']);
+    const term = this.items.filter((x) => zhong.has(String(x.status || '')));
+    if (term.length <= maxZhongTai) return 0;
+    const sha = new Set(term.slice(0, term.length - maxZhongTai).map((x) => x.id));
+    const before = this.items.length;
+    this.items = this.items.filter((x) => !sha.has(x.id));
+    this.save();
+    return before - this.items.length;
   }
   /** 派一个新小弟；成功返回记录，失败返回 error（不抛错） */
   pai(

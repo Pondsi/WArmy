@@ -70,7 +70,8 @@ export function chaoShiCaiJue(
   task: { deadline: number; rounds: number; baseMs: number },
   now: number, abnormal: boolean, pz: HouTaiPeiZhi,
 ): { action: 'stop-abnormal' | 'stop-2rounds' | 'continue'; newDeadline?: number; record: YuCeJiLu } {
-  const rec: YuCeJiLu = { predicted: task.deadline - (now - (task.deadline - task.baseMs)), actual: now, timeoutRound: task.rounds + 1, abnormal, ts: now };
+  /* 记录本轮**预测窗口长度**（原实现算式绕，实测=上一轮预测秒数）；actual=到点时刻 */
+  const rec: YuCeJiLu = { predicted: Math.max(1000, Number(task.baseMs) || 1000), actual: now, timeoutRound: task.rounds + 1, abnormal, ts: now };
   if (abnormal) return { action: 'stop-abnormal', record: { ...rec, continued: false } };
   const rounds = task.rounds + 1;
   if (rounds >= LIAN_XU_CHAO_SHI_SHANG_XIAN) return { action: 'stop-2rounds', record: { ...rec, continued: false } };
@@ -87,11 +88,17 @@ export function yuCeWuCha(history: YuCeJiLu[]): number {
   if (!hs.length) return 0;
   return hs.reduce((s, h) => s + Math.abs(Number(h.actual) - Number(h.predicted)) / Number(h.predicted), 0) / hs.length; // MAPE
 }
-/** maxCap 自改进：>24h 需审批；否则误差不升才采纳 */
+/** maxCap 自改进：>24h 需审批；否则**用候选上限重算历史误差，不升才采纳**（R541 修正：原实现自比恒真） */
+export function yuCeWuChaWith(pz: HouTaiPeiZhi, maxCap: number): number {
+  const yin = conformalYinZi(pz.history, pz.fenWei);
+  const hs = (pz.history || []).filter((h) => h && Number(h.predicted) > 0 && Number(h.actual) > 0);
+  if (!hs.length) return 0;
+  return hs.reduce((s, h) => s + Math.abs(Number(h.actual) - Math.min(maxCap, Number(h.predicted) * yin)) / Number(h.actual), 0) / hs.length;
+}
 export function maxCapGaiJin(pz: HouTaiPeiZhi, houXuan: number): { accept: boolean; needsApproval: boolean; value: number } {
   const v = Math.max(60 * 1000, Math.round(houXuan));
   if (v > MAX_CAP_SHEN_PI_XIAN) return { accept: false, needsApproval: true, value: pz.maxCap };
-  const ok = danDiaoZhengXiang(yuCeWuCha(pz.history), yuCeWuCha(pz.history)); // 同历史下结构不变即不降；真实改进由调用方带新历史评估
+  const ok = danDiaoZhengXiang(yuCeWuChaWith(pz, pz.maxCap), yuCeWuChaWith(pz, v));
   return { accept: ok, needsApproval: false, value: v };
 }
 /** 合并上限自改进（只改 auto）：加权(拒派排队+资源压力)不升才采纳；clamp[1,50]；不到0 */

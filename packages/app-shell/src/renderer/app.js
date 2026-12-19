@@ -11297,7 +11297,7 @@ async function langDuWenBen(text, btnEl) {
       items = (r && r.items) || [];
     } catch { items = []; }
     const ji = $('fenShenJiShu');
-    const run = items.filter((x) => (x.status || 'running') === 'running').length;
+    const run = items.filter((x) => ['running', 'background', 'await-wake', 'await-auth', 'timeout-judging'].includes(String(x.status || 'running'))).length;
     /** 项 4：有小弟还在跑 = 有后台任务 ⇒ 动态小字最左边那只牛马开始上下蹦跶 */
     niuMaBengGengXin(run);
     if (ji) {
