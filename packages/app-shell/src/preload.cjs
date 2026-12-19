@@ -1043,6 +1043,10 @@ diagOpenFolder: () => ipcRenderer.invoke('warmy:zhenDuanWenJianJiaDaKai'), // R3
   xiaoDiTingZhi: (payload) => ipcRenderer.invoke('warmy:xiaoDiTingZhi', payload),
   /** 第 34 轮 项 9：重试 = 用同一个供应商/模型把这件子任务再真跑一遍 */
   xiaoDiChongShi: (payload) => ipcRenderer.invoke('warmy:xiaoDiChongShi', payload),
+  /* R539：分身后台化——删除两阶段 / maxCap 审批 / 后台配置 */
+  xiaoDiShanChu: (payload) => ipcRenderer.invoke('warmy:xiaoDiShanChu', payload),
+  houTaiShenPi: (payload) => ipcRenderer.invoke('warmy:houTaiShenPi', payload),
+  houTaiPeiZhiDu: () => ipcRenderer.invoke('warmy:houTaiPeiZhiDu'),
   /** 删除会话：连带本会话知识库 + 工作区；牛马在群聊/项目里会被拒绝 */
   sessionDelete: (payload) => ipcRenderer.invoke('warmy:huiHuaShanChu', payload),
   /** R260 项8：主进程广播「会话已删」（解散/删除/延迟真删完成）⇒ 渲染层统一移出列表 */

@@ -5868,7 +5868,7 @@ async function langDuWenBen(text, btnEl) {
   /** R312：系统小字只认「通知式」文案；正常回复即使被误标 system 也画气泡（修复“回复样式没了”）。 */
   function shiXiTongNoticeWen(wen) {
     const s = String(wen || '').trim();
-    return /^(（|\(|HTTP|⚠|回档|【)/.test(s) || /本轮回复失败|模型调用失败|鉴权失败|请在设置|已到预警点|已停下|没写够|我在这里等你的补充|模型供应商拒绝/.test(s);
+    return /^(（|\(|HTTP|⚠|回档|【)/.test(s) || /本轮回复失败|模型调用失败|鉴权失败|请在设置|已到预警点|已停下|没写够|我在这里等你的补充|模型供应商拒绝|已经被终止|因应用重启被中断/.test(s);
   }
   /** R312：401/403 等鉴权错误→友好引导（不裸露原始 JSON）。 */
   function youHaoJianQuanCuo(msg) {
@@ -8649,6 +8649,17 @@ async function langDuWenBen(text, btnEl) {
         xi.className = 'xiTongXiaoZi';
         /* R312：鉴权类原始错误（401/403 JSON）统一友好化，不裸露原始报文。 */
         xi.textContent = youHaoJianQuanCuo(m.text) || m.text;
+        /* R539：审批申请系统记录内带批准/拒绝（批准前旧值不生效） */
+        if (/【审批申请】/.test(String(m.text || ''))) {
+          const mk = (wen, approve) => {
+            const b = document.createElement('button');
+            b.className = 'anNiuXiao'; b.style.marginLeft = '6px'; b.textContent = wen;
+            b.onclick = async () => { try { await window.warmy.houTaiShenPi?.({ approve }); } catch { /* noop */ } b.disabled = true; };
+            xi.appendChild(b);
+          };
+          mk(tOr('houtai.approve', '批准'), true);
+          mk(tOr('houtai.reject', '拒绝'), false);
+        }
         heZi.appendChild(xi);
         return;
       }
@@ -11265,7 +11276,7 @@ async function langDuWenBen(text, btnEl) {
        · 右键菜单**只有「停止」**（已停止时灰掉）；选中的那行加**强调外框**
        · 用户可以自己加这张卡；有子代理出现时**自动加回来**                */
   const fenShenZhanKai = new Set();
-  const FEN_SHEN_WEN = { running: '进行中', done: '已完成', stopped: '已停止', failed: '已停止' };
+  const FEN_SHEN_WEN = { running: '进行中', background: '后台执行', 'await-wake': '待唤醒', 'await-auth': '待授权', 'timeout-judging': '超时判定', stopping: '停止中', destroying: '销毁中', done: '已完成', stopped: '已停止', failed: '异常', destroyed: '已销毁', interrupted: '已中断' };
   function fsShiFen(ts) {
     const n = Number(ts) || 0;
     return n ? TZ.hm(n) : '00:00';
@@ -11308,7 +11319,7 @@ async function langDuWenBen(text, btnEl) {
      * 第 34 轮 项 11：**显示排序** = 已完成在最上 → 已停止 → 进行中在最下面。
      * 内容有变化就按这个重排；`id`/`hao`（小弟X号）是身份，**不跟着重排**。
      */
-    const FEN_DENG = { done: 0, stopped: 1, failed: 1, running: 2 };
+    const FEN_DENG = { done: 0, stopped: 1, failed: 1, interrupted: 1, destroying: 1, stopping: 1, running: 2, background: 2, 'await-wake': 2, 'await-auth': 2, 'timeout-judging': 2 };
     const xianShi = items.slice().sort((a, b) => {
       const da = FEN_DENG[String(a.status || 'running')] ?? 2;
       const db = FEN_DENG[String(b.status || 'running')] ?? 2;
@@ -11399,8 +11410,12 @@ async function langDuWenBen(text, btnEl) {
           }
           menu.appendChild(b);
         };
-        xiang(tOr('panel.fenshen.stop', '停止'), !yiTing, () => window.warmy.xiaoDiTingZhi?.({ id }));
-        xiang(tOr('panel.fenshen.retry', '重试'), zt !== 'running', () => window.warmy.xiaoDiChongShi?.({ id }));
+        xiang(tOr('panel.fenshen.destroy', '删除/销毁'), zt !== 'destroyed' && zt !== 'destroying' && zt !== 'stopping', async () => {
+          /* R539：二次确认→先停止→收尾→销毁→移除→系统记录 */
+          const okDel = await uiConfirm(tOr('panel.fenshen.destroyConfirm', '将先终止该分身的任务、等收尾完成后销毁分身并从卡片移除，同时记录到派出会话。是否继续？'), tOr('panel.fenshen.destroy', '删除/销毁'));
+          if (!okDel) return;
+          await window.warmy.xiaoDiShanChu?.({ id });
+        });
         document.body.appendChild(menu);
         const close = (ev) => { if (!menu.contains(ev.target)) { menu.remove(); document.removeEventListener('click', close); } };
         setTimeout(() => document.addEventListener('click', close), 0);

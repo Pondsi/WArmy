@@ -37,9 +37,15 @@ export interface XiaoDiJiLu {
   modelId?: string;
   /** 该模型属于哪个供应商预设（「重试」要能用**同一个供应商**再跑一遍） */
   presetId?: string;
-  /** 运行状态：running=进行中 / done=已完成 / failed=异常停止 / stopped=被手动停止 */
-  status?: 'running' | 'done' | 'failed' | 'stopped';
+  /** 运行状态：R539 扩后台状态机（running/background/await-wake/await-auth/timeout-judging/stopping/destroying/done/failed/stopped/destroyed/interrupted） */
+  status?: 'running' | 'background' | 'await-wake' | 'await-auth' | 'timeout-judging' | 'stopping' | 'destroying' | 'done' | 'failed' | 'stopped' | 'destroyed' | 'interrupted';
   endedAt?: number;
+  /** R539 后台字段：是否后台 + deadline + 连续超时轮数 + 基础估计 + 收尾标记 */
+  bg?: boolean;
+  deadline?: number;
+  chaoShiLun?: number;
+  baseMs?: number;
+  shouWeiWan?: boolean;
 }
 
 /** 从已有名字里挑出下一个编号（1 起；跳过已占用） */
@@ -114,6 +120,14 @@ export class XiaoDiDengJiBu {
     this.save();
     return this.items[i] ?? null;
   }
+  /** R539：销毁后从账本移除（完全终止后卡片删除） */
+  shanChu(id: string): boolean {
+    const i = this.items.findIndex((x) => x.id === id);
+    if (i < 0) return false;
+    this.items.splice(i, 1);
+    this.save();
+    return true;
+  }
   /** 派一个新小弟；成功返回记录，失败返回 error（不抛错） */
   pai(
     fuMing: string,
@@ -149,12 +163,16 @@ export function xiaoDiToolSpecs(): Array<{ type: 'function'; function: { name: s
         name: 'spawn_subagent',
         description:
           '派一个子代理（小弟）去独立完成一个子任务，名字会是「你的名字-小弟N号」。' +
-          '适合把大任务拆开并行做；子任务做完会把结论回传给你。子代理与你共用同一个工作区。',
+          '适合把大任务拆开并行做；子任务做完会把结论回传给你。子代理与你共用同一个工作区。' +
+          'R539：预计等待较长且无需你持续决策时传 background:true（或 estSeconds 估计秒数）⇒ 转后台 detach，前台立即空闲可继续聊天/派新任务；完成/异常自动唤醒处理。需你逐步介入的传 interactive:true 不转后台。',
         parameters: {
           type: 'object',
           properties: {
             task: { type: 'string', description: '要交给小弟去做的**一件具体的事**（写清楚交付物）' },
             title: { type: 'string', description: '给这个子任务起的短名（可选）' },
+            background: { type: 'boolean', description: 'R539：强制转后台 detach（可选）' },
+            estSeconds: { type: 'number', description: 'R539：预计耗时秒数（供派发判据与 deadline 预测，可选）' },
+            interactive: { type: 'boolean', description: 'R539：需 AI 逐步介入⇒不转后台（可选）' },
           },
           required: ['task'],
         },
