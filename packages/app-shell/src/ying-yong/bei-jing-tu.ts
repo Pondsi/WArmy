@@ -172,7 +172,7 @@ export function chuangJianBeiJingTu(yiLai: BeiJingTuYiLai) {
   interface BiaoMianZu { xuan: string; ji: string; liangJi: number; anJi: number; liangMu: number; anMu: number; xia: number; shang: number }
 
   /** 浮层（下拉面板/弹窗/右键菜单/提示泡/吐司）＝**真半透明＋背景霜化**，不再拿裁剪图冒充透明。 */
-  const FU_CENG_XUAN = '.provXiaLaPan,.duiHuaKuangKa,.shouDongMoXingTan,.cjmb-dialog,.cjmb-card,.shangXiaWenCaiDan,.ctxTipQiPao,.startGuide,.startGuidePill,.gengDuoCaiDanMianBan,.yuYinCaiDan,.jinJiCaiDan,.jianYiToast,.w11ColorKa';
+  const FU_CENG_XUAN = '.provXiaLaPan,.duiHuaKuangKa,.shouDongMoXingTan,.cjmb-dialog,.cjmb-card,.shangXiaWenCaiDan,.ctxTipQiPao,.startGuide,.startGuidePill,.gengDuoCaiDanMianBan,.yuYinCaiDan,.jinJiCaiDan,.jianYiToast,.w11ColorKa,.ddDesc';
   /** 表单控件（设置页大量 input/select/textarea 与自定义下拉按钮）也要带图，否则一块块纯白挡图。 */
   const ZI_DUAN_XUAN = 'input:where(:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):not([type="button"]):not([type="submit"]):not([type="hidden"])),select,textarea:where(:not(#shuRu)),.provXiaLaBtn';
   const KA_XUAN = '.sheZhiKa,.lieBiaoKa,.hwKa,.shiLiKa,.dashKa,.provKa,.cpTiaoMu,.bz-xiaoXi,.bz-jhDetails,.peiZhiDaoHang,.jinengSaoMiaoKuai,.mianBanKuai,.chengYuanHang,.siKaoKuai,.zhongJianKa,.guoChengLie,.siKaoDuanKuai';
@@ -287,7 +287,7 @@ export function chuangJianBeiJingTu(yiLai: BeiJingTuYiLai) {
       + `button:not([style*="background"]):not(.anNiuZhuYao):not(.zanCaiBtn):not(.x):active{box-shadow:${AO_XIA} !important;}`
       + `html[data-theme="dark"] button:not([style*="background"]):not(.anNiuZhuYao):not(.zanCaiBtn):not(.x){box-shadow:${FU_DIAO_SHEN} !important;}`
       + `input:not([type]),input[type="text"],input[type="search"],input[type="password"],input[type="number"],input[type="url"],input[type="email"],textarea:not(#shuRu),select{background-color:transparent !important;background-image:none !important;box-shadow:${AO_XIA} !important;border:${BIAN} !important;}`
-      + `.lieBiaoTiaoMu,.ceLanTiaoMu,.moXingGuanLiKa,.moXingGuanLi,.moXingHang,.siKaoKuai,.mianBanKuai,.jinengSaoMiaoKuai{background-color:transparent !important;background-image:none !important;}`
+      + `.lieBiaoTiaoMu,.ceLanTiaoMu,.moXingGuanLiKa,.moXingGuanLi,.moXingHang,.siKaoKuai,.mianBanKuai,.jinengSaoMiaoKuai,.mgrKa,.mgrKa[open],.mgrKa summary,.mgrTi,.mgrZhe,.mgrTi .mgrZhe>summary,.mgrChain li,.mgrMoXingJi,.mgrLb,.mgrAddRow,.ctgHang,.ctgHangHead,.dashXiangQing,.pfMuLuNei,.huiZhang.off{background-color:transparent !important;background-image:none !important;}`
       + `.lieBiaoTiaoMu:hover{background-color:transparent !important;box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--accent, #A87654) 28%, transparent) !important;}`
       + `.lieBiaoTiaoMu.jiHuo{background-color:transparent !important;box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--accent, #A87654) 45%, transparent) !important;}`
       + `.ceLanTiaoMu.jiHuo{background-color:transparent !important;box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--accent, #A87654) 45%, transparent) !important;border-radius:8px;}`
