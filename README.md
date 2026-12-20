@@ -55,7 +55,7 @@ A memory system with no context compression at all: nothing old is quietly squee
 
 World coordinates — <strong>Mengdong</strong>: with the agent itself as the origin, everything it encounters is placed inside, so it grasps how things are connected. As you use it, Mengdong grows, and your agent comes to have a worldview of its own.
 
-> <strong>Prediction, quality, behaviour, world coordinates and more each have their own self-evolution system: they keep improving while idle, and Pareto / monotonic ratchets ensure the measured metrics never regress.</strong>
+<strong>Prediction, quality, behaviour, world coordinates and more each have their own self-evolution system: they keep improving while idle, and Pareto / monotonic ratchets ensure the measured metrics never regress.</strong>
 
 > **Speech is the voice of the heart; writing is the picture of the heart.**
 >
@@ -170,7 +170,7 @@ WArmy stands on open-source work. Resolved dependency versions are listed in `pn
 
 世界座標系統——<strong>懵懂</strong>：以智能體自身為原點，把所有遇見的事物都放入其中，讓智能體理解事物之間的關聯性。隨著你的使用，懵懂將逐漸壯大，讓智能體擁有自己的世界觀。
 
-> <strong>預測／品質／行為／世界座標等，都有各自的自我進化系統，在空閒時不斷自我改進，並以 Pareto／單調棘輪<strong>確保已度量指標不退化</strong>。</strong>
+<strong>預測／品質／行為／世界座標等，都有各自的自我進化系統，在空閒時不斷自我改進，並以 Pareto／單調棘輪<strong>確保已度量指標不退化</strong>。</strong>
 
 > **言，心聲也；書，心畫也。**
 >
@@ -285,7 +285,7 @@ WArmy stands on open-source work. Resolved dependency versions are listed in `pn
 
 إحداثيات العالم — <strong>مِنگ‌دون</strong>: الوكيلُ نفسُه هو المركز، وكلُّ ما يلقاه يُوضَع فيه، فيُدرك كيف تتّصل الأشياء بعضها ببعض. ومع استعمالك ينمو مِنگ‌دون، حتى يصير للوكيل رؤيتُه الخاصّة للعالم.
 
-> <strong>التنبّؤ والجودة والسلوك وإحداثيات العالم وغيرها — لكلٍّ منها نظامُ تطوّرٍ ذاتيٍّ خاصّ يتحسّن بلا انقطاع في أوقات الفراغ، بمزالقَ باريتيّةٍ/أحاديّة تكفل ألّا تتراجع المقاييسُ المرصودة.</strong>
+<strong>التنبّؤ والجودة والسلوك وإحداثيات العالم وغيرها — لكلٍّ منها نظامُ تطوّرٍ ذاتيٍّ خاصّ يتحسّن بلا انقطاع في أوقات الفراغ، بمزالقَ باريتيّةٍ/أحاديّة تكفل ألّا تتراجع المقاييسُ المرصودة.</strong>
 
 > **الكلامُ صوتُ القلب، والكتابةُ رسمُ القلب.**
 >
@@ -400,7 +400,7 @@ System pamięci, który nie potrzebuje kompresji kontekstu: nic starego nie jest
 
 Współrzędne świata — <strong>Mengdong</strong>: z samym agentem jako początkiem układu, wszystko, co napotyka, trafia do środka, dzięki czemu rozumie powiązania między rzeczami. W miarę używania Mengdong rośnie, aż agent zyska własny światopogląd.
 
-> <strong>Przewidywanie, jakość, zachowanie, współrzędne świata i inne — każdy obszar ma własny system samoewolucji, doskonalący się bez przerwy w bezczynności, z zapadkami Pareto/monotonicznymi gwarantującymi, że mierzone wskaźniki nigdy się nie cofają.</strong>
+<strong>Przewidywanie, jakość, zachowanie, współrzędne świata i inne — każdy obszar ma własny system samoewolucji, doskonalący się bez przerwy w bezczynności, z zapadkami Pareto/monotonicznymi gwarantującymi, że mierzone wskaźniki nigdy się nie cofają.</strong>
 
 > **Mowa jest głosem serca, pismo jego obrazem.**
 >
@@ -515,7 +515,7 @@ WArmy stands on open-source work. Resolved dependency versions are listed in `pn
 
 مختصاتِ جهان — <strong>مِنگ‌دون</strong>: خودِ عامل مبدأ است و هر آنچه به آن برمی‌خورد درونش نشانده می‌شود، تا پیوندِ چیزها با یکدیگر را دریابد. با به‌کارگیریِ تو مِنگ‌دون می‌بالد، تا عامل جهان‌بینیِ خاصِ خود را بیابد.
 
-> <strong>پیش‌بینی، کیفیت، رفتار، مختصاتِ جهان و دیگر حوزه‌ها — هرکدام سامانهٔ خود‌تکاملیِ خویش را دارند که در بیکاری پیوسته بهتر می‌شود، با چرخ‌دنده‌های پارتو/یکنوا که تضمین می‌کنند شاخص‌های سنجیده هرگز پس نروند.</strong>
+<strong>پیش‌بینی، کیفیت، رفتار، مختصاتِ جهان و دیگر حوزه‌ها — هرکدام سامانهٔ خود‌تکاملیِ خویش را دارند که در بیکاری پیوسته بهتر می‌شود، با چرخ‌دنده‌های پارتو/یکنوا که تضمین می‌کنند شاخص‌های سنجیده هرگز پس نروند.</strong>
 
 > **سخن آوازِ دل است و نوشتار نقشِ دل.**
 >
@@ -630,7 +630,7 @@ Et hukommelsessystem, der ikke behøver at komprimere kontekst: intet gammelt pr
 
 Verdenskoordinater — <strong>Mengdong</strong>: med agenten selv som udgangspunkt anbringes alt, hvad den møder, derinde, så den forstår, hvordan ting hænger sammen. Efterhånden som du bruger den, vokser Mengdong, og din agent får sit eget verdenssyn.
 
-> <strong>Forudsigelse, kvalitet, adfærd, verdenskoordinater og mere har hver sit selvudviklingssystem: de forbedres uafbrudt i tomgang, og Pareto/monotone skralder sikrer, at de målte tal aldrig går tilbage.</strong>
+<strong>Forudsigelse, kvalitet, adfærd, verdenskoordinater og mere har hver sit selvudviklingssystem: de forbedres uafbrudt i tomgang, og Pareto/monotone skralder sikrer, at de målte tal aldrig går tilbage.</strong>
 
 > **Talen er hjertets røst, skriften hjertets billede.**
 >
@@ -745,7 +745,7 @@ Ein Gedächtnissystem, das keine Kontextkompression braucht: Nichts Altes wird s
 
 Weltkoordinaten — <strong>Mengdong</strong>: Mit dem Agenten selbst als Ursprung wird alles, was ihm begegnet, darin verortet, sodass er versteht, wie die Dinge zusammenhängen. Mit deiner Nutzung wächst Mengdong, und dein Agent gewinnt ein eigenes Weltbild.
 
-> <strong>Vorhersage, Qualität, Verhalten, Weltkoordinaten und mehr haben jeweils ihr eigenes Selbstentwicklungssystem: Sie verbessern sich im Leerlauf fortlaufend, und Pareto-/monotone Ratschen garantieren, dass gemessene Kennzahlen nie schlechter werden.</strong>
+<strong>Vorhersage, Qualität, Verhalten, Weltkoordinaten und mehr haben jeweils ihr eigenes Selbstentwicklungssystem: Sie verbessern sich im Leerlauf fortlaufend, und Pareto-/monotone Ratschen garantieren, dass gemessene Kennzahlen nie schlechter werden.</strong>
 
 > **Die Rede ist die Stimme des Herzens, die Schrift sein Bild.**
 >
@@ -860,7 +860,7 @@ WArmy stands on open-source work. Resolved dependency versions are listed in `pn
 
 Мировые координаты — <strong>Mengdong</strong>: сам агент служит началом координат, и всё, что он встречает, помещается внутрь, так что он понимает связи вещей между собой. С твоим использованием Mengdong растёт, и у агента появляется собственное мировоззрение.
 
-> <strong>Предсказание, качество, поведение, мировые координаты и другое — у каждого своя система саморазвития: она непрерывно улучшается в простое, а храповики Парето/монотонные гарантируют, что измеряемые метрики никогда не ухудшаются.</strong>
+<strong>Предсказание, качество, поведение, мировые координаты и другое — у каждого своя система саморазвития: она непрерывно улучшается в простое, а храповики Парето/монотонные гарантируют, что измеряемые метрики никогда не ухудшаются.</strong>
 
 > **Речь — голос сердца, письмо — его образ.**
 >
@@ -975,7 +975,7 @@ Un système de mémoire qui n'a pas besoin de compresser le contexte : rien d'an
 
 Coordonnées du monde — <strong>Mengdong</strong> : l'agent lui-même sert d'origine, et tout ce qu'il rencontre y prend place, pour qu'il comprenne comment les choses sont liées. À mesure que tu l'utilises, Mengdong grandit, et ton agent se dote de sa propre vision du monde.
 
-> <strong>Prédiction, qualité, comportement, coordonnées du monde et d'autres ont chacun leur système d'auto-évolution : ils s'améliorent sans relâche au repos, et des cliquets Pareto/monotones garantissent que les métriques mesurées ne régressent jamais.</strong>
+<strong>Prédiction, qualité, comportement, coordonnées du monde et d'autres ont chacun leur système d'auto-évolution : ils s'améliorent sans relâche au repos, et des cliquets Pareto/monotones garantissent que les métriques mesurées ne régressent jamais.</strong>
 
 > **La parole est la voix du cœur, l'écriture en est l'image.**
 >
@@ -1090,7 +1090,7 @@ WArmy stands on open-source work. Resolved dependency versions are listed in `pn
 
 세계 좌표 — <strong>멍둥(Mengdong)</strong>: 에이전트 자신이 원점이 되어 마주치는 모든 것을 그 안에 놓음으로써 사물 사이의 연관을 이해합니다. 당신이 쓸수록 멍둥은 자라나고, 에이전트는 자기만의 세계관을 갖게 됩니다.
 
-> <strong>예측, 품질, 행동, 세계 좌표 등은 각자 자기 진화 체계를 갖추고 있어 유휴 시간에 끊임없이 개선되며, 파레토／단조 래칫으로 측정 지표가 퇴보하지 않음을 보장합니다.</strong>
+<strong>예측, 품질, 행동, 세계 좌표 등은 각자 자기 진화 체계를 갖추고 있어 유휴 시간에 끊임없이 개선되며, 파레토／단조 래칫으로 측정 지표가 퇴보하지 않음을 보장합니다.</strong>
 
 > **말은 마음의 소리이고, 글은 마음의 그림이다.**
 >
@@ -1205,7 +1205,7 @@ Een geheugensysteem dat geen contextcompressie nodig heeft: niets ouds wordt sti
 
 Wereldcoördinaten — <strong>Mengdong</strong>: met de agent zelf als oorsprong wordt alles wat hij tegenkomt erin geplaatst, zodat hij begrijpt hoe dingen met elkaar samenhangen. Naarmate je het gebruikt, groeit Mengdong, en krijgt je agent een eigen wereldbeeld.
 
-> <strong>Voorspelling, kwaliteit, gedrag, wereldcoördinaten en meer hebben elk hun eigen zelfevolutiesysteem: ze verbeteren voortdurend in rust, en Pareto/monotone palmechanismen garanderen dat gemeten metrieken nooit achteruitgaan.</strong>
+<strong>Voorspelling, kwaliteit, gedrag, wereldcoördinaten en meer hebben elk hun eigen zelfevolutiesysteem: ze verbeteren voortdurend in rust, en Pareto/monotone palmechanismen garanderen dat gemeten metrieken nooit achteruitgaan.</strong>
 
 > **Spraak is de stem van het hart, schrift zijn beeld.**
 >
@@ -1320,7 +1320,7 @@ Paměťový systém, který nepotřebuje kompresi kontextu: nic starého se tiš
 
 Světové souřadnice — <strong>Mengdong</strong>: samotný agent je počátkem souřadnic a vše, co potká, se do nich ukládá, aby chápal souvislosti mezi věcmi. Jak ho používáš, Mengdong roste a tvůj agent získává vlastní světonázor.
 
-> <strong>Předpověď, kvalita, chování, světové souřadnice a další mají každý svůj systém sebezlepšování: v nečinnosti se nepřetržitě zdokonalují a Pareto/monotónní rohatky zaručují, že měřené metriky nikdy neustoupí.</strong>
+<strong>Předpověď, kvalita, chování, světové souřadnice a další mají každý svůj systém sebezlepšování: v nečinnosti se nepřetržitě zdokonalují a Pareto/monotónní rohatky zaručují, že měřené metriky nikdy neustoupí.</strong>
 
 > **Řeč je hlas mysli, písmo její obraz.**
 >
@@ -1435,7 +1435,7 @@ Et minnesystem som ikke trenger kontekstkompresjon: ingenting gammelt presses st
 
 Verdenskoordinater — <strong>Mengdong</strong>: med agenten selv som origo plasseres alt den møter inni der, så den forstår hvordan ting henger sammen. Etter hvert som du bruker den, vokser Mengdong, og agenten din får sitt eget verdensbilde.
 
-> <strong>Prediksjon, kvalitet, atferd, verdenskoordinater og mer har hvert sitt selvutviklingssystem: de forbedres uavbrutt i tomgang, og Pareto/monotone skralle sikrer at målte tall aldri går tilbake.</strong>
+<strong>Prediksjon, kvalitet, atferd, verdenskoordinater og mer har hvert sitt selvutviklingssystem: de forbedres uavbrutt i tomgang, og Pareto/monotone skralle sikrer at målte tall aldri går tilbake.</strong>
 
 > **Talen er hjertets røst, skriften dets bilde.**
 >
@@ -1550,7 +1550,7 @@ Um sistema de memória que não precisa de comprimir o contexto: nada de antigo 
 
 Coordenadas do mundo — <strong>Mengdong</strong>: com o próprio agente como origem, tudo o que encontra é colocado lá dentro, para compreender como as coisas se ligam entre si. À medida que o usas, Mengdong cresce e o teu agente ganha uma visão do mundo própria.
 
-> <strong>Previsão, qualidade, comportamento, coordenadas do mundo e mais têm cada um o seu sistema de autoevolução: melhoram sem cessar em repouso, e catracas de Pareto/monotónicas garantem que as métricas medidas nunca regridem.</strong>
+<strong>Previsão, qualidade, comportamento, coordenadas do mundo e mais têm cada um o seu sistema de autoevolução: melhoram sem cessar em repouso, e catracas de Pareto/monotónicas garantem que as métricas medidas nunca regridem.</strong>
 
 > **A palavra é a voz do coração, a escrita a sua imagem.**
 >
@@ -1665,7 +1665,7 @@ WArmy stands on open-source work. Resolved dependency versions are listed in `pn
 
 世界座標 — <strong>懵懂（もうどう）</strong>：社畜自身を原点とし、出会ったすべての事物をその中に置くことで、事物どうしのつながりを理解させます。使うほどに懵懂は育ち、やがて社畜は自分だけの世界観を持ちます。
 
-> <strong>予測／品質／振る舞い／世界座標など、それぞれに自己進化系があり、空闲時に絶えず改良され、Pareto／単調ラチェットが計測指標の退行を防ぎます。</strong>
+<strong>予測／品質／振る舞い／世界座標など、それぞれに自己進化系があり、空闲時に絶えず改良され、Pareto／単調ラチェットが計測指標の退行を防ぎます。</strong>
 
 > **言は心の声、書は心の画。**
 >
@@ -1780,7 +1780,7 @@ Ett minnessystem som inte behöver komprimera kontexten: inget gammalt pressas t
 
 Världskoordinater — <strong>Mengdong</strong>: med agenten själv som origo placeras allt den möter däri, så att den förstår hur ting hänger samman. I takt med att du använder den växer Mengdong, och din agent får en egen världsbild.
 
-> <strong>Prediktion, kvalitet, beteende, världskoordinater med mera har var sitt självutvecklingssystem: de förbättras oavbrutet i vila, och Pareto/monotona spärrar garanterar att mätta tal aldrig backar.</strong>
+<strong>Prediktion, kvalitet, beteende, världskoordinater med mera har var sitt självutvecklingssystem: de förbättras oavbrutet i vila, och Pareto/monotona spärrar garanterar att mätta tal aldrig backar.</strong>
 
 > **Talet är hjärtats röst, skriften dess bild.**
 >
@@ -1895,7 +1895,7 @@ Memorsistemo, kiu bezonas nenian kuntekstan kunpremadon: nenio malnova estas sil
 
 Mondokoordinatoj — <strong>Mengdong</strong>: la agento mem estas la origino, kaj ĉio, kion ĝi renkontas, estas metata enen, por ke ĝi komprenu kiel la aferoj interligiĝas. Ju pli vi uzas ĝin, des pli Mengdong kreskas, kaj via agento akiras propran mondvidon.
 
-> <strong>Prognozo, kvalito, konduto, mondokoordinatoj kaj plu ĉiu havas sian propran mem-evoluan sistemon: ili pliboniĝas senĉese dum senlaboreco, kaj Pareto/monotonaj klikiloj garantias, ke mezuritaj metrikoj neniam regresas.</strong>
+<strong>Prognozo, kvalito, konduto, mondokoordinatoj kaj plu ĉiu havas sian propran mem-evoluan sistemon: ili pliboniĝas senĉese dum senlaboreco, kaj Pareto/monotonaj klikiloj garantias, ke mezuritaj metrikoj neniam regresas.</strong>
 
 > **Parolo estas la voĉo de la koro, skribo ĝia bildo.**
 >
@@ -2010,7 +2010,7 @@ WArmy stands on open-source work. Resolved dependency versions are listed in `pn
 
 พิกัดโลก — <strong>Mengdong</strong>: เอเจนต์เองเป็นจุดกำเนิด ทุกสิ่งทุกอย่างที่พบจะถูกวางไว้ข้างใน เพื่อให้เข้าใจความเชื่อมโยงระหว่างสิ่งต่างๆ ยิ่งคุณใช้ Mengdong ก็ยิ่งเติบโต และเอเจนต์ก็มีมุมมองโลกเป็นของตัวเอง
 
-> <strong>การคาดการณ์ คุณภาพ พฤติกรรม พิกัดโลก และอื่นๆ ต่างมีระบบวิวัฒน์ตนเอง ค่อยๆ ดีขึ้นไม่หยุดในยามว่าง และเฟืองพาเรโต/ทางเดียวรับประกันว่าตัวชี้วัดที่วัดได้จะไม่ถดถอย</strong>
+<strong>การคาดการณ์ คุณภาพ พฤติกรรม พิกัดโลก และอื่นๆ ต่างมีระบบวิวัฒน์ตนเอง ค่อยๆ ดีขึ้นไม่หยุดในยามว่าง และเฟืองพาเรโต/ทางเดียวรับประกันว่าตัวชี้วัดที่วัดได้จะไม่ถดถอย</strong>
 
 > **คำพูดคือเสียงของใจ หนังสือคือภาพของใจ**
 >
@@ -2125,7 +2125,7 @@ Bağlam sıkıştırmasına ihtiyaç duymayan bir bellek sistemi: eski hiçbir �
 
 Dünya koordinatları — <strong>Mengdong</strong>: ajanın kendisi orijin olur ve karşılaştığı her şey içine yerleşir; böylece şeylerin birbirine nasıl bağlandığını kavrar. Siz kullandıkça Mengdong büyür ve ajanınız kendine ait bir dünya görüşü edinir.
 
-> <strong>Öngörü, kalite, davranış, dünya koordinatları ve daha fazlası — her birinin kendi kendine evrim sistemi vardır: boştayken durmaksızın iyileşirler ve Pareto/monoton mandallar ölçülen metriklerin asla gerilememesini garanti eder.</strong>
+<strong>Öngörü, kalite, davranış, dünya koordinatları ve daha fazlası — her birinin kendi kendine evrim sistemi vardır: boştayken durmaksızın iyileşirler ve Pareto/monoton mandallar ölçülen metriklerin asla gerilememesini garanti eder.</strong>
 
 > **Söz kalbin sesi, yazı onun resmidir.**
 >
@@ -2240,7 +2240,7 @@ WArmy stands on open-source work. Resolved dependency versions are listed in `pn
 
 Світові координати — <strong>Mengdong</strong>: сам агент править за початок координат, і все, що він зустрічає, вміщується всередину, тож він розуміє зв'язки речей між собою. З твоїм користуванням Mengdong росте, і агент набуває власного світогляду.
 
-> <strong>Передбачення, якість, поведінка, світові координати та інше — у кожного своя система саморозвитку: вона невпинно поліпшується в простої, а храповики Парето/монотонні гарантують, що виміряні метрики ніколи не погіршуються.</strong>
+<strong>Передбачення, якість, поведінка, світові координати та інше — у кожного своя система саморозвитку: вона невпинно поліпшується в простої, а храповики Парето/монотонні гарантують, що виміряні метрики ніколи не погіршуються.</strong>
 
 > **Мова — голос серця, письмо — його образ.**
 >
@@ -2355,7 +2355,7 @@ Un sistema de memoria que no necesita comprimir el contexto: nada viejo se expri
 
 Coordenadas del mundo — <strong>Mengdong</strong>: con el propio agente como origen, todo lo que encuentra se coloca dentro, para que comprenda cómo se relacionan las cosas. A medida que lo usas, Mengdong crece y tu agente adquiere una visión del mundo propia.
 
-> <strong>Predicción, calidad, comportamiento, coordenadas del mundo y más tienen cada uno su sistema de autoevolución: mejoran sin cesar en reposo, y trinquetes de Pareto/monotónicos garantizan que las métricas medidas nunca retroceden.</strong>
+<strong>Predicción, calidad, comportamiento, coordenadas del mundo y más tienen cada uno su sistema de autoevolución: mejoran sin cesar en reposo, y trinquetes de Pareto/monotónicos garantizan que las métricas medidas nunca retroceden.</strong>
 
 > **La palabra es la voz del corazón, la escritura su imagen.**
 >
@@ -2470,7 +2470,7 @@ Kontextus-tömörítést nem igénylő memóriarendszer: semmi régi nem présel
 
 Világkoordináták — <strong>Mengdong</strong>: maga az ügynök a kezdőpont, és minden, amivel találkozik, belekerül, hogy megértse a dolgok összefüggéseit. Ahogy használod, a Mengdong növekszik, és ügynököd saját világlátásra tesz szert.
 
-> <strong>Előrejelzés, minőség, viselkedés, világkoordináták és mások — mindegyiknek megvan a saját önevolúciós rendszere: üresjáratban szüntelenül javulnak, és Pareto/monotón reteszek garantálják, hogy a mért mutatók sosem romlanak.</strong>
+<strong>Előrejelzés, minőség, viselkedés, világkoordináták és mások — mindegyiknek megvan a saját önevolúciós rendszere: üresjáratban szüntelenül javulnak, és Pareto/monotón reteszek garantálják, hogy a mért mutatók sosem romlanak.</strong>
 
 > **A beszéd a szív hangja, az írás annak képe.**
 >
@@ -2585,7 +2585,7 @@ Un sistema di memoria che non ha bisogno di comprimere il contesto: nulla di vec
 
 Coordinate del mondo — <strong>Mengdong</strong>: l'agente stesso è l'origine, e tutto ciò che incontra vi viene collocato, così comprende come le cose si legano tra loro. Man mano che lo usi, Mengdong cresce e il tuo agente acquisisce una visione del mondo propria.
 
-> <strong>Previsione, qualità, comportamento, coordinate del mondo e altro hanno ciascuno il proprio sistema di autoevoluzione: migliorano senza sosta a riposo, e cricchetti di Pareto/monotoni garantiscono che le metriche misurate non regrediscano mai.</strong>
+<strong>Previsione, qualità, comportamento, coordinate del mondo e altro hanno ciascuno il proprio sistema di autoevoluzione: migliorano senza sosta a riposo, e cricchetti di Pareto/monotoni garantiscono che le metriche misurate non regrediscano mai.</strong>
 
 > **La parola è la voce del cuore, la scrittura ne è l'immagine.**
 >
@@ -2700,7 +2700,7 @@ WArmy stands on open-source work. Resolved dependency versions are listed in `pn
 
 विश्व-निर्देशांक — <strong>Mengdong</strong>: एजेंट स्वयं मूल-बिंदु है और उसके सामने आने वाली हर वस्तु उसके भीतर रखी जाती है, जिससे वह वस्तुओं के परस्पर संबंध समझता है। आपके उपयोग के साथ Mengdong बढ़ता है और एजेंट को अपना विश्वदृष्टिकोण मिलता है।
 
-> <strong>पूर्वानुमान, गुणवत्ता, व्यवहार, विश्व-निर्देशांक आदि — प्रत्येक की अपनी स्व-विकास प्रणाली है: वे निष्क्रिय समय में अविच्छिन्न सुधार करती हैं, और Pareto/एकदिष्ट रैचेट सुनिश्चित करते हैं कि मापे गए मानक कभी पीछे न जाएँ।</strong>
+<strong>पूर्वानुमान, गुणवत्ता, व्यवहार, विश्व-निर्देशांक आदि — प्रत्येक की अपनी स्व-विकास प्रणाली है: वे निष्क्रिय समय में अविच्छिन्न सुधार करती हैं, और Pareto/एकदिष्ट रैचेट सुनिश्चित करते हैं कि मापे गए मानक कभी पीछे न जाएँ।</strong>
 
 > **वाणी हृदय का स्वर है, लिपि उसका चित्र।**
 >
@@ -2815,7 +2815,7 @@ Sistem memori yang tidak memerlukan pemadatan konteks: tidak ada yang lama diper
 
 Koordinat dunia — <strong>Mengdong</strong>: agen itu sendiri menjadi titik asal, dan semua yang dijumpainya diletakkan di dalamnya, sehingga ia memahami keterkaitan antarbenda. Semakin kau menggunakannya, Mengdong tumbuh, dan agenmu memiliki pandangan dunianya sendiri.
 
-> <strong>Prediksi, mutu, perilaku, koordinat dunia, dan lainnya masing-masing memiliki sistem evolusi diri: semuanya membaik tanpa henti saat menganggur, dan ratchet Pareto/monotonik menjamin metrik terukur tidak pernah mundur.</strong>
+<strong>Prediksi, mutu, perilaku, koordinat dunia, dan lainnya masing-masing memiliki sistem evolusi diri: semuanya membaik tanpa henti saat menganggur, dan ratchet Pareto/monotonik menjamin metrik terukur tidak pernah mundur.</strong>
 
 > **Ucapan adalah suara hati, tulisan adalah gambar hati.**
 >
@@ -2930,7 +2930,7 @@ Một hệ thống trí nhớ không cần nén ngữ cảnh: không có gì cũ
 
 Tọa độ thế giới — <strong>Mengdong</strong>: chính tác nhân là gốc tọa độ, mọi thứ nó gặp đều được đặt vào trong, để nó hiểu mối liên hệ giữa các sự vật. Bạn càng dùng, Mengdong càng lớn dần, và tác nhân có được thế giới quan của riêng mình.
 
-> <strong>Dự báo, chất lượng, hành vi, tọa độ thế giới và nhiều mặt khác đều có hệ thống tự tiến hóa riêng: chúng cải thiện không ngừng lúc rảnh, và chốt Pareto/đơn điệu bảo đảm chỉ số đo được không bao giờ thụt lùi.</strong>
+<strong>Dự báo, chất lượng, hành vi, tọa độ thế giới và nhiều mặt khác đều có hệ thống tự tiến hóa riêng: chúng cải thiện không ngừng lúc rảnh, và chốt Pareto/đơn điệu bảo đảm chỉ số đo được không bao giờ thụt lùi.</strong>
 
 > **Lời là tiếng của lòng, chữ là hình của lòng.**
 >
