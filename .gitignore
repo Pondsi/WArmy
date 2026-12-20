@@ -111,6 +111,7 @@ packages/app-shell/scripts/verify-local-search.mjs
 /CHANGELOG.md
 /checksums.txt
 /CONTRIBUTING.md
+/.github/CONTRIBUTING.md
 /.mimocode/
 /.qoder/
 /scripts/
