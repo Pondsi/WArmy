@@ -71,6 +71,8 @@ The project itself is open source (the source code is public) under the <strong>
 
 #### Feature overview
 
+[Development philosophy](./开发理念.md)
+
 (to be added later)
 
 #### Acknowledgments
@@ -185,6 +187,8 @@ WArmy stands on open-source work. Resolved dependency versions are listed in `pn
 專案本身開源（原始碼公開），採 <strong>Pondsi 署名授權</strong>：唯一條件是署名 <strong>Pondsi</strong>——原版、改版、程式碼片段，自用或分發皆可。擴展性同樣開放：可安裝<strong>外掛、技能、MCP</strong>，也可以自行改造介面與功能。這就是你的軍團——你應對此負責，讓它變得更好。
 
 #### 功能簡介
+
+[開發理念](./开发理念.md)
 
 （待補）
 
@@ -301,6 +305,8 @@ WArmy stands on open-source work. Resolved dependency versions are listed in `pn
 
 #### نظرة عامة على الميزات
 
+[فلسفة التطوير](./开发理念.md)
+
 (ستُضاف لاحقًا)
 
 #### شكر وتقدير
@@ -415,6 +421,8 @@ Nasz własny system <strong>Diwen</strong>: maszynowo weryfikowalny układ wspó
 Sam projekt jest otwarty (kod źródłowy publiczny) na <strong>licencji Pondsi Attribution</strong>: jedynym warunkiem jest uznanie autorstwa <strong>Pondsi</strong> — oryginał, wersje zmodyfikowane i fragmenty, do użytku własnego i do rozpowszechniania. Rozszerzalność jest równie otwarta: instaluj <strong>wtyczki, umiejętności i serwery MCP</strong> oraz samodzielnie przekształcaj interfejs i funkcje. Ta legia jest Twoja — jesteś za nią odpowiedzialny i za to, by stawała się lepsza.
 
 #### Przegląd funkcji
+
+[Filozofia rozwoju](./开发理念.md)
 
 (do dodania później)
 
@@ -531,6 +539,8 @@ WArmy stands on open-source work. Resolved dependency versions are listed in `pn
 
 #### نگاهی به امکانات
 
+[فلسفهٔ توسعه](./开发理念.md)
+
 (بعداً افزوده می‌شود)
 
 #### سپاسگزاری
@@ -645,6 +655,8 @@ Vores eget <strong>Diwen</strong>-system: et maskinverificerbart begrebskoordina
 Selve projektet er open source (kildekoden er offentlig) under <strong>Pondsi Attribution-licensen</strong>: den eneste betingelse er kredit til <strong>Pondsi</strong> — original, modificeret eller uddrag, til eget brug eller distribution. Udvidelsesmulighederne er lige så åbne: installér <strong>plugins, skills og MCP-servere</strong>, og omskab selv grænsefladen og funktionerne. Denne legion er din — du har ansvaret for den, og for at gøre den bedre.
 
 #### Funktionsoversigt
+
+[Udviklingsfilosofi](./开发理念.md)
 
 (tilføjes senere)
 
@@ -761,6 +773,8 @@ Das Projekt selbst ist quelloffen (der Quellcode ist öffentlich) unter der <str
 
 #### Funktionsübersicht
 
+[Entwicklungsphilosophie](./开发理念.md)
+
 (wird später ergänzt)
 
 #### Danksagungen
@@ -875,6 +889,8 @@ WArmy stands on open-source work. Resolved dependency versions are listed in `pn
 Сам проект открыт (исходный код публичен) под лицензией <strong>Pondsi Attribution</strong>: единственное условие — указание авторства <strong>Pondsi</strong>, для оригинала, изменений и фрагментов, в личном использовании и в распространении. Расширяемость столь же открыта: устанавливай <strong>плагины, навыки и серверы MCP</strong> и сам переделывай интерфейс и функции. Этот легион твой — и ты отвечаешь за него и за то, чтобы он становился лучше.
 
 #### Обзор возможностей
+
+[Философия разработки](./开发理念.md)
 
 (будет добавлено позже)
 
@@ -991,6 +1007,8 @@ Le projet lui-même est libre (le code source est public) sous la <strong>licenc
 
 #### Aperçu des fonctions
 
+[Philosophie de développement](./开发理念.md)
+
 (à ajouter plus tard)
 
 #### Remerciements
@@ -1105,6 +1123,8 @@ WArmy stands on open-source work. Resolved dependency versions are listed in `pn
 프로젝트 자체는 오픈소스(소스 코드 공개)이며 <strong>Pondsi 저작자표시 라이선스</strong>를 따릅니다: 유일한 조건은 <strong>Pondsi</strong> 표기 — 원본, 개작본, 코드 조각 모두, 개인 사용이든 배포든 같습니다. 확장성 역시 열려 있습니다: <strong>플러그인, 스킬, MCP 서버</strong>를 설치하고 화면과 기능을 직접 개조하십시오. 이 군단은 당신의 것이며 — 당신은 그것에 대해, 그리고 그것을 더 좋게 만드는 일에 대해 책임집니다.
 
 #### 기능 소개
+
+[개발 철학](./开发理念.md)
 
 (나중에 추가)
 
@@ -1221,6 +1241,8 @@ Het project zelf is open source (de broncode is openbaar) onder de <strong>Ponds
 
 #### Functieoverzicht
 
+[Ontwikkelingsfilosofie](./开发理念.md)
+
 (later toe te voegen)
 
 #### Dankbetuigingen
@@ -1335,6 +1357,8 @@ Náš vlastní systém <strong>Diwen</strong>: strojově ověřitelný souřadni
 Samotný projekt je open source (zdrojový kód je veřejný) pod licencí <strong>Pondsi Attribution</strong>: jedinou podmínkou je uvedení <strong>Pondsi</strong> — originál, úprava i úryvek, pro vlastní použití i pro šíření. Rozšiřitelnost je stejně otevřená: instaluj <strong>pluginy, dovednosti a MCP servery</strong> a sám přetvářej rozhraní i funkce. Tato legie je tvoje — odpovídáš za ni i za to, aby byla lepší.
 
 #### Přehled funkcí
+
+[Filozofie vývoje](./开发理念.md)
 
 (doplníme později)
 
@@ -1451,6 +1475,8 @@ Selve prosjektet er åpen kildekode (kildekoden er offentlig) under <strong>Pond
 
 #### Funksjonsoversikt
 
+[Utviklingsfilosofi](./开发理念.md)
+
 (legges til senere)
 
 #### Anerkjennelser
@@ -1565,6 +1591,8 @@ O nosso próprio sistema <strong>Diwen</strong>: um sistema de coordenadas conce
 O projeto em si é de código aberto (o código-fonte é público) sob a <strong>licença Pondsi Attribution</strong>: a única condição é dar crédito a <strong>Pondsi</strong> — original, modificado ou excerto, para uso pessoal ou para distribuição. A extensibilidade é igualmente aberta: instala <strong>plugins, competências e servidores MCP</strong>, e remodela tu mesmo a interface e as funções. Esta legião é tua — és responsável por ela e por torná-la melhor.
 
 #### Visão geral das funcionalidades
+
+[Filosofia de desenvolvimento](./开发理念.md)
 
 (a adicionar mais tarde)
 
@@ -1681,6 +1709,8 @@ WArmy stands on open-source work. Resolved dependency versions are listed in `pn
 
 #### 機能紹介
 
+[開発理念](./开发理念.md)
+
 （後日追加）
 
 #### 謝辞
@@ -1795,6 +1825,8 @@ Vårt eget <strong>Diwen</strong>-system: ett maskinverifierbart koordinatsystem
 Själva projektet är öppen källkod (källkoden är offentlig) under <strong>Pondsi Attribution-licensen</strong>: enda villkoret är erkännande av <strong>Pondsi</strong> — original, modifierat eller utdrag, för eget bruk eller för distribution. Utökningsbarheten är lika öppen: installera <strong>plugins, färdigheter och MCP-servrar</strong> och omforma själv gränssnitt och funktioner. Denna legion är din — du ansvarar för den, och för att göra den bättre.
 
 #### Funktionsöversikt
+
+[Utvecklingsfilosofi](./开发理念.md)
 
 (läggs till senare)
 
@@ -1911,6 +1943,8 @@ La projekto mem estas malfermitkoda (la fontkodo estas publika) sub la <strong>p
 
 #### Superrigardo de funkcioj
 
+[Evoluigfilozofio](./开发理念.md)
+
 (aldonota poste)
 
 #### Dankoj
@@ -2025,6 +2059,8 @@ WArmy stands on open-source work. Resolved dependency versions are listed in `pn
 ตัวโครงการเองเป็นโอเพนซอร์ส (โค้ดต้นฉบับเปิดเผย) ภายใต้<strong>สัญญาอนุญาต Pondsi Attribution</strong>: เงื่อนไขเดียวคือการให้เครดิต <strong>Pondsi</strong> — ไม่ว่าต้นฉบับ ฉบับดัดแปลง หรือท่อนโค้ด ใช้ส่วนตัวหรือแจกจ่ายก็เหมือนกัน ความสามารถในการขยายก็เปิดเท่ากัน: ติดตั้ง<strong>ปลั๊กอิน สกิล และเซิร์ฟเวอร์ MCP</strong> แล้วปรับปรุงอินเทอร์เฟซและฟังก์ชันด้วยตนเอง กองทัพนี้เป็นของคุณ — คุณรับผิดชอบต่อมัน และต่อการทำให้มันดีขึ้น
 
 #### ภาพรวมฟีเจอร์
+
+[ปรัชญาการพัฒนา](./开发理念.md)
 
 (จะเพิ่มภายหลัง)
 
@@ -2141,6 +2177,8 @@ Projenin kendisi açık kaynaktır (kaynak kod kamusaldır) ve <strong>Pondsi At
 
 #### Özellik özeti
 
+[Geliştirme felsefesi](./开发理念.md)
+
 (sonra eklenecek)
 
 #### Teşekkürler
@@ -2255,6 +2293,8 @@ WArmy stands on open-source work. Resolved dependency versions are listed in `pn
 Сам проєкт відкритий (вихідний код публічний) за ліцензією <strong>Pondsi Attribution</strong>: єдина умова — зазначення авторства <strong>Pondsi</strong>, для оригіналу, змін і фрагментів, в особистому використанні та в поширенні. Розширюваність настільки ж відкрита: встановлюй <strong>плагіни, навички та сервери MCP</strong> і сам переробляй інтерфейс і функції. Цей легіон твій — ти відповідаєш за нього і за те, щоб він ставав кращим.
 
 #### Огляд можливостей
+
+[Філософія розробки](./开发理念.md)
 
 (буде додано пізніше)
 
@@ -2371,6 +2411,8 @@ El proyecto en sí es de código abierto (el código fuente es público) bajo la
 
 #### Resumen de funciones
 
+[Filosofía de desarrollo](./开发理念.md)
+
 (se añadirán más adelante)
 
 #### Agradecimientos
@@ -2485,6 +2527,8 @@ A saját <strong>Diwen</strong> rendszerünk: géppel ellenőrizhető fogalomkoo
 Maga a projekt nyílt forrású (a forráskód nyilvános) a <strong>Pondsi Attribution licenc</strong> alatt: az egyetlen feltétel a <strong>Pondsi</strong> megnevezése — eredeti, módosított vagy részlet esetén, saját használatra vagy terjesztésre egyaránt. A bővíthetőség ugyanennyire nyílt: telepíts <strong>bővítményeket, készségeket és MCP-kiszolgálókat</strong>, és magad formáld át a felületet és a funkciókat. Ez a légió a tiéd — felelsz érte, és azért is, hogy jobbá tedd.
 
 #### Funkciók áttekintése
+
+[Fejlesztési filozófia](./开发理念.md)
 
 (később kerül be)
 
@@ -2601,6 +2645,8 @@ Il progetto in sé è open source (il codice sorgente è pubblico) sotto la <str
 
 #### Panoramica delle funzioni
 
+[Filosofia di sviluppo](./开发理念.md)
+
 (da aggiungere in seguito)
 
 #### Ringraziamenti
@@ -2715,6 +2761,8 @@ WArmy stands on open-source work. Resolved dependency versions are listed in `pn
 परियोजना स्वयं खुला स्रोत है (स्रोत-कोड सार्वजनिक है), <strong>Pondsi एट्रिब्यूशन लाइसेंस</strong> के अंतर्गत: एकमात्र शर्त <strong>Pondsi</strong> को श्रेय — मूल, संशोधित या अंश, व्यक्तिगत उपयोग या वितरण हेतु समान। विस्तारशीलता उतनी ही खुली है: <strong>प्लगइन, स्किल और MCP सर्वर</strong> स्थापित करें, और इंटरफ़ेस व फ़ंक्शन स्वयं ढालें। यह सेना आपकी है — आप इसके लिए उत्तरदायी हैं, और इसे बेहतर बनाने के लिए भी।
 
 #### फ़ीचर अवलोकन
+
+[विकासदर्शन](./开发理念.md)
 
 (बाद में जोड़ा जाएगा)
 
@@ -2831,6 +2879,8 @@ Proyek itu sendiri bersumber terbuka (kode sumbernya publik) di bawah <strong>li
 
 #### Ikhtisar fitur
 
+[Filosofi pengembangan](./开发理念.md)
+
 (akan ditambahkan nanti)
 
 #### Ucapan terima kasih
@@ -2945,6 +2995,8 @@ Hệ thống <strong>Diwen</strong> của chính chúng tôi: một hệ tọa �
 Bản thân dự án là mã nguồn mở (mã nguồn công khai) theo <strong>giấy phép Pondsi Attribution</strong>: điều kiện duy nhất là ghi công <strong>Pondsi</strong> — nguyên bản, bản sửa đổi hay đoạn trích, dùng cá nhân hay phân phối đều vậy. Khả năng mở rộng cũng rộng mở như thế: cài <strong>plugin, kỹ năng và máy chủ MCP</strong>, và tự mình cải tạo giao diện cùng chức năng. Đạo quân này là của bạn — bạn chịu trách nhiệm về nó, và về việc làm cho nó tốt hơn.
 
 #### Tổng quan tính năng
+
+[Triết lý phát triển](./开发理念.md)
 
 (sẽ bổ sung sau)
 
