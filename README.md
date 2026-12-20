@@ -1,8 +1,10 @@
 # WArmy · 无限牛马
 
-**WArmy = Workhorse Army.** *An army that's yours.*
+**WArmy = Workhorse Army.** *An agent you fully control — and one that evolves itself.*
 
-**Languages / 语言 — 27 UI languages** (first-run order): [简体中文](./说明.md) · [繁體中文](#zh-TW) · [العربية](#ar) · [Polski](#pl) · [فارسی](#fa) · [Dansk](#da) · [Deutsch](#de) · [Русский](#ru) · [Français](#fr) · [한국어](#ko) · [Nederlands](#nl) · [Čeština](#cs) · [Norsk bokmål](#nb) · [Português](#pt) · [日本語](#ja) · [Svenska](#sv) · [Esperanto](#eo) · [ไทย](#th) · [Türkçe](#tr) · [Українська](#uk) · [Español](#es) · [Magyar](#hu) · [Italiano](#it) · [हिन्दी](#hi) · [English](#en-US) · [Bahasa Indonesia](#id) · [Tiếng Việt](#vi)
+**Languages / 语言 — 27 UI languages**: [简体中文](./说明.md) · [繁體中文](#zh-TW) · [العربية](#ar) · [Polski](#pl) · [فارسی](#fa) · [Dansk](#da) · [Deutsch](#de) · [Русский](#ru) · [Français](#fr) · [한국어](#ko) · [Nederlands](#nl) · [Čeština](#cs) · [Norsk bokmål](#nb) · [Português](#pt) · [日本語](#ja) · [Svenska](#sv) · [Esperanto](#eo) · [ไทย](#th) · [Türkçe](#tr) · [Українська](#uk) · [Español](#es) · [Magyar](#hu) · [Italiano](#it) · [हिन्दी](#hi) · [English](#en-US) · [Bahasa Indonesia](#id) · [Tiếng Việt](#vi)
+
+![First run: choose your interface language (27 locales)](docs/screenshots/47010b7744e0a237aeeb7eea174ec18e.png)
 
 ---
 
@@ -12,13 +14,13 @@
 
 ### WArmy = Workhorse Army. An army that's yours.
 
-*An army that's yours — an agent project fully under your control.*
+*An agent you fully control — and one that evolves itself.*
 
 > **Before the armies march, secrecy is never too much.**
 >
 > — *Zizhi Tongjian · Comprehensive Mirror for Aid in Government*
 
-An agent project you fully control, built to keep your data safe. No cloud account, no cloud server, no silent reporting — WArmy runs entirely on your own machine. The transport layer is post-quantum: the sync handshake uses **ML-KEM-768 / ML-DSA-65** (FIPS 203/204), relay envelopes use a hybrid **X25519‖ML-KEM-768** KEM with dual signatures, and every payload is **AES-256-GCM**. Your local data is sealed with AES-256-GCM by DataVault when you lock or sign out, and can be exported and backed up on a schedule.
+**An agent project you fully control, built to keep your data safe.** No cloud account, no cloud server, no silent reporting — WArmy runs entirely on your own machine. The transport layer is post-quantum: the sync handshake uses **ML-KEM-768 / ML-DSA-65** (FIPS 203/204), relay envelopes use a hybrid **X25519‖ML-KEM-768** KEM with dual signatures, and every payload is **AES-256-GCM**. Your local data is sealed with AES-256-GCM by DataVault when you lock or sign out, and can be exported and backed up on a schedule.
 
 > **The more, the better. You do not lead soldiers — you lead those who lead.**
 >
@@ -36,7 +38,7 @@ With a public IP or inside a LAN, **SecureMesh direct connections** (pure-PQ han
 >
 > — *Book of Jin · Annals of Emperor Jing*
 
-Behind NAT, you can join the **DHT network** (Kademlia-style, signed and encrypted records, rollback-proof, rate-limited) and find one another by fingerprint; when a direct path fails, communicate through a self-hosted or third-party relay ([FWArmy](https://github.com/Pondsi/FWArmy)) — end-to-end encrypted envelopes the relay cannot interpret. Several public-interest relays are built in and work out of the box; we encourage publishing public-interest FWArmy credentials and F-relay credentials (for FWArmy-to-FWArmy networking), to form a truly decentralised basic network available to everyone.
+You can join the **DHT network** (Kademlia-style, signed and encrypted records, rollback-proof, rate-limited) and find one another by fingerprint; when a direct path fails, communicate through a self-hosted or third-party relay ([FWArmy](https://github.com/Pondsi/FWArmy)) — end-to-end encrypted envelopes the relay cannot interpret. Several public-interest relays are built in and work out of the box; we encourage publishing public-interest FWArmy credentials and F-relay credentials (for FWArmy-to-FWArmy networking), to form a truly decentralised basic network available to everyone.
 
 > **A ruler who keeps no secret loses his ministers; a minister who keeps none loses himself; a matter not kept secret ends in harm. Therefore the noble man is discreet, and does not speak.**
 >
@@ -48,11 +50,11 @@ A multi-layer graded secrecy system ensures that an agent does not leak secrets 
 >
 > — *Lunyu · Zizhang (Analects)*
 
-A memory system that needs no context compression: nothing old is quietly squeezed away or thrown out. What matters settles by itself; whatever you are about to need is woken in advance; and from the faintest hint it traces all the way back to the original words and where they came from. It stays findable however much you know — knowledge bases in the tens of millions are supported — and it does not break down as data grows. In one phrase: memory that grows with you, brings only what is relevant into the conversation, and never loses where things came from.
+A memory system with no context compression at all: nothing old is quietly squeezed away or thrown out. What matters settles by itself; whatever you are about to need is woken in advance; and from the faintest hint it traces all the way back to the original words and where they came from. It stays findable however much you know — knowledge bases in the tens of millions are supported — and it does not break down as data grows. In one phrase: memory that grows with you, brings only what is relevant into the conversation, and never loses where things came from.
 
 World coordinates — **Mengdong**: with the agent itself as the origin, everything it encounters is placed inside, so it grasps how things are connected. As you use it, Mengdong grows, and your agent comes to have a worldview of its own.
 
-Prediction, quality, behaviour, world coordinates and more each have their own self-evolution system: they keep improving while idle, and Pareto / monotonic ratchets ensure the measured metrics never regress.
+**Prediction, quality, behaviour, world coordinates and more each have their own self-evolution system: they keep improving while idle, and Pareto / monotonic ratchets ensure the measured metrics never regress.**
 
 > **Speech is the voice of the heart; writing is the picture of the heart.**
 >
@@ -66,7 +68,7 @@ Our own **Diwen** system: a machine-verifiable concept-coordinate system for age
 
 The project itself is open source (the source code is public) under the **Pondsi Attribution License**: the only condition is credit to **Pondsi** — original, modified or snippets, for personal use or distribution. Extensibility is equally open: install **plugins, skills and MCP servers**, and reshape the interface and the features yourself. This legion is yours — you are responsible for it, and for making it better.
 
-#### Screenshots
+#### Feature overview
 
 (to be added later)
 
@@ -74,7 +76,7 @@ The project itself is open source (the source code is public) under the **Pondsi
 
 WArmy stands on open-source work. Resolved dependency versions are listed in `pnpm-lock.yaml`; package manifests and bundled upstream notices identify their licenses.
 
-**Bundled runtime & UI** (ordered by share of use in the project)
+**Bundled runtime & UI**
 
 - **DeepSeek Harness (dsh)** — MIT — <https://github.com/deepseek-ai/deepseek-harness> — the agent harness WArmy builds on: bundled runtime + plugin-first compatibility. Companions: **@nanmicoder/dsh-agent-teams** — <https://www.npmjs.com/package/@nanmicoder/dsh-agent-teams>; **node-pty** — MIT — <https://github.com/microsoft/node-pty>; **koffi** — MIT — <https://github.com/Koromix/koffi>; **protobufjs** — BSD-3-Clause — <https://github.com/protobufjs/protobuf.js>; **@google/genai** — Apache-2.0 — <https://github.com/googleapis/js-genai>.
 - **Electron** — MIT — <https://github.com/electron/electron>; **Chromium** — BSD-3-Clause — <https://github.com/chromium/chromium>; **Node.js** — MIT — <https://github.com/nodejs/node> — desktop shell and runtime (a bundled `node.exe` runs the memory service in its own process).
@@ -126,13 +128,13 @@ WArmy stands on open-source work. Resolved dependency versions are listed in `pn
 
 ### WArmy ＝ 無限牛馬（Workhorse Army）。一支屬於你的軍隊。
 
-*一支屬於你的軍隊，由你完全掌控的智能體專案。*
+*由你完全掌控並且會自我進化的智能體。*
 
 > **軍事未發，不厭其密。**
 >
 > — *資治通鑑*
 
-由你完全掌控的智能體專案，確保資料安全。沒有雲端帳號，沒有雲端伺服器，也沒有靜默上報——WArmy 完整跑在你自己的機器上。傳輸層是後量子的：同步握手用 **ML-KEM-768 / ML-DSA-65**（FIPS 203/204），中繼信封是 **X25519‖ML-KEM-768 混合 KEM ＋ 雙簽名**，載體一律 **AES-256-GCM**。本地資料在你鎖定／登出時由 DataVault 以 AES-256-GCM 封存，並可按排程匯出備份。
+**由你完全掌控的智能體專案，確保資料安全。**沒有雲端帳號，沒有雲端伺服器，也沒有靜默上報——WArmy 完整跑在你自己的機器上。傳輸層是後量子的：同步握手用 **ML-KEM-768 / ML-DSA-65**（FIPS 203/204），中繼信封是 **X25519‖ML-KEM-768 混合 KEM ＋ 雙簽名**，載體一律 **AES-256-GCM**。本地資料在你鎖定／登出時由 DataVault 以 AES-256-GCM 封存，並可按排程匯出備份。
 
 > **臣多多而益善耳。陛下不能將兵，而善將將。**
 >
@@ -150,7 +152,7 @@ WArmy stands on open-source work. Resolved dependency versions are listed in `pn
 >
 > — *晉書·景帝紀*
 
-NAT 之後，可以加入 **DHT 網絡**（Kademlia 風格、記錄簽名＋加密、防回滾、限速），以指紋彼此發現；直連不通時，使用自建或第三方的**中繼（[FWArmy](https://github.com/Pondsi/FWArmy)）**通訊——端到端加密信封，中繼無法解讀。專案內建多個公益性中繼，開箱即用；我們鼓勵公開公益性的 FWArmy 憑證以及 F 中繼憑證（用於 FWArmy 間組網），組成真正去中心化、全民可用的基礎網絡。
+可以加入 **DHT 網絡**（Kademlia 風格、記錄簽名＋加密、防回滾、限速），以指紋發現彼此；直連不通時，使用自建或第三方的**中繼（[FWArmy](https://github.com/Pondsi/FWArmy)）**通訊——端到端加密信封，中繼無法解讀。專案內建多個公益性中繼，開箱即用；我們鼓勵公開公益性的 FWArmy 憑證以及 F 中繼憑證（用於 FWArmy 間組網），組成真正去中心化、全民可用的基礎網絡。
 
 > **君不密則失臣，臣不密則失身，幾事不密則害成——是以君子慎密而不出也。**
 >
@@ -162,11 +164,11 @@ NAT 之後，可以加入 **DHT 網絡**（Kademlia 風格、記錄簽名＋加�
 >
 > — *論語·子張*
 
-無需壓縮上下文操作的記憶系統：舊事不會被悄悄揉碎丟棄。該沉澱的自動沉澱；你快要用到的，它提前喚醒；哪怕只有一絲線索，也能一路找回原話與出處。知道得再多也找得到——支援千萬級知識庫，不會因資料變大而崩壞。一句話：記憶與你一同生長，只帶相關的進對話，從不丟掉來處。
+沒有壓縮上下文操作的記憶系統：舊事不會被悄悄揉碎丟棄。該沉澱的自動沉澱；你快要用到的，它提前喚醒；哪怕只有一絲線索，也能一路找回原話與出處。知道得再多也找得到——支援千萬級知識庫，不會因資料變大而崩壞。一句話：記憶與你一同生長，只帶相關的進對話，從不丟掉來處。
 
 世界座標系統——**懵懂**：以智能體自身為原點，把所有遇見的事物都放入其中，讓智能體理解事物之間的關聯性。隨著你的使用，懵懂將逐漸壯大，讓智能體擁有自己的世界觀。
 
-預測／品質／行為／世界座標等，都有各自的自我進化系統，在空閒時不斷自我改進，並以 Pareto／單調棘輪**確保已度量指標不退化**。
+**預測／品質／行為／世界座標等，都有各自的自我進化系統，在空閒時不斷自我改進，並以 Pareto／單調棘輪**確保已度量指標不退化**。**
 
 > **言，心聲也；書，心畫也。**
 >
@@ -180,7 +182,7 @@ NAT 之後，可以加入 **DHT 網絡**（Kademlia 風格、記錄簽名＋加�
 
 專案本身開源（原始碼公開），採 **Pondsi 署名授權**：唯一條件是署名 **Pondsi**——原版、改版、程式碼片段，自用或分發皆可。擴展性同樣開放：可安裝**外掛、技能、MCP**，也可以自行改造介面與功能。這就是你的軍團——你應對此負責，讓它變得更好。
 
-#### 截圖介紹
+#### 功能簡介
 
 （待補）
 
@@ -188,7 +190,7 @@ NAT 之後，可以加入 **DHT 網絡**（Kademlia 風格、記錄簽名＋加�
 
 WArmy stands on open-source work. Resolved dependency versions are listed in `pnpm-lock.yaml`; package manifests and bundled upstream notices identify their licenses.
 
-**Bundled runtime & UI** (ordered by share of use in the project)
+**Bundled runtime & UI**
 
 - **DeepSeek Harness (dsh)** — MIT — <https://github.com/deepseek-ai/deepseek-harness> — the agent harness WArmy builds on: bundled runtime + plugin-first compatibility. Companions: **@nanmicoder/dsh-agent-teams** — <https://www.npmjs.com/package/@nanmicoder/dsh-agent-teams>; **node-pty** — MIT — <https://github.com/microsoft/node-pty>; **koffi** — MIT — <https://github.com/Koromix/koffi>; **protobufjs** — BSD-3-Clause — <https://github.com/protobufjs/protobuf.js>; **@google/genai** — Apache-2.0 — <https://github.com/googleapis/js-genai>.
 - **Electron** — MIT — <https://github.com/electron/electron>; **Chromium** — BSD-3-Clause — <https://github.com/chromium/chromium>; **Node.js** — MIT — <https://github.com/nodejs/node> — desktop shell and runtime (a bundled `node.exe` runs the memory service in its own process).
@@ -240,13 +242,13 @@ WArmy stands on open-source work. Resolved dependency versions are listed in `pn
 
 ### WArmy = فيالق الكادحين (Workhorse Army). جيشٌ يخصّك أنت.
 
-*جيشٌ يخصّك أنت — مشروع وكلاء تتحكّم به بالكامل.*
+*وكيلٌ تتحكّم به بالكامل — ويتطوّر من تلقاء نفسه.*
 
 > **قبل أن تسير الجيوش، لا يُبالغ في الكتمان أبدًا.**
 >
 > — *تسي تونغ جيان · المرآة الشاملة للحكم*
 
-مشروعُ وكلاء تتحكّم فيه بالكامل، ومصمَّمٌ ليحفظ بياناتك. لا حساب سحابي، ولا خادم سحابي، ولا إبلاغ صامت — يعمل WArmy كلّه على جهازك أنت. طبقة النقل ما بعد كمّية: مصافحة المزامنة **ML-KEM-768 / ML-DSA-65** (FIPS 203/204)، ومغلفات الترحيل هجينةُ **X25519‖ML-KEM-768** بتوقيعٍ مزدوج، والحمولة كلّها **AES-256-GCM**. وبياناتك المحلية يُحكم ختمها بـ AES-256-GCM عبر DataVault عند القفل أو الخروج، ويمكن تصديرها ونسخها وفق جدول.
+**مشروعُ وكلاء تتحكّم فيه بالكامل، ومصمَّمٌ ليحفظ بياناتك.** لا حساب سحابي، ولا خادم سحابي، ولا إبلاغ صامت — يعمل WArmy كلّه على جهازك أنت. طبقة النقل ما بعد كمّية: مصافحة المزامنة **ML-KEM-768 / ML-DSA-65** (FIPS 203/204)، ومغلفات الترحيل هجينةُ **X25519‖ML-KEM-768** بتوقيعٍ مزدوج، والحمولة كلّها **AES-256-GCM**. وبياناتك المحلية يُحكم ختمها بـ AES-256-GCM عبر DataVault عند القفل أو الخروج، ويمكن تصديرها ونسخها وفق جدول.
 
 > **كلّما كثروا كان ذلك خيرًا؛ فأنت لا تسوق الجنود، بل تسوق من يسوقهم.**
 >
@@ -264,7 +266,7 @@ WArmy stands on open-source work. Resolved dependency versions are listed in `pn
 >
 > — *كتاب جين · حوليات الإمبراطور جينغ*
 
-خلف NAT، يمكنك الانضمام إلى **شبكة DHT** (بطراز Kademlia، سجلّاتٌ موقّعة ومشفّرة، عصيّةٌ على الارتداد، محدودةُ المعدّل) واكتشاف بعضكم بالبصمة؛ فإذا تعذّر الطريق المباشر، تواصلوا عبر مُرحِّلٍ خاصٍّ بكم أو تابعٍ لغيركم ([FWArmy](https://github.com/Pondsi/FWArmy)) — مغلفاتٌ مشفّرة من الطرف إلى الطرف لا يقدر المُرحِّل على تفسيرها. ومحطّاتٌ عدّة للنفع العام مدمجةٌ تعمل من أول لحظة؛ ونشجّع نشرَ بيانات FWArmy التطوعية وبيانات مُرحِّلات F (للتشبيك بين محطات FWArmy) لتتشكّل شبكةٌ أساسيةٌ لامركزيةٌ حقًّا متاحةٌ للجميع.
+يمكنك الانضمام إلى **شبكة DHT** (بطراز Kademlia، سجلّاتٌ موقّعة ومشفّرة، عصيّةٌ على الارتداد، محدودةُ المعدّل) واكتشاف بعضكم بالبصمة؛ فإذا تعذّر الطريق المباشر، تواصلوا عبر مُرحِّلٍ خاصٍّ بكم أو تابعٍ لغيركم ([FWArmy](https://github.com/Pondsi/FWArmy)) — مغلفاتٌ مشفّرة من الطرف إلى الطرف لا يقدر المُرحِّل على تفسيرها. ومحطّاتٌ عدّة للنفع العام مدمجةٌ تعمل من أول لحظة؛ ونشجّع نشرَ بيانات FWArmy التطوعية وبيانات مُرحِّلات F (للتشبيك بين محطات FWArmy) لتتشكّل شبكةٌ أساسيةٌ لامركزيةٌ حقًّا متاحةٌ للجميع.
 
 > **من لم يكتم سرّه من الحكّام أضاع وزراءه، ومن لم يكتمه من الوزراء أضاع نفسه، وأمرٌ لم يُكتم ينتهي إلى الضرر؛ لذا كان الشريف حذرًا لا يُفشي.**
 >
@@ -280,7 +282,7 @@ WArmy stands on open-source work. Resolved dependency versions are listed in `pn
 
 إحداثيات العالم — **مِنگ‌دون**: الوكيلُ نفسُه هو المركز، وكلُّ ما يلقاه يُوضَع فيه، فيُدرك كيف تتّصل الأشياء بعضها ببعض. ومع استعمالك ينمو مِنگ‌دون، حتى يصير للوكيل رؤيتُه الخاصّة للعالم.
 
-التنبّؤ والجودة والسلوك وإحداثيات العالم وغيرها — لكلٍّ منها نظامُ تطوّرٍ ذاتيٍّ خاصّ يتحسّن بلا انقطاع في أوقات الفراغ، بمزالقَ باريتيّةٍ/أحاديّة تكفل ألّا تتراجع المقاييسُ المرصودة.
+**التنبّؤ والجودة والسلوك وإحداثيات العالم وغيرها — لكلٍّ منها نظامُ تطوّرٍ ذاتيٍّ خاصّ يتحسّن بلا انقطاع في أوقات الفراغ، بمزالقَ باريتيّةٍ/أحاديّة تكفل ألّا تتراجع المقاييسُ المرصودة.**
 
 > **الكلامُ صوتُ القلب، والكتابةُ رسمُ القلب.**
 >
@@ -294,7 +296,7 @@ WArmy stands on open-source work. Resolved dependency versions are listed in `pn
 
 المشروع نفسُه مفتوح المصدر (كودُه منشور) تحت **ترخيص Pondsi بالإسناد**: وشرطُه الوحيد نسبةُ العمل إلى **Pondsi** — الأصلَ والمعدَّلَ والمقتطفَ، للاستعمال الشخصيّ أو للتوزيع. والتوسعةُ مفتوحةٌ بالقدْر ذاته: ثبّت **الإضافات والمهارات وخوادم MCP**، وأعد تشكيل الواجهة والوظائف بنفسك. هذا الفيلقُ لك — وأنت المسؤول عنه، وعن أن تجعله أحسن.
 
-#### لقطات الشاشة
+#### نظرة عامة على الميزات
 
 (ستُضاف لاحقًا)
 
@@ -302,7 +304,7 @@ WArmy stands on open-source work. Resolved dependency versions are listed in `pn
 
 WArmy stands on open-source work. Resolved dependency versions are listed in `pnpm-lock.yaml`; package manifests and bundled upstream notices identify their licenses.
 
-**Bundled runtime & UI** (ordered by share of use in the project)
+**Bundled runtime & UI**
 
 - **DeepSeek Harness (dsh)** — MIT — <https://github.com/deepseek-ai/deepseek-harness> — the agent harness WArmy builds on: bundled runtime + plugin-first compatibility. Companions: **@nanmicoder/dsh-agent-teams** — <https://www.npmjs.com/package/@nanmicoder/dsh-agent-teams>; **node-pty** — MIT — <https://github.com/microsoft/node-pty>; **koffi** — MIT — <https://github.com/Koromix/koffi>; **protobufjs** — BSD-3-Clause — <https://github.com/protobufjs/protobuf.js>; **@google/genai** — Apache-2.0 — <https://github.com/googleapis/js-genai>.
 - **Electron** — MIT — <https://github.com/electron/electron>; **Chromium** — BSD-3-Clause — <https://github.com/chromium/chromium>; **Node.js** — MIT — <https://github.com/nodejs/node> — desktop shell and runtime (a bundled `node.exe` runs the memory service in its own process).
@@ -354,13 +356,13 @@ WArmy stands on open-source work. Resolved dependency versions are listed in `pn
 
 ### WArmy = Armia wołów roboczych (Workhorse Army). Armia, która jest Twoja.
 
-*Armia, która jest Twoja — projekt agentowy w pełni pod Twoją kontrolą.*
+*Agent w pełni pod Twoją kontrolą — i który sam się rozwija.*
 
 > **Zanim wojska wyruszą, tajemnicy nigdy za wiele.**
 >
 > — *Zizhi Tongjian · Wszechstronne zwierciadło wspomagające rządy*
 
-Projekt agentowy w pełni pod Twoją kontrolą, stworzony po to, by chronić Twoje dane. Bez konta w chmurze, bez serwera w chmurze, bez cichego raportowania — WArmy działa w całości na Twojej maszynie. Warstwa transportowa jest postkwantowa: uścisk synchronizacji używa **ML-KEM-768 / ML-DSA-65** (FIPS 203/204), koperty przekazu to hybryda **X25519‖ML-KEM-768** z podwójnym podpisem, a każdy ładunek to **AES-256-GCM**. Dane lokalne są pieczętowane AES-256-GCM przez DataVault przy zablokowaniu lub wylogowaniu i mogą być eksportowane oraz kopiowane wg harmonogramu.
+**Projekt agentowy w pełni pod Twoją kontrolą, stworzony po to, by chronić Twoje dane.** Bez konta w chmurze, bez serwera w chmurze, bez cichego raportowania — WArmy działa w całości na Twojej maszynie. Warstwa transportowa jest postkwantowa: uścisk synchronizacji używa **ML-KEM-768 / ML-DSA-65** (FIPS 203/204), koperty przekazu to hybryda **X25519‖ML-KEM-768** z podwójnym podpisem, a każdy ładunek to **AES-256-GCM**. Dane lokalne są pieczętowane AES-256-GCM przez DataVault przy zablokowaniu lub wylogowaniu i mogą być eksportowane oraz kopiowane wg harmonogramu.
 
 > **Im więcej, tym lepiej. Nie prowadzisz żołnierzy — prowadzisz tych, którzy prowadzą.**
 >
@@ -378,7 +380,7 @@ Przy publicznym IP lub w LAN **bezpośrednie połączenia SecureMesh** (czysto p
 >
 > — *Księga Jin · Roczniki cesarza Jinga*
 
-Za NAT możesz dołączyć do **sieci DHT** (styl Kademlii, rekordy podpisane i szyfrowane, odporne na cofanie, z limitem tempa) i odnajdywać się po odcisku; gdy droga bezpośrednia zawiedzie, rozmawiajcie przez własną lub cudzą **stację przekaźnikową ([FWArmy](https://github.com/Pondsi/FWArmy))** — koperty szyfrowane end-to-end, których przekaźnik nie potrafi odczytać. Kilka przekaźników dobra publicznego jest wbudowanych i działa od razu; zachęcamy do publikowania dobrowolnych poświadczeń FWArmy oraz poświadczeń przekaźników F (do łączenia FWArmy między sobą), aby powstała prawdziwie zdecentralizowana, powszechnie dostępna sieć podstawowa.
+Możesz dołączyć do **sieci DHT** (styl Kademlii, rekordy podpisane i szyfrowane, odporne na cofanie, z limitem tempa) i odnajdywać się po odcisku; gdy droga bezpośrednia zawiedzie, rozmawiajcie przez własną lub cudzą **stację przekaźnikową ([FWArmy](https://github.com/Pondsi/FWArmy))** — koperty szyfrowane end-to-end, których przekaźnik nie potrafi odczytać. Kilka przekaźników dobra publicznego jest wbudowanych i działa od razu; zachęcamy do publikowania dobrowolnych poświadczeń FWArmy oraz poświadczeń przekaźników F (do łączenia FWArmy między sobą), aby powstała prawdziwie zdecentralizowana, powszechnie dostępna sieć podstawowa.
 
 > **Władca, który nie dochowa tajemnicy, traci ministrów; minister, który jej nie dochowa, traci samego siebie; sprawa niedochowana kończy się szkodą. Dlatego szlachetny jest ostrożny i nie rozgłasza.**
 >
@@ -394,7 +396,7 @@ System pamięci, który nie potrzebuje kompresji kontekstu: nic starego nie jest
 
 Współrzędne świata — **Mengdong**: z samym agentem jako początkiem układu, wszystko, co napotyka, trafia do środka, dzięki czemu rozumie powiązania między rzeczami. W miarę używania Mengdong rośnie, aż agent zyska własny światopogląd.
 
-Przewidywanie, jakość, zachowanie, współrzędne świata i inne — każdy obszar ma własny system samoewolucji, doskonalący się bez przerwy w bezczynności, z zapadkami Pareto/monotonicznymi gwarantującymi, że mierzone wskaźniki nigdy się nie cofają.
+**Przewidywanie, jakość, zachowanie, współrzędne świata i inne — każdy obszar ma własny system samoewolucji, doskonalący się bez przerwy w bezczynności, z zapadkami Pareto/monotonicznymi gwarantującymi, że mierzone wskaźniki nigdy się nie cofają.**
 
 > **Mowa jest głosem serca, pismo jego obrazem.**
 >
@@ -408,7 +410,7 @@ Nasz własny system **Diwen**: maszynowo weryfikowalny układ współrzędnych p
 
 Sam projekt jest otwarty (kod źródłowy publiczny) na **licencji Pondsi Attribution**: jedynym warunkiem jest uznanie autorstwa **Pondsi** — oryginał, wersje zmodyfikowane i fragmenty, do użytku własnego i do rozpowszechniania. Rozszerzalność jest równie otwarta: instaluj **wtyczki, umiejętności i serwery MCP** oraz samodzielnie przekształcaj interfejs i funkcje. Ta legia jest Twoja — jesteś za nią odpowiedzialny i za to, by stawała się lepsza.
 
-#### Zrzuty ekranu
+#### Przegląd funkcji
 
 (do dodania później)
 
@@ -416,7 +418,7 @@ Sam projekt jest otwarty (kod źródłowy publiczny) na **licencji Pondsi Attrib
 
 WArmy stands on open-source work. Resolved dependency versions are listed in `pnpm-lock.yaml`; package manifests and bundled upstream notices identify their licenses.
 
-**Bundled runtime & UI** (ordered by share of use in the project)
+**Bundled runtime & UI**
 
 - **DeepSeek Harness (dsh)** — MIT — <https://github.com/deepseek-ai/deepseek-harness> — the agent harness WArmy builds on: bundled runtime + plugin-first compatibility. Companions: **@nanmicoder/dsh-agent-teams** — <https://www.npmjs.com/package/@nanmicoder/dsh-agent-teams>; **node-pty** — MIT — <https://github.com/microsoft/node-pty>; **koffi** — MIT — <https://github.com/Koromix/koffi>; **protobufjs** — BSD-3-Clause — <https://github.com/protobufjs/protobuf.js>; **@google/genai** — Apache-2.0 — <https://github.com/googleapis/js-genai>.
 - **Electron** — MIT — <https://github.com/electron/electron>; **Chromium** — BSD-3-Clause — <https://github.com/chromium/chromium>; **Node.js** — MIT — <https://github.com/nodejs/node> — desktop shell and runtime (a bundled `node.exe` runs the memory service in its own process).
@@ -468,13 +470,13 @@ WArmy stands on open-source work. Resolved dependency versions are listed in `pn
 
 ### WArmy = ارتش بارکش‌ها (Workhorse Army). سپاهی که مال توست.
 
-*سپاهی که مال توست — پروژهٔ عامل‌هایی که کاملاً در کنترل توست.*
+*عاملی که کاملاً در کنترل توست — و خودش تکامل می‌یابد.*
 
 > **پیش از آنکه سپاهیان بجنبند، رازداری هرگز زیاد نیست.**
 >
 > — *زیتونگ تونگ‌جیان · آیینهٔ جامع یاری به فرمانروایی*
 
-پروژه‌ای از عامل‌ها که کاملاً در کنترل توست و برای پاسداری از داده‌هایت ساخته شده. نه حساب ابری، نه سرور ابری، نه گزارش پنهان — WArmy تماماً روی ماشین خودت اجرا می‌شود. لایهٔ انتقال پسا‌کوانتومی است: دست‌دادن همگام‌سازی با **ML-KEM-768 / ML-DSA-65** (FIPS 203/204)، پاکت‌های رله هیبریدی **X25519‖ML-KEM-768** با امضای دوگانه، و همهٔ بارها **AES-256-GCM**. دادهٔ محلی تو هنگام قفل یا خروج به‌وسیلهٔ DataVault با AES-256-GCM مهر می‌شود و می‌توان آن را زمان‌بندی‌شده صادر و پشتیبان گرفت.
+**پروژه‌ای از عامل‌ها که کاملاً در کنترل توست و برای پاسداری از داده‌هایت ساخته شده.** نه حساب ابری، نه سرور ابری، نه گزارش پنهان — WArmy تماماً روی ماشین خودت اجرا می‌شود. لایهٔ انتقال پسا‌کوانتومی است: دست‌دادن همگام‌سازی با **ML-KEM-768 / ML-DSA-65** (FIPS 203/204)، پاکت‌های رله هیبریدی **X25519‖ML-KEM-768** با امضای دوگانه، و همهٔ بارها **AES-256-GCM**. دادهٔ محلی تو هنگام قفل یا خروج به‌وسیلهٔ DataVault با AES-256-GCM مهر می‌شود و می‌توان آن را زمان‌بندی‌شده صادر و پشتیبان گرفت.
 
 > **هرچه بیشتر، بهتر؛ چرا که تو سرباز نمی‌رانی، بلکه رهبران را می‌رانی.**
 >
@@ -492,7 +494,7 @@ WArmy stands on open-source work. Resolved dependency versions are listed in `pn
 >
 > — *کتاب جین · سالنامهٔ امپراتور جینگ*
 
-پشت NAT می‌توانی به **شبکهٔ DHT** بپیوندی (به سبک Kademlia، رکوردهای امضا و رمزنگاری‌شده، بازگشت‌ناپذیر، با محدودیت نرخ) و یکدیگر را با اثرِ انگشت بیابید؛ چون راهِ مستقیم نگرفت، از **ایستگاه رلهٔ ([FWArmy](https://github.com/Pondsi/FWArmy))** خودی یا شخصِ ثالث سخن بگویید — پاکت‌های رمزنگاری‌شدهٔ انتها‌به‌انتها که رله نمی‌تواند تفسیرشان کند. چند ایستگاهِ عام‌المنفعه داخلی است و بی‌درنگ کار می‌کند؛ ما انتشارِ داوطلبانهٔ اعتبارنامه‌های FWArmy و اعتبارنامه‌های رلهٔ F (برای شبکه‌سازی میان FWArmyها) را تشویق می‌کنیم تا شبکه‌ای پایه، راستی نامتمرکز و همگانی پدید آید.
+می‌توانی به **شبکهٔ DHT** بپیوندی (به سبک Kademlia، رکوردهای امضا و رمزنگاری‌شده، بازگشت‌ناپذیر، با محدودیت نرخ) و یکدیگر را با اثرِ انگشت بیابید؛ چون راهِ مستقیم نگرفت، از **ایستگاه رلهٔ ([FWArmy](https://github.com/Pondsi/FWArmy))** خودی یا شخصِ ثالث سخن بگویید — پاکت‌های رمزنگاری‌شدهٔ انتها‌به‌انتها که رله نمی‌تواند تفسیرشان کند. چند ایستگاهِ عام‌المنفعه داخلی است و بی‌درنگ کار می‌کند؛ ما انتشارِ داوطلبانهٔ اعتبارنامه‌های FWArmy و اعتبارنامه‌های رلهٔ F (برای شبکه‌سازی میان FWArmyها) را تشویق می‌کنیم تا شبکه‌ای پایه، راستی نامتمرکز و همگانی پدید آید.
 
 > **شهریاری که راز نپوشد یارانش را بازد، یاوری که راز نپوشد جان را؛ و کاری که راز نپوشد به زیان انجامد — پس بزرگ‌مرد محتاط است و نمی‌پراکند.**
 >
@@ -508,7 +510,7 @@ WArmy stands on open-source work. Resolved dependency versions are listed in `pn
 
 مختصاتِ جهان — **مِنگ‌دون**: خودِ عامل مبدأ است و هر آنچه به آن برمی‌خورد درونش نشانده می‌شود، تا پیوندِ چیزها با یکدیگر را دریابد. با به‌کارگیریِ تو مِنگ‌دون می‌بالد، تا عامل جهان‌بینیِ خاصِ خود را بیابد.
 
-پیش‌بینی، کیفیت، رفتار، مختصاتِ جهان و دیگر حوزه‌ها — هرکدام سامانهٔ خود‌تکاملیِ خویش را دارند که در بیکاری پیوسته بهتر می‌شود، با چرخ‌دنده‌های پارتو/یکنوا که تضمین می‌کنند شاخص‌های سنجیده هرگز پس نروند.
+**پیش‌بینی، کیفیت، رفتار، مختصاتِ جهان و دیگر حوزه‌ها — هرکدام سامانهٔ خود‌تکاملیِ خویش را دارند که در بیکاری پیوسته بهتر می‌شود، با چرخ‌دنده‌های پارتو/یکنوا که تضمین می‌کنند شاخص‌های سنجیده هرگز پس نروند.**
 
 > **سخن آوازِ دل است و نوشتار نقشِ دل.**
 >
@@ -522,7 +524,7 @@ WArmy stands on open-source work. Resolved dependency versions are listed in `pn
 
 خودِ پروژه متن‌باز است (کدِ منبع عمومی است) با **پروانهٔ استنادی Pondsi**: تنها شرط، نسبت دادن به **Pondsi** است — اصل، دگرگون‌شده و پاره‌نوشته، برای مصرف شخصی یا توزیع. گسترش‌پذیری نیز به همان اندازه باز است: **افزونه، مهارت و سرور MCP** نصب کن و رابط و کارکردها را خودت بازسازی کن. این لژیون از توست — و تو مسئول آنی، و مسئولِ بهتر کردنش.
 
-#### تصاویر
+#### نگاهی به امکانات
 
 (بعداً افزوده می‌شود)
 
@@ -530,7 +532,7 @@ WArmy stands on open-source work. Resolved dependency versions are listed in `pn
 
 WArmy stands on open-source work. Resolved dependency versions are listed in `pnpm-lock.yaml`; package manifests and bundled upstream notices identify their licenses.
 
-**Bundled runtime & UI** (ordered by share of use in the project)
+**Bundled runtime & UI**
 
 - **DeepSeek Harness (dsh)** — MIT — <https://github.com/deepseek-ai/deepseek-harness> — the agent harness WArmy builds on: bundled runtime + plugin-first compatibility. Companions: **@nanmicoder/dsh-agent-teams** — <https://www.npmjs.com/package/@nanmicoder/dsh-agent-teams>; **node-pty** — MIT — <https://github.com/microsoft/node-pty>; **koffi** — MIT — <https://github.com/Koromix/koffi>; **protobufjs** — BSD-3-Clause — <https://github.com/protobufjs/protobuf.js>; **@google/genai** — Apache-2.0 — <https://github.com/googleapis/js-genai>.
 - **Electron** — MIT — <https://github.com/electron/electron>; **Chromium** — BSD-3-Clause — <https://github.com/chromium/chromium>; **Node.js** — MIT — <https://github.com/nodejs/node> — desktop shell and runtime (a bundled `node.exe` runs the memory service in its own process).
@@ -582,13 +584,13 @@ WArmy stands on open-source work. Resolved dependency versions are listed in `pn
 
 ### WArmy = Hær af arbejdsheste (Workhorse Army). En hær, der er din.
 
-*En hær, der er din — et agentprojekt helt under din kontrol.*
+*En agent, du fuldt ud kontrollerer — og som udvikler sig selv.*
 
 > **Før hærene marcherer, er hemmeligholdelse aldrig for meget.**
 >
 > — *Zizhi Tongjian · Det altomfattende spejl til hjælp for styret*
 
-Et agentprojekt, du fuldt ud kontrollerer, bygget til at passe på dine data. Ingen cloud-konto, ingen cloud-server, ingen stille rapportering — WArmy kører helt og holdent på din egen maskine. Transportlaget er postkvantisk: synk-håndtrykket bruger **ML-KEM-768 / ML-DSA-65** (FIPS 203/204), relækonvolutter er hybride **X25519‖ML-KEM-768** med dobbelt signatur, og hele lasten er **AES-256-GCM**. Dine lokale data forsegles med AES-256-GCM af DataVault, når du låser eller logger ud, og kan eksporteres og sikkerhedskopieres efter plan.
+**Et agentprojekt, du fuldt ud kontrollerer, bygget til at passe på dine data.** Ingen cloud-konto, ingen cloud-server, ingen stille rapportering — WArmy kører helt og holdent på din egen maskine. Transportlaget er postkvantisk: synk-håndtrykket bruger **ML-KEM-768 / ML-DSA-65** (FIPS 203/204), relækonvolutter er hybride **X25519‖ML-KEM-768** med dobbelt signatur, og hele lasten er **AES-256-GCM**. Dine lokale data forsegles med AES-256-GCM af DataVault, når du låser eller logger ud, og kan eksporteres og sikkerhedskopieres efter plan.
 
 > **Jo flere, jo bedre. Du fører ikke soldater — du fører dem, der fører.**
 >
@@ -606,7 +608,7 @@ Med offentlig IP eller i LAN bærer **direkte SecureMesh-forbindelser** (rent PQ
 >
 > — *Jins bogen · Kejser Jings annaler*
 
-Bag NAT kan du tilslutte dig **DHT-nettet** (Kademlia-stil, signerede og krypterede poster, rollback-sikre, rate-begrænsede) og finde hinanden via fingeraftryk; når den direkte vej slår fejl, så tal gennem jeres egen eller en tredjeparts **relæstation ([FWArmy](https://github.com/Pondsi/FWArmy))** — end-to-end-krypterede konvolutter, som relæet ikke kan tyde. Flere almennyttige relæer er indbygget og virker med det samme; vi opfordrer til at offentliggøre frivillige FWArmy-legitimationsoplysninger og F-relæ-legitimationsoplysninger (til netdannelse mellem FWArmy-er), så der dannes et ægte decentralt grundnet, som alle kan bruge.
+Du kan tilslutte dig **DHT-nettet** (Kademlia-stil, signerede og krypterede poster, rollback-sikre, rate-begrænsede) og finde hinanden via fingeraftryk; når den direkte vej slår fejl, så tal gennem jeres egen eller en tredjeparts **relæstation ([FWArmy](https://github.com/Pondsi/FWArmy))** — end-to-end-krypterede konvolutter, som relæet ikke kan tyde. Flere almennyttige relæer er indbygget og virker med det samme; vi opfordrer til at offentliggøre frivillige FWArmy-legitimationsoplysninger og F-relæ-legitimationsoplysninger (til netdannelse mellem FWArmy-er), så der dannes et ægte decentralt grundnet, som alle kan bruge.
 
 > **Den hersker, der ikke tier, mister sine ministre; den minister, der ikke tier, mister sig selv; et ærinde, der ikke ties om, ender i skade. Derfor er den ædle forsigtig og taler ikke.**
 >
@@ -622,7 +624,7 @@ Et hukommelsessystem, der ikke behøver at komprimere kontekst: intet gammelt pr
 
 Verdenskoordinater — **Mengdong**: med agenten selv som udgangspunkt anbringes alt, hvad den møder, derinde, så den forstår, hvordan ting hænger sammen. Efterhånden som du bruger den, vokser Mengdong, og din agent får sit eget verdenssyn.
 
-Forudsigelse, kvalitet, adfærd, verdenskoordinater og mere har hver sit selvudviklingssystem: de forbedres uafbrudt i tomgang, og Pareto/monotone skralder sikrer, at de målte tal aldrig går tilbage.
+**Forudsigelse, kvalitet, adfærd, verdenskoordinater og mere har hver sit selvudviklingssystem: de forbedres uafbrudt i tomgang, og Pareto/monotone skralder sikrer, at de målte tal aldrig går tilbage.**
 
 > **Talen er hjertets røst, skriften hjertets billede.**
 >
@@ -636,7 +638,7 @@ Vores eget **Diwen**-system: et maskinverificerbart begrebskoordinatsystem til a
 
 Selve projektet er open source (kildekoden er offentlig) under **Pondsi Attribution-licensen**: den eneste betingelse er kredit til **Pondsi** — original, modificeret eller uddrag, til eget brug eller distribution. Udvidelsesmulighederne er lige så åbne: installér **plugins, skills og MCP-servere**, og omskab selv grænsefladen og funktionerne. Denne legion er din — du har ansvaret for den, og for at gøre den bedre.
 
-#### Skærmbilleder
+#### Funktionsoversigt
 
 (tilføjes senere)
 
@@ -644,7 +646,7 @@ Selve projektet er open source (kildekoden er offentlig) under **Pondsi Attribut
 
 WArmy stands on open-source work. Resolved dependency versions are listed in `pnpm-lock.yaml`; package manifests and bundled upstream notices identify their licenses.
 
-**Bundled runtime & UI** (ordered by share of use in the project)
+**Bundled runtime & UI**
 
 - **DeepSeek Harness (dsh)** — MIT — <https://github.com/deepseek-ai/deepseek-harness> — the agent harness WArmy builds on: bundled runtime + plugin-first compatibility. Companions: **@nanmicoder/dsh-agent-teams** — <https://www.npmjs.com/package/@nanmicoder/dsh-agent-teams>; **node-pty** — MIT — <https://github.com/microsoft/node-pty>; **koffi** — MIT — <https://github.com/Koromix/koffi>; **protobufjs** — BSD-3-Clause — <https://github.com/protobufjs/protobuf.js>; **@google/genai** — Apache-2.0 — <https://github.com/googleapis/js-genai>.
 - **Electron** — MIT — <https://github.com/electron/electron>; **Chromium** — BSD-3-Clause — <https://github.com/chromium/chromium>; **Node.js** — MIT — <https://github.com/nodejs/node> — desktop shell and runtime (a bundled `node.exe` runs the memory service in its own process).
@@ -696,13 +698,13 @@ WArmy stands on open-source work. Resolved dependency versions are listed in `pn
 
 ### WArmy = Arbeitstier-Armee (Workhorse Army). Eine Armee, die dir gehört.
 
-*Eine Armee, die dir gehört — ein Agentenprojekt ganz in deiner Kontrolle.*
+*Ein Agent ganz in deiner Kontrolle — und einer, der sich selbst weiterentwickelt.*
 
 > **Ehe die Heere marschieren, ist Geheimhaltung niemals zu viel.**
 >
 > — *Zizhi Tongjian · Umfassender Spiegel zur Unterstützung der Regierung*
 
-Ein Agentenprojekt vollständig unter deiner Kontrolle, gebaut um deine Daten zu schützen. Kein Cloud-Konto, kein Cloud-Server, keine stille Meldung — WArmy läuft vollständig auf deiner eigenen Maschine. Die Transportschicht ist postquanten: der Sync-Handshake nutzt **ML-KEM-768 / ML-DSA-65** (FIPS 203/204), Relay-Umschläge sind hybrid **X25519‖ML-KEM-768** mit Doppelsignatur, und jede Nutzlast ist **AES-256-GCM**. Deine lokalen Daten werden beim Sperren oder Abmelden von DataVault mit AES-256-GCM versiegelt und können planmäßig exportiert und gesichert werden.
+**Ein Agentenprojekt vollständig unter deiner Kontrolle, gebaut um deine Daten zu schützen.** Kein Cloud-Konto, kein Cloud-Server, keine stille Meldung — WArmy läuft vollständig auf deiner eigenen Maschine. Die Transportschicht ist postquanten: der Sync-Handshake nutzt **ML-KEM-768 / ML-DSA-65** (FIPS 203/204), Relay-Umschläge sind hybrid **X25519‖ML-KEM-768** mit Doppelsignatur, und jede Nutzlast ist **AES-256-GCM**. Deine lokalen Daten werden beim Sperren oder Abmelden von DataVault mit AES-256-GCM versiegelt und können planmäßig exportiert und gesichert werden.
 
 > **Je mehr, desto besser. Du führst nicht Soldaten — du führst jene, die führen.**
 >
@@ -720,7 +722,7 @@ Mit öffentlicher IP oder im LAN tragen **direkte SecureMesh-Verbindungen** (rei
 >
 > — *Buch Jin · Annalen Kaiser Jings*
 
-Hinter NAT kannst du dem **DHT-Netzwerk** beitreten (Kademlia-Art, signierte und verschlüsselte Datensätze, rollback-fest, ratenbegrenzt) und euch über den Fingerabdruck finden; scheitert der direkte Weg, sprecht über eine eigene oder fremde **Relay-Station ([FWArmy](https://github.com/Pondsi/FWArmy))** — Ende-zu-Ende-verschlüsselte Umschläge, die das Relay nicht deuten kann. Mehrere gemeinnützige Relays sind eingebaut und sofort einsatzbereit; wir ermutigen, freiwillige FWArmy-Zugangsdaten und F-Relay-Zugangsdaten (für die Vernetzung zwischen FWArmy-Stationen) zu veröffentlichen, damit ein wirklich dezentrales, für alle nutzbares Grundnetz entsteht.
+Du kannst dem **DHT-Netzwerk** beitreten (Kademlia-Art, signierte und verschlüsselte Datensätze, rollback-fest, ratenbegrenzt) und euch über den Fingerabdruck finden; scheitert der direkte Weg, sprecht über eine eigene oder fremde **Relay-Station ([FWArmy](https://github.com/Pondsi/FWArmy))** — Ende-zu-Ende-verschlüsselte Umschläge, die das Relay nicht deuten kann. Mehrere gemeinnützige Relays sind eingebaut und sofort einsatzbereit; wir ermutigen, freiwillige FWArmy-Zugangsdaten und F-Relay-Zugangsdaten (für die Vernetzung zwischen FWArmy-Stationen) zu veröffentlichen, damit ein wirklich dezentrales, für alle nutzbares Grundnetz entsteht.
 
 > **Ein Herrscher, der nicht schweigt, verliert seine Minister; ein Minister, der nicht schweigt, sich selbst; ein nicht verschwiegenes Vorhaben endet in Schaden. Darum ist der Edle behutsam und redet nicht.**
 >
@@ -736,7 +738,7 @@ Ein Gedächtnissystem, das keine Kontextkompression braucht: Nichts Altes wird s
 
 Weltkoordinaten — **Mengdong**: Mit dem Agenten selbst als Ursprung wird alles, was ihm begegnet, darin verortet, sodass er versteht, wie die Dinge zusammenhängen. Mit deiner Nutzung wächst Mengdong, und dein Agent gewinnt ein eigenes Weltbild.
 
-Vorhersage, Qualität, Verhalten, Weltkoordinaten und mehr haben jeweils ihr eigenes Selbstentwicklungssystem: Sie verbessern sich im Leerlauf fortlaufend, und Pareto-/monotone Ratschen garantieren, dass gemessene Kennzahlen nie schlechter werden.
+**Vorhersage, Qualität, Verhalten, Weltkoordinaten und mehr haben jeweils ihr eigenes Selbstentwicklungssystem: Sie verbessern sich im Leerlauf fortlaufend, und Pareto-/monotone Ratschen garantieren, dass gemessene Kennzahlen nie schlechter werden.**
 
 > **Die Rede ist die Stimme des Herzens, die Schrift sein Bild.**
 >
@@ -750,7 +752,7 @@ Unser eigenes **Diwen**-System: ein maschinenprüfbares Koordinatensystem der Be
 
 Das Projekt selbst ist quelloffen (der Quellcode ist öffentlich) unter der **Pondsi-Attribution-Lizenz**: die einzige Bedingung ist die Nennung von **Pondsi** — Original, Modifikation oder Ausschnitt, für den Eigengebrauch oder zur Weitergabe. Die Erweiterbarkeit ist ebenso offen: installiere **Plugins, Skills und MCP-Server** und gestalte Oberfläche und Funktionen selbst um. Diese Legion gehört dir — du trägst die Verantwortung für sie und dafür, sie besser zu machen.
 
-#### Bildschirmfotos
+#### Funktionsübersicht
 
 (wird später ergänzt)
 
@@ -758,7 +760,7 @@ Das Projekt selbst ist quelloffen (der Quellcode ist öffentlich) unter der **Po
 
 WArmy stands on open-source work. Resolved dependency versions are listed in `pnpm-lock.yaml`; package manifests and bundled upstream notices identify their licenses.
 
-**Bundled runtime & UI** (ordered by share of use in the project)
+**Bundled runtime & UI**
 
 - **DeepSeek Harness (dsh)** — MIT — <https://github.com/deepseek-ai/deepseek-harness> — the agent harness WArmy builds on: bundled runtime + plugin-first compatibility. Companions: **@nanmicoder/dsh-agent-teams** — <https://www.npmjs.com/package/@nanmicoder/dsh-agent-teams>; **node-pty** — MIT — <https://github.com/microsoft/node-pty>; **koffi** — MIT — <https://github.com/Koromix/koffi>; **protobufjs** — BSD-3-Clause — <https://github.com/protobufjs/protobuf.js>; **@google/genai** — Apache-2.0 — <https://github.com/googleapis/js-genai>.
 - **Electron** — MIT — <https://github.com/electron/electron>; **Chromium** — BSD-3-Clause — <https://github.com/chromium/chromium>; **Node.js** — MIT — <https://github.com/nodejs/node> — desktop shell and runtime (a bundled `node.exe` runs the memory service in its own process).
@@ -810,13 +812,13 @@ WArmy stands on open-source work. Resolved dependency versions are listed in `pn
 
 ### WArmy = Армия ломовых лошадей (Workhorse Army). Армия, которая твоя.
 
-*Армия, которая твоя — агентный проект под твоим полным контролем.*
+*Агент под твоим полным контролем — и способный развиваться сам.*
 
 > **Прежде чем войска двинутся, тайны не бывает слишком много.**
 >
 > — *Цзычжи тунцзянь · Всеобъемлющее зерцало в помощь правлению*
 
-Агентный проект под твоим полным контролем, созданный, чтобы оберегать твои данные. Ни облачного аккаунта, ни облачного сервера, ни тихих отчётов — WArmy целиком работает на твоей машине. Транспортный слой постквантовый: рукопожатие синхронизации использует **ML-KEM-768 / ML-DSA-65** (FIPS 203/204), конверты ретрансляции — гибрид **X25519‖ML-KEM-768** с двойной подписью, а вся полезная нагрузка — **AES-256-GCM**. Локальные данные запечатываются AES-256-GCM в DataVault при блокировке или выходе и могут экспортироваться и копироваться по расписанию.
+**Агентный проект под твоим полным контролем, созданный, чтобы оберегать твои данные.** Ни облачного аккаунта, ни облачного сервера, ни тихих отчётов — WArmy целиком работает на твоей машине. Транспортный слой постквантовый: рукопожатие синхронизации использует **ML-KEM-768 / ML-DSA-65** (FIPS 203/204), конверты ретрансляции — гибрид **X25519‖ML-KEM-768** с двойной подписью, а вся полезная нагрузка — **AES-256-GCM**. Локальные данные запечатываются AES-256-GCM в DataVault при блокировке или выходе и могут экспортироваться и копироваться по расписанию.
 
 > **Чем больше, тем лучше. Ты не ведёшь солдат — ты ведёшь тех, кто ведёт.**
 >
@@ -834,7 +836,7 @@ WArmy stands on open-source work. Resolved dependency versions are listed in `pn
 >
 > — *Книга Цзинь · Анналы императора Цзин-ди*
 
-За NAT ты можешь вступить в **сеть DHT** (в стиле Kademlia, подписанные и шифрованные записи, защита от отката, ограничение частоты) и находить друг друга по отпечатку; если прямой путь не работает, говорите через собственную или стороннюю **станцию ретрансляции ([FWArmy](https://github.com/Pondsi/FWArmy))** — конверты со сквозным шифрованием, которые ретранслятор не способен истолковать. Несколько общественных ретрансляторов встроены и работают сразу; мы поощряем публикацию добровольных учётных данных FWArmy и данных F-ретрансляторов (для связывания FWArmy между собой), чтобы сложилась по-настоящему децентрализованная, общедоступная базовая сеть.
+Ты можешь вступить в **сеть DHT** (в стиле Kademlia, подписанные и шифрованные записи, защита от отката, ограничение частоты) и находить друг друга по отпечатку; если прямой путь не работает, говорите через собственную или стороннюю **станцию ретрансляции ([FWArmy](https://github.com/Pondsi/FWArmy))** — конверты со сквозным шифрованием, которые ретранслятор не способен истолковать. Несколько общественных ретрансляторов встроены и работают сразу; мы поощряем публикацию добровольных учётных данных FWArmy и данных F-ретрансляторов (для связывания FWArmy между собой), чтобы сложилась по-настоящему децентрализованная, общедоступная базовая сеть.
 
 > **Государь, не хранящий тайны, теряет сановников; сановник, не хранящий её, теряет себя; дело без тайны кончается бедой. Потому благородный осторожен и не разглашает.**
 >
@@ -850,7 +852,7 @@ WArmy stands on open-source work. Resolved dependency versions are listed in `pn
 
 Мировые координаты — **Mengdong**: сам агент служит началом координат, и всё, что он встречает, помещается внутрь, так что он понимает связи вещей между собой. С твоим использованием Mengdong растёт, и у агента появляется собственное мировоззрение.
 
-Предсказание, качество, поведение, мировые координаты и другое — у каждого своя система саморазвития: она непрерывно улучшается в простое, а храповики Парето/монотонные гарантируют, что измеряемые метрики никогда не ухудшаются.
+**Предсказание, качество, поведение, мировые координаты и другое — у каждого своя система саморазвития: она непрерывно улучшается в простое, а храповики Парето/монотонные гарантируют, что измеряемые метрики никогда не ухудшаются.**
 
 > **Речь — голос сердца, письмо — его образ.**
 >
@@ -864,7 +866,7 @@ WArmy stands on open-source work. Resolved dependency versions are listed in `pn
 
 Сам проект открыт (исходный код публичен) под лицензией **Pondsi Attribution**: единственное условие — указание авторства **Pondsi**, для оригинала, изменений и фрагментов, в личном использовании и в распространении. Расширяемость столь же открыта: устанавливай **плагины, навыки и серверы MCP** и сам переделывай интерфейс и функции. Этот легион твой — и ты отвечаешь за него и за то, чтобы он становился лучше.
 
-#### Снимки экрана
+#### Обзор возможностей
 
 (будет добавлено позже)
 
@@ -872,7 +874,7 @@ WArmy stands on open-source work. Resolved dependency versions are listed in `pn
 
 WArmy stands on open-source work. Resolved dependency versions are listed in `pnpm-lock.yaml`; package manifests and bundled upstream notices identify their licenses.
 
-**Bundled runtime & UI** (ordered by share of use in the project)
+**Bundled runtime & UI**
 
 - **DeepSeek Harness (dsh)** — MIT — <https://github.com/deepseek-ai/deepseek-harness> — the agent harness WArmy builds on: bundled runtime + plugin-first compatibility. Companions: **@nanmicoder/dsh-agent-teams** — <https://www.npmjs.com/package/@nanmicoder/dsh-agent-teams>; **node-pty** — MIT — <https://github.com/microsoft/node-pty>; **koffi** — MIT — <https://github.com/Koromix/koffi>; **protobufjs** — BSD-3-Clause — <https://github.com/protobufjs/protobuf.js>; **@google/genai** — Apache-2.0 — <https://github.com/googleapis/js-genai>.
 - **Electron** — MIT — <https://github.com/electron/electron>; **Chromium** — BSD-3-Clause — <https://github.com/chromium/chromium>; **Node.js** — MIT — <https://github.com/nodejs/node> — desktop shell and runtime (a bundled `node.exe` runs the memory service in its own process).
@@ -924,13 +926,13 @@ WArmy stands on open-source work. Resolved dependency versions are listed in `pn
 
 ### WArmy = Légion des bêtes de somme (Workhorse Army). Une armée qui est la tienne.
 
-*Une armée qui est la tienne — un projet d'agents entièrement sous ton contrôle.*
+*Un agent entièrement sous ton contrôle — et qui évolue de lui-même.*
 
 > **Avant que les armées ne marchent, le secret n'est jamais de trop.**
 >
 > — *Zizhi Tongjian · Miroir général pour aider au gouvernement*
 
-Un projet d'agents entièrement sous ton contrôle, conçu pour garder tes données en sûreté. Pas de compte cloud, pas de serveur cloud, pas de rapport silencieux — WArmy tourne intégralement sur ta machine. La couche de transport est post-quantique : la poignée de main de synchronisation utilise **ML-KEM-768 / ML-DSA-65** (FIPS 203/204), les enveloppes de relais sont hybrides **X25519‖ML-KEM-768** à double signature, et toute charge utile est **AES-256-GCM**. Tes données locales sont scellées en AES-256-GCM par DataVault lorsque tu verrouilles ou te déconnectes, et peuvent être exportées et sauvegardées selon un calendrier.
+**Un projet d'agents entièrement sous ton contrôle, conçu pour garder tes données en sûreté.** Pas de compte cloud, pas de serveur cloud, pas de rapport silencieux — WArmy tourne intégralement sur ta machine. La couche de transport est post-quantique : la poignée de main de synchronisation utilise **ML-KEM-768 / ML-DSA-65** (FIPS 203/204), les enveloppes de relais sont hybrides **X25519‖ML-KEM-768** à double signature, et toute charge utile est **AES-256-GCM**. Tes données locales sont scellées en AES-256-GCM par DataVault lorsque tu verrouilles ou te déconnectes, et peuvent être exportées et sauvegardées selon un calendrier.
 
 > **Plus nombreux, mieux cela vaut. Tu ne mènes pas des soldats — tu mènes ceux qui mènent.**
 >
@@ -948,7 +950,7 @@ Avec une IP publique ou en LAN, les **connexions directes SecureMesh** (poignée
 >
 > — *Livre des Jin · Annales de l'empereur Jing*
 
-Derrière un NAT, tu peux rejoindre le **réseau DHT** (style Kademlia, enregistrements signés et chiffrés, infalsifiables par rollback, à débit limité) et vous trouver par empreinte ; quand la voie directe échoue, parlez via ta propre **station relais ([FWArmy](https://github.com/Pondsi/FWArmy))** ou celle d'un tiers — enveloppes chiffrées de bout en bout que le relais ne sait pas interpréter. Plusieurs relais d'intérêt public sont intégrés et fonctionnent aussitôt ; nous encourageons la publication bénévole d'identifiants FWArmy et d'identifiants de relais F (pour mailler les FWArmy entre eux), afin de former un vrai réseau de base décentralisé, ouvert à tous.
+Tu peux rejoindre le **réseau DHT** (style Kademlia, enregistrements signés et chiffrés, infalsifiables par rollback, à débit limité) et vous trouver par empreinte ; quand la voie directe échoue, parlez via ta propre **station relais ([FWArmy](https://github.com/Pondsi/FWArmy))** ou celle d'un tiers — enveloppes chiffrées de bout en bout que le relais ne sait pas interpréter. Plusieurs relais d'intérêt public sont intégrés et fonctionnent aussitôt ; nous encourageons la publication bénévole d'identifiants FWArmy et d'identifiants de relais F (pour mailler les FWArmy entre eux), afin de former un vrai réseau de base décentralisé, ouvert à tous.
 
 > **Un prince qui ne se tait pas perd ses ministres ; un ministre qui ne se tait pas se perd lui-même ; une affaire non tenue secrète tourne au dommage. C'est pourquoi l'homme de bien est réservé et ne divulgue point.**
 >
@@ -964,7 +966,7 @@ Un système de mémoire qui n'a pas besoin de compresser le contexte : rien d'an
 
 Coordonnées du monde — **Mengdong** : l'agent lui-même sert d'origine, et tout ce qu'il rencontre y prend place, pour qu'il comprenne comment les choses sont liées. À mesure que tu l'utilises, Mengdong grandit, et ton agent se dote de sa propre vision du monde.
 
-Prédiction, qualité, comportement, coordonnées du monde et d'autres ont chacun leur système d'auto-évolution : ils s'améliorent sans relâche au repos, et des cliquets Pareto/monotones garantissent que les métriques mesurées ne régressent jamais.
+**Prédiction, qualité, comportement, coordonnées du monde et d'autres ont chacun leur système d'auto-évolution : ils s'améliorent sans relâche au repos, et des cliquets Pareto/monotones garantissent que les métriques mesurées ne régressent jamais.**
 
 > **La parole est la voix du cœur, l'écriture en est l'image.**
 >
@@ -978,7 +980,7 @@ Notre propre système **Diwen** : un système de coordonnées conceptuelles vér
 
 Le projet lui-même est libre (le code source est public) sous la **licence Pondsi Attribution** : la seule condition est de créditer **Pondsi** — original, version modifiée ou extrait, pour un usage personnel ou pour la diffusion. L'extensibilité est tout aussi ouverte : installe des **plugins, des compétences et des serveurs MCP**, et remodèle toi-même l'interface et les fonctions. Cette légion est la tienne — tu en es responsable, et responsable de la rendre meilleure.
 
-#### Captures d'écran
+#### Aperçu des fonctions
 
 (à ajouter plus tard)
 
@@ -986,7 +988,7 @@ Le projet lui-même est libre (le code source est public) sous la **licence Pond
 
 WArmy stands on open-source work. Resolved dependency versions are listed in `pnpm-lock.yaml`; package manifests and bundled upstream notices identify their licenses.
 
-**Bundled runtime & UI** (ordered by share of use in the project)
+**Bundled runtime & UI**
 
 - **DeepSeek Harness (dsh)** — MIT — <https://github.com/deepseek-ai/deepseek-harness> — the agent harness WArmy builds on: bundled runtime + plugin-first compatibility. Companions: **@nanmicoder/dsh-agent-teams** — <https://www.npmjs.com/package/@nanmicoder/dsh-agent-teams>; **node-pty** — MIT — <https://github.com/microsoft/node-pty>; **koffi** — MIT — <https://github.com/Koromix/koffi>; **protobufjs** — BSD-3-Clause — <https://github.com/protobufjs/protobuf.js>; **@google/genai** — Apache-2.0 — <https://github.com/googleapis/js-genai>.
 - **Electron** — MIT — <https://github.com/electron/electron>; **Chromium** — BSD-3-Clause — <https://github.com/chromium/chromium>; **Node.js** — MIT — <https://github.com/nodejs/node> — desktop shell and runtime (a bundled `node.exe` runs the memory service in its own process).
@@ -1038,13 +1040,13 @@ WArmy stands on open-source work. Resolved dependency versions are listed in `pn
 
 ### WArmy = 우마 군단 (Workhorse Army). 당신의 군대.
 
-*당신의 군대 — 당신이 완전히 장악하는 에이전트 프로젝트.*
+*당신이 완전히 장악하고 스스로 진화하는 에이전트.*
 
 > **군사가 움직이기 전에, 비밀은 결코 지나치지 않다.**
 >
 > — *자치통감 · 통치를 돕는 포괄적 거울*
 
-당신이 완전히 장악하는 에이전트 프로젝트이며, 당신의 데이터를 지키도록 만들어졌습니다. 클라우드 계정도, 클라우드 서버도, 조용한 보고도 없습니다 — WArmy는 전적으로 당신의 기계에서 동작합니다. 전송 계층은 후양자입니다: 동기화 핸드셰이크는 **ML-KEM-768 / ML-DSA-65**(FIPS 203/204), 릴레이 봉투는 **X25519‖ML-KEM-768 하이브리드 KEM ＋ 이중 서명**, 페이로드는 모두 **AES-256-GCM**. 로컬 데이터는 잠그거나 로그아웃할 때 DataVault가 AES-256-GCM으로 봉인하며, 일정에 따라 내보내고 백업할 수 있습니다.
+**당신이 완전히 장악하는 에이전트 프로젝트이며, 당신의 데이터를 지키도록 만들어졌습니다.** 클라우드 계정도, 클라우드 서버도, 조용한 보고도 없습니다 — WArmy는 전적으로 당신의 기계에서 동작합니다. 전송 계층은 후양자입니다: 동기화 핸드셰이크는 **ML-KEM-768 / ML-DSA-65**(FIPS 203/204), 릴레이 봉투는 **X25519‖ML-KEM-768 하이브리드 KEM ＋ 이중 서명**, 페이로드는 모두 **AES-256-GCM**. 로컬 데이터는 잠그거나 로그아웃할 때 DataVault가 AES-256-GCM으로 봉인하며, 일정에 따라 내보내고 백업할 수 있습니다.
 
 > **많을수록 좋다. 그대는 병사를 이끄는 것이 아니라, 이끄는 자를 이끈다.**
 >
@@ -1062,7 +1064,7 @@ WArmy stands on open-source work. Resolved dependency versions are listed in `pn
 >
 > — *진서 · 경제기*
 
-NAT 뒤에서도 **DHT 네트워크**에 참여할 수 있습니다(Kademlia 방식, 서명·암호화 레코드, 롤백 불가, 속도 제한). 지문으로 서로를 발견하고, 직결이 안 되면 자체 구축 또는 제3자의 **릴레이([FWArmy](https://github.com/Pondsi/FWArmy))**로 통신하십시오 — 릴레이가 해석할 수 없는 종단 간 암호 봉투입니다. 공익 릴레이 여러 개가 내장되어 즉시 동작하며, 우리는 자발적 FWArmy 자격 증명과 F 릴레이 자격 증명(FWArmy 간 망 구성용)의 공개를 권장합니다. 그래야 진정으로 분산된 모두가 쓰는 기반 네트워크가 만들어집니다.
+**DHT 네트워크**에 참여할 수 있습니다(Kademlia 방식, 서명·암호화 레코드, 롤백 불가, 속도 제한). 지문으로 서로를 발견하고, 직결이 안 되면 자체 구축 또는 제3자의 **릴레이([FWArmy](https://github.com/Pondsi/FWArmy))**로 통신하십시오 — 릴레이가 해석할 수 없는 종단 간 암호 봉투입니다. 공익 릴레이 여러 개가 내장되어 즉시 동작하며, 우리는 자발적 FWArmy 자격 증명과 F 릴레이 자격 증명(FWArmy 간 망 구성용)의 공개를 권장합니다. 그래야 진정으로 분산된 모두가 쓰는 기반 네트워크가 만들어집니다.
 
 > **비밀을 지키지 않는 임금은 신하를 잃고, 지키지 않는 신하는 제 몸을 잃으며, 비밀이 새면 일은 해로 귀결된다. 그러므로 군자는 신중하여 발설하지 않는다.**
 >
@@ -1078,7 +1080,7 @@ NAT 뒤에서도 **DHT 네트워크**에 참여할 수 있습니다(Kademlia 방
 
 세계 좌표 — **멍둥(Mengdong)**: 에이전트 자신이 원점이 되어 마주치는 모든 것을 그 안에 놓음으로써 사물 사이의 연관을 이해합니다. 당신이 쓸수록 멍둥은 자라나고, 에이전트는 자기만의 세계관을 갖게 됩니다.
 
-예측, 품질, 행동, 세계 좌표 등은 각자 자기 진화 체계를 갖추고 있어 유휴 시간에 끊임없이 개선되며, 파레토／단조 래칫으로 측정 지표가 퇴보하지 않음을 보장합니다.
+**예측, 품질, 행동, 세계 좌표 등은 각자 자기 진화 체계를 갖추고 있어 유휴 시간에 끊임없이 개선되며, 파레토／단조 래칫으로 측정 지표가 퇴보하지 않음을 보장합니다.**
 
 > **말은 마음의 소리이고, 글은 마음의 그림이다.**
 >
@@ -1092,7 +1094,7 @@ NAT 뒤에서도 **DHT 네트워크**에 참여할 수 있습니다(Kademlia 방
 
 프로젝트 자체는 오픈소스(소스 코드 공개)이며 **Pondsi 저작자표시 라이선스**를 따릅니다: 유일한 조건은 **Pondsi** 표기 — 원본, 개작본, 코드 조각 모두, 개인 사용이든 배포든 같습니다. 확장성 역시 열려 있습니다: **플러그인, 스킬, MCP 서버**를 설치하고 화면과 기능을 직접 개조하십시오. 이 군단은 당신의 것이며 — 당신은 그것에 대해, 그리고 그것을 더 좋게 만드는 일에 대해 책임집니다.
 
-#### 스크린샷
+#### 기능 소개
 
 (나중에 추가)
 
@@ -1100,7 +1102,7 @@ NAT 뒤에서도 **DHT 네트워크**에 참여할 수 있습니다(Kademlia 방
 
 WArmy stands on open-source work. Resolved dependency versions are listed in `pnpm-lock.yaml`; package manifests and bundled upstream notices identify their licenses.
 
-**Bundled runtime & UI** (ordered by share of use in the project)
+**Bundled runtime & UI**
 
 - **DeepSeek Harness (dsh)** — MIT — <https://github.com/deepseek-ai/deepseek-harness> — the agent harness WArmy builds on: bundled runtime + plugin-first compatibility. Companions: **@nanmicoder/dsh-agent-teams** — <https://www.npmjs.com/package/@nanmicoder/dsh-agent-teams>; **node-pty** — MIT — <https://github.com/microsoft/node-pty>; **koffi** — MIT — <https://github.com/Koromix/koffi>; **protobufjs** — BSD-3-Clause — <https://github.com/protobufjs/protobuf.js>; **@google/genai** — Apache-2.0 — <https://github.com/googleapis/js-genai>.
 - **Electron** — MIT — <https://github.com/electron/electron>; **Chromium** — BSD-3-Clause — <https://github.com/chromium/chromium>; **Node.js** — MIT — <https://github.com/nodejs/node> — desktop shell and runtime (a bundled `node.exe` runs the memory service in its own process).
@@ -1152,13 +1154,13 @@ WArmy stands on open-source work. Resolved dependency versions are listed in `pn
 
 ### WArmy = Leger van werkpaarden (Workhorse Army). Een leger dat van jou is.
 
-*Een leger dat van jou is — een agentproject volledig onder jouw controle.*
+*Een agent volledig onder jouw controle — en die zichzelf evolueert.*
 
 > **Voordat de legers marcheren, is geheimhouding nooit te veel.**
 >
 > — *Zizhi Tongjian · Alomvattende spiegel ter ondersteuning van het bestuur*
 
-Een agentproject volledig onder jouw controle, gebouwd om jouw gegevens te beschermen. Geen cloudaccount, geen cloudserver, geen stille rapportage — WArmy draait helemaal op jouw eigen machine. De transportlaag is postquantum: de sync-handshake gebruikt **ML-KEM-768 / ML-DSA-65** (FIPS 203/204), relais-enveloppen zijn hybride **X25519‖ML-KEM-768** met dubbele handtekening, en elke payload is **AES-256-GCM**. Jouw lokale gegevens worden bij vergrendelen of uitloggen door DataVault met AES-256-GCM verzegeld en kunnen volgens schema worden geëxporteerd en geback-upt.
+**Een agentproject volledig onder jouw controle, gebouwd om jouw gegevens te beschermen.** Geen cloudaccount, geen cloudserver, geen stille rapportage — WArmy draait helemaal op jouw eigen machine. De transportlaag is postquantum: de sync-handshake gebruikt **ML-KEM-768 / ML-DSA-65** (FIPS 203/204), relais-enveloppen zijn hybride **X25519‖ML-KEM-768** met dubbele handtekening, en elke payload is **AES-256-GCM**. Jouw lokale gegevens worden bij vergrendelen of uitloggen door DataVault met AES-256-GCM verzegeld en kunnen volgens schema worden geëxporteerd en geback-upt.
 
 > **Hoe meer, hoe beter. Jij leidt geen soldaten — jij leidt hen die leiden.**
 >
@@ -1176,7 +1178,7 @@ Met een publiek IP of op een LAN dragen **directe SecureMesh-verbindingen** (zui
 >
 > — *Boek van Jin · Annalen van keizer Jing*
 
-Achter NAT kun je lid worden van het **DHT-netwerk** (Kademlia-stijl, ondertekende en versleutelde records, rollback-vast, met snelheidslimiet) en elkaar via vingerafdruk vinden; als de directe weg faalt, spreek via je eigen of een **relaisstation ([FWArmy](https://github.com/Pondsi/FWArmy))** van derden — end-to-end versleutelde enveloppen die het relais niet kan duiden. Meerdere algemeen-nuttige relais zijn ingebouwd en werken meteen; wij moedigen aan vrijwillige FWArmy-gegevens en F-relaisgegevens (voor netvorming tussen FWArmy's) openbaar te maken, zodat een werkelijk gedecentraliseerd basisnet ontstaat dat iedereen kan gebruiken.
+Je kunt lid worden van het **DHT-netwerk** (Kademlia-stijl, ondertekende en versleutelde records, rollback-vast, met snelheidslimiet) en elkaar via vingerafdruk vinden; als de directe weg faalt, spreek via je eigen of een **relaisstation ([FWArmy](https://github.com/Pondsi/FWArmy))** van derden — end-to-end versleutelde enveloppen die het relais niet kan duiden. Meerdere algemeen-nuttige relais zijn ingebouwd en werken meteen; wij moedigen aan vrijwillige FWArmy-gegevens en F-relaisgegevens (voor netvorming tussen FWArmy's) openbaar te maken, zodat een werkelijk gedecentraliseerd basisnet ontstaat dat iedereen kan gebruiken.
 
 > **Een vorst die niet zwijgt, verliest zijn ministers; een minister die niet zwijgt, zichzelf; een zaak die niet geheim blijft, eindigt in schade. Daarom is de edele bedachtzaam en spreekt hij niet.**
 >
@@ -1192,7 +1194,7 @@ Een geheugensysteem dat geen contextcompressie nodig heeft: niets ouds wordt sti
 
 Wereldcoördinaten — **Mengdong**: met de agent zelf als oorsprong wordt alles wat hij tegenkomt erin geplaatst, zodat hij begrijpt hoe dingen met elkaar samenhangen. Naarmate je het gebruikt, groeit Mengdong, en krijgt je agent een eigen wereldbeeld.
 
-Voorspelling, kwaliteit, gedrag, wereldcoördinaten en meer hebben elk hun eigen zelfevolutiesysteem: ze verbeteren voortdurend in rust, en Pareto/monotone palmechanismen garanderen dat gemeten metrieken nooit achteruitgaan.
+**Voorspelling, kwaliteit, gedrag, wereldcoördinaten en meer hebben elk hun eigen zelfevolutiesysteem: ze verbeteren voortdurend in rust, en Pareto/monotone palmechanismen garanderen dat gemeten metrieken nooit achteruitgaan.**
 
 > **Spraak is de stem van het hart, schrift zijn beeld.**
 >
@@ -1206,7 +1208,7 @@ Ons eigen **Diwen**-systeem: een machine-verifieerbaar coördinatensysteem van b
 
 Het project zelf is open source (de broncode is openbaar) onder de **Pondsi Attribution-licentie**: de enige voorwaarde is vermelding van **Pondsi** — origineel, bewerkt of fragment, voor eigen gebruik of voor verspreiding. De uitbreidbaarheid is even open: installeer **plugins, skills en MCP-servers** en vorm zelf de interface en de functies om. Dit legioen is van jou — jij bent ervoor verantwoordelijk, en ervoor het beter te maken.
 
-#### Schermafbeeldingen
+#### Functieoverzicht
 
 (later toe te voegen)
 
@@ -1214,7 +1216,7 @@ Het project zelf is open source (de broncode is openbaar) onder de **Pondsi Attr
 
 WArmy stands on open-source work. Resolved dependency versions are listed in `pnpm-lock.yaml`; package manifests and bundled upstream notices identify their licenses.
 
-**Bundled runtime & UI** (ordered by share of use in the project)
+**Bundled runtime & UI**
 
 - **DeepSeek Harness (dsh)** — MIT — <https://github.com/deepseek-ai/deepseek-harness> — the agent harness WArmy builds on: bundled runtime + plugin-first compatibility. Companions: **@nanmicoder/dsh-agent-teams** — <https://www.npmjs.com/package/@nanmicoder/dsh-agent-teams>; **node-pty** — MIT — <https://github.com/microsoft/node-pty>; **koffi** — MIT — <https://github.com/Koromix/koffi>; **protobufjs** — BSD-3-Clause — <https://github.com/protobufjs/protobuf.js>; **@google/genai** — Apache-2.0 — <https://github.com/googleapis/js-genai>.
 - **Electron** — MIT — <https://github.com/electron/electron>; **Chromium** — BSD-3-Clause — <https://github.com/chromium/chromium>; **Node.js** — MIT — <https://github.com/nodejs/node> — desktop shell and runtime (a bundled `node.exe` runs the memory service in its own process).
@@ -1266,13 +1268,13 @@ WArmy stands on open-source work. Resolved dependency versions are listed in `pn
 
 ### WArmy = Armáda soumarů (Workhorse Army). Armáda, která je tvoje.
 
-*Armáda, která je tvoje — agentní projekt plně pod tvou kontrolou.*
+*Agent plně pod tvou kontrolou — a který se sám vyvíjí.*
 
 > **Dříve než vojska vyrazí, tajnůstkářství nikdy není příliš.**
 >
 > — *Zizhi Tongjian · Všeobecné zrcadlo ku pomoci vládě*
 
-Agentní projekt plně pod tvou kontrolou, postavený tak, aby chránil tvá data. Žádný cloudový účet, žádný cloudový server, žádné tiché hlášení — WArmy běží celý na tvém vlastním stroji. Transportní vrstva je postkvantová: synchronizační handshake používá **ML-KEM-768 / ML-DSA-65** (FIPS 203/204), obálky přenosu jsou hybridní **X25519‖ML-KEM-768** s dvojitým podpisem a každá užitečná data jsou **AES-256-GCM**. Tvá lokální data pečetí DataVault při zamčení nebo odhlášení pomocí AES-256-GCM a lze je plánovaně exportovat a zálohovat.
+**Agentní projekt plně pod tvou kontrolou, postavený tak, aby chránil tvá data.** Žádný cloudový účet, žádný cloudový server, žádné tiché hlášení — WArmy běží celý na tvém vlastním stroji. Transportní vrstva je postkvantová: synchronizační handshake používá **ML-KEM-768 / ML-DSA-65** (FIPS 203/204), obálky přenosu jsou hybridní **X25519‖ML-KEM-768** s dvojitým podpisem a každá užitečná data jsou **AES-256-GCM**. Tvá lokální data pečetí DataVault při zamčení nebo odhlášení pomocí AES-256-GCM a lze je plánovaně exportovat a zálohovat.
 
 > **Čím více, tím lépe. Nevedeš vojáky — vedeš ty, kdo vedou.**
 >
@@ -1290,7 +1292,7 @@ S veřejnou IP nebo v LAN nesou **přímá spojení SecureMesh** (čistě PQ han
 >
 > — *Kniha Ťin · Letopisy císaře Ťinga*
 
-Za NAT se můžeš připojit k **síti DHT** (styl Kademlia, podepsané a šifrované záznamy, odolné vůči rollbacku, s omezením rychlosti) a najít se podle otisku; když přímá cesta selže, mluvte přes vlastní nebo cizí **přenosovou stanici ([FWArmy](https://github.com/Pondsi/FWArmy))** — end-to-end šifrované obálky, které přenos nedokáže vyložit. Několik veřejně prospěšných přenosů je vestavěných a funguje ihned; doporučujeme zveřejňovat dobrovolná pověření FWArmy a pověření F přenosů (pro propojování FWArmy mezi sebou), aby vznikla skutečně decentralizovaná základní síť dostupná všem.
+Můžeš se připojit k **síti DHT** (styl Kademlia, podepsané a šifrované záznamy, odolné vůči rollbacku, s omezením rychlosti) a najít se podle otisku; když přímá cesta selže, mluvte přes vlastní nebo cizí **přenosovou stanici ([FWArmy](https://github.com/Pondsi/FWArmy))** — end-to-end šifrované obálky, které přenos nedokáže vyložit. Několik veřejně prospěšných přenosů je vestavěných a funguje ihned; doporučujeme zveřejňovat dobrovolná pověření FWArmy a pověření F přenosů (pro propojování FWArmy mezi sebou), aby vznikla skutečně decentralizovaná základní síť dostupná všem.
 
 > **Vladař, který mlčí nedokáže, ztrácí ministry; ministr, který mlčí nedokáže, ztrácí sám sebe; věc neuchovaná v tajnosti končí škodou. Proto je ušlechtilý opatrný a nemluví.**
 >
@@ -1306,7 +1308,7 @@ Paměťový systém, který nepotřebuje kompresi kontextu: nic starého se tiš
 
 Světové souřadnice — **Mengdong**: samotný agent je počátkem souřadnic a vše, co potká, se do nich ukládá, aby chápal souvislosti mezi věcmi. Jak ho používáš, Mengdong roste a tvůj agent získává vlastní světonázor.
 
-Předpověď, kvalita, chování, světové souřadnice a další mají každý svůj systém sebezlepšování: v nečinnosti se nepřetržitě zdokonalují a Pareto/monotónní rohatky zaručují, že měřené metriky nikdy neustoupí.
+**Předpověď, kvalita, chování, světové souřadnice a další mají každý svůj systém sebezlepšování: v nečinnosti se nepřetržitě zdokonalují a Pareto/monotónní rohatky zaručují, že měřené metriky nikdy neustoupí.**
 
 > **Řeč je hlas mysli, písmo její obraz.**
 >
@@ -1320,7 +1322,7 @@ Náš vlastní systém **Diwen**: strojově ověřitelný souřadnicový systém
 
 Samotný projekt je open source (zdrojový kód je veřejný) pod licencí **Pondsi Attribution**: jedinou podmínkou je uvedení **Pondsi** — originál, úprava i úryvek, pro vlastní použití i pro šíření. Rozšiřitelnost je stejně otevřená: instaluj **pluginy, dovednosti a MCP servery** a sám přetvářej rozhraní i funkce. Tato legie je tvoje — odpovídáš za ni i za to, aby byla lepší.
 
-#### Snímky obrazovky
+#### Přehled funkcí
 
 (doplníme později)
 
@@ -1328,7 +1330,7 @@ Samotný projekt je open source (zdrojový kód je veřejný) pod licencí **Pon
 
 WArmy stands on open-source work. Resolved dependency versions are listed in `pnpm-lock.yaml`; package manifests and bundled upstream notices identify their licenses.
 
-**Bundled runtime & UI** (ordered by share of use in the project)
+**Bundled runtime & UI**
 
 - **DeepSeek Harness (dsh)** — MIT — <https://github.com/deepseek-ai/deepseek-harness> — the agent harness WArmy builds on: bundled runtime + plugin-first compatibility. Companions: **@nanmicoder/dsh-agent-teams** — <https://www.npmjs.com/package/@nanmicoder/dsh-agent-teams>; **node-pty** — MIT — <https://github.com/microsoft/node-pty>; **koffi** — MIT — <https://github.com/Koromix/koffi>; **protobufjs** — BSD-3-Clause — <https://github.com/protobufjs/protobuf.js>; **@google/genai** — Apache-2.0 — <https://github.com/googleapis/js-genai>.
 - **Electron** — MIT — <https://github.com/electron/electron>; **Chromium** — BSD-3-Clause — <https://github.com/chromium/chromium>; **Node.js** — MIT — <https://github.com/nodejs/node> — desktop shell and runtime (a bundled `node.exe` runs the memory service in its own process).
@@ -1380,13 +1382,13 @@ WArmy stands on open-source work. Resolved dependency versions are listed in `pn
 
 ### WArmy = Hær av arbeidshester (Workhorse Army). En hær som er din.
 
-*En hær som er din — et agentprosjekt helt under din kontroll.*
+*En agent du har full kontroll over — og som utvikler seg selv.*
 
 > **Før hærene marsjerer, er hemmelighold aldri for mye.**
 >
 > — *Zizhi Tongjian · Det altomfattende speil til hjelp for styret*
 
-Et agentprosjekt helt under din kontroll, bygget for å verne dataene dine. Ingen skykonto, ingen skytjener, ingen stille rapportering — WArmy kjører helt og holdent på din egen maskin. Transportlaget er postkvantisk: synk-håndtrykket bruker **ML-KEM-768 / ML-DSA-65** (FIPS 203/204), relékonvolutter er hybride **X25519‖ML-KEM-768** med dobbel signatur, og hele lasten er **AES-256-GCM**. Dine lokale data forsegles med AES-256-GCM av DataVault når du låser eller logger ut, og kan eksporteres og sikkerhetskopieres etter plan.
+**Et agentprosjekt helt under din kontroll, bygget for å verne dataene dine.** Ingen skykonto, ingen skytjener, ingen stille rapportering — WArmy kjører helt og holdent på din egen maskin. Transportlaget er postkvantisk: synk-håndtrykket bruker **ML-KEM-768 / ML-DSA-65** (FIPS 203/204), relékonvolutter er hybride **X25519‖ML-KEM-768** med dobbel signatur, og hele lasten er **AES-256-GCM**. Dine lokale data forsegles med AES-256-GCM av DataVault når du låser eller logger ut, og kan eksporteres og sikkerhetskopieres etter plan.
 
 > **Jo flere, jo bedre. Du fører ikke soldater — du fører dem som fører.**
 >
@@ -1404,7 +1406,7 @@ Med offentlig IP eller i LAN bærer **direkte SecureMesh-forbindelser** (rent PQ
 >
 > — *Jins bok · Keiser Jings annaler*
 
-Bak NAT kan du bli med i **DHT-nettet** (Kademlia-stil, signerte og krypterte poster, rollback-faste, med hastighetsgrense) og finne hverandre via fingeravtrykk; når den direkte veien svikter, tal gjennom din egen eller en tredjeparts **reléstasjon ([FWArmy](https://github.com/Pondsi/FWArmy))** — ende-til-ende-krypterte konvolutter som reléet ikke kan tyde. Flere allmennyttige reléer er innebygd og virker straks; vi oppfordrer til å publisere frivillige FWArmy-legitimasjoner og F-relé-legitimasjoner (for netting mellom FWArmy-enheter), slik at det dannes et virkelig desentralisert grunnnett som alle kan bruke.
+Du kan bli med i **DHT-nettet** (Kademlia-stil, signerte og krypterte poster, rollback-faste, med hastighetsgrense) og finne hverandre via fingeravtrykk; når den direkte veien svikter, tal gjennom din egen eller en tredjeparts **reléstasjon ([FWArmy](https://github.com/Pondsi/FWArmy))** — ende-til-ende-krypterte konvolutter som reléet ikke kan tyde. Flere allmennyttige reléer er innebygd og virker straks; vi oppfordrer til å publisere frivillige FWArmy-legitimasjoner og F-relé-legitimasjoner (for netting mellom FWArmy-enheter), slik at det dannes et virkelig desentralisert grunnnett som alle kan bruke.
 
 > **En hersker som ikke tier, mister sine ministre; en minister som ikke tier, mister seg selv; et ærend som ikke ties om, ender i skade. Derfor er den edle varsom og taler ikke.**
 >
@@ -1420,7 +1422,7 @@ Et minnesystem som ikke trenger kontekstkompresjon: ingenting gammelt presses st
 
 Verdenskoordinater — **Mengdong**: med agenten selv som origo plasseres alt den møter inni der, så den forstår hvordan ting henger sammen. Etter hvert som du bruker den, vokser Mengdong, og agenten din får sitt eget verdensbilde.
 
-Prediksjon, kvalitet, atferd, verdenskoordinater og mer har hvert sitt selvutviklingssystem: de forbedres uavbrutt i tomgang, og Pareto/monotone skralle sikrer at målte tall aldri går tilbake.
+**Prediksjon, kvalitet, atferd, verdenskoordinater og mer har hvert sitt selvutviklingssystem: de forbedres uavbrutt i tomgang, og Pareto/monotone skralle sikrer at målte tall aldri går tilbake.**
 
 > **Talen er hjertets røst, skriften dets bilde.**
 >
@@ -1434,7 +1436,7 @@ Vårt eget **Diwen**-system: et maskinverifiserbart koordinatsystem for begreper
 
 Selve prosjektet er åpen kildekode (kildekoden er offentlig) under **Pondsi Attribution-lisensen**: den eneste betingelsen er kreditering av **Pondsi** — original, endret eller utdrag, til eget bruk eller til distribusjon. Utvidelsesmulighetene er like åpne: installer **plugins, ferdigheter og MCP-tjenere** og omskap selv grensesnitt og funksjoner. Denne legionen er din — du har ansvaret for den, og for å gjøre den bedre.
 
-#### Skjermbilder
+#### Funksjonsoversikt
 
 (legges til senere)
 
@@ -1442,7 +1444,7 @@ Selve prosjektet er åpen kildekode (kildekoden er offentlig) under **Pondsi Att
 
 WArmy stands on open-source work. Resolved dependency versions are listed in `pnpm-lock.yaml`; package manifests and bundled upstream notices identify their licenses.
 
-**Bundled runtime & UI** (ordered by share of use in the project)
+**Bundled runtime & UI**
 
 - **DeepSeek Harness (dsh)** — MIT — <https://github.com/deepseek-ai/deepseek-harness> — the agent harness WArmy builds on: bundled runtime + plugin-first compatibility. Companions: **@nanmicoder/dsh-agent-teams** — <https://www.npmjs.com/package/@nanmicoder/dsh-agent-teams>; **node-pty** — MIT — <https://github.com/microsoft/node-pty>; **koffi** — MIT — <https://github.com/Koromix/koffi>; **protobufjs** — BSD-3-Clause — <https://github.com/protobufjs/protobuf.js>; **@google/genai** — Apache-2.0 — <https://github.com/googleapis/js-genai>.
 - **Electron** — MIT — <https://github.com/electron/electron>; **Chromium** — BSD-3-Clause — <https://github.com/chromium/chromium>; **Node.js** — MIT — <https://github.com/nodejs/node> — desktop shell and runtime (a bundled `node.exe` runs the memory service in its own process).
@@ -1494,13 +1496,13 @@ WArmy stands on open-source work. Resolved dependency versions are listed in `pn
 
 ### WArmy = Exército de bestas de carga (Workhorse Army). Um exército que é teu.
 
-*Um exército que é teu — um projeto de agentes totalmente sob o teu controlo.*
+*Um agente totalmente sob o teu controlo — e que evolui por si.*
 
 > **Antes de os exércitos marcharem, o segredo nunca é demais.**
 >
 > — *Zizhi Tongjian · Espelho abrangente para auxiliar o governo*
 
-Um projeto de agentes totalmente sob o teu controlo, feito para guardar os teus dados. Sem conta na nuvem, sem servidor na nuvem, sem relatórios silenciosos — o WArmy corre inteiramente na tua máquina. A camada de transporte é pós-quântica: o aperto de mão de sincronização usa **ML-KEM-768 / ML-DSA-65** (FIPS 203/204), os envelopes de retransmissão são híbridos **X25519‖ML-KEM-768** com assinatura dupla, e toda a carga útil é **AES-256-GCM**. Os teus dados locais são selados com AES-256-GCM pelo DataVault ao bloquear ou terminar sessão, e podem ser exportados e salvaguardados conforme calendário.
+**Um projeto de agentes totalmente sob o teu controlo, feito para guardar os teus dados.** Sem conta na nuvem, sem servidor na nuvem, sem relatórios silenciosos — o WArmy corre inteiramente na tua máquina. A camada de transporte é pós-quântica: o aperto de mão de sincronização usa **ML-KEM-768 / ML-DSA-65** (FIPS 203/204), os envelopes de retransmissão são híbridos **X25519‖ML-KEM-768** com assinatura dupla, e toda a carga útil é **AES-256-GCM**. Os teus dados locais são selados com AES-256-GCM pelo DataVault ao bloquear ou terminar sessão, e podem ser exportados e salvaguardados conforme calendário.
 
 > **Quanto mais, melhor. Não conduzes soldados — conduzes aqueles que conduzem.**
 >
@@ -1518,7 +1520,7 @@ Com IP público ou em LAN, as **ligações diretas SecureMesh** (aperto de mão 
 >
 > — *Livro dos Jin · Anais do imperador Jing*
 
-Atrás de NAT, podes juntar-te à **rede DHT** (estilo Kademlia, registos assinados e cifrados, imunes a rollback, com limite de taxa) e encontrar-vos pela impressão digital; quando a via direta falha, falem através de uma **estação retransmissora ([FWArmy](https://github.com/Pondsi/FWArmy))** própria ou de terceiros — envelopes cifrados ponta a ponta que o retransmissor não consegue interpretar. Vários retransmissores de interesse público estão integrados e funcionam de imediato; encorajamos a publicação voluntária de credenciais FWArmy e de credenciais de retransmissores F (para interligar FWArmy entre si), para formar uma rede básica verdadeiramente descentralizada e aberta a todos.
+Podes juntar-te à **rede DHT** (estilo Kademlia, registos assinados e cifrados, imunes a rollback, com limite de taxa) e encontrar-vos pela impressão digital; quando a via direta falha, falem através de uma **estação retransmissora ([FWArmy](https://github.com/Pondsi/FWArmy))** própria ou de terceiros — envelopes cifrados ponta a ponta que o retransmissor não consegue interpretar. Vários retransmissores de interesse público estão integrados e funcionam de imediato; encorajamos a publicação voluntária de credenciais FWArmy e de credenciais de retransmissores F (para interligar FWArmy entre si), para formar uma rede básica verdadeiramente descentralizada e aberta a todos.
 
 > **Um príncipe que não se cala perde os ministros; um ministro que não se cala perde-se a si mesmo; um assunto não guardado acaba em dano. Por isso o nobre é reservado e não divulga.**
 >
@@ -1534,7 +1536,7 @@ Um sistema de memória que não precisa de comprimir o contexto: nada de antigo 
 
 Coordenadas do mundo — **Mengdong**: com o próprio agente como origem, tudo o que encontra é colocado lá dentro, para compreender como as coisas se ligam entre si. À medida que o usas, Mengdong cresce e o teu agente ganha uma visão do mundo própria.
 
-Previsão, qualidade, comportamento, coordenadas do mundo e mais têm cada um o seu sistema de autoevolução: melhoram sem cessar em repouso, e catracas de Pareto/monotónicas garantem que as métricas medidas nunca regridem.
+**Previsão, qualidade, comportamento, coordenadas do mundo e mais têm cada um o seu sistema de autoevolução: melhoram sem cessar em repouso, e catracas de Pareto/monotónicas garantem que as métricas medidas nunca regridem.**
 
 > **A palavra é a voz do coração, a escrita a sua imagem.**
 >
@@ -1548,7 +1550,7 @@ O nosso próprio sistema **Diwen**: um sistema de coordenadas conceptuais verifi
 
 O projeto em si é de código aberto (o código-fonte é público) sob a **licença Pondsi Attribution**: a única condição é dar crédito a **Pondsi** — original, modificado ou excerto, para uso pessoal ou para distribuição. A extensibilidade é igualmente aberta: instala **plugins, competências e servidores MCP**, e remodela tu mesmo a interface e as funções. Esta legião é tua — és responsável por ela e por torná-la melhor.
 
-#### Capturas de ecrã
+#### Visão geral das funcionalidades
 
 (a adicionar mais tarde)
 
@@ -1556,7 +1558,7 @@ O projeto em si é de código aberto (o código-fonte é público) sob a **licen
 
 WArmy stands on open-source work. Resolved dependency versions are listed in `pnpm-lock.yaml`; package manifests and bundled upstream notices identify their licenses.
 
-**Bundled runtime & UI** (ordered by share of use in the project)
+**Bundled runtime & UI**
 
 - **DeepSeek Harness (dsh)** — MIT — <https://github.com/deepseek-ai/deepseek-harness> — the agent harness WArmy builds on: bundled runtime + plugin-first compatibility. Companions: **@nanmicoder/dsh-agent-teams** — <https://www.npmjs.com/package/@nanmicoder/dsh-agent-teams>; **node-pty** — MIT — <https://github.com/microsoft/node-pty>; **koffi** — MIT — <https://github.com/Koromix/koffi>; **protobufjs** — BSD-3-Clause — <https://github.com/protobufjs/protobuf.js>; **@google/genai** — Apache-2.0 — <https://github.com/googleapis/js-genai>.
 - **Electron** — MIT — <https://github.com/electron/electron>; **Chromium** — BSD-3-Clause — <https://github.com/chromium/chromium>; **Node.js** — MIT — <https://github.com/nodejs/node> — desktop shell and runtime (a bundled `node.exe` runs the memory service in its own process).
@@ -1608,13 +1610,13 @@ WArmy stands on open-source work. Resolved dependency versions are listed in `pn
 
 ### WArmy ＝ 無限社畜（Workhorse Army）。あなたの軍団。
 
-*あなたの軍団 — あなたが完全に支配するエージェント・プロジェクト。*
+*あなたが完全に支配し、自ら進化するエージェント。*
 
 > **軍が動く前に、密を厭うということはない。**
 >
 > — *資治通鑑*
 
-あなたが完全に支配するエージェント・プロジェクトであり、あなたのデータを守るために作られています。クラウドアカウントも、クラウドサーバも、無言の送信もありません — WArmy は丸ごとあなたのマシンだけで動きます。伝送層はポスト量子です。同期ハンドシェイクは **ML-KEM-768 / ML-DSA-65**（FIPS 203/204）、中継エンベロープは **X25519‖ML-KEM-768 ハイブリッド KEM ＋ 二重署名**、ペイロードはすべて **AES-256-GCM**。ローカルデータはロック／ログアウト時に DataVault が AES-256-GCM で封緘し、スケジュールに従って書き出しとバックアップができます。
+**あなたが完全に支配するエージェント・プロジェクトであり、あなたのデータを守るために作られています。**クラウドアカウントも、クラウドサーバも、無言の送信もありません — WArmy は丸ごとあなたのマシンだけで動きます。伝送層はポスト量子です。同期ハンドシェイクは **ML-KEM-768 / ML-DSA-65**（FIPS 203/204）、中継エンベロープは **X25519‖ML-KEM-768 ハイブリッド KEM ＋ 二重署名**、ペイロードはすべて **AES-256-GCM**。ローカルデータはロック／ログアウト時に DataVault が AES-256-GCM で封緘し、スケジュールに従って書き出しとバックアップができます。
 
 > **多ければ多いほどよい。あなたは兵を率いるのではない、率いる者を率いるのだ。**
 >
@@ -1632,7 +1634,7 @@ WArmy stands on open-source work. Resolved dependency versions are listed in `pn
 >
 > — *晋書・景帝紀*
 
-NAT の背後でも **DHT ネットワーク**に参加できます（Kademlia 風、署名＋暗号化レコード、ロールバック不可、レート制限）。フィンガープリントで互いを見つけ、直接経路が駄目なら自前または第三者の**中継ステーション（[FWArmy](https://github.com/Pondsi/FWArmy)）**でやり取りします — 中継が解読できないエンドツーエンド暗号のエンベロープです。公益性の中継を複数内蔵し、すぐ使えます。私たちは公益的な FWArmy 資格情報と F 中継資格情報（FWArmy 同士の組網用）の公開を奨励し、真に分散した、誰もが使える基礎ネットワークを形づくります。
+**DHT ネットワーク**に参加できます（Kademlia 風、署名＋暗号化レコード、ロールバック不可、レート制限）。フィンガープリントで互いを見つけ、直接経路が駄目なら自前または第三者の**中継ステーション（[FWArmy](https://github.com/Pondsi/FWArmy)）**でやり取りします — 中継が解読できないエンドツーエンド暗号のエンベロープです。公益性の中継を複数内蔵し、すぐ使えます。私たちは公益的な FWArmy 資格情報と F 中継資格情報（FWArmy 同士の組網用）の公開を奨励し、真に分散した、誰もが使える基礎ネットワークを形づくります。
 
 > **秘密を保たぬ主君は臣を失い、保たぬ臣は身を失い、保たぬ事は害に終わる。ゆえに君子は慎み深く、漏らさない。**
 >
@@ -1648,7 +1650,7 @@ NAT の背後でも **DHT ネットワーク**に参加できます（Kademlia �
 
 世界座標 — **懵懂（もうどう）**：社畜自身を原点とし、出会ったすべての事物をその中に置くことで、事物どうしのつながりを理解させます。使うほどに懵懂は育ち、やがて社畜は自分だけの世界観を持ちます。
 
-予測／品質／振る舞い／世界座標など、それぞれに自己進化系があり、空闲時に絶えず改良され、Pareto／単調ラチェットが計測指標の退行を防ぎます。
+**予測／品質／振る舞い／世界座標など、それぞれに自己進化系があり、空闲時に絶えず改良され、Pareto／単調ラチェットが計測指標の退行を防ぎます。**
 
 > **言は心の声、書は心の画。**
 >
@@ -1662,7 +1664,7 @@ NAT の背後でも **DHT ネットワーク**に参加できます（Kademlia �
 
 プロジェクト自体はオープンソース（ソースコード公開）で、**Pondsi 帰属ライセンス**の下にあります。唯一の条件は **Pondsi** のクレジット — 原版、改版、断片のいずれでも、自用でも配布でも同じです。拡張性も同様に開かれています。**プラグイン、スキル、MCP サーバ**を導入し、界面と機能を自分で作り替えてください。この軍団はあなたのもの — あなたはそれに対して、そしてそれをより良くすることに対して責任を持ちます。
 
-#### スクリーンショット
+#### 機能紹介
 
 （後日追加）
 
@@ -1670,7 +1672,7 @@ NAT の背後でも **DHT ネットワーク**に参加できます（Kademlia �
 
 WArmy stands on open-source work. Resolved dependency versions are listed in `pnpm-lock.yaml`; package manifests and bundled upstream notices identify their licenses.
 
-**Bundled runtime & UI** (ordered by share of use in the project)
+**Bundled runtime & UI**
 
 - **DeepSeek Harness (dsh)** — MIT — <https://github.com/deepseek-ai/deepseek-harness> — the agent harness WArmy builds on: bundled runtime + plugin-first compatibility. Companions: **@nanmicoder/dsh-agent-teams** — <https://www.npmjs.com/package/@nanmicoder/dsh-agent-teams>; **node-pty** — MIT — <https://github.com/microsoft/node-pty>; **koffi** — MIT — <https://github.com/Koromix/koffi>; **protobufjs** — BSD-3-Clause — <https://github.com/protobufjs/protobuf.js>; **@google/genai** — Apache-2.0 — <https://github.com/googleapis/js-genai>.
 - **Electron** — MIT — <https://github.com/electron/electron>; **Chromium** — BSD-3-Clause — <https://github.com/chromium/chromium>; **Node.js** — MIT — <https://github.com/nodejs/node> — desktop shell and runtime (a bundled `node.exe` runs the memory service in its own process).
@@ -1722,13 +1724,13 @@ WArmy stands on open-source work. Resolved dependency versions are listed in `pn
 
 ### WArmy = Armé av arbetshästar (Workhorse Army). En armé som är din.
 
-*En armé som är din — ett agentprojekt helt under din kontroll.*
+*En agent helt under din kontroll — och som utvecklar sig själv.*
 
 > **Innan härarna marscherar är hemlighetsmakeri aldrig för mycket.**
 >
 > — *Zizhi Tongjian · Den allomfattande spegeln till stöd för styret*
 
-Ett agentprojekt helt under din kontroll, byggt för att värna dina data. Inget molnkonto, ingen molnserver, ingen tyst rapportering — WArmy körs helt på din egen maskin. Transportlagret är postkvantiskt: synkroniseringshandslaget använder **ML-KEM-768 / ML-DSA-65** (FIPS 203/204), reläkuvert är hybrid **X25519‖ML-KEM-768** med dubbel signatur, och all last är **AES-256-GCM**. Dina lokala data förseglas med AES-256-GCM av DataVault när du låser eller loggar ut, och kan exporteras och säkerhetskopieras enligt schema.
+**Ett agentprojekt helt under din kontroll, byggt för att värna dina data.** Inget molnkonto, ingen molnserver, ingen tyst rapportering — WArmy körs helt på din egen maskin. Transportlagret är postkvantiskt: synkroniseringshandslaget använder **ML-KEM-768 / ML-DSA-65** (FIPS 203/204), reläkuvert är hybrid **X25519‖ML-KEM-768** med dubbel signatur, och all last är **AES-256-GCM**. Dina lokala data förseglas med AES-256-GCM av DataVault när du låser eller loggar ut, och kan exporteras och säkerhetskopieras enligt schema.
 
 > **Ju fler, desto bättre. Du för inte soldater — du för dem som för.**
 >
@@ -1746,7 +1748,7 @@ Med publik IP eller i LAN bär **direkta SecureMesh-anslutningar** (rent PQ-hand
 >
 > — *Jins bok · Kejsar Jings annaler*
 
-Bakom NAT kan du ansluta till **DHT-nätet** (Kademlia-stil, signerade och krypterade poster, rollback-säkra, hastighetsbegränsade) och finna varandra via fingeravtryck; när den direkta vägen brister, tala genom din egen eller en tredje parts **relästation ([FWArmy](https://github.com/Pondsi/FWArmy))** — end-to-end-krypterade kuvert som reläet inte kan tyda. Flera allmännyttiga reläer är inbyggda och fungerar genast; vi uppmuntrar publicering av frivilliga FWArmy-uppgifter och F-reläuppgifter (för nätbildning mellan FWArmy-enheter), så att ett verkligt decentraliserat basnät som alla kan använda växer fram.
+Du kan ansluta till **DHT-nätet** (Kademlia-stil, signerade och krypterade poster, rollback-säkra, hastighetsbegränsade) och finna varandra via fingeravtryck; när den direkta vägen brister, tala genom din egen eller en tredje parts **relästation ([FWArmy](https://github.com/Pondsi/FWArmy))** — end-to-end-krypterade kuvert som reläet inte kan tyda. Flera allmännyttiga reläer är inbyggda och fungerar genast; vi uppmuntrar publicering av frivilliga FWArmy-uppgifter och F-reläuppgifter (för nätbildning mellan FWArmy-enheter), så att ett verkligt decentraliserat basnät som alla kan använda växer fram.
 
 > **En härskare som inte tiger förlorar sina ministrar; en minister som inte tiger förlorar sig själv; ett ärende som inte hålls hemligt slutar i skada. Därför är den ädle försiktig och yppar inte.**
 >
@@ -1762,7 +1764,7 @@ Ett minnessystem som inte behöver komprimera kontexten: inget gammalt pressas t
 
 Världskoordinater — **Mengdong**: med agenten själv som origo placeras allt den möter däri, så att den förstår hur ting hänger samman. I takt med att du använder den växer Mengdong, och din agent får en egen världsbild.
 
-Prediktion, kvalitet, beteende, världskoordinater med mera har var sitt självutvecklingssystem: de förbättras oavbrutet i vila, och Pareto/monotona spärrar garanterar att mätta tal aldrig backar.
+**Prediktion, kvalitet, beteende, världskoordinater med mera har var sitt självutvecklingssystem: de förbättras oavbrutet i vila, och Pareto/monotona spärrar garanterar att mätta tal aldrig backar.**
 
 > **Talet är hjärtats röst, skriften dess bild.**
 >
@@ -1776,7 +1778,7 @@ Vårt eget **Diwen**-system: ett maskinverifierbart koordinatsystem för begrepp
 
 Själva projektet är öppen källkod (källkoden är offentlig) under **Pondsi Attribution-licensen**: enda villkoret är erkännande av **Pondsi** — original, modifierat eller utdrag, för eget bruk eller för distribution. Utökningsbarheten är lika öppen: installera **plugins, färdigheter och MCP-servrar** och omforma själv gränssnitt och funktioner. Denna legion är din — du ansvarar för den, och för att göra den bättre.
 
-#### Skärmbilder
+#### Funktionsöversikt
 
 (läggs till senare)
 
@@ -1784,7 +1786,7 @@ Själva projektet är öppen källkod (källkoden är offentlig) under **Pondsi 
 
 WArmy stands on open-source work. Resolved dependency versions are listed in `pnpm-lock.yaml`; package manifests and bundled upstream notices identify their licenses.
 
-**Bundled runtime & UI** (ordered by share of use in the project)
+**Bundled runtime & UI**
 
 - **DeepSeek Harness (dsh)** — MIT — <https://github.com/deepseek-ai/deepseek-harness> — the agent harness WArmy builds on: bundled runtime + plugin-first compatibility. Companions: **@nanmicoder/dsh-agent-teams** — <https://www.npmjs.com/package/@nanmicoder/dsh-agent-teams>; **node-pty** — MIT — <https://github.com/microsoft/node-pty>; **koffi** — MIT — <https://github.com/Koromix/koffi>; **protobufjs** — BSD-3-Clause — <https://github.com/protobufjs/protobuf.js>; **@google/genai** — Apache-2.0 — <https://github.com/googleapis/js-genai>.
 - **Electron** — MIT — <https://github.com/electron/electron>; **Chromium** — BSD-3-Clause — <https://github.com/chromium/chromium>; **Node.js** — MIT — <https://github.com/nodejs/node> — desktop shell and runtime (a bundled `node.exe` runs the memory service in its own process).
@@ -1836,13 +1838,13 @@ WArmy stands on open-source work. Resolved dependency versions are listed in `pn
 
 ### WArmy = Legio de laborsklavoj (Workhorse Army). Armeo, kiu estas via.
 
-*Armeo, kiu estas via — agent-projekto plene sub via rego.*
+*Agento plene sub via rego — kaj kiu mem evoluiĝas.*
 
 > **Antaŭ ol la armeoj ekmarŝas, sekreteco neniam estas troa.**
 >
 > — *Zizhi Tongjian · Ĉiuflanka spegulo por helpi la regadon*
 
-Agent-projekto plene sub via rego, konstruita por gardi viajn datumojn. Sen nuba konto, sen nuba servilo, sen silenta raportado — WArmy funkcias tute sur via propra maŝino. La transporta tavolo estas postkvantuma: la sinkroniga manpremo uzas **ML-KEM-768 / ML-DSA-65** (FIPS 203/204), relajsaj kovertoj estas hibridaj **X25519‖ML-KEM-768** kun duobla subskribo, kaj ĉiu ŝarĝo estas **AES-256-GCM**. Viaj lokaj datumoj sigeliĝas per AES-256-GCM de DataVault kiam vi ŝlosas aŭ adiaŭas, kaj povas esti eksportataj kaj sekurkopiataj laŭ plano.
+**Agent-projekto plene sub via rego, konstruita por gardi viajn datumojn.** Sen nuba konto, sen nuba servilo, sen silenta raportado — WArmy funkcias tute sur via propra maŝino. La transporta tavolo estas postkvantuma: la sinkroniga manpremo uzas **ML-KEM-768 / ML-DSA-65** (FIPS 203/204), relajsaj kovertoj estas hibridaj **X25519‖ML-KEM-768** kun duobla subskribo, kaj ĉiu ŝarĝo estas **AES-256-GCM**. Viaj lokaj datumoj sigeliĝas per AES-256-GCM de DataVault kiam vi ŝlosas aŭ adiaŭas, kaj povas esti eksportataj kaj sekurkopiataj laŭ plano.
 
 > **Ju pli da ili, des pli bone. Vi ne kondukas soldatojn — vi kondukas tiujn, kiuj kondukas.**
 >
@@ -1860,7 +1862,7 @@ Kun publika IP aŭ en LAN, **rektaj SecureMesh-konektoj** (pura PQ-manpremo, lis
 >
 > — *Libro de Jin · Analoj de imperiestro Jing*
 
-Malantaŭ NAT vi povas aliĝi al la **DHT-reto** (Kademlia-stila, subskribitaj kaj ĉifritaj rikordoj, firmaj kontraŭ rollback, kun rapidlimo) kaj trovi unu la alian per fingrospuro; se la rekta vojo malsukcesas, parolu tra propra aŭ tria **relajsa stacio ([FWArmy](https://github.com/Pondsi/FWArmy))** — fin-al-fine ĉifritaj kovertoj, kiujn la relajso ne kapablas interpreti. Pluraj publik-utilaj relajsoj estas enkonstruitaj kaj funkcias tuj; ni kuraĝigas publikigi volontulajn FWArmy-akreditaĵojn kaj F-relajsajn akreditaĵojn (por interligi FWArmy-ojn), por formi vere malcentralizitan bazan reton uzeblan de ĉiuj.
+Vi povas aliĝi al la **DHT-reto** (Kademlia-stila, subskribitaj kaj ĉifritaj rikordoj, firmaj kontraŭ rollback, kun rapidlimo) kaj trovi unu la alian per fingrospuro; se la rekta vojo malsukcesas, parolu tra propra aŭ tria **relajsa stacio ([FWArmy](https://github.com/Pondsi/FWArmy))** — fin-al-fine ĉifritaj kovertoj, kiujn la relajso ne kapablas interpreti. Pluraj publik-utilaj relajsoj estas enkonstruitaj kaj funkcias tuj; ni kuraĝigas publikigi volontulajn FWArmy-akreditaĵojn kaj F-relajsajn akreditaĵojn (por interligi FWArmy-ojn), por formi vere malcentralizitan bazan reton uzeblan de ĉiuj.
 
 > **Reganto, kiu ne silentas, perdas siajn ministrojn; ministro, kiu ne silentas, perdas sin mem; afero ne konservita sekrete finiĝas per damaĝo. Tial la nobla estas singarda kaj ne elparolas.**
 >
@@ -1876,7 +1878,7 @@ Memorsistemo, kiu bezonas nenian kuntekstan kunpremadon: nenio malnova estas sil
 
 Mondokoordinatoj — **Mengdong**: la agento mem estas la origino, kaj ĉio, kion ĝi renkontas, estas metata enen, por ke ĝi komprenu kiel la aferoj interligiĝas. Ju pli vi uzas ĝin, des pli Mengdong kreskas, kaj via agento akiras propran mondvidon.
 
-Prognozo, kvalito, konduto, mondokoordinatoj kaj plu ĉiu havas sian propran mem-evoluan sistemon: ili pliboniĝas senĉese dum senlaboreco, kaj Pareto/monotonaj klikiloj garantias, ke mezuritaj metrikoj neniam regresas.
+**Prognozo, kvalito, konduto, mondokoordinatoj kaj plu ĉiu havas sian propran mem-evoluan sistemon: ili pliboniĝas senĉese dum senlaboreco, kaj Pareto/monotonaj klikiloj garantias, ke mezuritaj metrikoj neniam regresas.**
 
 > **Parolo estas la voĉo de la koro, skribo ĝia bildo.**
 >
@@ -1890,7 +1892,7 @@ Nia propra sistemo **Diwen**: maŝine kontrolebla koordinatsistemo de konceptoj 
 
 La projekto mem estas malfermitkoda (la fontkodo estas publika) sub la **permesilo Pondsi-Attribuo**: la sola kondiĉo estas krediti **Pondsi** — originalon, modifitaĵon aŭ fragmenton, por propra uzo aŭ por disdonado. La etendebleco estas same malferma: instalu **kromprogramojn, kapablojn kaj MCP-servilojn**, kaj mem reformu la interfacon kaj la funkciojn. Ĉi tiu legio estas via — vi respondecas pri ĝi, kaj pri tio, ke ĝi fariĝu pli bona.
 
-#### Ekrankopioj
+#### Superrigardo de funkcioj
 
 (aldonota poste)
 
@@ -1898,7 +1900,7 @@ La projekto mem estas malfermitkoda (la fontkodo estas publika) sub la **permesi
 
 WArmy stands on open-source work. Resolved dependency versions are listed in `pnpm-lock.yaml`; package manifests and bundled upstream notices identify their licenses.
 
-**Bundled runtime & UI** (ordered by share of use in the project)
+**Bundled runtime & UI**
 
 - **DeepSeek Harness (dsh)** — MIT — <https://github.com/deepseek-ai/deepseek-harness> — the agent harness WArmy builds on: bundled runtime + plugin-first compatibility. Companions: **@nanmicoder/dsh-agent-teams** — <https://www.npmjs.com/package/@nanmicoder/dsh-agent-teams>; **node-pty** — MIT — <https://github.com/microsoft/node-pty>; **koffi** — MIT — <https://github.com/Koromix/koffi>; **protobufjs** — BSD-3-Clause — <https://github.com/protobufjs/protobuf.js>; **@google/genai** — Apache-2.0 — <https://github.com/googleapis/js-genai>.
 - **Electron** — MIT — <https://github.com/electron/electron>; **Chromium** — BSD-3-Clause — <https://github.com/chromium/chromium>; **Node.js** — MIT — <https://github.com/nodejs/node> — desktop shell and runtime (a bundled `node.exe` runs the memory service in its own process).
@@ -1950,13 +1952,13 @@ WArmy stands on open-source work. Resolved dependency versions are listed in `pn
 
 ### WArmy = กองทัพสัตว์พาหนะ (Workhorse Army). กองทัพที่เป็นของคุณ
 
-*กองทัพที่เป็นของคุณ — โครงการเอเจนต์ที่อยู่ภายใต้การควบคุมของคุณโดยสมบูรณ์*
+*เอเจนต์ที่คุณควบคุมได้เต็มที่ — และวิวัฒน์ตัวเองได้*
 
 > **ก่อนกองทัพจะเคลื่อน ความลับย่อมไม่มากเกินไป**
 >
 > — *จื่อจื้อทงเจี้ยน · กระจกครอบจักรวาลเพื่อช่วยการปกครอง*
 
-โครงการเอเจนต์ที่อยู่ภายใต้การควบคุมของคุณโดยสมบูรณ์ และสร้างขึ้นเพื่อปกป้องข้อมูลของคุณ ไม่มีบัญชีคลาวด์ ไม่มีเซิร์ฟเวอร์คลาวด์ ไม่มีการรายงานเงียบๆ — WArmy ทำงานทั้งหมดบนเครื่องของคุณเอง ชั้นส่งผ่านเป็นโพสต์ควอนตัม: การจับมือซิงก์ใช้ **ML-KEM-768 / ML-DSA-65** (FIPS 203/204), ซองรีเลย์เป็นไฮบริด **X25519‖ML-KEM-768** พร้อมลายเซ็นคู่ และเพย์โหลดทั้งหมดเป็น **AES-256-GCM** ข้อมูลโลคอลของคุณถูกผนึกด้วย AES-256-GCM โดย DataVault เมื่อคุณล็อกหรือออกจากระบบ และสามารถส่งออกกับสำรองตามกำหนดการได้
+**โครงการเอเจนต์ที่อยู่ภายใต้การควบคุมของคุณโดยสมบูรณ์ และสร้างขึ้นเพื่อปกป้องข้อมูลของคุณ** ไม่มีบัญชีคลาวด์ ไม่มีเซิร์ฟเวอร์คลาวด์ ไม่มีการรายงานเงียบๆ — WArmy ทำงานทั้งหมดบนเครื่องของคุณเอง ชั้นส่งผ่านเป็นโพสต์ควอนตัม: การจับมือซิงก์ใช้ **ML-KEM-768 / ML-DSA-65** (FIPS 203/204), ซองรีเลย์เป็นไฮบริด **X25519‖ML-KEM-768** พร้อมลายเซ็นคู่ และเพย์โหลดทั้งหมดเป็น **AES-256-GCM** ข้อมูลโลคอลของคุณถูกผนึกด้วย AES-256-GCM โดย DataVault เมื่อคุณล็อกหรือออกจากระบบ และสามารถส่งออกกับสำรองตามกำหนดการได้
 
 > **ยิ่งมากยิ่งดี ท่านมิได้คุมไพร่พล แต่คุมผู้ที่คุมไพร่พล**
 >
@@ -1974,7 +1976,7 @@ WArmy stands on open-source work. Resolved dependency versions are listed in `pn
 >
 > — *จิ้นซู · พงศาวดารจักรพรรดิจิ่ง*
 
-หลัง NAT คุณสามารถเข้าร่วม**เครือข่าย DHT** (แบบ Kademlia ระเบียนลงนามและเข้ารหัส ต้านการย้อนกลับ จำกัดอัตรา) แล้วค้นหากันด้วยลายนิ้วมือ เมื่อเส้นทางตรงใช้ไม่ได้ ให้สื่อสารผ่าน**สถานีรีเลย์ ([FWArmy](https://github.com/Pondsi/FWArmy))** ของคุณเองหรือของบุคคลที่สาม — ซองที่เข้ารหัสปลายทางถึงปลายทางซึ่งรีเลย์ไม่อาจตีความได้ มีรีเลย์สาธารณะประโยชน์หลายตัวในตัว ใช้งานได้ทันที เราสนับสนุนให้เผยแพร่ข้อมูลรับรอง FWArmy และข้อมูลรับรองรีเลย์ F (สำหรับการเชื่อมข่ายระหว่าง FWArmy) โดยสมัครใจ เพื่อสร้างเครือข่ายพื้นฐานที่กระจายศูนย์จริงและทุกคนเข้าถึงได้
+คุณสามารถเข้าร่วม**เครือข่าย DHT** (แบบ Kademlia ระเบียนลงนามและเข้ารหัส ต้านการย้อนกลับ จำกัดอัตรา) แล้วค้นหากันด้วยลายนิ้วมือ เมื่อเส้นทางตรงใช้ไม่ได้ ให้สื่อสารผ่าน**สถานีรีเลย์ ([FWArmy](https://github.com/Pondsi/FWArmy))** ของคุณเองหรือของบุคคลที่สาม — ซองที่เข้ารหัสปลายทางถึงปลายทางซึ่งรีเลย์ไม่อาจตีความได้ มีรีเลย์สาธารณะประโยชน์หลายตัวในตัว ใช้งานได้ทันที เราสนับสนุนให้เผยแพร่ข้อมูลรับรอง FWArmy และข้อมูลรับรองรีเลย์ F (สำหรับการเชื่อมข่ายระหว่าง FWArmy) โดยสมัครใจ เพื่อสร้างเครือข่ายพื้นฐานที่กระจายศูนย์จริงและทุกคนเข้าถึงได้
 
 > **เจ้าผู้ไม่รักษาความลับย่อมเสียขุนนาง ขุนนางผู้ไม่รักษาความลับย่อมเสียตน การงานที่ไม่ปกปิดย่อมลงเอยด้วยภัย ดังนั้นผู้มีคุณธรรมจึงรอบคอบและไม่แพร่งพราย**
 >
@@ -1990,7 +1992,7 @@ WArmy stands on open-source work. Resolved dependency versions are listed in `pn
 
 พิกัดโลก — **Mengdong**: เอเจนต์เองเป็นจุดกำเนิด ทุกสิ่งทุกอย่างที่พบจะถูกวางไว้ข้างใน เพื่อให้เข้าใจความเชื่อมโยงระหว่างสิ่งต่างๆ ยิ่งคุณใช้ Mengdong ก็ยิ่งเติบโต และเอเจนต์ก็มีมุมมองโลกเป็นของตัวเอง
 
-การคาดการณ์ คุณภาพ พฤติกรรม พิกัดโลก และอื่นๆ ต่างมีระบบวิวัฒน์ตนเอง ค่อยๆ ดีขึ้นไม่หยุดในยามว่าง และเฟืองพาเรโต/ทางเดียวรับประกันว่าตัวชี้วัดที่วัดได้จะไม่ถดถอย
+**การคาดการณ์ คุณภาพ พฤติกรรม พิกัดโลก และอื่นๆ ต่างมีระบบวิวัฒน์ตนเอง ค่อยๆ ดีขึ้นไม่หยุดในยามว่าง และเฟืองพาเรโต/ทางเดียวรับประกันว่าตัวชี้วัดที่วัดได้จะไม่ถดถอย**
 
 > **คำพูดคือเสียงของใจ หนังสือคือภาพของใจ**
 >
@@ -2004,7 +2006,7 @@ WArmy stands on open-source work. Resolved dependency versions are listed in `pn
 
 ตัวโครงการเองเป็นโอเพนซอร์ส (โค้ดต้นฉบับเปิดเผย) ภายใต้**สัญญาอนุญาต Pondsi Attribution**: เงื่อนไขเดียวคือการให้เครดิต **Pondsi** — ไม่ว่าต้นฉบับ ฉบับดัดแปลง หรือท่อนโค้ด ใช้ส่วนตัวหรือแจกจ่ายก็เหมือนกัน ความสามารถในการขยายก็เปิดเท่ากัน: ติดตั้ง**ปลั๊กอิน สกิล และเซิร์ฟเวอร์ MCP** แล้วปรับปรุงอินเทอร์เฟซและฟังก์ชันด้วยตนเอง กองทัพนี้เป็นของคุณ — คุณรับผิดชอบต่อมัน และต่อการทำให้มันดีขึ้น
 
-#### ภาพหน้าจอ
+#### ภาพรวมฟีเจอร์
 
 (จะเพิ่มภายหลัง)
 
@@ -2012,7 +2014,7 @@ WArmy stands on open-source work. Resolved dependency versions are listed in `pn
 
 WArmy stands on open-source work. Resolved dependency versions are listed in `pnpm-lock.yaml`; package manifests and bundled upstream notices identify their licenses.
 
-**Bundled runtime & UI** (ordered by share of use in the project)
+**Bundled runtime & UI**
 
 - **DeepSeek Harness (dsh)** — MIT — <https://github.com/deepseek-ai/deepseek-harness> — the agent harness WArmy builds on: bundled runtime + plugin-first compatibility. Companions: **@nanmicoder/dsh-agent-teams** — <https://www.npmjs.com/package/@nanmicoder/dsh-agent-teams>; **node-pty** — MIT — <https://github.com/microsoft/node-pty>; **koffi** — MIT — <https://github.com/Koromix/koffi>; **protobufjs** — BSD-3-Clause — <https://github.com/protobufjs/protobuf.js>; **@google/genai** — Apache-2.0 — <https://github.com/googleapis/js-genai>.
 - **Electron** — MIT — <https://github.com/electron/electron>; **Chromium** — BSD-3-Clause — <https://github.com/chromium/chromium>; **Node.js** — MIT — <https://github.com/nodejs/node> — desktop shell and runtime (a bundled `node.exe` runs the memory service in its own process).
@@ -2064,13 +2066,13 @@ WArmy stands on open-source work. Resolved dependency versions are listed in `pn
 
 ### WArmy = Yük Hayvanları Ordusu (Workhorse Army). Sizin olan bir ordu.
 
-*Sizin olan bir ordu — tamamen sizin denetiminizde bir ajan projesi.*
+*Tamamen sizin denetiminizde — ve kendi kendine evrilen bir ajan.*
 
 > **Ordular yürümeden önce gizlilik asla fazla olmaz.**
 >
 > — *Zizhi Tongjian · Yönetime yardım için kapsamlı ayna*
 
-Tamamen sizin denetiminizde olan ve verilerinizi korumak için kurulmuş bir ajan projesi. Bulut hesabı yok, bulut sunucusu yok, sessiz raporlama yok — WArmy bütünüyle kendi makinenizde çalışır. Aktarım katmanı kuantum sonrasıdır: eşitleme el sıkışması **ML-KEM-768 / ML-DSA-65** (FIPS 203/204) kullanır, aktarıcı zarfları melez **X25519‖ML-KEM-768** ve çift imzalıdır, yükün tamamı **AES-256-GCM**'dir. Yerel verileriniz kilitlediğinizde veya çıkış yaptığınızda DataVault tarafından AES-256-GCM ile mühürlenir ve bir takvime göre dışa aktarılıp yedeklenebilir.
+**Tamamen sizin denetiminizde olan ve verilerinizi korumak için kurulmuş bir ajan projesi.** Bulut hesabı yok, bulut sunucusu yok, sessiz raporlama yok — WArmy bütünüyle kendi makinenizde çalışır. Aktarım katmanı kuantum sonrasıdır: eşitleme el sıkışması **ML-KEM-768 / ML-DSA-65** (FIPS 203/204) kullanır, aktarıcı zarfları melez **X25519‖ML-KEM-768** ve çift imzalıdır, yükün tamamı **AES-256-GCM**'dir. Yerel verileriniz kilitlediğinizde veya çıkış yaptığınızda DataVault tarafından AES-256-GCM ile mühürlenir ve bir takvime göre dışa aktarılıp yedeklenebilir.
 
 > **Ne kadar çoksa o kadar iyi. Sen askerleri değil, askerleri yönetenleri yönetirsin.**
 >
@@ -2088,7 +2090,7 @@ Genel IP ile veya LAN içinde **doğrudan SecureMesh bağlantıları** (saf PQ e
 >
 > — *Jin Kitabı · İmparator Jing Yıllıkları*
 
-NAT ardında **DHT ağına** katılabilirsiniz (Kademlia tarzı, imzalı ve şifreli kayıtlar, geri almaya dayanıklı, hız sınırlı) ve parmak iziyle birbirinizi bulursunuz; doğrudan yol tutmadığında kendi veya üçüncü taraf **aktarıcı istasyonu ([FWArmy](https://github.com/Pondsi/FWArmy))** üzerinden konuşun — aktarıcının yorumlayamadığı uçtan uca şifreli zarflar. Birkaç kamu yararı aktarıcısı yerleşiktir ve hemen çalışır; gönüllü FWArmy kimlik bilgileri ile F aktarıcı kimlik bilgilerinin (FWArmy'ler arası ağ kurmak için) yayımlanmasını teşvik ediyoruz; böylece gerçekten merkeziyetsiz, herkese açık bir temel ağ doğar.
+**DHT ağına** katılabilirsiniz (Kademlia tarzı, imzalı ve şifreli kayıtlar, geri almaya dayanıklı, hız sınırlı) ve parmak iziyle birbirinizi bulursunuz; doğrudan yol tutmadığında kendi veya üçüncü taraf **aktarıcı istasyonu ([FWArmy](https://github.com/Pondsi/FWArmy))** üzerinden konuşun — aktarıcının yorumlayamadığı uçtan uca şifreli zarflar. Birkaç kamu yararı aktarıcısı yerleşiktir ve hemen çalışır; gönüllü FWArmy kimlik bilgileri ile F aktarıcı kimlik bilgilerinin (FWArmy'ler arası ağ kurmak için) yayımlanmasını teşvik ediyoruz; böylece gerçekten merkeziyetsiz, herkese açık bir temel ağ doğar.
 
 > **Sır tutmayan hükümdar bakanlarını yitirir; sır tutmayan bakan kendini; sır tutulmayan iş zararla biter. Bu yüzden soylu kişi sakınımlıdır ve açığa vurmaz.**
 >
@@ -2104,7 +2106,7 @@ Bağlam sıkıştırmasına ihtiyaç duymayan bir bellek sistemi: eski hiçbir �
 
 Dünya koordinatları — **Mengdong**: ajanın kendisi orijin olur ve karşılaştığı her şey içine yerleşir; böylece şeylerin birbirine nasıl bağlandığını kavrar. Siz kullandıkça Mengdong büyür ve ajanınız kendine ait bir dünya görüşü edinir.
 
-Öngörü, kalite, davranış, dünya koordinatları ve daha fazlası — her birinin kendi kendine evrim sistemi vardır: boştayken durmaksızın iyileşirler ve Pareto/monoton mandallar ölçülen metriklerin asla gerilememesini garanti eder.
+**Öngörü, kalite, davranış, dünya koordinatları ve daha fazlası — her birinin kendi kendine evrim sistemi vardır: boştayken durmaksızın iyileşirler ve Pareto/monoton mandallar ölçülen metriklerin asla gerilememesini garanti eder.**
 
 > **Söz kalbin sesi, yazı onun resmidir.**
 >
@@ -2118,7 +2120,7 @@ Kendi **Diwen** sistemimiz: ajanlar arası iletişim, ana makine içi iletişim 
 
 Projenin kendisi açık kaynaktır (kaynak kod kamusaldır) ve **Pondsi Atıf Lisansı** altındadır: tek koşul **Pondsi**'ye atıf — özgün, değiştirilmiş ya da parça, kişisel kullanım ya da dağıtım fark etmez. Genişletilebilirlik de aynı ölçüde açıktır: **eklentiler, beceriler ve MCP sunucuları** kurun, arayüzü ve işlevleri kendiniz yeniden biçimlendirin. Bu lejyon sizin — ondan ve onu daha iyi yapmaktan siz sorumlusunuz.
 
-#### Ekran görüntüleri
+#### Özellik özeti
 
 (sonra eklenecek)
 
@@ -2126,7 +2128,7 @@ Projenin kendisi açık kaynaktır (kaynak kod kamusaldır) ve **Pondsi Atıf Li
 
 WArmy stands on open-source work. Resolved dependency versions are listed in `pnpm-lock.yaml`; package manifests and bundled upstream notices identify their licenses.
 
-**Bundled runtime & UI** (ordered by share of use in the project)
+**Bundled runtime & UI**
 
 - **DeepSeek Harness (dsh)** — MIT — <https://github.com/deepseek-ai/deepseek-harness> — the agent harness WArmy builds on: bundled runtime + plugin-first compatibility. Companions: **@nanmicoder/dsh-agent-teams** — <https://www.npmjs.com/package/@nanmicoder/dsh-agent-teams>; **node-pty** — MIT — <https://github.com/microsoft/node-pty>; **koffi** — MIT — <https://github.com/Koromix/koffi>; **protobufjs** — BSD-3-Clause — <https://github.com/protobufjs/protobuf.js>; **@google/genai** — Apache-2.0 — <https://github.com/googleapis/js-genai>.
 - **Electron** — MIT — <https://github.com/electron/electron>; **Chromium** — BSD-3-Clause — <https://github.com/chromium/chromium>; **Node.js** — MIT — <https://github.com/nodejs/node> — desktop shell and runtime (a bundled `node.exe` runs the memory service in its own process).
@@ -2178,13 +2180,13 @@ WArmy stands on open-source work. Resolved dependency versions are listed in `pn
 
 ### WArmy = Армія ломовиків (Workhorse Army). Армія, яка твоя.
 
-*Армія, яка твоя — агентний проєкт під твоїм повним контролем.*
+*Агент під твоїм повним контролем — і здатний розвиватися сам.*
 
 > **Перш ніж війська рушать, таємниці ніколи не буває забагато.**
 >
 > — *Цзичжи тунцзянь · Усеосяжне зерцало на поміч правлінню*
 
-Агентний проєкт під твоїм повним контролем, створений берегти твої дані. Без хмарного акаунта, без хмарного сервера, без тихих звітів — WArmy працює цілком на твоїй машині. Транспортний шар постквантовий: рукостискання синхронізації використовує **ML-KEM-768 / ML-DSA-65** (FIPS 203/204), конверти ретрансляції — гібридні **X25519‖ML-KEM-768** із подвійним підписом, а все корисне навантаження — **AES-256-GCM**. Твої локальні дані запечатуються AES-256-GCM у DataVault під час блокування чи виходу та можуть експортуватися й копіюватися за розкладом.
+**Агентний проєкт під твоїм повним контролем, створений берегти твої дані.** Без хмарного акаунта, без хмарного сервера, без тихих звітів — WArmy працює цілком на твоїй машині. Транспортний шар постквантовий: рукостискання синхронізації використовує **ML-KEM-768 / ML-DSA-65** (FIPS 203/204), конверти ретрансляції — гібридні **X25519‖ML-KEM-768** із подвійним підписом, а все корисне навантаження — **AES-256-GCM**. Твої локальні дані запечатуються AES-256-GCM у DataVault під час блокування чи виходу та можуть експортуватися й копіюватися за розкладом.
 
 > **Що більше, то краще. Ти не ведеш вояків — ти ведеш тих, хто веде.**
 >
@@ -2202,7 +2204,7 @@ WArmy stands on open-source work. Resolved dependency versions are listed in `pn
 >
 > — *Книга Цзінь · Аннали імператора Цзін-ді*
 
-За NAT ти можеш вступити до **мережі DHT** (у стилі Kademlia, підписані й шифровані записи, стійкі до відкату, з обмеженням частоти) і знаходити одне одного за відбитком; коли прямий шлях не працює, говоріть через власну або сторонню **станцію ретрансляції ([FWArmy](https://github.com/Pondsi/FWArmy))** — конверти з наскрізним шифруванням, які ретранслятор не здатен витлумачити. Кілька суспільних ретрансляторів вбудовано й працює одразу; ми заохочуємо публікувати добровільні облікові дані FWArmy і дані F-ретрансляторів (для зв'язування FWArmy між собою), щоб склалася справді децентралізована, загальнодоступна базова мережа.
+Ти можеш вступити до **мережі DHT** (у стилі Kademlia, підписані й шифровані записи, стійкі до відкату, з обмеженням частоти) і знаходити одне одного за відбитком; коли прямий шлях не працює, говоріть через власну або сторонню **станцію ретрансляції ([FWArmy](https://github.com/Pondsi/FWArmy))** — конверти з наскрізним шифруванням, які ретранслятор не здатен витлумачити. Кілька суспільних ретрансляторів вбудовано й працює одразу; ми заохочуємо публікувати добровільні облікові дані FWArmy і дані F-ретрансляторів (для зв'язування FWArmy між собою), щоб склалася справді децентралізована, загальнодоступна базова мережа.
 
 > **Правитель, що не вміє мовчати, втрачає сановників; сановник, що не вміє мовчати, втрачає себе; справа без таємниці кінчається лихом. Тому шляхетний обережний і не розголошує.**
 >
@@ -2218,7 +2220,7 @@ WArmy stands on open-source work. Resolved dependency versions are listed in `pn
 
 Світові координати — **Mengdong**: сам агент править за початок координат, і все, що він зустрічає, вміщується всередину, тож він розуміє зв'язки речей між собою. З твоїм користуванням Mengdong росте, і агент набуває власного світогляду.
 
-Передбачення, якість, поведінка, світові координати та інше — у кожного своя система саморозвитку: вона невпинно поліпшується в простої, а храповики Парето/монотонні гарантують, що виміряні метрики ніколи не погіршуються.
+**Передбачення, якість, поведінка, світові координати та інше — у кожного своя система саморозвитку: вона невпинно поліпшується в простої, а храповики Парето/монотонні гарантують, що виміряні метрики ніколи не погіршуються.**
 
 > **Мова — голос серця, письмо — його образ.**
 >
@@ -2232,7 +2234,7 @@ WArmy stands on open-source work. Resolved dependency versions are listed in `pn
 
 Сам проєкт відкритий (вихідний код публічний) за ліцензією **Pondsi Attribution**: єдина умова — зазначення авторства **Pondsi**, для оригіналу, змін і фрагментів, в особистому використанні та в поширенні. Розширюваність настільки ж відкрита: встановлюй **плагіни, навички та сервери MCP** і сам переробляй інтерфейс і функції. Цей легіон твій — ти відповідаєш за нього і за те, щоб він ставав кращим.
 
-#### Знімки екрана
+#### Огляд можливостей
 
 (буде додано пізніше)
 
@@ -2240,7 +2242,7 @@ WArmy stands on open-source work. Resolved dependency versions are listed in `pn
 
 WArmy stands on open-source work. Resolved dependency versions are listed in `pnpm-lock.yaml`; package manifests and bundled upstream notices identify their licenses.
 
-**Bundled runtime & UI** (ordered by share of use in the project)
+**Bundled runtime & UI**
 
 - **DeepSeek Harness (dsh)** — MIT — <https://github.com/deepseek-ai/deepseek-harness> — the agent harness WArmy builds on: bundled runtime + plugin-first compatibility. Companions: **@nanmicoder/dsh-agent-teams** — <https://www.npmjs.com/package/@nanmicoder/dsh-agent-teams>; **node-pty** — MIT — <https://github.com/microsoft/node-pty>; **koffi** — MIT — <https://github.com/Koromix/koffi>; **protobufjs** — BSD-3-Clause — <https://github.com/protobufjs/protobuf.js>; **@google/genai** — Apache-2.0 — <https://github.com/googleapis/js-genai>.
 - **Electron** — MIT — <https://github.com/electron/electron>; **Chromium** — BSD-3-Clause — <https://github.com/chromium/chromium>; **Node.js** — MIT — <https://github.com/nodejs/node> — desktop shell and runtime (a bundled `node.exe` runs the memory service in its own process).
@@ -2292,13 +2294,13 @@ WArmy stands on open-source work. Resolved dependency versions are listed in `pn
 
 ### WArmy = Ejército de bestias de carga (Workhorse Army). Un ejército que es tuyo.
 
-*Un ejército que es tuyo — un proyecto de agentes bajo tu control total.*
+*Un agente totalmente bajo tu control — y que evoluciona por sí mismo.*
 
 > **Antes de que los ejércitos marchen, el secreto nunca sobra.**
 >
 > — *Zizhi Tongjian · Espejo integral para auxiliar al gobierno*
 
-Un proyecto de agentes bajo tu control total, hecho para resguardar tus datos. Sin cuenta en la nube, sin servidor en la nube, sin informes silenciosos — WArmy corre íntegramente en tu propia máquina. La capa de transporte es postcuántica: el apretón de manos de sincronización usa **ML-KEM-768 / ML-DSA-65** (FIPS 203/204), los sobres de retransmisión son híbridos **X25519‖ML-KEM-768** con firma doble y toda la carga útil es **AES-256-GCM**. Tus datos locales quedan sellados con AES-256-GCM por DataVault al bloquear o cerrar sesión, y pueden exportarse y copiarse según calendario.
+**Un proyecto de agentes bajo tu control total, hecho para resguardar tus datos.** Sin cuenta en la nube, sin servidor en la nube, sin informes silenciosos — WArmy corre íntegramente en tu propia máquina. La capa de transporte es postcuántica: el apretón de manos de sincronización usa **ML-KEM-768 / ML-DSA-65** (FIPS 203/204), los sobres de retransmisión son híbridos **X25519‖ML-KEM-768** con firma doble y toda la carga útil es **AES-256-GCM**. Tus datos locales quedan sellados con AES-256-GCM por DataVault al bloquear o cerrar sesión, y pueden exportarse y copiarse según calendario.
 
 > **Cuanto más, mejor. No conduces soldados — conduces a quienes conducen.**
 >
@@ -2316,7 +2318,7 @@ Con IP pública o en LAN, las **conexiones directas SecureMesh** (apretón puram
 >
 > — *Libro de los Jin · Anales del emperador Jing*
 
-Tras NAT, puedes unirte a la **red DHT** (estilo Kademlia, registros firmados y cifrados, inmunes al rollback, con límite de tasa) y encontraros por huella; cuando la vía directa falla, comunicad a través de una **estación de retransmisión ([FWArmy](https://github.com/Pondsi/FWArmy))** propia o de terceros — sobres cifrados de extremo a extremo que el retransmisor no puede interpretar. Varios retransmisores de interés público están integrados y funcionan al instante; animamos a publicar credenciales voluntarias de FWArmy y de retransmisores F (para interconectar FWArmy entre sí), para formar una red básica verdaderamente descentralizada y abierta a todos.
+Puedes unirte a la **red DHT** (estilo Kademlia, registros firmados y cifrados, inmunes al rollback, con límite de tasa) y encontraros por huella; cuando la vía directa falla, comunicad a través de una **estación de retransmisión ([FWArmy](https://github.com/Pondsi/FWArmy))** propia o de terceros — sobres cifrados de extremo a extremo que el retransmisor no puede interpretar. Varios retransmisores de interés público están integrados y funcionan al instante; animamos a publicar credenciales voluntarias de FWArmy y de retransmisores F (para interconectar FWArmy entre sí), para formar una red básica verdaderamente descentralizada y abierta a todos.
 
 > **Un príncipe que no calla pierde a sus ministros; un ministro que no calla se pierde a sí mismo; un asunto no guardado acaba en daño. Por eso el noble es reservado y no divulga.**
 >
@@ -2332,7 +2334,7 @@ Un sistema de memoria que no necesita comprimir el contexto: nada viejo se expri
 
 Coordenadas del mundo — **Mengdong**: con el propio agente como origen, todo lo que encuentra se coloca dentro, para que comprenda cómo se relacionan las cosas. A medida que lo usas, Mengdong crece y tu agente adquiere una visión del mundo propia.
 
-Predicción, calidad, comportamiento, coordenadas del mundo y más tienen cada uno su sistema de autoevolución: mejoran sin cesar en reposo, y trinquetes de Pareto/monotónicos garantizan que las métricas medidas nunca retroceden.
+**Predicción, calidad, comportamiento, coordenadas del mundo y más tienen cada uno su sistema de autoevolución: mejoran sin cesar en reposo, y trinquetes de Pareto/monotónicos garantizan que las métricas medidas nunca retroceden.**
 
 > **La palabra es la voz del corazón, la escritura su imagen.**
 >
@@ -2346,7 +2348,7 @@ Nuestro propio sistema **Diwen**: un sistema de coordenadas conceptuales verific
 
 El proyecto en sí es de código abierto (el código fuente es público) bajo la **licencia Pondsi Attribution**: la única condición es dar crédito a **Pondsi** — original, versión modificada o fragmento, para uso personal o para distribución. La extensibilidad es igualmente abierta: instala **complementos, habilidades y servidores MCP**, y remodela tú mismo la interfaz y las funciones. Esta legión es tuya — eres responsable de ella, y de hacerla mejor.
 
-#### Capturas de pantalla
+#### Resumen de funciones
 
 (se añadirán más adelante)
 
@@ -2354,7 +2356,7 @@ El proyecto en sí es de código abierto (el código fuente es público) bajo la
 
 WArmy stands on open-source work. Resolved dependency versions are listed in `pnpm-lock.yaml`; package manifests and bundled upstream notices identify their licenses.
 
-**Bundled runtime & UI** (ordered by share of use in the project)
+**Bundled runtime & UI**
 
 - **DeepSeek Harness (dsh)** — MIT — <https://github.com/deepseek-ai/deepseek-harness> — the agent harness WArmy builds on: bundled runtime + plugin-first compatibility. Companions: **@nanmicoder/dsh-agent-teams** — <https://www.npmjs.com/package/@nanmicoder/dsh-agent-teams>; **node-pty** — MIT — <https://github.com/microsoft/node-pty>; **koffi** — MIT — <https://github.com/Koromix/koffi>; **protobufjs** — BSD-3-Clause — <https://github.com/protobufjs/protobuf.js>; **@google/genai** — Apache-2.0 — <https://github.com/googleapis/js-genai>.
 - **Electron** — MIT — <https://github.com/electron/electron>; **Chromium** — BSD-3-Clause — <https://github.com/chromium/chromium>; **Node.js** — MIT — <https://github.com/nodejs/node> — desktop shell and runtime (a bundled `node.exe` runs the memory service in its own process).
@@ -2406,13 +2408,13 @@ WArmy stands on open-source work. Resolved dependency versions are listed in `pn
 
 ### WArmy = Robotos légió (Workhorse Army). Egy hadsereg, amely a tiéd.
 
-*Egy hadsereg, amely a tiéd — ügynökprojekt teljesen a te irányításod alatt.*
+*Egy ügynök, amely teljesen a te irányításod alatt áll — és magától fejlődik.*
 
 > **Mielőtt a seregek megindulnak, a titkolózás sosem túl sok.**
 >
 > — *Zizhi Tongjian · Átfogó tükör a kormányzás segítésére*
 
-Ügynökprojekt teljesen a te irányításod alatt, arra építve, hogy megóvja az adataidat. Nincs felhőfiók, nincs felhőszerver, nincs néma jelentés — a WArmy teljes egészében a saját gépeden fut. Az átviteli réteg posztkvantum: a szinkron kézfogás **ML-KEM-768 / ML-DSA-65** (FIPS 203/204), a reléborítékok hibrid **X25519‖ML-KEM-768** kettős aláírással, és minden hasznos teher **AES-256-GCM**. A helyi adataidat a DataVault AES-256-GCM-mel pecsételi le zároláskor vagy kijelentkezéskor, és ütemezetten exportálhatók, menthetők.
+**Ügynökprojekt teljesen a te irányításod alatt, arra építve, hogy megóvja az adataidat.** Nincs felhőfiók, nincs felhőszerver, nincs néma jelentés — a WArmy teljes egészében a saját gépeden fut. Az átviteli réteg posztkvantum: a szinkron kézfogás **ML-KEM-768 / ML-DSA-65** (FIPS 203/204), a reléborítékok hibrid **X25519‖ML-KEM-768** kettős aláírással, és minden hasznos teher **AES-256-GCM**. A helyi adataidat a DataVault AES-256-GCM-mel pecsételi le zároláskor vagy kijelentkezéskor, és ütemezetten exportálhatók, menthetők.
 
 > **Minél több, annál jobb. Te nem katonákat vezetsz — te azokat vezeted, akik vezetnek.**
 >
@@ -2430,7 +2432,7 @@ Nyilvános IP-vel vagy LAN-ban a **közvetlen SecureMesh-kapcsolatok** (tisztán
 >
 > — *Jin könyve · Jing császár évkönyvei*
 
-NAT mögött csatlakozhatsz a **DHT-hálózathoz** (Kademlia-stílus, aláírt és titkosított rekordok, rollback-álló, sebességkorlátozott), és ujjlenyomat alapján találjátok meg egymást; ha a közvetlen út elbukik, beszéljetek saját vagy harmadik fél **reléállomásán ([FWArmy](https://github.com/Pondsi/FWArmy))** át — végpontok között titkosított borítékok, amelyeket a relé nem tud értelmezni. Több közhasznú relé beépített és azonnal működik; bátorítjuk az önkéntes FWArmy-hitelesítő adatok és F-relé-hitelesítő adatok (FWArmy-k összekapcsolására) közzétételét, hogy valóban decentralizált, mindenki számára nyitott alaphálózat jöjjön létre.
+Csatlakozhatsz a **DHT-hálózathoz** (Kademlia-stílus, aláírt és titkosított rekordok, rollback-álló, sebességkorlátozott), és ujjlenyomat alapján találjátok meg egymást; ha a közvetlen út elbukik, beszéljetek saját vagy harmadik fél **reléállomásán ([FWArmy](https://github.com/Pondsi/FWArmy))** át — végpontok között titkosított borítékok, amelyeket a relé nem tud értelmezni. Több közhasznú relé beépített és azonnal működik; bátorítjuk az önkéntes FWArmy-hitelesítő adatok és F-relé-hitelesítő adatok (FWArmy-k összekapcsolására) közzétételét, hogy valóban decentralizált, mindenki számára nyitott alaphálózat jöjjön létre.
 
 > **Az az uralkodó, aki nem hallgat, elveszti minisztereit; az a miniszter, aki nem hallgat, önmagát; a titokban nem tartott ügy kárba fordul. Ezért az előkelő óvatos, és nem szól ki.**
 >
@@ -2446,7 +2448,7 @@ Kontextus-tömörítést nem igénylő memóriarendszer: semmi régi nem présel
 
 Világkoordináták — **Mengdong**: maga az ügynök a kezdőpont, és minden, amivel találkozik, belekerül, hogy megértse a dolgok összefüggéseit. Ahogy használod, a Mengdong növekszik, és ügynököd saját világlátásra tesz szert.
 
-Előrejelzés, minőség, viselkedés, világkoordináták és mások — mindegyiknek megvan a saját önevolúciós rendszere: üresjáratban szüntelenül javulnak, és Pareto/monotón reteszek garantálják, hogy a mért mutatók sosem romlanak.
+**Előrejelzés, minőség, viselkedés, világkoordináták és mások — mindegyiknek megvan a saját önevolúciós rendszere: üresjáratban szüntelenül javulnak, és Pareto/monotón reteszek garantálják, hogy a mért mutatók sosem romlanak.**
 
 > **A beszéd a szív hangja, az írás annak képe.**
 >
@@ -2460,7 +2462,7 @@ A saját **Diwen** rendszerünk: géppel ellenőrizhető fogalomkoordináta-rend
 
 Maga a projekt nyílt forrású (a forráskód nyilvános) a **Pondsi Attribution licenc** alatt: az egyetlen feltétel a **Pondsi** megnevezése — eredeti, módosított vagy részlet esetén, saját használatra vagy terjesztésre egyaránt. A bővíthetőség ugyanennyire nyílt: telepíts **bővítményeket, készségeket és MCP-kiszolgálókat**, és magad formáld át a felületet és a funkciókat. Ez a légió a tiéd — felelsz érte, és azért is, hogy jobbá tedd.
 
-#### Képernyőképek
+#### Funkciók áttekintése
 
 (később kerül be)
 
@@ -2468,7 +2470,7 @@ Maga a projekt nyílt forrású (a forráskód nyilvános) a **Pondsi Attributio
 
 WArmy stands on open-source work. Resolved dependency versions are listed in `pnpm-lock.yaml`; package manifests and bundled upstream notices identify their licenses.
 
-**Bundled runtime & UI** (ordered by share of use in the project)
+**Bundled runtime & UI**
 
 - **DeepSeek Harness (dsh)** — MIT — <https://github.com/deepseek-ai/deepseek-harness> — the agent harness WArmy builds on: bundled runtime + plugin-first compatibility. Companions: **@nanmicoder/dsh-agent-teams** — <https://www.npmjs.com/package/@nanmicoder/dsh-agent-teams>; **node-pty** — MIT — <https://github.com/microsoft/node-pty>; **koffi** — MIT — <https://github.com/Koromix/koffi>; **protobufjs** — BSD-3-Clause — <https://github.com/protobufjs/protobuf.js>; **@google/genai** — Apache-2.0 — <https://github.com/googleapis/js-genai>.
 - **Electron** — MIT — <https://github.com/electron/electron>; **Chromium** — BSD-3-Clause — <https://github.com/chromium/chromium>; **Node.js** — MIT — <https://github.com/nodejs/node> — desktop shell and runtime (a bundled `node.exe` runs the memory service in its own process).
@@ -2520,13 +2522,13 @@ WArmy stands on open-source work. Resolved dependency versions are listed in `pn
 
 ### WArmy = Legione delle bestie da soma (Workhorse Army). Un esercito che è tuo.
 
-*Un esercito che è tuo — un progetto di agenti interamente sotto il tuo controllo.*
+*Un agente interamente sotto il tuo controllo — e che si evolve da sé.*
 
 > **Prima che gli eserciti marcino, la segretezza non è mai troppa.**
 >
 > — *Zizhi Tongjian · Specchio universale per assistere il governo*
 
-Un progetto di agenti interamente sotto il tuo controllo, costruito per custodire i tuoi dati. Nessun account cloud, nessun server cloud, nessuna segnalazione silenziosa — WArmy gira completamente sulla tua macchina. Lo strato di trasporto è post-quantistico: la stretta di mano di sincronizzazione usa **ML-KEM-768 / ML-DSA-65** (FIPS 203/204), le buste di inoltro sono ibride **X25519‖ML-KEM-768** con doppia firma, e ogni carico utile è **AES-256-GCM**. I tuoi dati locali vengono sigillati con AES-256-GCM da DataVault al blocco o all'uscita, e possono essere esportati e salvati secondo un calendario.
+**Un progetto di agenti interamente sotto il tuo controllo, costruito per custodire i tuoi dati.** Nessun account cloud, nessun server cloud, nessuna segnalazione silenziosa — WArmy gira completamente sulla tua macchina. Lo strato di trasporto è post-quantistico: la stretta di mano di sincronizzazione usa **ML-KEM-768 / ML-DSA-65** (FIPS 203/204), le buste di inoltro sono ibride **X25519‖ML-KEM-768** con doppia firma, e ogni carico utile è **AES-256-GCM**. I tuoi dati locali vengono sigillati con AES-256-GCM da DataVault al blocco o all'uscita, e possono essere esportati e salvati secondo un calendario.
 
 > **Più numerosi, meglio è. Non conduci soldati — conduci coloro che conducono.**
 >
@@ -2544,7 +2546,7 @@ Con un IP pubblico o in LAN, le **connessioni dirette SecureMesh** (stretta di m
 >
 > — *Libro dei Jin · Annali dell'imperatore Jing*
 
-Dietro NAT puoi unirti alla **rete DHT** (stile Kademlia, record firmati e cifrati, resistenti al rollback, con limite di frequenza) e trovarvi tramite impronta; quando la via diretta fallisce, parlate attraverso una **stazione di inoltro ([FWArmy](https://github.com/Pondsi/FWArmy))** propria o di terzi — buste cifrate end-to-end che l'inoltro non è in grado di interpretare. Diversi inoltri di pubblico interesse sono integrati e funzionano subito; incoraggiamo la pubblicazione volontaria di credenziali FWArmy e di credenziali di inoltro F (per interconnettere le FWArmy tra loro), per formare una rete di base davvero decentralizzata e aperta a tutti.
+Puoi unirti alla **rete DHT** (stile Kademlia, record firmati e cifrati, resistenti al rollback, con limite di frequenza) e trovarvi tramite impronta; quando la via diretta fallisce, parlate attraverso una **stazione di inoltro ([FWArmy](https://github.com/Pondsi/FWArmy))** propria o di terzi — buste cifrate end-to-end che l'inoltro non è in grado di interpretare. Diversi inoltri di pubblico interesse sono integrati e funzionano subito; incoraggiamo la pubblicazione volontaria di credenziali FWArmy e di credenziali di inoltro F (per interconnettere le FWArmy tra loro), per formare una rete di base davvero decentralizzata e aperta a tutti.
 
 > **Un principe che non tace perde i ministri; un ministro che non tace perde se stesso; una faccenda non taciuta finisce in danno. Perciò il nobile è riservato e non divulga.**
 >
@@ -2560,7 +2562,7 @@ Un sistema di memoria che non ha bisogno di comprimere il contesto: nulla di vec
 
 Coordinate del mondo — **Mengdong**: l'agente stesso è l'origine, e tutto ciò che incontra vi viene collocato, così comprende come le cose si legano tra loro. Man mano che lo usi, Mengdong cresce e il tuo agente acquisisce una visione del mondo propria.
 
-Previsione, qualità, comportamento, coordinate del mondo e altro hanno ciascuno il proprio sistema di autoevoluzione: migliorano senza sosta a riposo, e cricchetti di Pareto/monotoni garantiscono che le metriche misurate non regrediscano mai.
+**Previsione, qualità, comportamento, coordinate del mondo e altro hanno ciascuno il proprio sistema di autoevoluzione: migliorano senza sosta a riposo, e cricchetti di Pareto/monotoni garantiscono che le metriche misurate non regrediscano mai.**
 
 > **La parola è la voce del cuore, la scrittura ne è l'immagine.**
 >
@@ -2574,7 +2576,7 @@ Il nostro sistema **Diwen**: un sistema di coordinate concettuali verificabile a
 
 Il progetto in sé è open source (il codice sorgente è pubblico) sotto la **licenza Pondsi Attribution**: l'unica condizione è accreditare **Pondsi** — originale, versione modificata o frammento, per uso personale o per distribuzione. L'estensibilità è ugualmente aperta: installa **plugin, competenze e server MCP**, e rimodella tu stesso interfaccia e funzioni. Questa legione è tua — ne sei responsabile, e sei responsabile di renderla migliore.
 
-#### Schermate
+#### Panoramica delle funzioni
 
 (da aggiungere in seguito)
 
@@ -2582,7 +2584,7 @@ Il progetto in sé è open source (il codice sorgente è pubblico) sotto la **li
 
 WArmy stands on open-source work. Resolved dependency versions are listed in `pnpm-lock.yaml`; package manifests and bundled upstream notices identify their licenses.
 
-**Bundled runtime & UI** (ordered by share of use in the project)
+**Bundled runtime & UI**
 
 - **DeepSeek Harness (dsh)** — MIT — <https://github.com/deepseek-ai/deepseek-harness> — the agent harness WArmy builds on: bundled runtime + plugin-first compatibility. Companions: **@nanmicoder/dsh-agent-teams** — <https://www.npmjs.com/package/@nanmicoder/dsh-agent-teams>; **node-pty** — MIT — <https://github.com/microsoft/node-pty>; **koffi** — MIT — <https://github.com/Koromix/koffi>; **protobufjs** — BSD-3-Clause — <https://github.com/protobufjs/protobuf.js>; **@google/genai** — Apache-2.0 — <https://github.com/googleapis/js-genai>.
 - **Electron** — MIT — <https://github.com/electron/electron>; **Chromium** — BSD-3-Clause — <https://github.com/chromium/chromium>; **Node.js** — MIT — <https://github.com/nodejs/node> — desktop shell and runtime (a bundled `node.exe` runs the memory service in its own process).
@@ -2634,13 +2636,13 @@ WArmy stands on open-source work. Resolved dependency versions are listed in `pn
 
 ### WArmy = बैलों की सेना (Workhorse Army). एक सेना, जो आपकी है।
 
-*एक सेना, जो आपकी है — पूर्णतः आपके नियंत्रण में एक एजेंट परियोजना।*
+*एक एजेंट, पूर्णतः आपके नियंत्रण में — और जो स्वयं को विकसित करता है।*
 
 > **सेनाओं के प्रस्थान से पूर्व गोपनीयता कभी अतिशय नहीं होती।**
 >
 > — *ज़िझी तोंगजियान · शासन की सहायता हेतु सर्वव्यापी दर्पण*
 
-पूर्णतः आपके नियंत्रण में एक एजेंट परियोजना, जो आपके डेटा की रक्षा के लिए बनी है। कोई क्लाउड खाता नहीं, कोई क्लाउड सर्वर नहीं, कोई मौन रिपोर्टिंग नहीं — WArmy पूरी तरह आपकी अपनी मशीन पर चलता है। परिवहन परत पोस्ट-क्वांटम है: सिंक हैंडशेक **ML-KEM-768 / ML-DSA-65** (FIPS 203/204) उपयोग करता है, रिले लिफ़ाफ़े हाइब्रिड **X25519‖ML-KEM-768** द्वि-हस्ताक्षर सहित हैं, और समस्त पेलोड **AES-256-GCM** है। आपका स्थानीय डेटा लॉक या लॉगआउट पर DataVault द्वारा AES-256-GCM से सील होता है और अनुसूचित निर्यात व बैकअप संभव है।
+**पूर्णतः आपके नियंत्रण में एक एजेंट परियोजना, जो आपके डेटा की रक्षा के लिए बनी है।** कोई क्लाउड खाता नहीं, कोई क्लाउड सर्वर नहीं, कोई मौन रिपोर्टिंग नहीं — WArmy पूरी तरह आपकी अपनी मशीन पर चलता है। परिवहन परत पोस्ट-क्वांटम है: सिंक हैंडशेक **ML-KEM-768 / ML-DSA-65** (FIPS 203/204) उपयोग करता है, रिले लिफ़ाफ़े हाइब्रिड **X25519‖ML-KEM-768** द्वि-हस्ताक्षर सहित हैं, और समस्त पेलोड **AES-256-GCM** है। आपका स्थानीय डेटा लॉक या लॉगआउट पर DataVault द्वारा AES-256-GCM से सील होता है और अनुसूचित निर्यात व बैकअप संभव है।
 
 > **जितने अधिक, उतना उत्तम। तुम सैनिकों को नहीं, उनको चलाते हो जो चलाते हैं।**
 >
@@ -2658,7 +2660,7 @@ WArmy stands on open-source work. Resolved dependency versions are listed in `pn
 >
 > — *जिन की पुस्तक · सम्राट जिंग के वृत्तांत*
 
-NAT के पीछे आप **DHT नेटवर्क** से जुड़ सकते हैं (Kademlia शैली, हस्ताक्षरित व गोपनीय अभिलेख, रोलबैक-रोधी, दर-सीमित) और अंगुलिमुद्रा से एक-दूसरे को खोज सकते हैं; सीधा मार्ग विफल होने पर अपनी या तृतीय-पक्ष की **रिले स्टेशन ([FWArmy](https://github.com/Pondsi/FWArmy))** से बात करें — सिरे-से-सिरा गोपनीय लिफ़ाफ़े, जिन्हें रिले अर्थ नहीं कर सकता। कई लोक-हितकारी रिले अंतर्निहित हैं और तुरंत कार्य करते हैं; हम स्वैच्छिक FWArmy प्रमाण-पत्र तथा F रिले प्रमाण-पत्र (FWArmy आपस में जोड़ने हेतु) प्रकाशित करने को प्रोत्साहित करते हैं, ताकि एक सचमुच विकेंद्रित, सबके लिए खुला आधारभूत नेटवर्क बने।
+आप **DHT नेटवर्क** से जुड़ सकते हैं (Kademlia शैली, हस्ताक्षरित व गोपनीय अभिलेख, रोलबैक-रोधी, दर-सीमित) और अंगुलिमुद्रा से एक-दूसरे को खोज सकते हैं; सीधा मार्ग विफल होने पर अपनी या तृतीय-पक्ष की **रिले स्टेशन ([FWArmy](https://github.com/Pondsi/FWArmy))** से बात करें — सिरे-से-सिरा गोपनीय लिफ़ाफ़े, जिन्हें रिले अर्थ नहीं कर सकता। कई लोक-हितकारी रिले अंतर्निहित हैं और तुरंत कार्य करते हैं; हम स्वैच्छिक FWArmy प्रमाण-पत्र तथा F रिले प्रमाण-पत्र (FWArmy आपस में जोड़ने हेतु) प्रकाशित करने को प्रोत्साहित करते हैं, ताकि एक सचमुच विकेंद्रित, सबके लिए खुला आधारभूत नेटवर्क बने।
 
 > **जो शासक मौन नहीं रखता वह अपने सेवक खोता है; जो सेवक मौन नहीं रखता वह स्वयं को; जो कार्य गोपित नहीं रहता वह हानि में समाप्त होता है। इसलिए सज्जन सावधान रहकर प्रकट नहीं करते।**
 >
@@ -2674,7 +2676,7 @@ NAT के पीछे आप **DHT नेटवर्क** से जुड़
 
 विश्व-निर्देशांक — **Mengdong**: एजेंट स्वयं मूल-बिंदु है और उसके सामने आने वाली हर वस्तु उसके भीतर रखी जाती है, जिससे वह वस्तुओं के परस्पर संबंध समझता है। आपके उपयोग के साथ Mengdong बढ़ता है और एजेंट को अपना विश्वदृष्टिकोण मिलता है।
 
-पूर्वानुमान, गुणवत्ता, व्यवहार, विश्व-निर्देशांक आदि — प्रत्येक की अपनी स्व-विकास प्रणाली है: वे निष्क्रिय समय में अविच्छिन्न सुधार करती हैं, और Pareto/एकदिष्ट रैचेट सुनिश्चित करते हैं कि मापे गए मानक कभी पीछे न जाएँ।
+**पूर्वानुमान, गुणवत्ता, व्यवहार, विश्व-निर्देशांक आदि — प्रत्येक की अपनी स्व-विकास प्रणाली है: वे निष्क्रिय समय में अविच्छिन्न सुधार करती हैं, और Pareto/एकदिष्ट रैचेट सुनिश्चित करते हैं कि मापे गए मानक कभी पीछे न जाएँ।**
 
 > **वाणी हृदय का स्वर है, लिपि उसका चित्र।**
 >
@@ -2688,7 +2690,7 @@ NAT के पीछे आप **DHT नेटवर्क** से जुड़
 
 परियोजना स्वयं खुला स्रोत है (स्रोत-कोड सार्वजनिक है), **Pondsi एट्रिब्यूशन लाइसेंस** के अंतर्गत: एकमात्र शर्त **Pondsi** को श्रेय — मूल, संशोधित या अंश, व्यक्तिगत उपयोग या वितरण हेतु समान। विस्तारशीलता उतनी ही खुली है: **प्लगइन, स्किल और MCP सर्वर** स्थापित करें, और इंटरफ़ेस व फ़ंक्शन स्वयं ढालें। यह सेना आपकी है — आप इसके लिए उत्तरदायी हैं, और इसे बेहतर बनाने के लिए भी।
 
-#### स्क्रीनशॉट
+#### फ़ीचर अवलोकन
 
 (बाद में जोड़ा जाएगा)
 
@@ -2696,7 +2698,7 @@ NAT के पीछे आप **DHT नेटवर्क** से जुड़
 
 WArmy stands on open-source work. Resolved dependency versions are listed in `pnpm-lock.yaml`; package manifests and bundled upstream notices identify their licenses.
 
-**Bundled runtime & UI** (ordered by share of use in the project)
+**Bundled runtime & UI**
 
 - **DeepSeek Harness (dsh)** — MIT — <https://github.com/deepseek-ai/deepseek-harness> — the agent harness WArmy builds on: bundled runtime + plugin-first compatibility. Companions: **@nanmicoder/dsh-agent-teams** — <https://www.npmjs.com/package/@nanmicoder/dsh-agent-teams>; **node-pty** — MIT — <https://github.com/microsoft/node-pty>; **koffi** — MIT — <https://github.com/Koromix/koffi>; **protobufjs** — BSD-3-Clause — <https://github.com/protobufjs/protobuf.js>; **@google/genai** — Apache-2.0 — <https://github.com/googleapis/js-genai>.
 - **Electron** — MIT — <https://github.com/electron/electron>; **Chromium** — BSD-3-Clause — <https://github.com/chromium/chromium>; **Node.js** — MIT — <https://github.com/nodejs/node> — desktop shell and runtime (a bundled `node.exe` runs the memory service in its own process).
@@ -2748,13 +2750,13 @@ WArmy stands on open-source work. Resolved dependency versions are listed in `pn
 
 ### WArmy = Pasukan kuda beban (Workhorse Army). Pasukan yang menjadi milikmu.
 
-*Pasukan yang menjadi milikmu — proyek agen sepenuhnya di bawah kendalimu.*
+*Agen yang sepenuhnya di bawah kendalimu — dan yang berevolusi sendiri.*
 
 > **Sebelum pasukan berangkat, kerahasiaan tidak pernah berlebihan.**
 >
 > — *Zizhi Tongjian · Cermin menyeluruh untuk membantu pemerintahan*
 
-Proyek agen sepenuhnya di bawah kendalimu, dibangun untuk menjaga datamu. Tanpa akun cloud, tanpa server cloud, tanpa pelaporan senyap — WArmy berjalan seluruhnya di mesinmu sendiri. Lapisan transportasi bersifat pascakuantum: jabat tangan sinkronisasi memakai **ML-KEM-768 / ML-DSA-65** (FIPS 203/204), amplop relai hibrida **X25519‖ML-KEM-768** dengan tanda tangan ganda, dan seluruh muatan **AES-256-GCM**. Data lokalmu disegel dengan AES-256-GCM oleh DataVault saat dikunci atau keluar, serta dapat diekspor dan dicadangkan sesuai jadwal.
+**Proyek agen sepenuhnya di bawah kendalimu, dibangun untuk menjaga datamu.** Tanpa akun cloud, tanpa server cloud, tanpa pelaporan senyap — WArmy berjalan seluruhnya di mesinmu sendiri. Lapisan transportasi bersifat pascakuantum: jabat tangan sinkronisasi memakai **ML-KEM-768 / ML-DSA-65** (FIPS 203/204), amplop relai hibrida **X25519‖ML-KEM-768** dengan tanda tangan ganda, dan seluruh muatan **AES-256-GCM**. Data lokalmu disegel dengan AES-256-GCM oleh DataVault saat dikunci atau keluar, serta dapat diekspor dan dicadangkan sesuai jadwal.
 
 > **Semakin banyak semakin baik. Engkau tidak memimpin prajurit — engkau memimpin mereka yang memimpin.**
 >
@@ -2772,7 +2774,7 @@ Dengan IP publik atau di LAN, **koneksi langsung SecureMesh** (jabat tangan murn
 >
 > — *Kitab Jin · Catatan Kaisar Jing*
 
-Di balik NAT, engkau dapat bergabung dengan **jaringan DHT** (gaya Kademlia, rekaman bertanda tangan dan terenkripsi, tahan rollback, dibatasi laju) dan menemukan satu sama lain lewat sidik jari; bila jalur langsung gagal, berbicaralah melalui **stasiun relai ([FWArmy](https://github.com/Pondsi/FWArmy))** milikmu atau pihak ketiga — amplop terenkripsi ujung-ke-ujung yang tidak dapat ditafsirkan relai. Beberapa relai kepentingan publik sudah terpasang dan langsung bekerja; kami mendorong penerbitan sukarela kredensial FWArmy dan kredensial relai F (untuk menjaring antarfirma FWArmy), agar terbentuk jaringan dasar yang benar-benar terdesentralisasi dan terbuka bagi semua.
+Engkau dapat bergabung dengan **jaringan DHT** (gaya Kademlia, rekaman bertanda tangan dan terenkripsi, tahan rollback, dibatasi laju) dan menemukan satu sama lain lewat sidik jari; bila jalur langsung gagal, berbicaralah melalui **stasiun relai ([FWArmy](https://github.com/Pondsi/FWArmy))** milikmu atau pihak ketiga — amplop terenkripsi ujung-ke-ujung yang tidak dapat ditafsirkan relai. Beberapa relai kepentingan publik sudah terpasang dan langsung bekerja; kami mendorong penerbitan sukarela kredensial FWArmy dan kredensial relai F (untuk menjaring antarfirma FWArmy), agar terbentuk jaringan dasar yang benar-benar terdesentralisasi dan terbuka bagi semua.
 
 > **Raja yang tidak menyimpan rahasia kehilangan menterinya; menteri yang tidak menyimpan rahasia kehilangan dirinya; perkara yang tidak dirahasiakan berakhir celaka. Karena itu orang mulia berhati-hati dan tidak membocorkan.**
 >
@@ -2788,7 +2790,7 @@ Sistem memori yang tidak memerlukan pemadatan konteks: tidak ada yang lama diper
 
 Koordinat dunia — **Mengdong**: agen itu sendiri menjadi titik asal, dan semua yang dijumpainya diletakkan di dalamnya, sehingga ia memahami keterkaitan antarbenda. Semakin kau menggunakannya, Mengdong tumbuh, dan agenmu memiliki pandangan dunianya sendiri.
 
-Prediksi, mutu, perilaku, koordinat dunia, dan lainnya masing-masing memiliki sistem evolusi diri: semuanya membaik tanpa henti saat menganggur, dan ratchet Pareto/monotonik menjamin metrik terukur tidak pernah mundur.
+**Prediksi, mutu, perilaku, koordinat dunia, dan lainnya masing-masing memiliki sistem evolusi diri: semuanya membaik tanpa henti saat menganggur, dan ratchet Pareto/monotonik menjamin metrik terukur tidak pernah mundur.**
 
 > **Ucapan adalah suara hati, tulisan adalah gambar hati.**
 >
@@ -2802,7 +2804,7 @@ Sistem **Diwen** buatan kami sendiri: sistem koordinat konsep yang dapat diverif
 
 Proyek itu sendiri bersumber terbuka (kode sumbernya publik) di bawah **lisensi Pondsi Attribution**: satu-satunya syarat adalah memberi kredit kepada **Pondsi** — asli, modifikasi, maupun cuplikan, untuk pemakaian pribadi atau distribusi. Keterbukaan perluasan sama besarnya: pasang **plugin, keterampilan, dan server MCP**, serta bentuk ulang sendiri antarmuka dan fungsinya. Pasukan ini milikmu — engkau bertanggung jawab atasnya, dan atas membuatnya lebih baik.
 
-#### Tangkapan layar
+#### Ikhtisar fitur
 
 (akan ditambahkan nanti)
 
@@ -2810,7 +2812,7 @@ Proyek itu sendiri bersumber terbuka (kode sumbernya publik) di bawah **lisensi 
 
 WArmy stands on open-source work. Resolved dependency versions are listed in `pnpm-lock.yaml`; package manifests and bundled upstream notices identify their licenses.
 
-**Bundled runtime & UI** (ordered by share of use in the project)
+**Bundled runtime & UI**
 
 - **DeepSeek Harness (dsh)** — MIT — <https://github.com/deepseek-ai/deepseek-harness> — the agent harness WArmy builds on: bundled runtime + plugin-first compatibility. Companions: **@nanmicoder/dsh-agent-teams** — <https://www.npmjs.com/package/@nanmicoder/dsh-agent-teams>; **node-pty** — MIT — <https://github.com/microsoft/node-pty>; **koffi** — MIT — <https://github.com/Koromix/koffi>; **protobufjs** — BSD-3-Clause — <https://github.com/protobufjs/protobuf.js>; **@google/genai** — Apache-2.0 — <https://github.com/googleapis/js-genai>.
 - **Electron** — MIT — <https://github.com/electron/electron>; **Chromium** — BSD-3-Clause — <https://github.com/chromium/chromium>; **Node.js** — MIT — <https://github.com/nodejs/node> — desktop shell and runtime (a bundled `node.exe` runs the memory service in its own process).
@@ -2862,13 +2864,13 @@ WArmy stands on open-source work. Resolved dependency versions are listed in `pn
 
 ### WArmy = Đội quân trâu ngựa (Workhorse Army). Một đạo quân thuộc về bạn.
 
-*Một đạo quân thuộc về bạn — dự án tác nhân hoàn toàn trong tay bạn.*
+*Một tác nhân hoàn toàn trong tay bạn — và tự tiến hóa.*
 
 > **Trước khi quân xuất phát, sự kín đáo không bao giờ là thừa.**
 >
 > — *Tư Trị Thông Giám · Tấm gương toàn diện giúp việc trị nước*
 
-Một dự án tác nhân hoàn toàn trong tay bạn, dựng nên để giữ an toàn dữ liệu của bạn. Không tài khoản đám mây, không máy chủ đám mây, không báo cáo lặng lẽ — WArmy chạy trọn vẹn trên chính máy của bạn. Tầng truyền tải là hậu lượng tử: bắt tay đồng bộ dùng **ML-KEM-768 / ML-DSA-65** (FIPS 203/204), phong bì trung chuyển lai **X25519‖ML-KEM-768** kèm chữ ký kép, và toàn bộ tải trọng là **AES-256-GCM**. Dữ liệu cục bộ của bạn được DataVault niêm phong bằng AES-256-GCM khi khóa hoặc đăng xuất, và có thể xuất ra, sao lưu theo lịch.
+**Một dự án tác nhân hoàn toàn trong tay bạn, dựng nên để giữ an toàn dữ liệu của bạn.** Không tài khoản đám mây, không máy chủ đám mây, không báo cáo lặng lẽ — WArmy chạy trọn vẹn trên chính máy của bạn. Tầng truyền tải là hậu lượng tử: bắt tay đồng bộ dùng **ML-KEM-768 / ML-DSA-65** (FIPS 203/204), phong bì trung chuyển lai **X25519‖ML-KEM-768** kèm chữ ký kép, và toàn bộ tải trọng là **AES-256-GCM**. Dữ liệu cục bộ của bạn được DataVault niêm phong bằng AES-256-GCM khi khóa hoặc đăng xuất, và có thể xuất ra, sao lưu theo lịch.
 
 > **Càng nhiều càng tốt. Ngài không cầm quân — ngài cầm những người cầm quân.**
 >
@@ -2886,7 +2888,7 @@ Với IP công cộng hoặc trong LAN, **kết nối trực tiếp SecureMesh**
 >
 > — *Tấn thư · Cảnh Đế kỷ*
 
-Sau NAT, bạn có thể gia nhập **mạng DHT** (kiểu Kademlia, bản ghi ký và mã hóa, chống lùi, giới hạn tốc độ) và tìm nhau bằng dấu vân tay; khi đường trực tiếp thất bại, hãy nói qua **trạm trung chuyển ([FWArmy](https://github.com/Pondsi/FWArmy))** của bạn hoặc của bên thứ ba — phong bì mã hóa đầu-cuối mà trạm trung chuyển không thể giải mã. Nhiều trạm trung chuyển vì lợi ích công đã tích hợp và dùng được ngay; chúng tôi khuyến khích công bố tự nguyện thông tin FWArmy và thông tin trạm trung chuyển F (để nối mạng giữa các FWArmy), tạo nên mạng nền thực sự phi tập trung và mở cho mọi người.
+Bạn có thể gia nhập **mạng DHT** (kiểu Kademlia, bản ghi ký và mã hóa, chống lùi, giới hạn tốc độ) và tìm nhau bằng dấu vân tay; khi đường trực tiếp thất bại, hãy nói qua **trạm trung chuyển ([FWArmy](https://github.com/Pondsi/FWArmy))** của bạn hoặc của bên thứ ba — phong bì mã hóa đầu-cuối mà trạm trung chuyển không thể giải mã. Nhiều trạm trung chuyển vì lợi ích công đã tích hợp và dùng được ngay; chúng tôi khuyến khích công bố tự nguyện thông tin FWArmy và thông tin trạm trung chuyển F (để nối mạng giữa các FWArmy), tạo nên mạng nền thực sự phi tập trung và mở cho mọi người.
 
 > **Vua không kín thì mất tôi, tôi không kín thì mất thân, việc cơ mật không kín thì thành họa — nên quân tử thận mật mà không lộ ra.**
 >
@@ -2902,7 +2904,7 @@ Một hệ thống trí nhớ không cần nén ngữ cảnh: không có gì cũ
 
 Tọa độ thế giới — **Mengdong**: chính tác nhân là gốc tọa độ, mọi thứ nó gặp đều được đặt vào trong, để nó hiểu mối liên hệ giữa các sự vật. Bạn càng dùng, Mengdong càng lớn dần, và tác nhân có được thế giới quan của riêng mình.
 
-Dự báo, chất lượng, hành vi, tọa độ thế giới và nhiều mặt khác đều có hệ thống tự tiến hóa riêng: chúng cải thiện không ngừng lúc rảnh, và chốt Pareto/đơn điệu bảo đảm chỉ số đo được không bao giờ thụt lùi.
+**Dự báo, chất lượng, hành vi, tọa độ thế giới và nhiều mặt khác đều có hệ thống tự tiến hóa riêng: chúng cải thiện không ngừng lúc rảnh, và chốt Pareto/đơn điệu bảo đảm chỉ số đo được không bao giờ thụt lùi.**
 
 > **Lời là tiếng của lòng, chữ là hình của lòng.**
 >
@@ -2916,7 +2918,7 @@ Hệ thống **Diwen** của chính chúng tôi: một hệ tọa độ khái ni
 
 Bản thân dự án là mã nguồn mở (mã nguồn công khai) theo **giấy phép Pondsi Attribution**: điều kiện duy nhất là ghi công **Pondsi** — nguyên bản, bản sửa đổi hay đoạn trích, dùng cá nhân hay phân phối đều vậy. Khả năng mở rộng cũng rộng mở như thế: cài **plugin, kỹ năng và máy chủ MCP**, và tự mình cải tạo giao diện cùng chức năng. Đạo quân này là của bạn — bạn chịu trách nhiệm về nó, và về việc làm cho nó tốt hơn.
 
-#### Ảnh chụp màn hình
+#### Tổng quan tính năng
 
 (sẽ bổ sung sau)
 
@@ -2924,7 +2926,7 @@ Bản thân dự án là mã nguồn mở (mã nguồn công khai) theo **giấy
 
 WArmy stands on open-source work. Resolved dependency versions are listed in `pnpm-lock.yaml`; package manifests and bundled upstream notices identify their licenses.
 
-**Bundled runtime & UI** (ordered by share of use in the project)
+**Bundled runtime & UI**
 
 - **DeepSeek Harness (dsh)** — MIT — <https://github.com/deepseek-ai/deepseek-harness> — the agent harness WArmy builds on: bundled runtime + plugin-first compatibility. Companions: **@nanmicoder/dsh-agent-teams** — <https://www.npmjs.com/package/@nanmicoder/dsh-agent-teams>; **node-pty** — MIT — <https://github.com/microsoft/node-pty>; **koffi** — MIT — <https://github.com/Koromix/koffi>; **protobufjs** — BSD-3-Clause — <https://github.com/protobufjs/protobuf.js>; **@google/genai** — Apache-2.0 — <https://github.com/googleapis/js-genai>.
 - **Electron** — MIT — <https://github.com/electron/electron>; **Chromium** — BSD-3-Clause — <https://github.com/chromium/chromium>; **Node.js** — MIT — <https://github.com/nodejs/node> — desktop shell and runtime (a bundled `node.exe` runs the memory service in its own process).
