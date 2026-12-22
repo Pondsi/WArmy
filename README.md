@@ -67,7 +67,7 @@ Our own <strong>Diwen</strong> system: a machine-verifiable concept-coordinate s
 >
 > — *Lu Jiuyuan · Recorded Sayings, Vol. 35*
 
-The project itself is open source (the source code is public) under the <strong>Pondsi Attribution License</strong>: the only condition is credit to <strong>Pondsi</strong> — original, modified or snippets, for personal use or distribution. Extensibility is equally open: install <strong>plugins, skills and MCP servers</strong>, and reshape the interface and the features yourself. This legion is yours — you are responsible for it, and for making it better.
+The project itself is open source (the source code is public) under the <strong>Pondsi Attribution License</strong>: attribution must include <strong>Pondsi</strong> — add Pondsi's name to the credits; other authors and credits may be listed alongside (Pondsi must be included, not necessarily the only name) — original, modified or snippets, for personal use or distribution. Extensibility is equally open: install <strong>plugins, skills and MCP servers</strong>, and reshape the interface and the features yourself. This legion is yours — you are responsible for it, and for making it better.
 
 #### Feature overview
 
@@ -184,7 +184,7 @@ WArmy stands on open-source work. Resolved dependency versions are listed in `pn
 >
 > — *陸九淵集·語錄下*
 
-專案本身開源（原始碼公開），採 <strong>Pondsi 署名授權</strong>：唯一條件是署名 <strong>Pondsi</strong>——原版、改版、程式碼片段，自用或分發皆可。擴展性同樣開放：可安裝<strong>外掛、技能、MCP</strong>，也可以自行改造介面與功能。這就是你的軍團——你應對此負責，讓它變得更好。
+專案本身開源（原始碼公開），採 <strong>Pondsi 署名授權</strong>：署名中須包含 <strong>Pondsi</strong>（添加 Pondsi 署名即可，允許同時標註其他署名／貢獻者，不是只能寫 Pondsi）——原版、改版、程式碼片段，自用或分發皆可。擴展性同樣開放：可安裝<strong>外掛、技能、MCP</strong>，也可以自行改造介面與功能。這就是你的軍團——你應對此負責，讓它變得更好。
 
 #### 功能簡介
 
@@ -301,7 +301,7 @@ WArmy stands on open-source work. Resolved dependency versions are listed in `pn
 >
 > — *لو جيو يوان · الأقوال المأثورة، ج35*
 
-المشروع نفسُه مفتوح المصدر (كودُه منشور) تحت <strong>ترخيص Pondsi بالإسناد</strong>: وشرطُه الوحيد نسبةُ العمل إلى <strong>Pondsi</strong> — الأصلَ والمعدَّلَ والمقتطفَ، للاستعمال الشخصيّ أو للتوزيع. والتوسعةُ مفتوحةٌ بالقدْر ذاته: ثبّت <strong>الإضافات والمهارات وخوادم MCP</strong>، وأعد تشكيل الواجهة والوظائف بنفسك. هذا الفيلقُ لك — وأنت المسؤول عنه، وعن أن تجعله أحسن.
+المشروع نفسُه مفتوح المصدر (كودُه منشور) تحت <strong>ترخيص Pondsi بالإسناد</strong>: يجب أن يتضمّن الإسنادُ ذِكرَ <strong>Pondsi</strong> (أضف اسم Pondsi إلى النسب؛ ويجوز ذكر أسماء أخرى إلى جانبه، فلا يلزم أن يكون Pondsi وحده) — الأصلَ والمعدَّلَ والمقتطفَ، للاستعمال الشخصيّ أو للتوزيع. والتوسعةُ مفتوحةٌ بالقدْر ذاته: ثبّت <strong>الإضافات والمهارات وخوادم MCP</strong>، وأعد تشكيل الواجهة والوظائف بنفسك. هذا الفيلقُ لك — وأنت المسؤول عنه، وعن أن تجعله أحسن.
 
 #### نظرة عامة على الميزات
 
@@ -418,7 +418,7 @@ Nasz własny system <strong>Diwen</strong>: maszynowo weryfikowalny układ wspó
 >
 > — *Lu Jiuyuan · Zapisane słowa, t. 35*
 
-Sam projekt jest otwarty (kod źródłowy publiczny) na <strong>licencji Pondsi Attribution</strong>: jedynym warunkiem jest uznanie autorstwa <strong>Pondsi</strong> — oryginał, wersje zmodyfikowane i fragmenty, do użytku własnego i do rozpowszechniania. Rozszerzalność jest równie otwarta: instaluj <strong>wtyczki, umiejętności i serwery MCP</strong> oraz samodzielnie przekształcaj interfejs i funkcje. Ta legia jest Twoja — jesteś za nią odpowiedzialny i za to, by stawała się lepsza.
+Sam projekt jest otwarty (kod źródłowy publiczny) na <strong>licencji Pondsi Attribution</strong>: w zaznaczeniu autorstwa musi znaleźć się <strong>Pondsi</strong> — dodaj nazwę Pondsi do oznaczeń autorstwa; obok niej mogą występować inne osoby i podziękowania (nie musi być to wyłącznie Pondsi) — oryginał, wersje zmodyfikowane i fragmenty, do użytku własnego i do rozpowszechniania. Rozszerzalność jest równie otwarta: instaluj <strong>wtyczki, umiejętności i serwery MCP</strong> oraz samodzielnie przekształcaj interfejs i funkcje. Ta legia jest Twoja — jesteś za nią odpowiedzialny i za to, by stawała się lepsza.
 
 #### Przegląd funkcji
 
@@ -535,7 +535,7 @@ WArmy stands on open-source work. Resolved dependency versions are listed in `pn
 >
 > — *لو جیویوآن · سخنان ثبت‌شده، جلد ۳۵*
 
-خودِ پروژه متن‌باز است (کدِ منبع عمومی است) با <strong>پروانهٔ استنادی Pondsi</strong>: تنها شرط، نسبت دادن به <strong>Pondsi</strong> است — اصل، دگرگون‌شده و پاره‌نوشته، برای مصرف شخصی یا توزیع. گسترش‌پذیری نیز به همان اندازه باز است: <strong>افزونه، مهارت و سرور MCP</strong> نصب کن و رابط و کارکردها را خودت بازسازی کن. این لژیون از توست — و تو مسئول آنی، و مسئولِ بهتر کردنش.
+خودِ پروژه متن‌باز است (کدِ منبع عمومی است) با <strong>پروانهٔ استنادی Pondsi</strong>: نسبت‌دادن باید شامل نام <strong>Pondsi</strong> باشد (نام Pondsi را اضافه کن؛ امکان درج نام‌های دیگر کنار آن هست و لازم نیست فقط Pondsi ذکر شود) — اصل، دگرگون‌شده و پاره‌نوشته، برای مصرف شخصی یا توزیع. گسترش‌پذیری نیز به همان اندازه باز است: <strong>افزونه، مهارت و سرور MCP</strong> نصب کن و رابط و کارکردها را خودت بازسازی کن. این لژیون از توست — و تو مسئول آنی، و مسئولِ بهتر کردنش.
 
 #### نگاهی به امکانات
 
@@ -652,7 +652,7 @@ Vores eget <strong>Diwen</strong>-system: et maskinverificerbart begrebskoordina
 >
 > — *Lu Jiuyuan · Nedskrevne ord, bd. 35*
 
-Selve projektet er open source (kildekoden er offentlig) under <strong>Pondsi Attribution-licensen</strong>: den eneste betingelse er kredit til <strong>Pondsi</strong> — original, modificeret eller uddrag, til eget brug eller distribution. Udvidelsesmulighederne er lige så åbne: installér <strong>plugins, skills og MCP-servere</strong>, og omskab selv grænsefladen og funktionerne. Denne legion er din — du har ansvaret for den, og for at gøre den bedre.
+Selve projektet er open source (kildekoden er offentlig) under <strong>Pondsi Attribution-licensen</strong>: krediteringen skal omfatte <strong>Pondsi</strong> — tilføj Pondsis navn til krediteringen; andre bidragydere må gerne stå ved siden af (det behøver ikke kun at være Pondsi) — original, modificeret eller uddrag, til eget brug eller distribution. Udvidelsesmulighederne er lige så åbne: installér <strong>plugins, skills og MCP-servere</strong>, og omskab selv grænsefladen og funktionerne. Denne legion er din — du har ansvaret for den, og for at gøre den bedre.
 
 #### Funktionsoversigt
 
@@ -769,7 +769,7 @@ Unser eigenes <strong>Diwen</strong>-System: ein maschinenprüfbares Koordinaten
 >
 > — *Lu Jiuyuan · Aufgezeichnete Worte, Bd. 35*
 
-Das Projekt selbst ist quelloffen (der Quellcode ist öffentlich) unter der <strong>Pondsi-Attribution-Lizenz</strong>: die einzige Bedingung ist die Nennung von <strong>Pondsi</strong> — Original, Modifikation oder Ausschnitt, für den Eigengebrauch oder zur Weitergabe. Die Erweiterbarkeit ist ebenso offen: installiere <strong>Plugins, Skills und MCP-Server</strong> und gestalte Oberfläche und Funktionen selbst um. Diese Legion gehört dir — du trägst die Verantwortung für sie und dafür, sie besser zu machen.
+Das Projekt selbst ist quelloffen (der Quellcode ist öffentlich) unter der <strong>Pondsi-Attribution-Lizenz</strong>: die Namensnennung muss <strong>Pondsi</strong> enthalten — füge Pondsi als Autor hinzu; weitere Namen und Quellenangaben dürfen daneben stehen (nicht ausschließlich Pondsi) — Original, Modifikation oder Ausschnitt, für den Eigengebrauch oder zur Weitergabe. Die Erweiterbarkeit ist ebenso offen: installiere <strong>Plugins, Skills und MCP-Server</strong> und gestalte Oberfläche und Funktionen selbst um. Diese Legion gehört dir — du trägst die Verantwortung für sie und dafür, sie besser zu machen.
 
 #### Funktionsübersicht
 
@@ -886,7 +886,7 @@ WArmy stands on open-source work. Resolved dependency versions are listed in `pn
 >
 > — *Лу Цзююань · Собрание изречений, т. 35*
 
-Сам проект открыт (исходный код публичен) под лицензией <strong>Pondsi Attribution</strong>: единственное условие — указание авторства <strong>Pondsi</strong>, для оригинала, изменений и фрагментов, в личном использовании и в распространении. Расширяемость столь же открыта: устанавливай <strong>плагины, навыки и серверы MCP</strong> и сам переделывай интерфейс и функции. Этот легион твой — и ты отвечаешь за него и за то, чтобы он становился лучше.
+Сам проект открыт (исходный код публичен) под лицензией <strong>Pondsi Attribution</strong>: указание авторства должно включать <strong>Pondsi</strong> — добавьте имя Pondsi в список авторов; рядом можно указывать и других авторов (не обязательно только Pondsi), для оригинала, изменений и фрагментов, в личном использовании и в распространении. Расширяемость столь же открыта: устанавливай <strong>плагины, навыки и серверы MCP</strong> и сам переделывай интерфейс и функции. Этот легион твой — и ты отвечаешь за него и за то, чтобы он становился лучше.
 
 #### Обзор возможностей
 
@@ -1003,7 +1003,7 @@ Notre propre système <strong>Diwen</strong> : un système de coordonnées conce
 >
 > — *Lu Jiuyuan · Paroles recueillies, vol. 35*
 
-Le projet lui-même est libre (le code source est public) sous la <strong>licence Pondsi Attribution</strong> : la seule condition est de créditer <strong>Pondsi</strong> — original, version modifiée ou extrait, pour un usage personnel ou pour la diffusion. L'extensibilité est tout aussi ouverte : installe des <strong>plugins, des compétences et des serveurs MCP</strong>, et remodèle toi-même l'interface et les fonctions. Cette légion est la tienne — tu en es responsable, et responsable de la rendre meilleure.
+Le projet lui-même est libre (le code source est public) sous la <strong>licence Pondsi Attribution</strong> : l'attribution doit mentionner <strong>Pondsi</strong> — ajoutez le nom de Pondsi aux crédits ; d'autres auteurs ou mentions peuvent figurer à côté (Pondsi ne doit pas nécessairement être le seul nom cité) — original, version modifiée ou extrait, pour un usage personnel ou pour la diffusion. L'extensibilité est tout aussi ouverte : installe des <strong>plugins, des compétences et des serveurs MCP</strong>, et remodèle toi-même l'interface et les fonctions. Cette légion est la tienne — tu en es responsable, et responsable de la rendre meilleure.
 
 #### Aperçu des fonctions
 
@@ -1120,7 +1120,7 @@ WArmy stands on open-source work. Resolved dependency versions are listed in `pn
 >
 > — *육구연집 · 어록하*
 
-프로젝트 자체는 오픈소스(소스 코드 공개)이며 <strong>Pondsi 저작자표시 라이선스</strong>를 따릅니다: 유일한 조건은 <strong>Pondsi</strong> 표기 — 원본, 개작본, 코드 조각 모두, 개인 사용이든 배포든 같습니다. 확장성 역시 열려 있습니다: <strong>플러그인, 스킬, MCP 서버</strong>를 설치하고 화면과 기능을 직접 개조하십시오. 이 군단은 당신의 것이며 — 당신은 그것에 대해, 그리고 그것을 더 좋게 만드는 일에 대해 책임집니다.
+프로젝트 자체는 오픈소스(소스 코드 공개)이며 <strong>Pondsi 저작자표시 라이선스</strong>를 따릅니다: 저작자 표시에 <strong>Pondsi</strong>를 포함해야 합니다 (Pondsi를 기재하며 다른 기여자나 표기와 함께 적어도 됨 — Pondsi만 쓸 필요 없음) — 원본, 개작본, 코드 조각 모두, 개인 사용이든 배포든 같습니다. 확장성 역시 열려 있습니다: <strong>플러그인, 스킬, MCP 서버</strong>를 설치하고 화면과 기능을 직접 개조하십시오. 이 군단은 당신의 것이며 — 당신은 그것에 대해, 그리고 그것을 더 좋게 만드는 일에 대해 책임집니다.
 
 #### 기능 소개
 
@@ -1237,7 +1237,7 @@ Ons eigen <strong>Diwen</strong>-systeem: een machine-verifieerbaar coördinaten
 >
 > — *Lu Jiuyuan · Opgetekende woorden, dl. 35*
 
-Het project zelf is open source (de broncode is openbaar) onder de <strong>Pondsi Attribution-licentie</strong>: de enige voorwaarde is vermelding van <strong>Pondsi</strong> — origineel, bewerkt of fragment, voor eigen gebruik of voor verspreiding. De uitbreidbaarheid is even open: installeer <strong>plugins, skills en MCP-servers</strong> en vorm zelf de interface en de functies om. Dit legioen is van jou — jij bent ervoor verantwoordelijk, en ervoor het beter te maken.
+Het project zelf is open source (de broncode is openbaar) onder de <strong>Pondsi Attribution-licentie</strong>: de vermelding moet <strong>Pondsi</strong> bevatten — voeg Pondsi toe aan de naamsvermelding; andere namen en vermeldingen mogen ernaast staan (niet uitsluitend Pondsi) — origineel, bewerkt of fragment, voor eigen gebruik of voor verspreiding. De uitbreidbaarheid is even open: installeer <strong>plugins, skills en MCP-servers</strong> en vorm zelf de interface en de functies om. Dit legioen is van jou — jij bent ervoor verantwoordelijk, en ervoor het beter te maken.
 
 #### Functieoverzicht
 
@@ -1354,7 +1354,7 @@ Náš vlastní systém <strong>Diwen</strong>: strojově ověřitelný souřadni
 >
 > — *Lu Ťiou-jüan · Zapsaná slova, sv. 35*
 
-Samotný projekt je open source (zdrojový kód je veřejný) pod licencí <strong>Pondsi Attribution</strong>: jedinou podmínkou je uvedení <strong>Pondsi</strong> — originál, úprava i úryvek, pro vlastní použití i pro šíření. Rozšiřitelnost je stejně otevřená: instaluj <strong>pluginy, dovednosti a MCP servery</strong> a sám přetvářej rozhraní i funkce. Tato legie je tvoje — odpovídáš za ni i za to, aby byla lepší.
+Samotný projekt je open source (zdrojový kód je veřejný) pod licencí <strong>Pondsi Attribution</strong>: uvedení autora musí obsahovat <strong>Pondsi</strong> — přidejte jméno Pondsi do oznámení; vedle něj mohou být uvedena i jiná jména (nemusí být uvedeno pouze Pondsi) — originál, úprava i úryvek, pro vlastní použití i pro šíření. Rozšiřitelnost je stejně otevřená: instaluj <strong>pluginy, dovednosti a MCP servery</strong> a sám přetvářej rozhraní i funkce. Tato legie je tvoje — odpovídáš za ni i za to, aby byla lepší.
 
 #### Přehled funkcí
 
@@ -1471,7 +1471,7 @@ Vårt eget <strong>Diwen</strong>-system: et maskinverifiserbart koordinatsystem
 >
 > — *Lu Jiuyuan · Nedtegnede ord, bd. 35*
 
-Selve prosjektet er åpen kildekode (kildekoden er offentlig) under <strong>Pondsi Attribution-lisensen</strong>: den eneste betingelsen er kreditering av <strong>Pondsi</strong> — original, endret eller utdrag, til eget bruk eller til distribusjon. Utvidelsesmulighetene er like åpne: installer <strong>plugins, ferdigheter og MCP-tjenere</strong> og omskap selv grensesnitt og funksjoner. Denne legionen er din — du har ansvaret for den, og for å gjøre den bedre.
+Selve prosjektet er åpen kildekode (kildekoden er offentlig) under <strong>Pondsi Attribution-lisensen</strong>: krediteringen må inkludere <strong>Pondsi</strong> — legg til Pondsis navn i krediteringen; andre navn og bidrag kan stå ved siden av (det må ikke bare være Pondsi) — original, endret eller utdrag, til eget bruk eller til distribusjon. Utvidelsesmulighetene er like åpne: installer <strong>plugins, ferdigheter og MCP-tjenere</strong> og omskap selv grensesnitt og funksjoner. Denne legionen er din — du har ansvaret for den, og for å gjøre den bedre.
 
 #### Funksjonsoversikt
 
@@ -1588,7 +1588,7 @@ O nosso próprio sistema <strong>Diwen</strong>: um sistema de coordenadas conce
 >
 > — *Lu Jiuyuan · Palavras registadas, vol. 35*
 
-O projeto em si é de código aberto (o código-fonte é público) sob a <strong>licença Pondsi Attribution</strong>: a única condição é dar crédito a <strong>Pondsi</strong> — original, modificado ou excerto, para uso pessoal ou para distribuição. A extensibilidade é igualmente aberta: instala <strong>plugins, competências e servidores MCP</strong>, e remodela tu mesmo a interface e as funções. Esta legião é tua — és responsável por ela e por torná-la melhor.
+O projeto em si é de código aberto (o código-fonte é público) sob a <strong>licença Pondsi Attribution</strong>: a atribuição deve incluir <strong>Pondsi</strong> — acrescente o nome de Pondsi aos créditos; outros autores ou créditos podem aparecer junto (Pondsi não precisa ser o único nome citado) — original, modificado ou excerto, para uso pessoal ou para distribuição. A extensibilidade é igualmente aberta: instala <strong>plugins, competências e servidores MCP</strong>, e remodela tu mesmo a interface e as funções. Esta legião é tua — és responsável por ela e por torná-la melhor.
 
 #### Visão geral das funcionalidades
 
@@ -1705,7 +1705,7 @@ WArmy stands on open-source work. Resolved dependency versions are listed in `pn
 >
 > — *陸九淵集・語録下*
 
-プロジェクト自体はオープンソース（ソースコード公開）で、<strong>Pondsi 帰属ライセンス</strong>の下にあります。唯一の条件は <strong>Pondsi</strong> のクレジット — 原版、改版、断片のいずれでも、自用でも配布でも同じです。拡張性も同様に開かれています。<strong>プラグイン、スキル、MCP サーバ</strong>を導入し、界面と機能を自分で作り替えてください。この軍団はあなたのもの — あなたはそれに対して、そしてそれをより良くすることに対して責任を持ちます。
+プロジェクト自体はオープンソース（ソースコード公開）で、<strong>Pondsi 帰属ライセンス</strong>の下にあります。クレジット表記に <strong>Pondsi</strong> を含めること（Pondsi の名前を追加すればよく、他の作者やクレジットを併記してもよい。Pondsi だけを書く必要はない） — 原版、改版、断片のいずれでも、自用でも配布でも同じです。拡張性も同様に開かれています。<strong>プラグイン、スキル、MCP サーバ</strong>を導入し、界面と機能を自分で作り替えてください。この軍団はあなたのもの — あなたはそれに対して、そしてそれをより良くすることに対して責任を持ちます。
 
 #### 機能紹介
 
@@ -1822,7 +1822,7 @@ Vårt eget <strong>Diwen</strong>-system: ett maskinverifierbart koordinatsystem
 >
 > — *Lu Jiuyuan · Nedtecknade ord, bd 35*
 
-Själva projektet är öppen källkod (källkoden är offentlig) under <strong>Pondsi Attribution-licensen</strong>: enda villkoret är erkännande av <strong>Pondsi</strong> — original, modifierat eller utdrag, för eget bruk eller för distribution. Utökningsbarheten är lika öppen: installera <strong>plugins, färdigheter och MCP-servrar</strong> och omforma själv gränssnitt och funktioner. Denna legion är din — du ansvarar för den, och för att göra den bättre.
+Själva projektet är öppen källkod (källkoden är offentlig) under <strong>Pondsi Attribution-licensen</strong>: erkännandet måste inkludera <strong>Pondsi</strong> — lägg till Pondsis namn i krediteringen; andra namn och upphovspersoner får gärna stå bredvid (det behöver inte enbart vara Pondsi) — original, modifierat eller utdrag, för eget bruk eller för distribution. Utökningsbarheten är lika öppen: installera <strong>plugins, färdigheter och MCP-servrar</strong> och omforma själv gränssnitt och funktioner. Denna legion är din — du ansvarar för den, och för att göra den bättre.
 
 #### Funktionsöversikt
 
@@ -1939,7 +1939,7 @@ Nia propra sistemo <strong>Diwen</strong>: maŝine kontrolebla koordinatsistemo 
 >
 > — *Lu Jiuyuan · Notitaj diroj, vol. 35*
 
-La projekto mem estas malfermitkoda (la fontkodo estas publika) sub la <strong>permesilo Pondsi-Attribuo</strong>: la sola kondiĉo estas krediti <strong>Pondsi</strong> — originalon, modifitaĵon aŭ fragmenton, por propra uzo aŭ por disdonado. La etendebleco estas same malferma: instalu <strong>kromprogramojn, kapablojn kaj MCP-servilojn</strong>, kaj mem reformu la interfacon kaj la funkciojn. Ĉi tiu legio estas via — vi respondecas pri ĝi, kaj pri tio, ke ĝi fariĝu pli bona.
+La projekto mem estas malfermitkoda (la fontkodo estas publika) sub la <strong>permesilo Pondsi-Attribuo</strong>: la kredito devas inkluzivi <strong>Pondsi</strong> — aldonu la nomon Pondsi al la kreditoj; aliaj nomoj kaj kreditoj povas aperi kune (ne nepre nur Pondsi) — originalon, modifitaĵon aŭ fragmenton, por propra uzo aŭ por disdonado. La etendebleco estas same malferma: instalu <strong>kromprogramojn, kapablojn kaj MCP-servilojn</strong>, kaj mem reformu la interfacon kaj la funkciojn. Ĉi tiu legio estas via — vi respondecas pri ĝi, kaj pri tio, ke ĝi fariĝu pli bona.
 
 #### Superrigardo de funkcioj
 
@@ -2056,7 +2056,7 @@ WArmy stands on open-source work. Resolved dependency versions are listed in `pn
 >
 > — *ลู่จิ่วเยวียน · บันทึกคำสอน เล่ม 35*
 
-ตัวโครงการเองเป็นโอเพนซอร์ส (โค้ดต้นฉบับเปิดเผย) ภายใต้<strong>สัญญาอนุญาต Pondsi Attribution</strong>: เงื่อนไขเดียวคือการให้เครดิต <strong>Pondsi</strong> — ไม่ว่าต้นฉบับ ฉบับดัดแปลง หรือท่อนโค้ด ใช้ส่วนตัวหรือแจกจ่ายก็เหมือนกัน ความสามารถในการขยายก็เปิดเท่ากัน: ติดตั้ง<strong>ปลั๊กอิน สกิล และเซิร์ฟเวอร์ MCP</strong> แล้วปรับปรุงอินเทอร์เฟซและฟังก์ชันด้วยตนเอง กองทัพนี้เป็นของคุณ — คุณรับผิดชอบต่อมัน และต่อการทำให้มันดีขึ้น
+ตัวโครงการเองเป็นโอเพนซอร์ส (โค้ดต้นฉบับเปิดเผย) ภายใต้<strong>สัญญาอนุญาต Pondsi Attribution</strong>: การให้เครดิตต้องมี <strong>Pondsi</strong> อยู่ด้วย (เพิ่มชื่อ Pondsi ลงในครีดิต จะระบุชื่ออื่นเพิ่มเติมควบคู่กันไปก็ได้ ไม่จำเป็นต้องเขียนเฉพาะ Pondsi เพียงชื่อเดียว) — ไม่ว่าต้นฉบับ ฉบับดัดแปลง หรือท่อนโค้ด ใช้ส่วนตัวหรือแจกจ่ายก็เหมือนกัน ความสามารถในการขยายก็เปิดเท่ากัน: ติดตั้ง<strong>ปลั๊กอิน สกิล และเซิร์ฟเวอร์ MCP</strong> แล้วปรับปรุงอินเทอร์เฟซและฟังก์ชันด้วยตนเอง กองทัพนี้เป็นของคุณ — คุณรับผิดชอบต่อมัน และต่อการทำให้มันดีขึ้น
 
 #### ภาพรวมฟีเจอร์
 
@@ -2173,7 +2173,7 @@ Kendi <strong>Diwen</strong> sistemimiz: ajanlar arası iletişim, ana makine i�
 >
 > — *Lu Jiuyuan · Kaydedilmiş Sözler, Cilt 35*
 
-Projenin kendisi açık kaynaktır (kaynak kod kamusaldır) ve <strong>Pondsi Atıf Lisansı</strong> altındadır: tek koşul <strong>Pondsi</strong>'ye atıf — özgün, değiştirilmiş ya da parça, kişisel kullanım ya da dağıtım fark etmez. Genişletilebilirlik de aynı ölçüde açıktır: <strong>eklentiler, beceriler ve MCP sunucuları</strong> kurun, arayüzü ve işlevleri kendiniz yeniden biçimlendirin. Bu lejyon sizin — ondan ve onu daha iyi yapmaktan siz sorumlusunuz.
+Projenin kendisi açık kaynaktır (kaynak kod kamusaldır) ve <strong>Pondsi Atıf Lisansı</strong> altındadır: atıf <strong>Pondsi</strong>'yi içermelidir — Pondsi adını atıflara ekleyin; yanında başka yazarlar ve atıflar da bulunabilir (yalnızca Pondsi yazmak zorunlu değildir) — özgün, değiştirilmiş ya da parça, kişisel kullanım ya da dağıtım fark etmez. Genişletilebilirlik de aynı ölçüde açıktır: <strong>eklentiler, beceriler ve MCP sunucuları</strong> kurun, arayüzü ve işlevleri kendiniz yeniden biçimlendirin. Bu lejyon sizin — ondan ve onu daha iyi yapmaktan siz sorumlusunuz.
 
 #### Özellik özeti
 
@@ -2290,7 +2290,7 @@ WArmy stands on open-source work. Resolved dependency versions are listed in `pn
 >
 > — *Лу Цзююань · Зібрання слів, т. 35*
 
-Сам проєкт відкритий (вихідний код публічний) за ліцензією <strong>Pondsi Attribution</strong>: єдина умова — зазначення авторства <strong>Pondsi</strong>, для оригіналу, змін і фрагментів, в особистому використанні та в поширенні. Розширюваність настільки ж відкрита: встановлюй <strong>плагіни, навички та сервери MCP</strong> і сам переробляй інтерфейс і функції. Цей легіон твій — ти відповідаєш за нього і за те, щоб він ставав кращим.
+Сам проєкт відкритий (вихідний код публічний) за ліцензією <strong>Pondsi Attribution</strong>: зазначення авторства повинне включати <strong>Pondsi</strong> — додайте ім'я Pondsi до вказівки авторів; поруч можна вказувати й інших авторів (не обов'язково лише Pondsi), для оригіналу, змін і фрагментів, в особистому використанні та в поширенні. Розширюваність настільки ж відкрита: встановлюй <strong>плагіни, навички та сервери MCP</strong> і сам переробляй інтерфейс і функції. Цей легіон твій — ти відповідаєш за нього і за те, щоб він ставав кращим.
 
 #### Огляд можливостей
 
@@ -2407,7 +2407,7 @@ Nuestro propio sistema <strong>Diwen</strong>: un sistema de coordenadas concept
 >
 > — *Lu Jiuyuan · Palabras registradas, vol. 35*
 
-El proyecto en sí es de código abierto (el código fuente es público) bajo la <strong>licencia Pondsi Attribution</strong>: la única condición es dar crédito a <strong>Pondsi</strong> — original, versión modificada o fragmento, para uso personal o para distribución. La extensibilidad es igualmente abierta: instala <strong>complementos, habilidades y servidores MCP</strong>, y remodela tú mismo la interfaz y las funciones. Esta legión es tuya — eres responsable de ella, y de hacerla mejor.
+El proyecto en sí es de código abierto (el código fuente es público) bajo la <strong>licencia Pondsi Attribution</strong>: la atribución debe incluir a <strong>Pondsi</strong> — añade el nombre de Pondsi a los créditos; otros autores o créditos pueden aparecer junto a él (no tiene por qué figurar únicamente Pondsi) — original, versión modificada o fragmento, para uso personal o para distribución. La extensibilidad es igualmente abierta: instala <strong>complementos, habilidades y servidores MCP</strong>, y remodela tú mismo la interfaz y las funciones. Esta legión es tuya — eres responsable de ella, y de hacerla mejor.
 
 #### Resumen de funciones
 
@@ -2524,7 +2524,7 @@ A saját <strong>Diwen</strong> rendszerünk: géppel ellenőrizhető fogalomkoo
 >
 > — *Lu Jiuyuan · Feljegyzett mondások, 35. köt.*
 
-Maga a projekt nyílt forrású (a forráskód nyilvános) a <strong>Pondsi Attribution licenc</strong> alatt: az egyetlen feltétel a <strong>Pondsi</strong> megnevezése — eredeti, módosított vagy részlet esetén, saját használatra vagy terjesztésre egyaránt. A bővíthetőség ugyanennyire nyílt: telepíts <strong>bővítményeket, készségeket és MCP-kiszolgálókat</strong>, és magad formáld át a felületet és a funkciókat. Ez a légió a tiéd — felelsz érte, és azért is, hogy jobbá tedd.
+Maga a projekt nyílt forrású (a forráskód nyilvános) a <strong>Pondsi Attribution licenc</strong> alatt: a feltüntetésnek tartalmaznia kell a <strong>Pondsi</strong> nevet — add hozzá Pondsit a feltüntetéshez; mellette más nevek és közreműködők is szerepelhetnek (nemcsak Pondsi neve szerepelhet) — eredeti, módosított vagy részlet esetén, saját használatra vagy terjesztésre egyaránt. A bővíthetőség ugyanennyire nyílt: telepíts <strong>bővítményeket, készségeket és MCP-kiszolgálókat</strong>, és magad formáld át a felületet és a funkciókat. Ez a légió a tiéd — felelsz érte, és azért is, hogy jobbá tedd.
 
 #### Funkciók áttekintése
 
@@ -2641,7 +2641,7 @@ Il nostro sistema <strong>Diwen</strong>: un sistema di coordinate concettuali v
 >
 > — *Lu Jiuyuan · Parole raccolte, vol. 35*
 
-Il progetto in sé è open source (il codice sorgente è pubblico) sotto la <strong>licenza Pondsi Attribution</strong>: l'unica condizione è accreditare <strong>Pondsi</strong> — originale, versione modificata o frammento, per uso personale o per distribuzione. L'estensibilità è ugualmente aperta: installa <strong>plugin, competenze e server MCP</strong>, e rimodella tu stesso interfaccia e funzioni. Questa legione è tua — ne sei responsabile, e sei responsabile di renderla migliore.
+Il progetto in sé è open source (il codice sorgente è pubblico) sotto la <strong>licenza Pondsi Attribution</strong>: l'attribuzione deve includere <strong>Pondsi</strong> — aggiungi il nome di Pondsi nei crediti; altri autori o crediti possono comparire accanto (Pondsi non deve essere per forza l'unico nome indicato) — originale, versione modificata o frammento, per uso personale o per distribuzione. L'estensibilità è ugualmente aperta: installa <strong>plugin, competenze e server MCP</strong>, e rimodella tu stesso interfaccia e funzioni. Questa legione è tua — ne sei responsabile, e sei responsabile di renderla migliore.
 
 #### Panoramica delle funzioni
 
@@ -2758,7 +2758,7 @@ WArmy stands on open-source work. Resolved dependency versions are listed in `pn
 >
 > — *लू जियूयुआन · अभिलिखित वचन, खंड 35*
 
-परियोजना स्वयं खुला स्रोत है (स्रोत-कोड सार्वजनिक है), <strong>Pondsi एट्रिब्यूशन लाइसेंस</strong> के अंतर्गत: एकमात्र शर्त <strong>Pondsi</strong> को श्रेय — मूल, संशोधित या अंश, व्यक्तिगत उपयोग या वितरण हेतु समान। विस्तारशीलता उतनी ही खुली है: <strong>प्लगइन, स्किल और MCP सर्वर</strong> स्थापित करें, और इंटरफ़ेस व फ़ंक्शन स्वयं ढालें। यह सेना आपकी है — आप इसके लिए उत्तरदायी हैं, और इसे बेहतर बनाने के लिए भी।
+परियोजना स्वयं खुला स्रोत है (स्रोत-कोड सार्वजनिक है), <strong>Pondsi एट्रिब्यूशन लाइसेंस</strong> के अंतर्गत: श्रेय-सूची में <strong>Pondsi</strong> का नाम अवश्य शामिल होना चाहिए (Pondsi का नाम जोड़ें; साथ में अन्य लेखकों/योगदानकर्ताओं का नाम भी लिख सकते हैं, केवल Pondsi का ही नाम नहीं लिखना होता) — मूल, संशोधित या अंश, व्यक्तिगत उपयोग या वितरण हेतु समान। विस्तारशीलता उतनी ही खुली है: <strong>प्लगइन, स्किल और MCP सर्वर</strong> स्थापित करें, और इंटरफ़ेस व फ़ंक्शन स्वयं ढालें। यह सेना आपकी है — आप इसके लिए उत्तरदायी हैं, और इसे बेहतर बनाने के लिए भी।
 
 #### फ़ीचर अवलोकन
 
@@ -2875,7 +2875,7 @@ Sistem <strong>Diwen</strong> buatan kami sendiri: sistem koordinat konsep yang 
 >
 > — *Lu Jiuyuan · Kata-kata tercatat, jilid 35*
 
-Proyek itu sendiri bersumber terbuka (kode sumbernya publik) di bawah <strong>lisensi Pondsi Attribution</strong>: satu-satunya syarat adalah memberi kredit kepada <strong>Pondsi</strong> — asli, modifikasi, maupun cuplikan, untuk pemakaian pribadi atau distribusi. Keterbukaan perluasan sama besarnya: pasang <strong>plugin, keterampilan, dan server MCP</strong>, serta bentuk ulang sendiri antarmuka dan fungsinya. Pasukan ini milikmu — engkau bertanggung jawab atasnya, dan atas membuatnya lebih baik.
+Proyek itu sendiri bersumber terbuka (kode sumbernya publik) di bawah <strong>lisensi Pondsi Attribution</strong>: kredit harus mencantumkan <strong>Pondsi</strong> — tambahkan nama Pondsi ke daftar kredit; nama atau kredit lain boleh dicantumkan bersamaan (tidak harus hanya Pondsi saja) — asli, modifikasi, maupun cuplikan, untuk pemakaian pribadi atau distribusi. Keterbukaan perluasan sama besarnya: pasang <strong>plugin, keterampilan, dan server MCP</strong>, serta bentuk ulang sendiri antarmuka dan fungsinya. Pasukan ini milikmu — engkau bertanggung jawab atasnya, dan atas membuatnya lebih baik.
 
 #### Ikhtisar fitur
 
@@ -2992,7 +2992,7 @@ Hệ thống <strong>Diwen</strong> của chính chúng tôi: một hệ tọa �
 >
 > — *Lục Cửu Uyên tập · Ngữ lục hạ*
 
-Bản thân dự án là mã nguồn mở (mã nguồn công khai) theo <strong>giấy phép Pondsi Attribution</strong>: điều kiện duy nhất là ghi công <strong>Pondsi</strong> — nguyên bản, bản sửa đổi hay đoạn trích, dùng cá nhân hay phân phối đều vậy. Khả năng mở rộng cũng rộng mở như thế: cài <strong>plugin, kỹ năng và máy chủ MCP</strong>, và tự mình cải tạo giao diện cùng chức năng. Đạo quân này là của bạn — bạn chịu trách nhiệm về nó, và về việc làm cho nó tốt hơn.
+Bản thân dự án là mã nguồn mở (mã nguồn công khai) theo <strong>giấy phép Pondsi Attribution</strong>: phần ghi công phải bao gồm <strong>Pondsi</strong> — hãy thêm tên Pondsi vào phần ghi công; các tác giả và ghi công khác vẫn có thể đứng cạnh (không bắt buộc chỉ ghi mỗi Pondsi) — nguyên bản, bản sửa đổi hay đoạn trích, dùng cá nhân hay phân phối đều vậy. Khả năng mở rộng cũng rộng mở như thế: cài <strong>plugin, kỹ năng và máy chủ MCP</strong>, và tự mình cải tạo giao diện cùng chức năng. Đạo quân này là của bạn — bạn chịu trách nhiệm về nó, và về việc làm cho nó tốt hơn.
 
 #### Tổng quan tính năng
 

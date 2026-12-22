@@ -49,9 +49,9 @@
 
 ## 3. Licence and attribution
 
-3.1 The original WArmy code is licensed under the **Pondsi Attribution License** in the repository root. You may use, copy, modify, merge, publish, distribute, sublicense and/or sell copies of the software, in whole or in part (original, modified or snippets, personal or distributed), under a single condition:
+3.1 The original WArmy code is licensed under the **Pondsi Attribution License** in the repository root. You may use, copy, modify, merge, publish, distribute, sublicense and/or sell copies of the software, in whole or in part (original, modified or snippets, personal or distributed), under an attribution condition:
 
-- **Credit Pondsi as the original author**, in a place reasonably visible to the recipient (README, documentation, About page, package metadata or source file headers, etc.). No repository link, retention of the full licence text, or any specific notice form is required.
+- **Credit Pondsi as the original author**, in a place reasonably visible to the recipient (README, documentation, About page, package metadata or source file headers, etc.). You must **add Pondsi's name to the credits** — Pondsi must be included in the attribution, not necessarily the only name listed; other authors, contributors and acknowledgments may appear alongside Pondsi. No repository link, retention of the full licence text, or any specific notice form is required.
 
 3.2 These terms **do not modify the LICENSE**. For use, copying, modification and distribution of the source code, if these terms conflict with the LICENSE, **the LICENSE prevails**.
 
