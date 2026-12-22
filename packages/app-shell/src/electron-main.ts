@@ -334,6 +334,8 @@ import { daKaiZhiNengPeiZhi } from './smart-config.js';
 import { luoDianDiwenHua, yongHuKeJianLuoDian, DIWEN_LUO_DIAN, luoDianTongJi, moXingShuRuWenBen } from './diwen-integration.js';
 import { chuShiHuaDiwenSiYou, sheZhiDiwenQiYong, diwenZhuangTai, duSiYouDiwen, tianJiaSiYouDiwen, shanChuSiYouDiwen, diwenShiTan, zongJieGaiJinDiwen, sheZhiDiwenUpdateDir, chongQiDiwenWorker, diwenSiYouBaoLieBiao, diwenSiYouBaoDaoRu, diwenSiYouBaoDaoChu, diwenSiYouBaoShanChu, diwenHua, diwenZhuanZiRanYu, diwenQiYong, duDiwenBao, diwenBaoHouXuan, biJiaoDiwenBanBen } from './diwen-bridge.js';
 import { jieTgz, sha256Hex } from './diwen-tgz.js';
+import { baoZhuangRenyu, renYuChuLiXieRu, isRenyuWriteTool, pickRenyuFeed, renYuTgzUrls, compareRenyuVersion, REN_YU_GITHUB_FEED, REN_YU_GITEE_FEED, type RenyuRequest, type RenyuVerdict, type RenyuHostCompleteReq, type RenyuHostCompleteRes } from './renyu-api.js';
+import { createRenyuBridge, readRenyuPkg } from './renyu-bridge.js';
 import { QUE_DING_CUN, hashWenBen, guiFanSidecar, daiGaiZao, fuJiaGaiZao, moXingWenBen as diwenMoXingWenBen, type Sidecar, type QueDingCunTiaoMu } from './ying-yong/diwen-que-ding-cun.js';
 import { GZ_MO_REN, guiFanGzLiang, panDuanGongZuoLiang, fuPanGongZuoLiang, type GzLiangZhuangTai } from './ying-yong/zong-jie-gong-zuo-liang.js';
 import { chuangJianJinHuaZhiLi, type JinHuaTiAn } from './ying-yong/zi-wo-jin-hua-zhi-li.js';
@@ -766,6 +768,46 @@ function congYuSheChuangJian(...args: Parameters<typeof yuanCongYuSheChuangJian>
     check: (t, tg) => yuYanJianCe.check(t, tg, duYuYanZhiLi().policy),
     readText: neiRongWenBen,
   });
+}
+
+/* ══ renyu（人语）抽象概念接口桥：只接抽象输入/三态结果，不含任何具体检查规则与重生成算法 ══ */
+let renYuQiYongFlag = false;
+async function renYuHostComplete(req: RenyuHostCompleteReq): Promise<RenyuHostCompleteRes> {
+  // 用未包装 renyu / yuYan 装饰器的原始 provider（yuanCongYuSheChuangJian），杜绝内部评审/重写调用再次进入检查（零递归）。
+  const model = String(req?.model || '').trim() || zhaoShiJiMoXing('') || String(providerCfg.model || '');
+  const zhu = await jieMoXingGongYingShang(model);
+  const use = zhu || { presetId: providerCfg.presetId, baseURL: providerCfg.baseURL || '', protocol: providerCfg.protocol, apiKey: providerCfg.apiKey || '' };
+  const p = yuanCongYuSheChuangJian(use.presetId, { apiKey: use.apiKey || '', baseURL: use.baseURL || undefined, protocol: use.protocol } as never, use.protocol);
+  const xiaoXiJi = (Array.isArray(req?.messages) ? req.messages : [])
+    .filter((m) => m && (m.role === 'system' || m.role === 'user'))
+    .map((m) => ({ role: m.role, content: String(m.content || '') }));
+  const r = await p.chat({
+    model,
+    xiaoXiJi: xiaoXiJi.length ? xiaoXiJi : [{ role: 'user', content: '' }],
+    maxTokens: Math.max(2048, Number(req?.maxTokens) || 4096),
+    ...(req?.temperature !== undefined ? { temperature: req.temperature } : {}),
+  } as never);
+  const text = neiRongWenBen(r.choices?.[0]?.message?.content) || '';
+  return { text, model };
+}
+const renYuBridge = createRenyuBridge({
+  workerPath: path.join(__dirname, 'renyu-worker.mjs'),
+  nodePath: () => {
+    try { const p = jiexiJiedianYunxingShi()?.path; if (p && fs.existsSync(p)) return p; } catch { /* noop */ }
+    return process.execPath;
+  },
+  hostComplete: renYuHostComplete,
+  onLog: (m) => { try { audit?.log('renyu.log', { msg: String(m).slice(0, 200) }); } catch { /* noop */ } },
+  defaultTimeoutMs: 180_000,
+});
+async function renYuBridgeShenCha(req: RenyuRequest, signal?: AbortSignal): Promise<RenyuVerdict> {
+  try {
+    const s = (settingsStore?.load() as { renyuConfig?: Record<string, unknown>; renyuEnabled?: boolean } | undefined);
+    renYuBridge.sheZhiPeiZhi(s?.renyuConfig || {});
+    if (renYuQiYongFlag !== (s?.renyuEnabled !== false)) { renYuQiYongFlag = s?.renyuEnabled !== false; renYuBridge.sheZhiQiYong(renYuQiYongFlag); }
+  } catch { /* noop */ }
+  if (!renYuQiYongFlag || !renYuBridge.qiYong()) return { decision: 'pass' };
+  return renYuBridge.shenCha(req, signal);
 }
 /** R301：为当前异步上下文设置语言任务额度（拟态/可见总结/语言整理/群编排共用）。 */
 function enterYuYanRenWu(sessionId: string, userText: string, signal?: AbortSignal): YuYanLun {
@@ -5625,6 +5667,23 @@ async function yunXingLiaoTianXunHuan(
     ? out
     : String((out as { text?: unknown } | null)?.text ?? '');
   const zhiXingGongJuBen = async (call: GongJuDiaoYong, ctx: { round: number; zuiDaJieGuoZiShu: number }) => {
+        // renyu 抽象输出契约接口（写代码注释/文档文字检查）：未开启或未安装原样透传；检查与重生成由外部 renyu 包完成。
+        if (renYuQiYongFlag) {
+          try {
+            const tRy = String((call && call.function && call.function.name) || '');
+            if (isRenyuWriteTool(tRy)) {
+              const ryOut = await renYuChuLiXieRu(tRy, jieXiGongJuCanShu(call && call.function ? call.function.arguments : undefined).args, (rq, sg) => renYuBridgeShenCha(rq, sg), { meta: { sessionId: String(sessionId || ''), model: String(zhaoShiJiMoXing(String(sessionId || '')) || '') } });
+              if (ryOut.action === 'block') {
+                try { audit?.log('renyu.write-block', { sessionId: String(sessionId || ''), tool: tRy }); } catch { /* noop */ }
+                return `[人语检查未通过] 本次写入未执行。原因：${ryOut.reason}。请按规则修正文字后重新调用本工具（path、oldText 等定位参数保持不变）。`.slice(0, ctx.zuiDaJieGuoZiShu || 4000);
+              }
+              if (ryOut.args && call && call.function) {
+                const rawArgRy = call.function.arguments;
+                call = { ...call, function: { ...call.function, arguments: (typeof rawArgRy === 'string' ? JSON.stringify(ryOut.args) : ryOut.args) as string } };
+              }
+            }
+          } catch { /* renyu 桥异常不阻断工具执行 */ }
+        }
         /** 用户已停止（世代变了）⇒ 这一发不执行、不记操作行 */
         if (gongJuBeiTing()) {
           try { audit?.log('chat.tool-blocked-after-stop', { sessionId, tool: String((call && call.function && call.function.name) || '') }); } catch { /* noop */ }
@@ -11411,6 +11470,15 @@ async function yindao() {
     sheZhiDiwenUpdateDir(String((settingsStore.load() as { diwenUpdateDir?: string }).diwenUpdateDir || ''));
     tongBuDiwenKaiGuan();
   } catch { /* 迪文初始化失败不挡启动 */ }
+  try {
+    const rs = settingsStore.load() as { renyuEnabled?: boolean; renyuUpdateDir?: string; renyuConfig?: Record<string, unknown> };
+    const updDir = String(rs.renyuUpdateDir || '');
+    if (updDir && readRenyuPkg(updDir)) renYuBridge.sheZhiMuLu(updDir);
+    else { const devDir = String(process.env.WARMY_RENYU_DIR || ''); if (devDir && readRenyuPkg(devDir)) renYuBridge.sheZhiMuLu(devDir); }
+    renYuBridge.sheZhiPeiZhi(rs.renyuConfig || {});
+    renYuQiYongFlag = rs.renyuEnabled !== false;
+    renYuBridge.sheZhiQiYong(renYuQiYongFlag);
+  } catch { /* renyu 初始化失败不挡启动 */ }
   qidong('startup diwen configured');
   // 第 98 轮：首启空闲时对免 key 的链内成员自动测一次（通过留链内；失败移回待测区）
   setTimeout(() => { void souSuoShouCiZiDongCeShi(); }, 12000);
@@ -18264,7 +18332,13 @@ async function zhenZhengFaSongBen(
         aborted: () => !!gongJuXunHuanQuXiao.get(String(sessionId || ''))?.signal.aborted,
       };
       yuYanRenWu.set(String(sessionId || ''), yuYanCtx);
-      const provider = baoZhuangYuYan(rawProvider, { ctx: yuYanCtx, check: (t, tg) => yuYanJianCe.check(t, tg, duYuYanZhiLi().policy), readText: neiRongWenBen });
+      const provider = baoZhuangRenyu(baoZhuangYuYan(rawProvider, { ctx: yuYanCtx, check: (t, tg) => yuYanJianCe.check(t, tg, duYuYanZhiLi().policy), readText: neiRongWenBen }), {
+        enabled: () => renYuQiYongFlag && renYuBridge.qiYong(),
+        shenCha: (rq, sg) => renYuBridgeShenCha(rq, sg),
+        sessionId: String(sessionId || ''),
+        model: String(modelId || ''),
+        signal: gongJuXunHuanQuXiao.get(String(sessionId || ''))?.signal,
+      });
       try { huiHuaMoXing.set(String(sessionId || ''), String(modelId || '')); } catch { /* noop */ }
       audit?.log('chat.model-picked', { sessionId, model: modelId, why: jueCe.why, chainIndex: jueCe.chainIndex, urgency: (xiaoXi.moXingJueCe && xiaoXi.moXingJueCe.urgency) || '', provider: zhu.presetId, protocol: zhu.protocol });
       /**
@@ -33932,6 +34006,89 @@ chuliIpc('warmy:diwenGengXinAnZhuang', async () => {
   } finally { diwenGengXinZaiTu = false; }
 });
 
+/* ══ renyu（人语）双源免 npm 更新 + 开关状态 IPC（在设置→关于与程序更新一起检查/安装） ══ */
+async function duRenYuFeed(): Promise<ReturnType<typeof pickRenyuFeed>> {
+  const urls = [REN_YU_GITHUB_FEED, REN_YU_GITEE_FEED];
+  for (const u of urls) {
+    try {
+      const r = await fetch(u, { signal: AbortSignal.timeout(15000) });
+      if (!r.ok) continue;
+      const j = await r.json();
+      const f = pickRenyuFeed(j);
+      if (f) return f;
+    } catch { /* 换源 */ }
+  }
+  return null;
+}
+chuliIpc('warmy:renyuGengXinJianCha', async () => {
+  try {
+    const installed = renYuBridge.yiAnZhuangBanBen();
+    const feed = await duRenYuFeed();
+    const latest = feed?.version || null;
+    return { ok: true, installed, latest, hasUpdate: !!(latest && (!installed || compareRenyuVersion(latest, installed) > 0)), source: feed ? 'dual-source' : 'unpublished' };
+  } catch (e) { return { ok: false, error: xiJingCuoWu(e) }; }
+});
+let renYuGengXinZaiTu = false;
+chuliIpc('warmy:renyuGengXinAnZhuang', async () => {
+  if (renYuGengXinZaiTu) return { ok: false, error: 'renyu-update-busy' };
+  renYuGengXinZaiTu = true;
+  const oldDir = renYuBridge.muLu();
+  let switched = false;
+  try {
+    const feed = await duRenYuFeed();
+    if (!feed) return { ok: false, error: 'renyu-feed-unavailable（尚未发布双源更新或双源不可达）' };
+    const cur = renYuBridge.yiAnZhuangBanBen();
+    if (cur && compareRenyuVersion(feed.version, cur) <= 0) return { ok: true, version: cur, unchanged: true };
+    const urls = renYuTgzUrls(feed);
+    let buf: Buffer | null = null;
+    let lastErr = 'no-source';
+    for (const u of urls) {
+      try {
+        const r = await fetch(u, { signal: AbortSignal.timeout(120000) });
+        if (!r.ok) { lastErr = 'http-' + r.status; continue; }
+        const b = Buffer.from(await r.arrayBuffer());
+        if (sha256Hex(b) !== feed.sha256) { lastErr = 'sha256-mismatch'; continue; }
+        buf = b;
+        break;
+      } catch (e) { lastErr = xiJingCuoWu(e).slice(0, 100); }
+    }
+    if (!buf) return { ok: false, error: 'renyu-download-failed:' + lastErr };
+    const dir = path.join(app.getPath('userData'), 'renyu-update', feed.version);
+    const mu = path.join(dir, 'node_modules', 'renyu');
+    try { fs.rmSync(mu, { recursive: true, force: true }); } catch { /* noop */ }
+    fs.mkdirSync(mu, { recursive: true });
+    const n = jieTgz(buf, mu, 'package/');
+    if (n < 1) return { ok: false, error: 'renyu-tgz-empty' };
+    const pkg = readRenyuPkg(mu);
+    if (!pkg || pkg.version !== feed.version) return { ok: false, error: 'renyu-install-version-mismatch' };
+    const entryAbs = path.resolve(mu, pkg.main);
+    if (!entryAbs.startsWith(mu + path.sep) || !fs.existsSync(entryAbs)) return { ok: false, error: 'renyu-entry-missing' };
+    renYuBridge.sheZhiMuLu(mu);
+    switched = true;
+    renYuBridge.chongQi();
+    if (renYuQiYongFlag && renYuBridge.qiYong()) {
+      const st = await renYuBridge.zhuangTai();
+      if (!st.available || st.version !== feed.version) throw new Error('renyu-update-health-failed');
+    }
+    settingsStore?.save({ renyuUpdateDir: mu } as never);
+    try { audit?.log('renyu.update-installed', { from: oldDir || 'none', toVersion: feed.version }); } catch { /* noop */ }
+    return { ok: true, version: feed.version, dir: mu, source: 'dual-source' };
+  } catch (e) {
+    if (switched) { renYuBridge.sheZhiMuLu(oldDir); renYuBridge.chongQi(); }
+    return { ok: false, error: xiJingCuoWu(e) };
+  } finally { renYuGengXinZaiTu = false; }
+});
+chuliIpc('warmy:renyuZhuangTaiQu', async () => ({ ok: true, ...(await renYuBridge.zhuangTai()) }));
+chuliIpc('warmy:renyuQiYongSheZhi', (_e, p?: { enabled?: boolean }) => {
+  try {
+    const v = p?.enabled !== false;
+    renYuQiYongFlag = v;
+    renYuBridge.sheZhiQiYong(v);
+    settingsStore?.save({ renyuEnabled: v } as never);
+    return { ok: true, enabled: v };
+  } catch (e) { return { ok: false, error: xiJingCuoWu(e) }; }
+});
+
 /* ══ R262：空闲定时全量更新检查（仅检查不升级不改动・一天最多一次・必须空闲） ══
  * 覆盖本体：应用 feed + dsh；其余（whisper/sherpa/迪文/插件/skill）只产出状态供设置页显示，手动更新。 */
 let zuiHouHuoDongTs = Date.now();
@@ -33982,6 +34139,13 @@ async function jianChaQuanBuGengXin(): Promise<{ checkedAt: number; items: Array
     }
     push('diwen', 'diwen', '迪文 (Diwen)', diwenYiAnZhuangBanBen(), latest);
   } catch (e) { push('diwen', 'diwen', '迪文 (Diwen)', diwenYiAnZhuangBanBen(), null, xiJingCuoWu(e).slice(0, 120)); }
+  /* 人语 renyu：独立双源（GitHub/Gitee）feed + tgz，与程序更新一起在「关于」检查/安装；0.0.0 未发布不报错。 */
+  try {
+    const f = await duRenYuFeed();
+    const cur = renYuBridge.yiAnZhuangBanBen();
+    const latest = f?.version || null;
+    items.push({ kind: 'renyu', id: 'renyu', name: '人语 (renyu)', current: cur || '0.0.0', latest, hasUpdate: !!(latest && (!cur || compareRenyuVersion(latest, cur) > 0)) });
+  } catch (e) { items.push({ kind: 'renyu', id: 'renyu', name: '人语 (renyu)', current: renYuBridge.yiAnZhuangBanBen() || '0.0.0', latest: null, hasUpdate: false, error: xiJingCuoWu(e).slice(0, 120) }); }
   /* 插件（非内置）：索引推荐版 */
   try {
     const st = duChaJianZhuangTai();

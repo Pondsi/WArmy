@@ -20502,6 +20502,7 @@ async function renderDashboard(host) {
               } else rr = d;
             } else if (it.kind === 'dsh') rr = await window.warmy.dshInstall?.({ force: true }).catch(() => null);
             else if (it.kind === 'diwen') rr = await window.warmy.diwenGengXinAnZhuang?.().catch(() => null);
+            else if (it.kind === 'renyu') rr = await window.warmy.renyuGengXinAnZhuang?.().catch(() => null);
             else if (it.kind === 'runtime' && it.id === 'whisper') rr = await window.warmy.whisperAnZhuang?.().catch(() => null);
             else if (it.kind === 'runtime') rr = await window.warmy.benDiYuYinAnZhuang?.().catch(() => null);
             else if (it.kind === 'plugin') rr = await window.warmy.chaJianGengXin?.({ plugin: it.id }).catch(() => null);

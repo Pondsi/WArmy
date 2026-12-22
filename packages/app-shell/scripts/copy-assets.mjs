@@ -38,6 +38,8 @@ copyFileSync(path.join(src, 'desktop-icons.ps1'), path.join(dist, 'desktop-icons
 copyFileSync(path.join(src, 'ipc-aliases.json'), path.join(dist, 'ipc-aliases.json'));
 /** R257：迪文子进程 worker（纯 ESM；主进程 spawn 它，npm diwen 的 native 增强只活在子进程） */
 copyFileSync(path.join(src, 'diwen-worker.mjs'), path.join(dist, 'diwen-worker.mjs'));
+/** renyu 子进程 worker（加载外部独立 renyu 包，纯 ESM） */
+if (fsExists(path.join(src, 'renyu-worker.mjs'))) copyFileSync(path.join(src, 'renyu-worker.mjs'), path.join(dist, 'renyu-worker.mjs'));
 /** R258：dsh 侧 warmy-memory 接管插件（cordis 插件，profile patch 以绝对路径加载） */
 copyFileSync(path.join(src, 'dsh-warmy-memory.mjs'), path.join(dist, 'dsh-warmy-memory.mjs'));
 /** R259：DuckDB 子进程 worker（native 只在子进程） */
