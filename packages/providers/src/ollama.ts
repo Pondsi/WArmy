@@ -16,7 +16,14 @@ export class OllamaGongYing extends JichuGongYing {
   readonly protocol = 'ollama' as const;
 
   constructor(auth: GongYingRenZheng, opts: { id?: string; defaultBase?: string } = {}) {
-    super(auth, opts.defaultBase || 'http://127.0.0.1:11434');
+    /**
+     * R335：Ollama 原生 API 挂在**根路径**（api/chat、api/tags、api/show），OpenAI 兼容端点由本类自己拼 `v1/chat/completions`。
+     * 用户/预设若填了带 `/v1` 的地址（OpenAI 客户端习惯），必须在这里剥掉：
+     * 否则 `api/tags` 会变成 `/v1/api/tags` → 404 ⇒ **模型列表恒空、能力探测全空、聊天 404**。
+     * 真机实测发现：填 `http://127.0.0.1:11434/v1` 时拉取模型列表返回 []。
+     */
+    const gen = String(auth.baseURL || '').trim().replace(/\/+$/, '').replace(/\/v1$/i, '');
+    super({ ...auth, baseURL: gen || undefined }, opts.defaultBase || 'http://127.0.0.1:11434');
     this.id = opts.id || 'ollama';
   }
 
@@ -305,6 +312,8 @@ export class OllamaGongYing extends JichuGongYing {
     } catch (e) {
       /* R231：预算/许可错误不得被兼容路径吞掉降级（方案 §6.2） */
       if (String((e as Error)?.message || e).startsWith('shiYanYuSuan:')) throw e;
+      /* 用户主动取消不得当「兼容端失败」继续回退原生端点重发 */
+      if (signal?.aborted) throw e;
       return null;
     }
   }
@@ -331,6 +340,7 @@ export class OllamaGongYing extends JichuGongYing {
     let cuoWu = '';
     let chong500 = false;
     for (let ci = 0; ci < jiShi.length; ci++) {
+      if (ben.aborted) throw (ben.reason instanceof Error ? ben.reason : new Error('aborted'));
       shiYanFaSongXuKe(Qiu.shiYanGuanCha, ci + 1);
       const res = await fetch(pinJieUrl(this.baseURL, 'api/chat'), {
         method: 'POST',
@@ -342,9 +352,9 @@ export class OllamaGongYing extends JichuGongYing {
         const text = await res.text().catch(() => '');
         cuoWu = `ollama HTTP ${res.status}: ${text.slice(0, 200)}` + (chatCuoWuTiShi(`HTTP ${res.status}: ${text}`) ? ' ' + chatCuoWuTiShi(`HTTP ${res.status}: ${text}`) : '');
         // 500 多是 runner 加载中/瞬时崩：同一档先重发一次，仍失败才降档（别一次 500 就把图丢了）
-        if (res.status === 500 && !chong500) { chong500 = true; await new Promise((r) => setTimeout(r, 2000)); ci--; continue; }
+        if (res.status === 500 && !chong500 && !ben.aborted) { chong500 = true; await new Promise((r) => setTimeout(r, 2000)); ci--; continue; }
         chong500 = false;
-        if ((res.status === 400 || res.status === 500) && ci < jiShi.length - 1) continue;
+        if (!ben.aborted && (res.status === 400 || res.status === 500) && ci < jiShi.length - 1) continue;
         throw new Error(cuoWu);
       }
     const json = (await res.json()) as {
@@ -415,6 +425,7 @@ export class OllamaGongYing extends JichuGongYing {
     let cuoWu = '';
     let chong500 = false;
     for (let ci = 0; ci < caiDan.length; ci++) {
+      if (signal?.aborted) throw (signal.reason instanceof Error ? signal.reason : new Error('aborted'));
       shiYanFaSongXuKe(Qiu.shiYanGuanCha, ci + 1);
       const r = await fetch(pinJieUrl(this.baseURL, 'api/chat'), {
         method: 'POST',
@@ -425,9 +436,9 @@ export class OllamaGongYing extends JichuGongYing {
       if (r.ok && r.body) { res = r; break; }
       const text = await r.text().catch(() => '');
       cuoWu = `ollama stream ${r.status}: ${text.slice(0, 200)}`;
-      if (r.status === 500 && !chong500) { chong500 = true; await new Promise((x) => setTimeout(x, 1500)); ci--; continue; }
+      if (r.status === 500 && !chong500 && !signal?.aborted) { chong500 = true; await new Promise((x) => setTimeout(x, 1500)); ci--; continue; }
       chong500 = false;
-      if ((r.status === 400 || r.status === 500) && ci < caiDan.length - 1) continue;
+      if (!signal?.aborted && (r.status === 400 || r.status === 500) && ci < caiDan.length - 1) continue;
       break;
     }
     if (!res || !res.body) {
@@ -436,68 +447,62 @@ export class OllamaGongYing extends JichuGongYing {
     const duQuQi = res.body.getReader();
     const jieMaQi = new TextDecoder();
     let buf = '';
-    while (true) {
-      const { done, value } = await duQuQi.read();
-      if (done) break;
-      buf += jieMaQi.decode(value, { stream: true });
-      const HangJi = buf.split('\n');
-      buf = HangJi.pop() || '';
-      for (const Hang of HangJi) {
-        const t = Hang.trim();
-        if (!t) continue;
-        try {
-          const j = JSON.parse(t);
-          /**
-           * **工具调用必须一起带出去**（真事故：模型明明调了工具，界面却是纯文本 ——
-           * 因为流式解析只取了 content/thinking，`message.tool_calls` 被整段丢掉，
-           * 上层看到的 `gongJuDiaoYongJi` 恒为空 ⇒ `tingZhiYuanYin='stop'` ⇒ 没有下一轮）。
-           */
-          const liuGongJu = (j.message?.tool_calls || []).map((c: { id?: string; function?: { name?: string; arguments?: unknown } }, k: number) => ({
-            id: String(c?.id || `ollama-stream-${Date.now()}-${k}`),
-            type: 'function' as const,
-            function: {
-              name: String(c?.function?.name || ''),
-              arguments: typeof c?.function?.arguments === 'string'
-                ? c.function.arguments
-                : JSON.stringify(c?.function?.arguments || {}),
-            },
-          }));
-          yield {
-            id: '',
-            model: j.model || Qiu.model,
-            choices: [
-              {
-                index: 0,
-                // 思考过程也在流里（Qwen3 等）—— 一并带出去，别丢
-                delta: {
-                  content: j.message?.content || '',
-                  ...((j.message?.thinking || j.message?.reasoning_content)
-                    ? { reasoning: String(j.message?.thinking || j.message?.reasoning_content) }
-                    : {}),
-                  ...(liuGongJu.length ? { gongJuDiaoYongJi: liuGongJu } : {}),
-                },
-                finishReason: j.done ? (liuGongJu.length ? 'tool_calls' : 'stop') : null,
+    try {
+      while (true) {
+        const { done, value } = await duQuQi.read();
+        if (done) break;
+        buf += jieMaQi.decode(value, { stream: true });
+        const HangJi = buf.split('\n');
+        buf = HangJi.pop() || '';
+        for (const Hang of HangJi) {
+          const t = Hang.trim();
+          if (!t) continue;
+          try {
+            const j = JSON.parse(t);
+            const liuGongJu = (j.message?.tool_calls || []).map((c: { id?: string; function?: { name?: string; arguments?: unknown } }, k: number) => ({
+              id: String(c?.id || `ollama-stream-${Date.now()}-${k}`),
+              type: 'function' as const,
+              function: {
+                name: String(c?.function?.name || ''),
+                arguments: typeof c?.function?.arguments === 'string'
+                  ? c.function.arguments
+                  : JSON.stringify(c?.function?.arguments || {}),
               },
-            ],
-            /**
-             * **最后一帧带上用量**（`prompt_eval_count` / `eval_count`）。
-             * 真事故：流式路径不吐用量 ⇒ 上层（流式包装）累加出来一直是 0 ⇒
-             * 总看板的「词元消耗」永远显示 0。
-             */
-            ...(j.done
-              ? {
-                  usage: guiFanYongLiang(
-                    { prompt_eval_count: j.prompt_eval_count, eval_count: j.eval_count },
-                    'ollama'
-                  ),
-                }
-              : {}),
-          };
-          if (j.done) return;
-        } catch {
-          /* skip */
+            }));
+            yield {
+              id: '',
+              model: j.model || Qiu.model,
+              choices: [
+                {
+                  index: 0,
+                  delta: {
+                    content: j.message?.content || '',
+                    ...((j.message?.thinking || j.message?.reasoning_content)
+                      ? { reasoning: String(j.message?.thinking || j.message?.reasoning_content) }
+                      : {}),
+                    ...(liuGongJu.length ? { gongJuDiaoYongJi: liuGongJu } : {}),
+                  },
+                  finishReason: j.done ? (liuGongJu.length ? 'tool_calls' : 'stop') : null,
+                },
+              ],
+              ...(j.done
+                ? {
+                    usage: guiFanYongLiang(
+                      { prompt_eval_count: j.prompt_eval_count, eval_count: j.eval_count },
+                      'ollama'
+                    ),
+                  }
+                : {}),
+            };
+            if (j.done) return;
+          } catch {
+            /* skip */
+          }
         }
       }
+    } finally {
+      /* 消费方提前 break/return 或异常退出时主动取消底层 reader ⇒ 关闭 HTTP 连接 ⇒ 停止上游继续推理 */
+      try { await duQuQi.cancel(); } catch { /* noop */ }
     }
   }
 

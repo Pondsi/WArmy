@@ -94,7 +94,8 @@ export class AiWenTiZhongXin {
       id: 'q' + Date.now().toString(36) + '-' + crypto.randomBytes(3).toString('hex'),
       groupId,
       kind: shuRu.kind || 'choice',
-      ...(shuRu.kind === 'authorization' && !oneTime && shuRu.standingOptionId ? { standingOptionId: shuRu.standingOptionId, pathGrant: shuRu.pathGrant } : {}),
+      /* R337：一次性授权卡也允许「本会话总是允许」（主人定稿：任何授权卡都要能用这一项） */
+      ...(shuRu.kind === 'authorization' && shuRu.standingOptionId ? { standingOptionId: shuRu.standingOptionId, pathGrant: shuRu.pathGrant } : {}),
       ...(oneTime ? { oneTime: true, nonce } : {}),
       sessionId: shuRu.sessionId,
       biaoTi,

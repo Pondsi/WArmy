@@ -101,6 +101,9 @@ export class McpGuanWang {
   private cuNonce = new Map<string, string>();
     /** R337 P1：受控窗口白名单（观察授权通过后的 windowId；敏感动作要求命中） */
     private cuChuangKouBaiMing = new Map<string, Set<string>>();
+  /** R337：本会话「总是允许」——敏感动作（点击/键入/拖拽/滚动/内置注入）也记本会话，不再逐次打扰。
+   *  高危窗口护栏、受控窗口白名单、限速与审计照旧生效，这里只是不再弹卡。 */
+  private cuMinGanHuiHua = new Set<string>();
   /** R196：工具规格懒缓存（避免每次调用重过滤；bridge 重启时失效）。 */
   private guiGeHuanCun: McpGongJuGuiGe[] | null = null;
 
@@ -417,18 +420,24 @@ export class McpGuanWang {
     const summary = action === 'key' ? `发送组合键 ${String(yan.args.combo || '')}`
       : action === 'wait' ? `等待 ${String(yan.args.ms || 0)} 毫秒`
         : `移动鼠标到 (${String(yan.args.x)},${String(yan.args.y)})`;
-    let decision: 'session' | 'once' | 'deny' = 'deny';
-    const nonce = crypto.randomBytes(16).toString('hex');
-    const fingerprint = sha256(sessionId + '\u0000' + jie + '\u0000' + argsJson + '\u0000' + nonce);
-    this.cuNonce.set(nonce, fingerprint);
-    try {
-      decision = this.opts.onComputerUseQuan
-        ? await this.opts.onComputerUseQuan(sessionId, { tool: jie, action, argsJson, summary, sensitive: true, nonce })
-        : 'deny';
-    } catch { decision = 'deny'; }
-    const matched = this.cuNonce.get(nonce) === fingerprint;
-    this.cuNonce.delete(nonce);
-    if (!matched || decision === 'deny') {
+    const scope = jie + '\u0000' + sessionId;
+    let decision: 'session' | 'once' | 'deny' = this.cuMinGanHuiHua.has(scope) ? 'session' : 'deny';
+    if (decision === 'deny') {
+      const nonce = crypto.randomBytes(16).toString('hex');
+      const fingerprint = sha256(sessionId + '\u0000' + jie + '\u0000' + argsJson + '\u0000' + nonce);
+      this.cuNonce.set(nonce, fingerprint);
+      try {
+        decision = this.opts.onComputerUseQuan
+          ? await this.opts.onComputerUseQuan(sessionId, { tool: jie, action, argsJson, summary, sensitive: true, nonce })
+          : 'deny';
+      } catch { decision = 'deny'; }
+      const matched = this.cuNonce.get(nonce) === fingerprint;
+      this.cuNonce.delete(nonce);
+      if (!matched) decision = 'deny';
+      /* R337：选「本会话总是允许」⇒ 本会话内同类敏感动作不再逐次确认 */
+      if (decision === 'session') this.cuMinGanHuiHua.add(scope);
+    }
+    if (decision === 'deny') {
       this.opts.onShenJi('computer-use.denied', { sessionId, tool: jie, action });
       return { ok: false, wen: '[computer-use] 用户拒绝了这次操作。' };
     }
@@ -488,7 +497,7 @@ export class McpGuanWang {
             : action === 'drag' ? `在窗口「${target?.title || windowId}」拖拽 (${yan.args.fromX},${yan.args.fromY}) → (${yan.args.toX},${yan.args.toY})`
               : `在窗口「${target?.title || windowId}」滚动 (${yan.args.deltaX},${yan.args.deltaY})`;
     let decision: 'session' | 'once' | 'deny' = 'deny';
-    if (!sensitive && this.cuHuiHua.has(scope)) {
+    if (this.cuHuiHua.has(scope) || this.cuMinGanHuiHua.has(scope)) {
       decision = 'session';
     } else {
       const nonce = crypto.randomBytes(16).toString('hex');
@@ -502,13 +511,18 @@ export class McpGuanWang {
       const matched = this.cuNonce.get(nonce) === fingerprint;
       this.cuNonce.delete(nonce);
       if (!matched) decision = 'deny';
-      if (decision === 'session' && !sensitive) {
-        this.cuHuiHua.add(scope);
-        /* R337 P1：观察授权通过 ⇒ 该窗口进受控白名单（之后的敏感动作才允许） */
-        if (action === 'screenshot' && windowId) {
-          const s = this.cuChuangKouBaiMing.get(scope) || new Set<string>();
-          s.add(windowId);
-          this.cuChuangKouBaiMing.set(scope, s);
+      if (decision === 'session') {
+        if (!sensitive) {
+          this.cuHuiHua.add(scope);
+          /* R337 P1：观察授权通过 ⇒ 该窗口进受控白名单（之后的敏感动作才允许） */
+          if (action === 'screenshot' && windowId) {
+            const s = this.cuChuangKouBaiMing.get(scope) || new Set<string>();
+            s.add(windowId);
+            this.cuChuangKouBaiMing.set(scope, s);
+          }
+        } else {
+          /* R337：敏感动作选「本会话总是允许」⇒ 本会话内同类动作不再逐次确认（窗口白名单/高危护栏照旧） */
+          this.cuMinGanHuiHua.add(scope);
         }
       }
     }

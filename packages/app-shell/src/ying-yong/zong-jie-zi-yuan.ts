@@ -90,8 +90,10 @@ export async function tanCeZongJieZiYuan(): Promise<ZongJieZiYuan> {
  * 都拿不到 ⇒ 未知，跳过该候选。
  */
 export async function ollamaZongJieXuQiu(b: ZongJieHouDuan, signal: AbortSignal): Promise<ZongJieXuQiu | null> {
+  /* R335：Ollama 原生 API 在根路径；地址若带 /v1（OpenAI 客户端习惯）必须剥掉，否则 /v1/api/show 404 ⇒ 需求估不出。 */
+  const gen = String(b.baseURL || '').replace(/\/+$/, '').replace(/\/v1$/i, '');
   const read = async (endpoint: string, body?: unknown) => {
-    const r = await fetch(b.baseURL.replace(/\/+$/, '') + '/api/' + endpoint, { method: body ? 'POST' : 'GET', headers: body ? { 'Content-Type': 'application/json' } : undefined,
+    const r = await fetch(gen + '/api/' + endpoint, { method: body ? 'POST' : 'GET', headers: body ? { 'Content-Type': 'application/json' } : undefined,
       body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.any([signal, AbortSignal.timeout(2000)]) });
     if (!r.ok) throw new Error('summary-metadata-unavailable'); return await r.json() as Record<string, any>;
   };

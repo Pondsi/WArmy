@@ -5278,7 +5278,9 @@ setInterval(hui,1000);hui();
       if (e.key === '-' || e.key === 'Subtract') { e.preventDefault(); wangYeSuoFang(wangYeBiLi() - 0.1); return; }
       if (e.key === '0') { e.preventDefault(); wangYeSuoFang(1); return; }
     }
-    if (e.key === 'Escape' && !el('guanBiZheZhao').hidden) { xianShiGuanBi(false); return; }
+    if (e.key === 'Escape' && !el('mimaZheZhao').hidden && e.target !== el('mimaShuRu')) { e.preventDefault(); jieShuMiMa(null); return; }
+    if (e.key === 'Escape' && !el('wangYeWeiBaoCun').hidden) { e.preventDefault(); jieShuWangYeWen(null); return; }
+    if (e.key === 'Escape' && !el('guanBiZheZhao').hidden) { e.preventDefault(); xianShiGuanBi(false); return; }
     if (ctrl && !e.shiftKey && (e.key === 's' || e.key === 'S')) {
       e.preventDefault();
       if (zt.wangYe.kai && wangYeFenLanShu() > 0) void yuanBaoCun();

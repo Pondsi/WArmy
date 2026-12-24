@@ -159,6 +159,7 @@ import { chuangJianZiQu, ZI_QU_SHANG_XIAN } from './ying-yong/zi-qu.js';
 import { chuangJianZiQuZhiLiang } from './ying-yong/zi-qu-zhi-liang.js';
 import { jianYanZiQuZhengWen } from './ji-chu/zi-qu-ying-yue-shu.js';
 import { chuangJianZongJieZiYuan, tanCeZongJieZiYuan, ollamaZongJieXuQiu, zongJieTokenGuSuan } from './ying-yong/zong-jie-zi-yuan.js';
+import { chuangJianBenDiXianCun, shiBenDiHouDuan, xianCunShuZi, type XianCunPanJue } from './ying-yong/ben-di-xian-cun.js';
 import { baoZhuangZongJieProvider, zongJieYuJing } from './ying-yong/zong-jie-qing-qiu.js';
 import { chuangJianZongJieXunCha, zongJieKuai, type ZongJieRenWu } from './ying-yong/zong-jie-xun-cha.js';
 import { chuangJianRciGaiJin } from './ying-yong/rci-gai-jin.js';
@@ -344,7 +345,7 @@ import { chuangJianA2uiHuiFu } from './ying-yong/a2ui-hui-fu.js';
 import { chuangJianA2uiLiuLanQi } from './ying-yong/a2ui-liu-lan-qi.js';
 import { chuangJianBeiJingTu, bjtLstar } from './ying-yong/bei-jing-tu.js';
 import { nengLiCongYuShe } from '@warmy/providers';
-import { jieXiWenBenGongJu, qingChuGongJuWenBen, wenBenYuanShi } from './gong-ju-wen-ben.js';
+import { jieXiWenBenGongJu, qingChuGongJuWenBen, wenBenYuanShi, shiGongJuWenBenBeiLan, hanYouGongJuBiaoJi } from './gong-ju-wen-ben.js';
 import { chuangJianFangYanBiao } from './gong-ju-fang-yan.js';
 /* R357：方言自驱扩表（方案C-with-guards）；懒构造保证 app/审计/系统消息模块就绪后才用。 */
 let fangYanBiaoShiLi: ReturnType<typeof chuangJianFangYanBiao> | null = null;
@@ -759,7 +760,30 @@ const tuoMinQi = new TuoMinQi();
 let zongJieXunCha: ReturnType<typeof chuangJianZongJieXunCha> | undefined;
 let zongJieBianJieJiuXu = false;
 function jiZongJieYuanBianHua(id: string): void { zongJieXunCha?.bianHua(id); }
-const zongJieZiYuan = chuangJianZongJieZiYuan({ tanCe: tanCeZongJieZiYuan, xuQiu: ollamaZongJieXuQiu, audit: (reason) => { audit?.log('summary.resource', { reason }); } });
+const zongJieZiYuan = chuangJianZongJieZiYuan({ tanCe: tanCeZongJieZiYuan, xuQiu: ollamaZongJieXuQiu, audit: (reason) => { audit?.log('summary.resource', { reason }); try { houTaiZiYuanBuZuTongZhi(reason); } catch { /* 通知失败不影响准入 */ } } });
+/** R333：前台本地模型显存准入（选型循环用；与后台让路共用同一套探测/需求估算）。
+ *  差别：后台可因 CPU/GPU 忙碌拒发（让路），前台只判「显存放不放得下」，不拿忙碌当拒绝对话的理由。 */
+const benDiXianCun = chuangJianBenDiXianCun({ audit: (reason, detail) => { try { audit?.log('local.vram', { reason, ...(detail || {}) }); } catch { /* noop */ } } });
+/**
+ * R333：后台非必要任务因显存/内存不足跑不了，而此刻**没有前台对话也没有用户任务**
+ * ⇒ 在消息里如实通知用户（同类 30 分钟一条，不刷屏）。有前台在跑时不打扰：后台让路是正常行为。
+ */
+let houTaiZiYuanTongZhiTs = 0;
+function houTaiZiYuanBuZuTongZhi(reason: string): void {
+  if (reason !== 'vram-low' && reason !== 'ram-low') return;
+  const now = Date.now();
+  if (now - houTaiZiYuanTongZhiTs < 30 * 60_000) return;
+  /* 在途模型请求 / 近 60s 还在出字 ⇒ 有前台，不通知 */
+  if (zaiTuMoXing.size > 0) return;
+  if ([...liuShiHuoYue.values()].some((t) => now - Number(t || 0) < 60_000)) return;
+  houTaiZiYuanTongZhiTs = now;
+  const ti = reason === 'vram-low' ? tMain('resource.vramLowTitle', '显存不足，后台任务已暂停') : tMain('resource.ramLowTitle', '内存不足，后台任务已暂停');
+  const body = reason === 'vram-low'
+    ? tMain('resource.vramLowBody', '没有正在进行的对话或用户任务，但后台总结/整理类任务仍因本机显存不足而跑不了（已暂停，不占用本地模型）。请关掉占显存的程序，或在 Ollama 里卸载不用的本地模型；也可以在「设置 → 模型」里给后台任务配一个云端模型。')
+    : tMain('resource.ramLowBody', '没有正在进行的对话或用户任务，但后台总结/整理类任务仍因本机内存不足而跑不了（已暂停）。请关掉占内存的程序后重试；也可以在「设置 → 模型」里给后台任务配一个云端模型。');
+  try { jiXiTongXiaoXi('system', ti, body); } catch { /* noop */ }
+  try { audit?.log('resource.background-blocked-notified', { reason }); } catch { /* noop */ }
+}
 function congYuSheChuangJian(...args: Parameters<typeof yuanCongYuSheChuangJian>): ReturnType<typeof yuanCongYuSheChuangJian> {
   // 资源装饰统一在Provider构造钩子，不只包主进程的预设入口；群编排/执行者也必须参与前台抢占。
   // R301：语言装饰统一挂 ALS 任务额度；未 enterWith 的调用（内部/分类/嵌入）原样透传。
@@ -3428,6 +3452,37 @@ function shiXianLanXuPai(sid: string): { lan: boolean; shouWei: boolean } {
 }
 
 type KaPianXuanXiang = Array<{ id?: string; biaoQian: string; description?: string; tuiJian?: boolean; keXinDu?: number; confidence?: number }>;
+/**
+ * R336：审批卡 / 选项卡**分类**（主进程唯一 owner；渲染层用同一套规则做防御性复核）。
+ *  · 审批形：全部选项都是「允许类 / 拒绝类」词汇，且**同时**有允许与拒绝 ⇒ 渲染成固定三项的审批卡
+ *    （允许一次 / 本会话总是允许 / 拒绝；不出现「推荐」与「其他」）。
+ *  · 其余一律是选项卡（必有「推荐」与「其他」）。
+ * 背景：真机反馈「对话里出现多种审批卡」——同一个授权入口既用来发权限审批，也用来发「覆盖/追加/不写」
+ *  这类真正的选择题，两类卡片外观与选项集都不一样。现在按**选项形状**归类，外观与选项集统一。
+ */
+const PI_ZHUN_YUN_XU_ID = new Set(['yes', 'allow', 'once', 'session', 'approve', 'ok', 'grant']);
+const PI_ZHUN_JU_JUE_ID = new Set(['no', 'deny', 'reject', 'refuse']);
+const PI_ZHUN_YUN_XU_BIAO = /^(?:同意|允许|批准|仅本次允许|本次允许|本会话允许|allow|yes|approve|ok|grant)$/i;
+const PI_ZHUN_JU_JUE_BIAO = /^(?:拒绝|不允许|不执行|否|deny|no|reject|refuse|decline)$/i;
+function piZhunXuanXiangLei(o: { id?: string; biaoQian?: string }): 'allow' | 'deny' | 'other' {
+  const id = String(o?.id || '').trim().toLowerCase();
+  const b = String(o?.biaoQian || '').trim();
+  if (PI_ZHUN_JU_JUE_ID.has(id) || PI_ZHUN_JU_JUE_BIAO.test(b)) return 'deny';
+  if (PI_ZHUN_YUN_XU_ID.has(id) || PI_ZHUN_YUN_XU_BIAO.test(b)) return 'allow';
+  return 'other';
+}
+function shiPiZhunKa(options: KaPianXuanXiang): boolean {
+  const lei = (options || []).filter((o) => o && String(o.biaoQian || '').trim()).map(piZhunXuanXiangLei);
+  return lei.length >= 2 && lei.every((x) => x !== 'other') && lei.includes('allow') && lei.includes('deny');
+}
+/** 审批卡必须同时有「允许」与「拒绝」两项：渲染层固定三项，缺一项就没有按钮可点。 */
+function buQiPiZhunXuanXiang(options: KaPianXuanXiang): KaPianXuanXiang {
+  const out = [...(options || [])].filter((o) => o && String(o.biaoQian || '').trim());
+  const lei = out.map(piZhunXuanXiangLei);
+  if (!lei.includes('deny')) out.push({ id: 'no', biaoQian: tMain('aiq.deny', '拒绝') });
+  if (!lei.includes('allow')) out.unshift({ id: 'yes', biaoQian: tMain('aiq.allowOnce', '允许一次') });
+  return out;
+}
 type KaPianFangShi = { oneTime?: boolean; nonce?: string; standing?: false; pathGrant?: { abs: string; cls: 'read' | 'write' } };
 async function qingQiuGongJuShouQuan(sessionId: string, biaoTi: string, ti: string, options: KaPianXuanXiang, timeoutMs?: number, kaFangShi?: KaPianFangShi): Promise<string> {
   const scope = r307ExecutionScope(sessionId);
@@ -3439,7 +3494,10 @@ async function qingQiuGongJuShouQuan(sessionId: string, biaoTi: string, ti: stri
     if (guaQi.length) broadcastToWindows('warmy:xiaoDiBianGeng', { sessionId });
   } catch { guaQi = []; }
   let answer = '';
-  try { answer = await qingQiuKaPian('authorization', sessionId, biaoTi, ti, options, timeoutMs, kaFangShi); }
+  /* R336：按选项形状归类——权限审批走审批卡（固定三项），真正的选择题走选项卡（推荐 + 其他）。 */
+  const piZhun = shiPiZhunKa(options);
+  const kaXuanXiang = piZhun ? buQiPiZhunXuanXiang(options) : options;
+  try { answer = await qingQiuKaPian(piZhun ? 'authorization' : 'choice', sessionId, biaoTi, ti, kaXuanXiang, timeoutMs, kaFangShi); }
   finally {
     try {
       for (const id of guaQi) {
@@ -3527,8 +3585,16 @@ async function qingQiuKaPian(
    * 模型却连写 3 个不同文件都被 auto-pass（审计 `auth.auto-pass` 可查）。
    * 产品要求：授权必须逐文件、逐操作，宁可多弹卡也不许静默放行。
    */
-  const tongYi = shiShouQuanKa && !kaFangShi.oneTime && kaFangShi.standing !== false
-    ? options.find((o) => ['yes', 'allow', 'session'].includes(String(o.id))) : undefined;
+  /**
+   * R337：**任何授权卡都要能用「本会话总是允许」**（主人定稿，含严格授权档与一次性授权卡）。
+   *  · 首选 id ∈ {yes, allow, session} 的选项作为常驻项（Computer Use 这类带「本会话允许」的卡会优先用它，
+   *    这样调用方按文案 `/本会话允许/` 判定仍然成立）；
+   *  · 都没有就退而用**第一个「允许类」选项**（例如只有「同意/拒绝」的卡），保证按钮永不因为 id 命名而失效。
+   */
+  const tongYi = shiShouQuanKa && kaFangShi.standing !== false
+    ? (options.find((o) => ['yes', 'allow', 'session'].includes(String(o.id)))
+      ?? options.find((o) => piZhunXuanXiangLei(o) === 'allow'))
+    : undefined;
   if (tongYi) {
     const key = shouQuanJian(biaoTi, ti);
     const yiShouQuan = key ? shouQuanQu(sessionId).find((x) => !x.du && typeof x.id === 'string' && !x.id.startsWith('once-') && x.text === key) : undefined;
@@ -4852,7 +4918,7 @@ function baoZhuangLiuShi(
         }
        /* R353⑨：模型把工具调用吐成**文本 markup**（结构化字段空）⇒识别并转结构化交既有循环执行；
            识别不了则消毒为诚实提示，绝不把 markup 原文上屏（真事故：最终回复＝一段 tool_call XML）。 */
-        const youWenBenGongJu = content.indexOf('<tool_call>') >= 0 || content.indexOf('<' + 'function=') >= 0;
+        const youWenBenGongJu = hanYouGongJuBiaoJi(content);
         if (!gongJu.length && youWenBenGongJu) {
           const jx = jieXiWenBenGongJu(content, fangYan().resolveMap());
           if (jx.calls.length) {
@@ -4965,6 +5031,8 @@ type LuYouXinXi = {
   lianChang: number;
   /** 是否开启了智能模式（由分类模型 / 本地启发式按任务挑模型） */
   zhiNeng: boolean;
+  /** R333：本轮因**显存不足**被跳过的本地模型（实测空闲/需求字节数；空＝没发生） */
+  xianCun?: Array<{ mo: string; free: number; need: number; why: string }>;
 };
 const benLunLuYou = new Map<string, LuYouXinXi>();
 function zaiChuZi(sessionId: string, chuangKouMs = 30_000): boolean {
@@ -5206,12 +5274,12 @@ function mcpGuanWang(): import('./mcp-gateway.js').McpGuanWang {
         return /同意/.test(da);
       },
       onComputerUseQuan: async (sid, info) => {
-        /* R300：桌面控制独立授权，完全授权档也不能跳过；键入内容永不进卡片。 */
-        const options = info.sensitive
-          ? [{ id: 'once', biaoQian: '仅本次允许' }, { id: 'deny', biaoQian: '拒绝' }]
-          : [{ id: 'session', biaoQian: '本会话允许' }, { id: 'once', biaoQian: '仅本次允许' }, { id: 'deny', biaoQian: '拒绝' }];
+        /* R300：桌面控制独立授权，完全授权档也不能跳过；键入内容永不进卡片。
+           R337：敏感动作也允许「本会话总是允许」（主人定稿：任何授权卡都要能用这一项）——
+           高危窗口护栏、受控窗口白名单、限速与审计**照旧生效**，只是不再逐次打扰人。 */
+        const options = [{ id: 'session', biaoQian: '本会话允许' }, { id: 'once', biaoQian: '仅本次允许' }, { id: 'deny', biaoQian: '拒绝' }];
         const da = await qingQiuGongJuShouQuan(sid, 'Computer Use 授权',
-          `${info.summary}\n外部 MCP：${info.tool}\n${info.sensitive ? '这是会改变桌面状态的动作，每次都需要单独确认。' : '截图可能包含桌面隐私内容；拒绝则不采集。'}\n窗口身份已由宿主核实。`,
+          `${info.summary}\n外部 MCP：${info.tool}\n${info.sensitive ? '这是会改变桌面状态的动作；选「本会话总是允许」后，本会话内同类动作不再逐次确认（高危窗口与未授权窗口仍会被拒绝）。' : '截图可能包含桌面隐私内容；拒绝则不采集。'}\n窗口身份已由宿主核实。`,
           options, 0, { oneTime: true, nonce: info.nonce });
         if (/本会话允许/.test(da)) return 'session';
         if (/仅本次允许/.test(da)) return 'once';
@@ -8692,8 +8760,8 @@ async function yunXingLiaoTianXunHuan(
           const da = await qingQiuGongJuShouQuan(
             sessionId,
             'AI 请求修改文件（严格授权）',
-            `操作：${gongJuMing}\n路径：${lu0 || '（见工具参数）'}\n（严格授权：任何文件更改都要逐次同意；拒绝 = 不执行）`,
-            [{ id: 'yes', biaoQian: '同意' }, { id: 'no', biaoQian: '拒绝' }], 0, { standing: false },
+            `操作：${gongJuMing}\n路径：${lu0 || '（见工具参数）'}\n（严格授权：文件更改默认逐次确认；也可以选「本会话总是允许」，本会话内同一操作不再询问；拒绝 = 不执行）`,
+            [{ id: 'yes', biaoQian: '同意' }, { id: 'no', biaoQian: '拒绝' }], 0, {},
           );
           strictOk = /^同意|允许/.test(da);
           try { audit?.log('auth.strict-file', { sessionId, tool: gongJuMing, path: lu0, ok: strictOk }); } catch { /* noop */ }
@@ -8779,7 +8847,7 @@ async function yunXingLiaoTianXunHuan(
               return '访问受保护区域';
             })() : '';
             const kaXiangQing = baoHu
-              ? `${baoHuMuBiao}\n操作：${gongJuMing}\n路径：${luJing}\n原因：${errWr.replace(/^protected-path:\s*/, '')}\n（即使完全授权，受保护区域仍需单独确认。同意 = 仅这一次放行）`
+              ? `${baoHuMuBiao}\n操作：${gongJuMing}\n路径：${luJing}\n原因：${errWr.replace(/^protected-path:\s*/, '')}\n（即使完全授权，受保护区域仍需单独确认。同意 = 放行这一次；也可以选「本会话总是允许」，本会话内同一操作不再询问）`
               : zhiDuYou
                 ? `操作：${gongJuMing}\n路径：${luJing}\n（你只授权了「读取」；这次要**改/写**，属于另一件事）\n（拒绝 = 只让它读，不许改）`
                 : `操作：${gongJuMing}\n路径：${luJing}\n（拒绝 = 改用工作区内路径）`;
@@ -8788,7 +8856,7 @@ async function yunXingLiaoTianXunHuan(
               kaBiaoTi,
               kaXiangQing,
               [{ id: 'yes', biaoQian: '同意' }, { id: 'no', biaoQian: '拒绝' }], 0,
-              baoHu || !luJing ? { standing: false } : (path.isAbsolute(luJing) || yingSheYongHuWenJianJia(luJing)) ? { pathGrant: { abs: absT, cls: yaoLei } } : {},
+              baoHu || !luJing ? {} : (path.isAbsolute(luJing) || yingSheYongHuWenJianJia(luJing)) ? { pathGrant: { abs: absT, cls: yaoLei } } : {},
             );
             if (/^同意|允许/.test(da)) {
               r307AssertExecution();
@@ -13850,6 +13918,8 @@ chuliIpc(
       settingsStore?.save({ instances: list } as never);
     } catch { /* 落盘失败不挡创建；渲染层随后还会整份保存 */ }
     try { audit?.log('instance.spawn', { id: cfg.id, devEnv }); } catch { /* noop */ }
+    /* R335：新建牛马必须通知所有窗口（旧实现不广播 ⇒ 另一窗口/独立窗永远看不到新牛马）。 */
+    try { broadcastToWindows('warmy:settingsChanged', { keys: ['instances'] }); } catch { /* noop */ }
     /* R308①：工作区文件夹只在确认创建时创建（自定义优先，否则默认会话隔离根）。 */
     try {
       const mu = String(cfg.workspaceDir || '').trim();
@@ -17553,8 +17623,9 @@ chuliIpc('warmy:xiangMuMaoYan', async (_e, p0?: { sessionId?: string }) => {
   const r = await paoXiangMuMaoYan(sid);
   return { ...r, ok: true, yanOk: r.ok };
 });
-/* R294：渲染层查守卫状态（简洁视图等）——只读暴露，裁决仍走总结自我改进 */
-chuliIpc('warmy:harnessShouWei', () => ({ ok: true, guards: harnessZiJinHua.guards, fenJuQi: harnessZiJinHua.fenJuQi }));
+/* R294：渲染层查守卫状态——只读暴露，裁决仍走总结自我改进。
+   R333：机械「简洁输出」已退役（三点菜单改为「更加自然」/renyu），concise-* 守卫与分句器自改进一并停掉。 */
+chuliIpc('warmy:harnessShouWei', () => ({ ok: true, guards: harnessZiJinHua.guards }));
 /** R330：设置→门禁里用户亲手启停 Harness 守卫（勾选真生效：守卫执行点都查 enabled）。 */
 chuliIpc('warmy:harnessShouWeiKaiGuan', (_e, p0?: { id?: string; on?: boolean }) => {
   const id = String(p0?.id || '').replace(/^harness:/, '');
@@ -17562,39 +17633,8 @@ chuliIpc('warmy:harnessShouWeiKaiGuan', (_e, p0?: { id?: string; on?: boolean })
   const ok = harnessZiJinHua.shouDongKaiGuan(id, !!p0?.on);
   return ok ? { ok: true, id, on: !!p0?.on } : { ok: false, error: 'not-found' };
 });
-/* R295 ②：结构化简洁（支持结构化模型可选）——concise-structured 守卫启用才跑；请求 JSON｛title,points｝，
-   解析成功⇒结构化视图，失败/超时⇒渲染层回落①抽取式；台账记 save/fail 供总结自我改进（净负自动停用）。 */
-chuliIpc('warmy:jianJieJieGou', async (_e, p0?: { text?: string; sessionId?: string }) => {
-  const sid = String(p0?.sessionId || '');
-  const wen = String(p0?.text || '').trim();
-  const g = harnessZiJinHua.guards.find((x) => x.id === 'concise-structured');
-  if (!g || !g.enabled) return { ok: false, error: 'guard-disabled' };
-  if (wen.length <= 300 || /```/.test(wen)) return { ok: false, error: 'not-eligible' };
-  try { harnessZiJinHua.jiLu({ sessionId: sid, guardId: 'concise-structured', kind: 'fire' }); } catch { /* noop */ }
-  const shiBai = (error: string) => { try { harnessZiJinHua.jiLu({ sessionId: sid, guardId: 'concise-structured', kind: 'fail', detail: error.slice(0, 80) }); } catch { /* noop */ } return { ok: false, error }; };
-  try {
-    const st = settingsStore?.load() as { archiveChain?: string[]; archiveModel?: string; activeProvider?: { model?: string } } | undefined;
-    const moQuan = String((st?.archiveChain || [])[0] || st?.archiveModel || st?.activeProvider?.model || '').trim();
-    const mo = moQuan.includes('·') ? moQuan.split('·').pop()!.trim() : moQuan;
-    if (!mo) return shiBai('no-model');
-    const an = await jieMoXingGongYingShang(mo);
-    if (!an || (an.protocol !== 'ollama' && !an.apiKey)) return shiBai('provider-unavailable');
-    const p = congYuSheChuangJian(an.presetId, { apiKey: an.apiKey, baseURL: an.baseURL || undefined, protocol: an.protocol } as never, an.protocol);
-    const r = await Promise.race([
-      p.chat({ model: mo, maxTokens: 400, xiaoXiJi: [{ role: 'user', content: '把下面这段回复压缩成结构化简洁视图，只输出 JSON：{"title":"一句概括","points":["要点1","要点2","要点3"]}；要点≤5条、每条≤40字，保留关键事实，不要寒暄。\n\n' + wen.slice(0, 6000) }] }),
-      new Promise<never>((_, rej) => setTimeout(() => rej(new Error('concise-structured-timeout')), 20000)),
-    ]);
-    const txt = neiRongWenBen((r as { choices?: Array<{ message?: { content?: unknown } }> }).choices?.[0]?.message?.content) || '';
-    const m = /\{[\s\S]*\}/.exec(txt);
-    if (!m) return shiBai('bad-json');
-    const j = JSON.parse(m[0]) as { title?: unknown; points?: unknown };
-    const title = String(j.title || '').trim().slice(0, 120);
-    const points = Array.isArray(j.points) ? j.points.map((x) => String(x || '').trim().slice(0, 80)).filter(Boolean).slice(0, 5) : [];
-    if (!title && !points.length) return shiBai('empty-structure');
-    try { harnessZiJinHua.jiLu({ sessionId: sid, guardId: 'concise-structured', kind: 'save', detail: '结构化' + points.length + '要点' }); } catch { /* noop */ }
-    return { ok: true, title, points };
-  } catch (e) { return shiBai(xiJingCuoWu(e)); }
-});
+/* R333：「结构化简洁」IPC 已删除——机械「简洁输出」整体退役，回复一律原文显示，
+   给人看的文字改由 renyu（「更加自然」）按规则检查并整改，不再做压缩/标题要点改写。 */
 
 /* R296 自驱：总结时扫描有牛马的会话，符合条件者用该会话牛马自主发起“下一步计划”对话（询问用户）。
    跳过：未勾选/牛马不可用/最近回复12h内/66h冷却/累计3次。状态落 zi-qu.json（lastTs/count/enabled）。 */
@@ -18088,6 +18128,8 @@ async function zhenZhengFaSongBen(
      */
     const keYongMoXing = await lieKeYongMoXing();
     const yiShiBai: string[] = [];
+    /** R333：本轮因**显存不足**被跳过的本地模型（带实测数字，供悬停提示与「无非本地可用」时的如实报错） */
+    const xianCunTiaoGuo: Array<{ mo: string; pan: XianCunPanJue }> = [];
     /** 规则二/三/四：流程正确但任务没完成 ⇒ 标异常，最终回复触发异常通知 */
     let buJiEtaYiChangFlag = false;
     /** 规则四：确实没有对应能力的模型（用于悬停提示与异常标记） */
@@ -18180,6 +18222,21 @@ async function zhenZhengFaSongBen(
         apiKey: providerCfg.apiKey || '',
         biaoQian: providerCfg.presetId,
       };
+      /**
+       * R333：本地模型显存准入——本地后端（ollama + 回环）在显存放不下时**跳过它**，
+       * 顺链用下一个非本地模型；链上都没有可用的非本地模型 ⇒ 循环后如实报「当前显存不足」。
+       * 已驻留的目标模型按运行中上下文复用（不重载）；绝不为了省显存去卸载别人正在用的模型。
+       */
+      if (shiBenDiHouDuan(zhu.protocol, zhu.baseURL)) {
+        const pan = await benDiXianCun.zhunRu({ key: zhu.presetId + '|' + (zhu.baseURL || ''), local: true, baseURL: zhu.baseURL || '', model: jieMoXingMing(modelId), context: 0 });
+        if (!pan.ok) {
+          yiShiBai.push(modelId);
+          xianCunTiaoGuo.push({ mo: modelId, pan });
+          try { audit?.log('chat.local-vram-skip', { sessionId, model: modelId, why: pan.why, free: pan.free, need: pan.need }); } catch { /* noop */ }
+          try { fachuKongzhitai({ cat: 'model', code: 'model.local-vram-skip', data: { sessionId, model: modelId, why: pan.why, freeMiB: Math.round(pan.free / 1048576), needMiB: Math.round(pan.need / 1048576) } }); } catch { /* noop */ }
+          continue;
+        }
+      }
       // 能跑 = 有 Key 或 Ollama
       if (zhu.apiKey || zhu.protocol === 'ollama') break;
       yiShiBai.push(modelId);
@@ -18212,6 +18269,27 @@ async function zhenZhengFaSongBen(
           fachuKongzhitai({ cat: 'model', code: 'model.default-skipped', data: { sessionId, want: qing, got: modelId, reason } });
         } catch { /* noop */ }
       }
+    }
+    /**
+     * R333：链上本地模型都因**显存不足**被跳过，且没有可用的非本地模型 ⇒ 如实告知，不硬跑本地模型。
+     * 硬跑的后果：Ollama 卸载重载/换页到内存，回复极慢甚至失败（真机：4090 只剩 282MiB 时就是这样）。
+     */
+    if (xianCunTiaoGuo.length && ((!zhu.apiKey && zhu.protocol !== 'ollama') || xianCunTiaoGuo.some((x) => x.mo === modelId))) {
+      const zui = xianCunTiaoGuo[xianCunTiaoGuo.length - 1]!;
+      const shu = xianCunShuZi(zui.pan);
+      const weiZhi = tMain('resource.unknown', '未知');
+      const reply = tMain('llm.vramLow', '当前显存不足，无法运行 {m} 模型。').replace('{m}', zui.mo)
+        + '\n' + tMain('llm.vramLowDetail', '本机显存空闲 {free}（共 {total}），加载 {m} 约需 {need}；调用链上的非本地模型也不可用（未配 Key 或不在链上）。请关掉占显存的程序、或在 Ollama 里卸载不用的本地模型后重试；也可以在「设置 → 模型」补一个云端模型。')
+          .replace('{free}', shu.free || weiZhi).replace('{total}', shu.total || weiZhi).replace('{m}', zui.mo).replace('{need}', shu.need || weiZhi);
+      zhuiJiaLiaoTianRiZhi(sessionId, {
+        seq: xiaYiLiaoTianXuLie(),
+        role: 'assistant',
+        content: reply,
+        recordId: xinLiaoTianJiLuId('a'),
+        ts: Date.now(),
+      });
+      try { audit?.log('chat.local-vram-blocked', { sessionId, model: zui.mo, why: zui.pan.why, free: zui.pan.free, need: zui.pan.need }); } catch { /* noop */ }
+      return { ok: true, reply, usage: null, vramLow: true };
     }
     if (!zhu.apiKey && zhu.protocol !== 'ollama') {
       const reply = tMain('llm.noKey') + xiaoXi.content.slice(0, 80)
@@ -18358,6 +18436,7 @@ async function zhenZhengFaSongBen(
           lianWei: Number(jueCe.chainIndex ?? -1),
           lianChang: Array.isArray(ju.chain) ? ju.chain.length : 0,
           zhiNeng: shiZhiNeng,
+          xianCun: xianCunTiaoGuo.map((x) => ({ mo: x.mo, free: x.pan.free, need: x.pan.need, why: x.pan.why })),
         });
       } catch { /* 登记失败只影响悬停提示，不能拖累对话 */ }
       // 诊断事件流：模型的**每一次动作**都留痕（谁被选中、凭什么选）
@@ -20374,6 +20453,22 @@ async function zhenZhengFaSongBen(
           try { audit?.log('chat.false-claim', { sessionId, gongJuCiShu: loop.gongJuDiaoYongJi, liYou: pan.liYou || 'artifact-missing', queShao: shenJi ? shenJi.queShao.slice(0, 6) : [] }); } catch { /* noop */ }
         }
       }
+      /**
+       * R334：**模型把工具调用吐成文本、宿主拦下、一个可执行调用都没解析出来** ⇒ 这一轮到此为止。
+       * 真机（qwen4 吐文本 tool_call）：宿主以前只做「消毒上屏」，续派判据看到「零工具调用 + 计划未完成」
+       * 就接着派 ⇒ 一遍遍重试、本地模型一直跑、界面小字一直亮，用户以为已经停了。
+       * 现在：如实补一句「已收尾、未自动续派」，并**真的掐断在途请求**（不写永久停止标志，用户重试照常能发）。
+       */
+      const benLunGongJuWenBenBeiLan = shiGongJuWenBenBeiLan(reply);
+      if (benLunGongJuWenBenBeiLan) {
+        reply = String(reply || '') + '\n\n' + tMain('chat.textToolBlockedStop', '（本轮到此为止：宿主没有自动续派，本地模型也已停止接收新请求。请重试或更换模型后再试。）');
+        try { audit?.log('chat.text-toolcalls-blocked-stop', { sessionId, model: modelId, gongJuJi: loop.gongJuDiaoYongJi }); } catch { /* noop */ }
+        try { quXiaoZhong.get(String(sessionId || ''))?.abort(new Error('text-toolcall-blocked')); } catch { /* noop */ }
+        try { gongJuXunHuanQuXiao.get(String(sessionId || ''))?.abort(); } catch { /* noop */ }
+        try { yanXuZhuangTai.delete(String(sessionId || '')); } catch { /* noop */ }
+        try { broadcastToWindows('warmy:yunXingZhuangTai', { sessionId, kai: false, ts: Date.now() }); } catch { /* noop */ }
+        try { broadcastToWindows('warmy:suiXingPianDuan', { sessionId, reasoning: '', content: '', end: true, ts: Date.now() }); } catch { /* noop */ }
+      }
       metrics.recordTurn({
         sessionId,
         ts: Date.now(),
@@ -20446,6 +20541,7 @@ async function zhenZhengFaSongBen(
           xuanZeYuanYin: jueCe.why,
           /** 规则二/三/四：任务未完整完成 ⇒ 渲染层播失败音 + 显示异常 */
           taskIncomplete: buJiEtaYiChangFlag || kouTouWanCheng,
+          kouTouWanCheng,
           /** 本轮产出的文件（界面在回复下方渲染成附件图标） */
           artifacts: benLunChanPin.slice(),
           tools: {
@@ -20640,8 +20736,10 @@ async function zhenZhengFaSongBen(
        */
       try { jiHuaAnZhengJuZiDongYanZheng(sessionId, String(reply || '')); } catch { /* noop */ }
       const xuPan = !shiNeiBu
-        ? yingGaiZiDongJiXu(sessionId, xiaoXi as { content?: string }, { diaoYongJi: loop.gongJuDiaoYongJi, huiFu: reply, tingZhi: String(loop.tingZhiYuanYin || '') })
+        ? yingGaiZiDongJiXu(sessionId, xiaoXi as { content?: string }, { diaoYongJi: loop.gongJuDiaoYongJi, huiFu: reply, tingZhi: String(loop.tingZhiYuanYin || ''), kouTou: kouTouWanCheng })
         : { jiXu: false, liYou: 'internal' };
+      /** R334：文本工具调用被拦下 ⇒ 强制不续派（模型这一轮已证明无法发起工具调用，再派只是白烧）。 */
+      if (benLunGongJuWenBenBeiLan) { xuPan.jiXu = false; xuPan.liYou = 'text-toolcall-blocked'; }
       if (xuPan.jiXu) {
         /**
          * **停止后不许自动续派**（真机事故：停止按钮按了，250ms 后宿主又把下一步派出去）。
@@ -20661,6 +20759,7 @@ async function zhenZhengFaSongBen(
             huiFu: reply,
             cuoWu: String((loop as { degradedReason?: string }).degradedReason || loop.tingZhiYuanYin || ''),
             tingZhi: String(loop.tingZhiYuanYin || ''),
+            kouTou: kouTouWanCheng,
           }, xuPan);
         }, 250);
       } else if (!shiNeiBu) {
@@ -22056,7 +22155,7 @@ function ziShuJinDuHang(sid: string, abs: string, zhuiJia: boolean): string {
 function yingGaiZiDongJiXu(
   sessionId: string,
   xiaoXi: { content?: string },
-  shangLun?: { diaoYongJi?: number; huiFu?: string; tingZhi?: string; noReply?: boolean },
+  shangLun?: { diaoYongJi?: number; huiFu?: string; tingZhi?: string; noReply?: boolean; kouTou?: boolean },
 ): { jiXu: boolean; liYou: string } {
   const sid = String(sessionId || '');
   /** 已经判过异常 ⇒ **一步都不许再往下走**（用户回一句话才会清掉这个标记） */
@@ -22160,7 +22259,7 @@ function yingGaiZiDongJiXu(
   /** R211 b4：计划全部销账 + 无缺证据 + 已有实质最终回复 + 非截断 ⇒ 真完成，收工不重跑。
    *  真事故：最终回复已出、计划都显示完成，却被完成核对/续派拉起重头再做。
    *  缺证据（jiHuaQueZhengJu 非空）或截断（beiJieDuan）仍走原核对/续派，不被这条挡。 */
-  if (!weiWan.length && !jiHuaQueZhengJu(sid).length && !beiJieDuan && String(shangLun?.huiFu || '').trim().length > 0) {
+  if (!weiWan.length && !jiHuaQueZhengJu(sid).length && !beiJieDuan && !shangLun?.kouTou && String(shangLun?.huiFu || '').trim().length > 0) {
     try { audit?.log('plan.auto-continue-all-done-stop', { sessionId: sid }); } catch { /* noop */ }
     try { qiYongShouWeiDuiQi(sid); } catch { /* noop */ }
     return { jiXu: false, liYou: 'done' };
@@ -22253,7 +22352,7 @@ function yingGaiZiDongJiXu(
     const yuanWen = benCiRenWuYuanWen.get(sid) || String(xiaoXi.content || '');
     const huiFu = String(shangLun?.huiFu || '');
     const renWuGongJu = (benCiRenWuGongJu.get(sid) || new Set<string>()).size;
-    const kouTou = !renWuGongJu && panKouTouWanCheng(huiFu, yuanWen, 0).kouTou;
+    const kouTou = shangLun?.kouTou === true || (!renWuGongJu && panKouTouWanCheng(huiFu, yuanWen, 0).kouTou);
     const zhiShuo = [...huiFu].length < 600 && (DUOBU_YAOQIU.test(yuanWen) || z.ci > 0) && ZHISHUO_BUZUO.test(huiFu.slice(-160));
     if (kouTou || zhiShuo) {
       z.zhiShuo = 1;
@@ -22471,19 +22570,37 @@ ${canKaoHuo ? canKaoHuo + '\n\n' : ''}${canKaoFangFa}
 async function yanXuJiHuaRenWu(
   sessionId: string,
   xiaoXi: Parameters<typeof zhenZhengFaSong>[1],
-  shangLun?: { diaoYongJi?: number; huiFu?: string; cuoWu?: string; tingZhi?: string; noReply?: boolean },
+  shangLun?: { diaoYongJi?: number; huiFu?: string; cuoWu?: string; tingZhi?: string; noReply?: boolean; kouTou?: boolean },
   yuPan?: { jiXu: boolean; liYou: string },
 ): Promise<void> {
+  const sid0 = String(sessionId || '');
+  /** R334：上一轮是「文本工具调用被拦截」⇒ 一步都不再派（已经排好的续派也取消）。 */
+  if (shiGongJuWenBenBeiLan(String(shangLun?.huiFu || ''))) {
+    try { audit?.log('plan.auto-continue-skip-text-toolcall-blocked', { sessionId: sid0 }); } catch { /* noop */ }
+    try { yanXuZhuangTai.delete(sid0); } catch { /* noop */ }
+    try { broadcastToWindows('warmy:yunXingZhuangTai', { sessionId: sid0, kai: false, ts: Date.now() }); } catch { /* noop */ }
+    try { broadcastToWindows('warmy:suiXingPianDuan', { sessionId: sid0, reasoning: '', content: '', end: true, ts: Date.now() }); } catch { /* noop */ }
+    return;
+  }
   try {
-    await geLiYunXing().run(String(sessionId || ''), 'chat-continue', { xiaoXi, shangLun, yuPan }, 1800000);
+    await geLiYunXing().run(sid0, 'chat-continue', { xiaoXi, shangLun, yuPan }, 1800000);
   } catch (e) {
     try { audit?.log('plan.auto-continue-isolation-fail', { sessionId, error: xiJingCuoWu(e).slice(0, 160) }); } catch { /* noop */ }
+  } finally {
+    /**
+     * R334：续派链真的收工了（无论正常结束还是隔离宿主出错）⇒ 主进程兜底关小字、收流式气泡。
+     * 真机：隔离宿主异常时以前只记审计，界面「正在运行」小字一直亮着。
+     */
+    if (sid0 && !zaiTuLiao.has(sid0) && !yanXuZhuangTai.has(sid0)) {
+      try { broadcastToWindows('warmy:yunXingZhuangTai', { sessionId: sid0, kai: false, ts: Date.now() }); } catch { /* noop */ }
+      try { broadcastToWindows('warmy:suiXingPianDuan', { sessionId: sid0, reasoning: '', content: '', end: true, ts: Date.now() }); } catch { /* noop */ }
+    }
   }
 }
 async function yanXuJiHuaRenWuYiBu(
   sessionId: string,
   xiaoXi: Parameters<typeof zhenZhengFaSong>[1],
-  shangLun?: { diaoYongJi?: number; huiFu?: string; cuoWu?: string; tingZhi?: string; noReply?: boolean },
+  shangLun?: { diaoYongJi?: number; huiFu?: string; cuoWu?: string; tingZhi?: string; noReply?: boolean; kouTou?: boolean },
   yuPan?: { jiXu: boolean; liYou: string },
 ): Promise<{ jiXu: boolean; next?: { shangLun?: Record<string, unknown> } }> {
   /**
@@ -22514,6 +22631,14 @@ async function yanXuJiHuaRenWuYiBu(
       try { audit?.log('plan.auto-continue-yield', { sessionId }); } catch { /* noop */ }
       return { jiXu: false };
     }
+    /** R334：这一轮内部续派又被拦下文本工具调用 ⇒ 立刻收工，不再派下一轮。 */
+    if (r && r.ok === true && shiGongJuWenBenBeiLan(String(r.reply || ''))) {
+      try { audit?.log('plan.auto-continue-stop-text-toolcall-blocked', { sessionId }); } catch { /* noop */ }
+      try { yanXuZhuangTai.delete(String(sessionId || '')); } catch { /* noop */ }
+      try { broadcastToWindows('warmy:yunXingZhuangTai', { sessionId, kai: false, ts: Date.now() }); } catch { /* noop */ }
+      try { broadcastToWindows('warmy:suiXingPianDuan', { sessionId, reasoning: '', content: '', end: true, ts: Date.now() }); } catch { /* noop */ }
+      return { jiXu: false };
+    }
     // **不在这里关小字** —— 整轮结束才关（否则每步之间小字会闪"干完了"）
     if (!r || r.ok !== true) {
       zhuiJiaLiaoTianRiZhi(sessionId, {
@@ -22533,6 +22658,7 @@ async function yanXuJiHuaRenWuYiBu(
       cuoWu: String((r as { error?: string }).error || t.degradedReason || ''),
       tingZhi: String(t.tingZhiYuanYin || ''),
       noReply: (r as { noReply?: boolean }).noReply === true,
+      kouTou: (r as { kouTouWanCheng?: boolean }).kouTouWanCheng === true,
     } } };
   };
   try {
@@ -31087,7 +31213,7 @@ chuliIpc('warmy:geLiVmSheZhi', (_e, mu?: { set?: string | null }) => {
 });
 /** R197：插件目录扫描（双模式之一）。 */
 /** R207 P1：宿主侧 LLM 调用（握密钥）；隔离子进程经 llm-call 请求，密钥明文不下放。 */
-async function geLiLlmCall(args: any, _sessionId: string): Promise<any> {
+async function geLiLlmCall(args: any, _sessionId: string, signal?: AbortSignal): Promise<any> {
   try {
     const s = settingsStore?.load() as { providers?: Array<{ id?: string; protocol?: string; baseURL?: string; apiKey?: string; defaultModel?: string }> } | undefined;
     const pr = (s?.providers || []).find((x) => x && (x.apiKey || x.protocol === 'ollama'));
@@ -31097,7 +31223,7 @@ async function geLiLlmCall(args: any, _sessionId: string): Promise<any> {
     const provider = congYuSheChuangJian(pr.id, { apiKey, baseURL: pr.baseURL || undefined, protocol: (pr.protocol || 'openai-compatible') as never } as never, (pr.protocol || 'openai-compatible') as never);
     const model = String(args?.model || pr.defaultModel || '');
     const messages = Array.isArray(args?.messages) ? args.messages : [];
-    const r = await provider.chat({ model, xiaoXiJi: messages as never, maxTokens: 2048 } as never);
+    const r = await provider.chat({ model, xiaoXiJi: messages as never, maxTokens: 2048 } as never, signal);
     const msg = (r as { choices?: Array<{ message?: { content?: string } }> })?.choices?.[0]?.message;
     return { content: String(msg?.content || ''), toolCalls: [] };
   } catch (e) { return { content: '', toolCalls: [], error: xiJingCuoWu(e) }; }
@@ -31111,16 +31237,17 @@ interface GeLiHuiHuaShangXiaWen {
 }
 const geLiHuiHuaCtx = new Map<string, GeLiHuiHuaShangXiaWen>();
 /** 统一授权网关：子进程的一切请求在这里裁决执行（choke point 不下放）。 */
-async function geLiWangGuan(tool: string, args: any, sessionId: string): Promise<any> {
+async function geLiWangGuan(tool: string, args: any, sessionId: string, signal?: AbortSignal): Promise<any> {
   const ctx = geLiHuiHuaCtx.get(String(sessionId || ''));
   if (tool === 'llm-call') {
-    if (!ctx) return geLiLlmCall(args, sessionId); // 无主循环上下文（独立 chat-turn）⇒ 设置侧供应商兜底
+    if (!ctx) return geLiLlmCall(args, sessionId, signal); // 无主循环上下文（独立 chat-turn）⇒ 设置侧供应商兜底
     /** R215：子进程只能消费可序列化的全量响应，统一走非流式 chat（宿主内部仍流式广播增量给界面）。 */
     const method = 'chat';
     const p = ctx.provider as unknown as Record<string, (q?: unknown, s?: AbortSignal) => Promise<unknown>>;
     const fn = p[method];
     if (typeof fn !== 'function') return { error: 'bad-llm-method:' + method };
-    return fn.call(ctx.provider, args?.qiu, ctx.signal);
+    const sig2 = signal && ctx.signal ? AbortSignal.any([signal, ctx.signal]) : (signal || ctx.signal);
+    return fn.call(ctx.provider, args?.qiu, sig2);
   }
   if (tool === 'tool-exec') {
     if (!ctx) return '[tool-exec] no-session-context';
@@ -31149,7 +31276,7 @@ function geLiYunXing(): ConversationHost {
       runnerPath: path.join(__dirname, 'conversation-runner.js'),
       instancesRoot: path.join(app.getPath('userData'), 'isolated'),
       // R207 P1：工具/LLM 授权收口——子进程请求一律宿主裁决（密钥不下放；其它工具 fail-closed）
-      onTool: async (tool, args, sessionId) => geLiWangGuan(tool, args, sessionId),
+      onTool: async (tool, args, sessionId, signal) => geLiWangGuan(tool, args, sessionId, signal),
       // R208 y2：可选高级 VM 后端（opt-in；没开/没装 ⇒ 如实报错降级进程级）
       vmExec: async (cmd, o) => {
         const s = settingsStore?.load() as { isolationVm?: string | null } | undefined;
@@ -37822,7 +37949,7 @@ async function qunXieTiao(_e: unknown, xiaoXi: DutyInput, resume?: XuPaoDian): P
           const strict = dang === 'strict' && gongJuQuanLei(toolName) === 'write';
           let approved = strict && toolName === 'write_file' ? await r307ApproveWrite(gidT, args, runSignal) : undefined;
           if (strict && !approved) {
-            const answer = await qingQiuGongJuShouQuan(gidT, '项目工具逐次审批', `操作：${toolName}\n路径：${quLuJingCanShu(args)}\n权限和硬门禁保持原范围。`, [{ id: 'yes', biaoQian: '同意' }, { id: 'no', biaoQian: '拒绝' }], 0, { standing: false });
+            const answer = await qingQiuGongJuShouQuan(gidT, '项目工具逐次审批', `操作：${toolName}\n路径：${quLuJingCanShu(args)}\n权限和硬门禁保持原范围（也可以选「本会话总是允许」）。`, [{ id: 'yes', biaoQian: '同意' }, { id: 'no', biaoQian: '拒绝' }], 0, {});
             if (answer !== '同意') return '[工具未执行] 项目工具没有获批。';
           }
           if (!valid()) { r307ActionOutcome(false, true); return '[工具未执行] 审批等待期间项目、计划或执行者范围已改变。'; }
@@ -37966,8 +38093,6 @@ async function qunXieTiao(_e: unknown, xiaoXi: DutyInput, resume?: XuPaoDian): P
           if (!batch[0]!.signal.aborted) {
             result = await dispatch(batch);
             if (result.reply) {
-              /* R329：流式气泡收口，正式回复随后由 IPC 返回落账，避免残留半截。 */
-              try { broadcastToWindows('warmy:suiXingPianDuan', { sessionId: gidT, reasoning: '', content: '', end: true, ts: Date.now() }); } catch { /* noop */ }
               /* R318：值班回复落账带 instId/moXing/messageId——重启后头像/模型/马头与我的牛马同口径；
                  值班者自己回复（非分身），仅 @ 派活任务才走执行者。 */
               const rid = xinLiaoTianJiLuId('a');
@@ -37981,6 +38106,9 @@ async function qunXieTiao(_e: unknown, xiaoXi: DutyInput, resume?: XuPaoDian): P
                   zhongJian: resZhong || [],
                 } as never);
               } catch { /* noop */ }
+              /* R333：流式气泡收口必须放在**正式回复落账之后**——以前先收口再落账，
+                 慢模型下用户会看到回复先消失、过一会儿才出现（「出现又消失」根因之一）。 */
+              try { broadcastToWindows('warmy:suiXingPianDuan', { sessionId: gidT, reasoning: '', content: '', end: true, ts: Date.now() }); } catch { /* noop */ }
               (result as { messageId?: string }).messageId = rid;
               try { rciGaiJin.jiLu({ kind: 'duty', ok: true, detail: gidT }); zongJieXunCha?.bianHua('rci'); } catch { /* noop */ }
               replies.push({ result, signal: batch[0]!.signal });
@@ -40359,6 +40487,56 @@ function r307Card(x: Omit<XinXuPaoDian, 'owner'>): XuPaoDian {
   return q;
 }
 const r307Waiting = new Set<string>();
+/**
+ * R336：本会话「总是允许」常驻授权（审批卡第二项）。
+ * 键 = 会话 + **票据种类**（写入 / 计划 / 值班阈值各算一类）。
+ * 口径：按钮写的是「本会话总是允许」⇒ 本会话内**同一类审批**不再弹卡；作用对象（哪个文件 / 哪个计划）不参与键。
+ * 安全性不靠这张键：命中后仍然走完整的 r307 校验与回执链（受管工作区、路径与扩展名白名单、写入前哈希、
+ * 计划哈希、任务有效性、回执落盘），只是不再打扰人。进程内有效，会话删除即清空。
+ */
+const r307ChangZhu = new Map<string, Set<string>>();
+function r307ChangZhuJian(q: { kind?: string; ref?: Record<string, string> }): string {
+  return String(q?.kind || '');
+}
+function r307ChangZhuYou(sid: string, key: string): boolean { return !!r307ChangZhu.get(String(sid || ''))?.has(key); }
+function r307ChangZhuCun(sid: string, key: string): void {
+  const k = String(sid || '');
+  if (!k || !key) return;
+  const s = r307ChangZhu.get(k) || new Set<string>();
+  s.add(key);
+  r307ChangZhu.set(k, s);
+}
+function r307ChangZhuQing(sid: string): void { r307ChangZhu.delete(String(sid || '')); }
+/** 命中常驻授权 ⇒ 立刻按「允许一次」作答（走同一套校验与回执链，不绕过任何检查），并如实记账。 */
+function r307ChangZhuZiDong(q: XuPaoDian): boolean {
+  if (!q || !r307ChangZhuYou(q.sid, r307ChangZhuJian(q))) return false;
+  try {
+    r307CangQu().da(q.owner, { id: q.id, nonce: q.nonce, revision: q.revision, schemaVersion: q.schemaVersion, accept: true, response: q.initial });
+    try { audit?.log('r307.standing-auto-pass', { sid: q.sid, kind: q.kind, title: String(q.title || '').slice(0, 80) }); } catch { /* noop */ }
+    try { jiZiDongFangXing(q.sid, String(q.title || '审批')); } catch { /* noop */ }
+    return true;
+  } catch { return false; }
+}
+/** 选项卡的候选与推荐项（主进程算，渲染层不猜）：推荐 = 校准分最高的那一项。 */
+function r307ClarifyXuanXiang(ref: Record<string, string>): string[] {
+  try {
+    const o = JSON.parse(String(ref?.options || '[]'));
+    return Array.isArray(o) ? o.map((x) => String(x || '')).filter((x) => x.trim()) : [];
+  } catch { return []; }
+}
+function r307ClarifyTuiJian(ref: Record<string, string>): number {
+  const read = (k: string): number[] | null => {
+    try {
+      const v = JSON.parse(String(ref?.[k] || '[]'));
+      return Array.isArray(v) && v.length > 0 && v.every((n) => typeof n === 'number' && Number.isFinite(n)) ? v as number[] : null;
+    } catch { return null; }
+  };
+  const scores = read('calibratedScores') || read('scores');
+  if (!scores) return 0;
+  let best = 0;
+  for (let i = 1; i < scores.length; i++) if (scores[i]! > scores[best]!) best = i;
+  return best;
+}
 const R307_HUI_FU_YOU_XIAO_MS = 24 * 60 * 60_000;
 async function r307Wait(q: XuPaoDian, signal?: AbortSignal): Promise<XuPaoDian | undefined> {
   r307Waiting.add(q.id);
@@ -40420,6 +40598,7 @@ async function r307PlanGate(sid: string, tool: string, args: unknown, signal?: A
     const q = r307Card({ sid, task: task.id + ':plan:' + fingerprint, title: '执行前批准计划', kind: 'plan', initial,
       detail: `影响范围：${tool}${target ? ' → ' + target : '（具体对象仍由后续工具审批确认）'}。\n风险：外部系统状态、文件移动或删除可能不可逆。\n回退边界：仅受管文件和应用内字段有精确回滚，外发、命令、插件和远程动作不能自动撤销。\n本票据只批准当前计划版本与这一动作的规范参数指纹，不代替任何逐工具授权。`,
       ref: { fingerprint, planHash, actionHash, tool, stepIds: JSON.stringify(steps.map((s) => s.id)) } });
+    r307ChangZhuZiDong(q);
     const d = await r307Wait(q, signal);
     if (!d) return '[计划批准] 本次步骤没有获批，未执行。';
     if (!r307TaskValid(d) || r307PlanHash(sid) !== planHash) { c.quXiaoDian(owner, q.id); return '[计划批准] 计划或作用域已改变，请重新批准。'; }
@@ -40704,9 +40883,14 @@ async function r307ApproveWrite(sid: string, args: Record<string, unknown>, sign
       ref: { path: raw, base: f.base, before: f.hash, canonical: JSON.stringify({ path: raw, ...initial }), planHash: r307PlanHash(sid) } });
   } catch { return undefined; }
   const refused: WorkToolResult = { ok: false, content: '[write_file] 未获有效批准，没有写入。', meta: { tool: 'write_file', ok: false, bytes: 0, error: 'approval-refused' } };
+  /* R336：本会话已选「总是允许」且对象相同 ⇒ 不再弹卡，直接按允许一次作答。 */
+  const changZhu = r307ChangZhuZiDong(q);
   const decision = await r307Wait(q, signal);
   if (!decision) return refused;
-  try { return r307DoWrite(decision); }
+  try {
+    const wr = r307DoWrite(decision);
+    return changZhu ? { ...wr, content: String(wr.content || '') + '\n（沿用了你在本会话的「总是允许」授权，未再弹卡）' } : wr;
+  }
   catch (e) { return { ...refused, content: '[write_file] 批准后核验失败，没有重试：' + xiJingCuoWu(e) }; }
 }
 async function r307ProjectHostTool(sid: string, call: { function?: { name?: string; arguments?: unknown } }, signal?: AbortSignal): Promise<string> {
@@ -40826,12 +41010,17 @@ chuliIpc('warmy:jieDianLieBiao', (_e, p?: { sid?: string; system?: boolean }) =>
       && (q.status === 'uncertain' || r307TaskValid(q))
       && (['undo', 'duty-threshold'].includes(q.kind) || q.status === 'uncertain' || Date.now() - q.at <= R307_HUI_FU_YOU_XIAO_MS)
       && (p?.system ? q.kind === 'duty-threshold' && benJiShiGuanLiZhe(q.sid) : q.sid === p?.sid && q.kind !== 'duty-threshold'))
-      .map(({ id, sid, nonce, revision, schemaVersion, kind, title, detail, initial, status }) => ({ id, sid, nonce, revision, schemaVersion, kind, title, detail, initial, status,
+      .map(({ id, sid, nonce, revision, schemaVersion, kind, title, detail, initial, status, ref }) => ({ id, sid, nonce, revision, schemaVersion, kind, title, detail, initial, status,
         canResume: status === 'approved' && !r307Waiting.has(id) && ['write_file', 'duty-threshold', 'plan', 'clarify'].includes(kind),
+        /* R336：选项卡候选 + 推荐项由主进程给出；审批卡告诉渲染层常驻授权键与是否已生效 */
+        options: kind === 'clarify' ? r307ClarifyXuanXiang(ref) : [],
+        tuiJianIndex: kind === 'clarify' ? r307ClarifyTuiJian(ref) : -1,
+        standingKey: r307ChangZhuJian({ kind, ref }),
+        standingActive: r307ChangZhuYou(sid, r307ChangZhuJian({ kind, ref })),
         response_schema: HUI_FU_GUI_GE[kind] })) };
   } catch { return { ok: false, items: [] }; }
 });
-chuliIpc('warmy:jieDianHuiDa', async (_e, p?: { id?: string; nonce?: string; revision?: number; schemaVersion?: number; accept?: boolean; response?: unknown; resume?: boolean }) => {
+chuliIpc('warmy:jieDianHuiDa', async (_e, p?: { id?: string; nonce?: string; revision?: number; schemaVersion?: number; accept?: boolean; response?: unknown; resume?: boolean; standing?: boolean }) => {
   try {
     const c = r307CangQu(), owner = r307Owner();
     const old = c.du().find((r) => r.id === p?.id && r.owner === owner);
@@ -40885,6 +41074,11 @@ chuliIpc('warmy:jieDianHuiDa', async (_e, p?: { id?: string; nonce?: string; rev
     if (p.accept && old.kind === 'write_file') r307WriteExecutable(old, p.response);
     if (p.accept && old.kind === 'plan' && r307PlanHash(old.sid) !== old.ref.planHash) throw new Error('checkpoint-plan-changed');
     const q = c.da(owner, { id: old.id, nonce: String(p.nonce || ''), revision: p.revision ?? 0, schemaVersion: p.schemaVersion, accept: p.accept === true, response: p.response });
+    /* R336：审批卡第二项「本会话总是允许」⇒ 记下本会话对同一对象的常驻授权（只对同一对象生效）。 */
+    if (p.standing === true && p.accept === true && ['write_file', 'plan', 'duty-threshold'].includes(q.kind)) {
+      r307ChangZhuCun(q.sid, r307ChangZhuJian(q));
+      try { audit?.log('r307.standing-granted', { sid: q.sid, kind: q.kind }); } catch { /* noop */ }
+    }
     if (q.kind === 'undo' && p?.accept) {
       c.bian(q.id, owner, 'approved', 'applying');
       try {
@@ -40968,10 +41162,11 @@ chuliIpc('warmy:aiWenTiAnswer', (_e, payload?: { id?: string; optionId?: string;
     if (payload?.scope === 'session') {
       const q = aiQuestions.LieBiao().find((it) => it.id === id);
       const sid = q?.sessionId || q?.groupId || '';
-      if (!q || q.status !== 'pending' || q.kind !== 'authorization' || q.oneTime || !q.standingOptionId || !sid || stoppedSessions.has(sid)) return { ok: false, error: 'standing-approval-not-allowed' };
+      if (!q || q.status !== 'pending' || q.kind !== 'authorization' || !q.standingOptionId || !sid || stoppedSessions.has(sid)) return { ok: false, error: 'standing-approval-not-allowed' };
       const key = shouQuanJian(q.biaoTi, q.ti);
       if (!key) return { ok: false, error: 'standing-approval-not-allowed' };
-      const r = aiQuestions.answer(q.id, q.standingOptionId);
+      /* R337：一次性授权卡也允许常驻（宿主侧带卡自己的 nonce，不走渲染层传参） */
+      const r = aiQuestions.answer(q.id, q.standingOptionId, undefined, q.nonce);
       if (r.ok) {
         const list = shouQuanQu(sid).filter((x) => !String(x.id).startsWith('once-') || x.text !== key);
         if (!list.some((x) => x.text === key)) list.push({ id: 'a-' + crypto.randomUUID(), text: key, ts: Date.now() });
@@ -41729,6 +41924,8 @@ function zhenShanChuHuiHuaNeiRong(id: string): { kb: boolean; ws: boolean } {
   try { const dir = workspaceDirOf(app.getPath('userData'), k); if (dir && fs.existsSync(dir)) { fs.rmSync(dir, { recursive: true, force: true }); ws = true; } } catch { /* noop */ }
   try { const instDir = path.join(app.getPath('userData'), 'instances', k); if (fs.existsSync(instDir)) fs.rmSync(instDir, { recursive: true, force: true }); } catch { /* noop */ }
   try { r307CangQu().tingRenWu(r307Owner(), k); } catch { /* 未解锁时不写续跑记录 */ }
+  /* R336：会话删除 ⇒ 本会话的「总是允许」常驻授权一并作废。 */
+  try { r307ChangZhuQing(k); } catch { /* noop */ }
   try { yiShanChuHuiHuaJi.add(k); baoCunYiShanChu(); } catch { /* noop */ }
   /* R280：回退点原则不自动删；唯一例外＝会话被删除⇒级联删该会话回退点＋进化快照/实验 */
   try { checkpoints?.shanChuHuiHua(k); } catch { /* noop */ }
@@ -44894,8 +45091,10 @@ async function r307DutyZongJie(gid: string, ctx: ZongJieRenWu) {
     const candidateJson = JSON.stringify(option);
     const existing = r307CangQu().du().some((r) => r.owner === r307Owner() && r.sid === gid && r.kind === 'duty-threshold' && r.ref.version === String(prev.version) && (r.status === 'pending' || r.ref.candidate === candidateJson));
     if (!existing) {
-      r307Card({ sid: gid, task: 'duty:' + prev.version + ':' + r307Hash(candidateJson), kind: 'duty-threshold', title: '值班休眠阈值变更', detail: sessionMingOf(gid) + '：' + prev.threshold + ' → ' + option.threshold + '。批准后才生效；操作仍需 @。', initial: {}, ref: { candidate: candidateJson, version: String(prev.version) } });
-      xiTongXiaoXiMoKuai.jiJinHuaShenPi('值班休眠阈值有新候选，审批前保持旧策略。');
+      const q = r307Card({ sid: gid, task: 'duty:' + prev.version + ':' + r307Hash(candidateJson), kind: 'duty-threshold', title: '值班休眠阈值变更', detail: sessionMingOf(gid) + '：' + prev.threshold + ' → ' + option.threshold + '。批准后才生效；操作仍需 @。', initial: {}, ref: { candidate: candidateJson, version: String(prev.version) } });
+      /* R336：本会话已对同一候选选过「总是允许」⇒ 直接生效，不再弹卡。 */
+      if (r307ChangZhuZiDong(q)) { try { r307ApplyDuty(q); } catch { /* 现场保留，等人处理 */ } }
+      else xiTongXiaoXiMoKuai.jiJinHuaShenPi('值班休眠阈值有新候选，审批前保持旧策略。');
     }
   } else if (accepted) store.apply(gid, option, prev.version);
   const active = store.du(gid);

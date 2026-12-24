@@ -119,8 +119,7 @@
     /** R301：回复增强使用原生 A2UI，普通正文不变，入口绑定最终回复马头。 */
     a2uiReplyEnabled: false,
     a2uiStates: {},
-    /** R295 简洁输出（默认关）：勾选后长回复显示抽取式简洁视图（原文可展开），分句器/守卫由 harness 自我改进 */
-    jianJieShuChu: false,
+    /* 机械「简洁输出」已删除：改为三点菜单「更加自然」（renyu，全局 settings.renyuEnabled，默认开） */
     /** 加强 AI 语言约束：思考过程与回复严格用界面语言 */
     strictAiLanguage: false,
     soundFiles: { complete: '', request: '', error: '' },
@@ -878,8 +877,264 @@
    * **应用内多选弹窗**（授权「添加」用）：返回选中标签数组，取消返回 null。
    * 在应用内渲染（不新开窗口），样式与 uiPrompt 一致。
    */
-  /* R220：主弹窗点遮罩/Esc = 取消按钮语义 —— 弹窗绝不允许把界面锁死
-     （真事故：助记词确认弹窗开着时点窗口外，失焦隐藏助记词，弹窗又遮住「点击显示」按钮 ⇒ 无法恢复） */
+  /**
+   * 共享弹窗栈（#duiHuaKuangGen 唯一容器）——统一根治「弹窗没有确认/取消按钮」及同类问题：
+   *  1. 旧病：pickAvatar(R376)、kaiXinXiKuang(noFooter) 把共享 footer 设成 display:none；只靠 MutationObserver
+   *     看到 yinCang 才复位。一旦「同步关旧开新」「本来就不带 yinCang」或外部直接改 innerHTML，复位就漏掉，
+   *     随后弹出的完全授权确认 uiConfirmCountdown 整排按钮被隐藏。
+   *  2. 旧病：上层弹窗 A 内 await uiConfirm/uiAlert/uiPrompt(B) 直接覆盖同一容器 —— B 关掉后 A 的 DOM 已被冲掉、
+   *     A 的 Promise 永不 resolve；persona 把 <select> 插成 ti 的兄弟节点，Esc 一关永久残留进后续所有弹窗；
+   *     延迟 setTimeout(() => root.classList.add('yinCang'), 800) 会把 800ms 内新开的别的弹窗误关。
+   *  3. 现在：每个弹窗一个 frame；开新帧时若已有可见帧，把它的真实 DOM 节点（连事件与输入值）+ footer display +
+   *     root 额外 class + 右上叉回调 + _waiBu 压栈暂存；关栈顶帧时恢复下一帧（栈空才隐藏并复位共享容器）。
+   *     关闭非栈顶帧只从栈里摘除，绝不动当前可见弹窗；外部直接加 yinCang 由 MutationObserver 触发 dhkUnwindAll
+   *     把全部未结帧按各自 cancelValue 收尾 resolve，保证 Promise 不悬挂、底部栏不留 display:none。
+   */
+  const dhkStack = [];
+  let dhkActive = null;
+  let dhkSeq = 0;
+
+  function dhkNodesOf(n) {
+    if (!n) return [];
+    return Array.prototype.slice.call(n.childNodes || n.children || []);
+  }
+  function dhkDetachAll(parent) {
+    for (const c of dhkNodesOf(parent)) {
+      try { parent.removeChild(c); } catch { /* noop */ }
+    }
+  }
+  function dhkFindAllCloseX(root) {
+    if (!root) return [];
+    const list = [];
+    const add = (x) => { if (x && !list.includes(x)) list.push(x); };
+    try { if (typeof root.querySelectorAll === 'function') Array.prototype.forEach.call(root.querySelectorAll('.niuMaSheZhiClose') || [], add); } catch { /* noop */ }
+    for (const c of dhkNodesOf(root)) {
+      if (c && c.classList && c.classList.contains('niuMaSheZhiClose')) add(c);
+      for (const g of dhkNodesOf(c)) {
+        if (g && g.classList && g.classList.contains('niuMaSheZhiClose')) add(g);
+      }
+    }
+    return list;
+  }
+  function dhkRemoveCloseX(root) {
+    for (const x of dhkFindAllCloseX(root)) {
+      try {
+        if (typeof x.remove === 'function') x.remove();
+        else if (x.parentNode) x.parentNode.removeChild(x);
+        else if (x.parentElement) x.parentElement.removeChild(x);
+      } catch { /* noop */ }
+    }
+  }
+  function dhkEnsureCloseX(ka, onCha) {
+    if (!ka) return null;
+    let x = typeof ka.querySelector === 'function' ? ka.querySelector('.niuMaSheZhiClose') : null;
+    if (!x) {
+      x = document.createElement('button');
+      x.type = 'button'; x.className = 'niuMaSheZhiClose';
+      x.innerHTML = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.2 3.2l9.6 9.6M12.8 3.2l-9.6 9.6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>';
+      ka.appendChild(x);
+    }
+    x.title = tOr('common.close', '关闭');
+    if (typeof x.setAttribute === 'function') x.setAttribute('aria-label', x.title);
+    x.onclick = onCha;
+    return x;
+  }
+  function dhkClearClasses(root, list) {
+    if (!root || !root.classList) return;
+    for (const c of list || []) {
+      if (c && c !== 'duiHuaKuangGen' && c !== 'yinCang' && root.classList.contains(c)) {
+        try { root.classList.remove(c); } catch { /* noop */ }
+      }
+    }
+  }
+  function dhkClearStrayChildren(ka, biaoTi, ti, dong) {
+    if (!ka) return;
+    for (const c of dhkNodesOf(ka)) {
+      if (c === biaoTi || c === ti || c === dong) continue;
+      if (c && c.classList && c.classList.contains('niuMaSheZhiClose')) continue;
+      try { ka.removeChild(c); } catch { /* noop */ }
+    }
+  }
+  /** 共享容器复位：footer 恒恢复显示、清掉设置/群设置残留类与外部游离子节点、清空遮罩回调 */
+  function dhkResetSharedBase(root, biaoTi, ti, dong) {
+    dhkClearClasses(root, String(root.className || '').split(/\s+/).filter(Boolean));
+    dhkRemoveCloseX(root);
+    const ka = root.querySelector ? root.querySelector('.duiHuaKuangKa') : null;
+    dhkClearStrayChildren(ka, biaoTi, ti, dong);
+    if (dong && dong.style) dong.style.display = '';
+    if (ti) dhkDetachAll(ti);
+    if (dong) dhkDetachAll(dong);
+    root._waiBu = null;
+  }
+  function dhkCleanupFrame(frame) {
+    if (!frame || frame.cleaned) return;
+    frame.cleaned = true;
+    try { if (typeof frame.onCleanup === 'function') frame.onCleanup(); } catch { /* noop */ }
+  }
+  function dhkResolveFrame(frame, value) {
+    if (typeof frame.resolve === 'function') {
+      try { frame.resolve(value); } catch { /* noop */ }
+    }
+  }
+  function dhkSuspendCurrent(root, biaoTi, ti, dong) {
+    const cur = dhkActive;
+    if (!cur) return;
+    cur.tiNodes = dhkNodesOf(ti);
+    dhkDetachAll(ti);
+    cur.dongNodes = dhkNodesOf(dong);
+    dhkDetachAll(dong);
+    cur.titleText = biaoTi ? String(biaoTi.textContent || '') : '';
+    cur.dongDisplay = (dong && dong.style && dong.style.display) || '';
+    cur.rootClasses = String(root.className || '').split(/\s+/).filter((c) => c && c !== 'duiHuaKuangGen' && c !== 'yinCang');
+    dhkClearClasses(root, cur.rootClasses);
+    cur.waiBu = root._waiBu || cur.waiBu || null;
+    const xs = dhkFindAllCloseX(root);
+    cur.closeXOnclick = xs.length ? (xs[0].onclick || null) : null;
+    dhkRemoveCloseX(root);
+    cur.waiBuSuspended = true;
+    try { if (typeof cur.onSuspend === 'function') cur.onSuspend(); } catch { /* noop */ }
+    dhkStack.push(cur);
+    dhkActive = null;
+  }
+  function dhkRestoreFrame(next, root, biaoTi, ti, dong) {
+    const ka = root.querySelector ? root.querySelector('.duiHuaKuangKa') : null;
+    dhkClearClasses(root, String(root.className || '').split(/\s+/).filter(Boolean));
+    dhkRemoveCloseX(root);
+    dhkClearStrayChildren(ka, biaoTi, ti, dong);
+    for (const c of next.rootClasses || []) {
+      if (!root.classList.contains(c)) root.classList.add(c);
+    }
+    if (biaoTi) biaoTi.textContent = next.titleText || '';
+    if (ti && next.tiNodes) for (const n of next.tiNodes) ti.appendChild(n);
+    if (dong) {
+      if (next.dongNodes) for (const n of next.dongNodes) dong.appendChild(n);
+      if (dong.style) dong.style.display = next.dongDisplay || '';
+    }
+    root._waiBu = next.waiBu || null;
+    if (next.closeXOnclick && ka) dhkEnsureCloseX(ka, next.closeXOnclick);
+    dhkActive = next;
+    if (root.classList.contains('yinCang')) root.classList.remove('yinCang');
+    next.tiNodes = null;
+    next.dongNodes = null;
+    next.waiBuSuspended = false;
+    try { if (typeof next.onRestore === 'function') next.onRestore(); } catch { /* noop */ }
+  }
+  function dhkCloseFrame(frame, value) {
+    if (!frame || frame.closed) return;
+    const root = $('duiHuaKuangGen');
+    const biaoTi = $('duiHuaKuangBiaoTi');
+    const ti = $('duiHuaKuangTi');
+    const dong = $('duiHuaKuangDongZuoJi');
+    /* 非当前可见帧（仍在栈里暂存）：只摘除自己并收尾，绝不影响当前可见弹窗 */
+    if (frame !== dhkActive) {
+      const idx = dhkStack.indexOf(frame);
+      if (idx >= 0) dhkStack.splice(idx, 1);
+      frame.closed = true;
+      dhkCleanupFrame(frame);
+      frame.tiNodes = null;
+      frame.dongNodes = null;
+      dhkResolveFrame(frame, value);
+      return;
+    }
+    frame.closed = true;
+    dhkCleanupFrame(frame);
+    if (ti) dhkDetachAll(ti);
+    if (dong) dhkDetachAll(dong);
+    dhkClearClasses(root, frame.rootClasses || []);
+    dhkClearClasses(root, String(root.className || '').split(/\s+/).filter((c) => c !== 'duiHuaKuangGen' && c !== 'yinCang'));
+    dhkRemoveCloseX(root);
+    const ka = root && root.querySelector ? root.querySelector('.duiHuaKuangKa') : null;
+    dhkClearStrayChildren(ka, biaoTi, ti, dong);
+    root._waiBu = null;
+    if (dong && dong.style) dong.style.display = '';
+    frame.tiNodes = null;
+    frame.dongNodes = null;
+    dhkActive = null;
+    while (dhkStack.length) {
+      const next = dhkStack.pop();
+      if (next && !next.closed) {
+        dhkRestoreFrame(next, root, biaoTi, ti, dong);
+        break;
+      }
+    }
+    if (!dhkActive) {
+      if (root && root.classList && !root.classList.contains('yinCang')) root.classList.add('yinCang');
+    }
+    /* 先完成 DOM 恢复/隐藏，再 resolve：调用方 await 醒来时看到的栈与界面必然一致 */
+    dhkResolveFrame(frame, value);
+  }
+  function dhkUnwindAll() {
+    const root = $('duiHuaKuangGen');
+    const biaoTi = $('duiHuaKuangBiaoTi');
+    const ti = $('duiHuaKuangTi');
+    const dong = $('duiHuaKuangDongZuoJi');
+    const all = [...dhkStack.slice().reverse(), ...(dhkActive ? [dhkActive] : [])];
+    dhkStack.length = 0;
+    dhkActive = null;
+    if (root) {
+      dhkResetSharedBase(root, biaoTi, ti, dong);
+      if (root.classList && !root.classList.contains('yinCang')) root.classList.add('yinCang');
+    }
+    for (const f of all) { f.closed = true; dhkCleanupFrame(f); f.tiNodes = null; f.dongNodes = null; }
+    for (const f of all) dhkResolveFrame(f, f.cancelValue);
+  }
+  function dhkOpenFrame(opts) {
+    opts = opts || {};
+    const root = $('duiHuaKuangGen');
+    const biaoTi = $('duiHuaKuangBiaoTi');
+    const ti = $('duiHuaKuangTi');
+    const dong = $('duiHuaKuangDongZuoJi');
+    if (!root || !ti || !dong) {
+      return { closed: true, close: () => {} };
+    }
+    if (dhkActive && !root.classList.contains('yinCang')) {
+      dhkSuspendCurrent(root, biaoTi, ti, dong);
+    } else if (dhkActive || dhkStack.length) {
+      dhkUnwindAll();
+    }
+    dhkResetSharedBase(root, biaoTi, ti, dong);
+    /* 打开弹窗时收起输入区所有下拉菜单，避免菜单浮在弹窗附近残留 */
+    try { if (typeof biHeQiYuDanCeng === 'function') biHeQiYuDanCeng(); } catch { /* noop */ }
+    let frame = null;
+    const rc = opts.rootClass
+      ? (Array.isArray(opts.rootClass) ? opts.rootClass : String(opts.rootClass).split(/\s+/))
+      : [];
+    frame = {
+      id: ++dhkSeq,
+      name: opts.name || '',
+      rootClasses: rc.filter(Boolean),
+      tiNodes: null,
+      dongNodes: null,
+      dongDisplay: '',
+      titleText: '',
+      waiBu: opts.waiBu || null,
+      cancelValue: opts.cancelValue !== undefined ? opts.cancelValue : null,
+      resolve: opts.resolve || null,
+      onCleanup: opts.onCleanup || null,
+      onSuspend: opts.onSuspend || null,
+      onRestore: opts.onRestore || null,
+      closed: false,
+      cleaned: false,
+      closeXOnclick: null,
+      close: (v) => dhkCloseFrame(frame, v),
+    };
+    for (const c of frame.rootClasses) {
+      if (!root.classList.contains(c)) root.classList.add(c);
+    }
+    if (dong.style) dong.style.display = opts.noFooter ? 'none' : '';
+    root._waiBu = opts.waiBu || null;
+    dhkActive = frame;
+    if (root.classList.contains('yinCang')) root.classList.remove('yinCang');
+    return frame;
+  }
+  window.__dhkState = () => ({
+    depth: dhkStack.length + (dhkActive ? 1 : 0),
+    activeId: dhkActive ? dhkActive.id : null,
+    name: dhkActive ? dhkActive.name || '' : '',
+    stackNames: dhkStack.map((f) => f.name || ''),
+  });
+
+  /* R220：主弹窗点遮罩/Esc = 当前栈顶弹窗的取消语义 —— 弹窗绝不允许把界面锁死，也绝不穿透去关底层窗口 */
   (function bindDuiHuaWaiBu() {
     const root = $('duiHuaKuangGen');
     if (!root || root.dataset.waiBuBound) return;
@@ -887,35 +1142,50 @@
     const waiBu = () => {
       if (root.classList.contains('yinCang')) return;
       const f = root._waiBu;
-      if (typeof f === 'function') { root._waiBu = null; try { f(); } catch { /* noop */ } }
+      /* 不在调用前清空 _waiBu：f 关闭当前帧后会把底层帧的 _waiBu 恢复回来，提前/事后清空都会误伤恢复帧 */
+      if (typeof f === 'function') { try { f(); } catch { /* noop */ } }
     };
     root.addEventListener('click', (e) => {
       if (e.target && e.target.classList && e.target.classList.contains('duiHuaKuangMask')) waiBu();
     });
     document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') waiBu();
+      if (e.key !== 'Escape' || root.classList.contains('yinCang')) return;
+      try { if (document.querySelector && document.querySelector('dialog[open]')) return; } catch { /* noop */ }
+      e.preventDefault();
+      try { if (typeof e.stopImmediatePropagation === 'function') e.stopImmediatePropagation(); else e.stopPropagation(); } catch { /* noop */ }
+      waiBu();
     }, true);
-    /* R292-5：弹窗一旦被隐藏，统一收掉右上叉与显示类（任何关闭路径都不漏到下一个通用弹窗） */
+    /* R292-5：外部绕过栈直接隐藏 root 时兜底——未结帧全部按取消收尾 resolve，并复位 footer/叉/类（改 class 前先判存在防自激） */
     try {
       new MutationObserver(() => {
-        if (root.classList.contains('yinCang')) {
-          // 无变化的classList.remove也会发class属性变更；观察自身属性时先判存在，否则闭窗后微任务无限自触发、页面卡死。
-          if (root.classList.contains('youGuanCha')) root.classList.remove('youGuanCha');
-          try { root.querySelector('.niuMaSheZhiClose')?.remove(); } catch { /* noop */ }
+        if (!root.classList.contains('yinCang')) return;
+        if (dhkActive || dhkStack.length) {
+          dhkUnwindAll();
+          return;
         }
+        if (root.classList.contains('youGuanCha')) root.classList.remove('youGuanCha');
+        dhkRemoveCloseX(root);
+        const dj = $('duiHuaKuangDongZuoJi');
+        if (dj && dj.style && dj.style.display) dj.style.display = '';
+        root._waiBu = null;
       }).observe(root, { attributes: true, attributeFilter: ['class'] });
     } catch { /* noop */ }
   })();
 
   function uiPromptMulti(opts) {
     return new Promise((resolve) => {
-      const root = $('duiHuaKuangGen');
+      let frame = null;
+      frame = dhkOpenFrame({
+        name: 'uiPromptMulti',
+        cancelValue: null,
+        resolve,
+        waiBu: () => { if (frame) frame.close(null); },
+      });
       const biaoTi = (opts && opts.title) || '';
       const tip = (opts && opts.tip) || '';
       const items = (opts && opts.items) || [];
       $('duiHuaKuangBiaoTi').textContent = biaoTi || displayName();
       const tiEl = $('duiHuaKuangTi');
-      tiEl.innerHTML = '';
       const tipDiv = document.createElement('div');
       tipDiv.className = 'jingYin';
       tipDiv.style.cssText = 'white-space:pre-wrap;margin-bottom:8px';
@@ -935,56 +1205,53 @@
         list.appendChild(lab);
       });
       tiEl.appendChild(list);
-      root.classList.remove('yinCang');
       const zuo = $('duiHuaKuangDongZuoJi');
-      zuo.innerHTML = '';
       const okB = document.createElement('button');
+      okB.type = 'button';
       okB.className = 'anNiuZhuYao';
       okB.textContent = tOr('common.ok', '确定');
-      root._waiBu = () => noB.click();
       okB.onclick = () => {
-        root._waiBu = null;
-        const out = [...list.querySelectorAll('input')].filter((c) => c.checked).map((c) => items[Number(c.dataset.i)]?.label).filter(Boolean);
-        root.classList.add('yinCang');
-        resolve(out.length ? out : null);
+        const out = Array.prototype.slice.call(list.querySelectorAll('input')).filter((c) => c.checked).map((c) => items[Number(c.dataset.i)] && items[Number(c.dataset.i)].label).filter(Boolean);
+        frame.close(out.length ? out : null);
       };
       const noB = document.createElement('button');
+      noB.type = 'button';
       noB.className = 'anNiuXiao';
       noB.textContent = tOr('common.cancel', '取消');
-      noB.onclick = () => { root._waiBu = null; root.classList.add('yinCang'); resolve(null); };
+      noB.onclick = () => frame.close(null);
       zuo.appendChild(okB);
       zuo.appendChild(noB);
     });
   }
   window.__uiPromptMulti = uiPromptMulti;
 
-  /** 应用内输入弹窗（替代系统 prompt）：返回输入字符串，取消返回 null */
   /** 应用内弹窗：居中于主窗口，替代系统 alert/confirm */
   function uiAlert(message, biaoTi) {
     return new Promise((resolve) => {
-      const root = $('duiHuaKuangGen');
+      let frame = null;
+      frame = dhkOpenFrame({
+        name: 'uiAlert',
+        cancelValue: false,
+        resolve,
+        waiBu: () => { if (frame) frame.close(true); },
+      });
       $('duiHuaKuangBiaoTi').textContent = biaoTi || displayName();
       $('duiHuaKuangTi').textContent = String(message ?? '');
       const dongZuoJi = $('duiHuaKuangDongZuoJi');
-      dongZuoJi.innerHTML = '';
       const copy = document.createElement('button');
+      copy.type = 'button';
       copy.className = 'anNiuXiao';
       copy.textContent = tOr('chat.copy', '复制');
       copy.onclick = async () => {
         try { await navigator.clipboard.writeText(String(message ?? '')); showToast(tOr('chat.copied', '已复制')); } catch { /* noop */ }
       };
       const ok = document.createElement('button');
+      ok.type = 'button';
       ok.className = 'anNiuZhuYao';
       ok.textContent = t('common.ok');
-      root._waiBu = () => ok.click();
-      ok.onclick = () => {
-        root._waiBu = null;
-        root.classList.add('yinCang');
-        resolve(true);
-      };
+      ok.onclick = () => frame.close(true);
       dongZuoJi.appendChild(copy);
       dongZuoJi.appendChild(ok);
-      root.classList.remove('yinCang');
       ok.focus();
     });
   }
@@ -995,76 +1262,57 @@
    */
   function uiChooseTwo(message, biaoTi, keepLabel, switchLabel) {
     return new Promise((resolve) => {
-      const root = $('duiHuaKuangGen');
+      let frame = null;
+      frame = dhkOpenFrame({
+        name: 'uiChooseTwo',
+        cancelValue: true,
+        resolve,
+        waiBu: () => { if (frame) frame.close(true); },
+      });
       $('duiHuaKuangBiaoTi').textContent = biaoTi || displayName();
       $('duiHuaKuangTi').textContent = String(message ?? '');
       const dongZuoJi = $('duiHuaKuangDongZuoJi');
-      dongZuoJi.innerHTML = '';
       const keep = document.createElement('button');
+      keep.type = 'button';
       keep.className = 'anNiuXiao';
       keep.textContent = keepLabel;
-      root._waiBu = () => keep.click();
-      keep.onclick = () => { root._waiBu = null; root.classList.add('yinCang'); resolve(true); };
+      keep.onclick = () => frame.close(true);
       const sw = document.createElement('button');
+      sw.type = 'button';
       sw.className = 'anNiuZhuYao';
       sw.textContent = switchLabel;
-      sw.onclick = () => { root._waiBu = null; root.classList.add('yinCang'); resolve(false); };
+      sw.onclick = () => frame.close(false);
       dongZuoJi.append(keep, sw);
-      root.classList.remove('yinCang');
       keep.focus();
     });
   }
 
-  /**
-   * R138 修（真机：牛马设置里删调用链模型后**整个设置页消失**）：
-   * uiConfirm 与牛马设置页共用 `duiHuaKuangTi` 容器 —— 确认框一弹就把设置内容覆盖掉，
-   * 关闭后只剩空壳。修法：确认框收尾时若牛马设置原先是开着的，自动重开（重渲染一遍）。
-   */
-  function huiFuNiuMaSheZhi() {
-    // 延迟到下一轮宏任务：让确认框调用方先完成它的删改/保存，再重开设置页（避免旧闭包把脏 DOM 渲染回来）
-    setTimeout(() => {
-      try {
-        if (instanceDetailTarget && state.selectedInstance) {
-          openNiuMaSettings(state.selectedInstance);
-        }
-      } catch { /* 重开失败不影响确认结果 */ }
-    }, 0);
-  }
+  /* R138 旧修法是关确认框后 setTimeout 重开牛马设置（会丢未存输入、还可能盖到紧接着打开的下一个弹窗）；
+     现由弹窗栈直接暂存并原样恢复牛马设置 DOM，huiFuNiuMaSheZhi 不再需要。 */
 
   function uiConfirm(message, biaoTi) {
     return new Promise((resolve) => {
-      const root = $('duiHuaKuangGen');
-      root.classList.remove('niuMaSheZhi');
+      let frame = null;
+      frame = dhkOpenFrame({
+        name: 'uiConfirm',
+        cancelValue: false,
+        resolve,
+        waiBu: () => { if (frame) frame.close(false); },
+      });
       $('duiHuaKuangBiaoTi').textContent = biaoTi || displayName();
       $('duiHuaKuangTi').textContent = String(message ?? '');
       const dongZuoJi = $('duiHuaKuangDongZuoJi');
-      dongZuoJi.innerHTML = '';
       const cancel = document.createElement('button');
+      cancel.type = 'button';
       cancel.className = 'anNiuXiao';
       cancel.textContent = t('common.cancel');
-      root._waiBu = () => cancel.click();
-      cancel.onclick = () => {
-        root._waiBu = null;
-        root.classList.add('yinCang');
-        resolve(false);
-        huiFuNiuMaSheZhi();
-      };
+      cancel.onclick = () => frame.close(false);
       const ok = document.createElement('button');
+      ok.type = 'button';
       ok.className = 'anNiuZhuYao';
       ok.textContent = t('common.ok');
-      ok.onclick = () => {
-        root._waiBu = null;
-        // 确认后**必须关上**：这里原本写成 remove('yinCang')（= 保持打开），
-        // 于是「采用新联系方式 / 已联系本人核实」等确认框点完确定还留在屏幕上，
-        // 遮住整页（遮蔽层连顶部横幅一起挡住），用户以为没生效、也点不到下面的按钮。
-        // 对照 uiConfirmCountdown / uiAlert 的实现：两者都是 add('yinCang')。
-        // 若调用方紧接着还要弹下一个框（uiAlert 会自己 remove('yinCang')），不受影响。
-        root.classList.add('yinCang');
-        resolve(true);
-        huiFuNiuMaSheZhi();
-      };
+      ok.onclick = () => frame.close(true);
       dongZuoJi.append(cancel, ok);
-      root.classList.remove('yinCang');
       ok.focus();
     });
   }
@@ -1088,26 +1336,30 @@
   /** R224 项10：语音未配置引导框 —— 取消（关闭什么都不做）/ 设置（跳转对应设置并高亮） */
   function yuYinSheZhiYinDao(message) {
     return new Promise((resolve) => {
-      const root = $('duiHuaKuangGen');
-      root.classList.remove('niuMaSheZhi');
+      let frame = null;
+      frame = dhkOpenFrame({
+        name: 'yuYinSheZhiYinDao',
+        cancelValue: false,
+        resolve,
+        waiBu: () => { if (frame) frame.close(false); },
+      });
       $('duiHuaKuangBiaoTi').textContent = tOr('chat.voiceNeedAsrTitle', '语音转文字还没配置');
       $('duiHuaKuangTi').textContent = String(message ?? '');
       const dongZuoJi = $('duiHuaKuangDongZuoJi');
-      dongZuoJi.innerHTML = '';
       const cancel = document.createElement('button');
+      cancel.type = 'button';
       cancel.className = 'anNiuXiao';
       cancel.textContent = t('common.cancel');
-      root._waiBu = () => cancel.click();
-      cancel.onclick = () => { root._waiBu = null; root.classList.add('yinCang'); resolve(false); huiFuNiuMaSheZhi(); };
+      cancel.onclick = () => frame.close(false);
       const go = document.createElement('button');
+      go.type = 'button';
       go.className = 'anNiuZhuYao';
       go.textContent = tOr('chat.voiceGoSettings', '设置');
       go.onclick = () => {
-        root._waiBu = null; root.classList.add('yinCang'); resolve(true); huiFuNiuMaSheZhi();
+        frame.close(true);
         tiaoZhuanSheZhiGaoLiang('func', 'benDiYuYinKa');
       };
       dongZuoJi.append(cancel, go);
-      root.classList.remove('yinCang');
       go.focus();
     });
   }
@@ -1120,27 +1372,32 @@
    */
   function uiConfirmDelete3(message, biaoTi) {
     return new Promise((resolve) => {
-      const root = $('duiHuaKuangGen');
-      root.classList.remove('niuMaSheZhi');
+      let frame = null;
+      frame = dhkOpenFrame({
+        name: 'uiConfirmDelete3',
+        cancelValue: 'cancel',
+        resolve,
+        waiBu: () => { if (frame) frame.close('cancel'); },
+      });
       $('duiHuaKuangBiaoTi').textContent = biaoTi || displayName();
       $('duiHuaKuangTi').textContent = String(message ?? '');
       const dongZuoJi = $('duiHuaKuangDongZuoJi');
-      dongZuoJi.innerHTML = '';
       const cancel = document.createElement('button');
+      cancel.type = 'button';
       cancel.className = 'anNiuXiao';
       cancel.textContent = t('common.cancel');
-      root._waiBu = () => cancel.click();
-      cancel.onclick = () => { root._waiBu = null; root.classList.add('yinCang'); resolve('cancel'); };
+      cancel.onclick = () => frame.close('cancel');
       const ruKu = document.createElement('button');
+      ruKu.type = 'button';
       ruKu.className = 'anNiuZhuYao';
       ruKu.textContent = tOr('ctx.deleteArchive', '入库');
-      ruKu.onclick = () => { root.classList.add('yinCang'); resolve('ruku'); };
+      ruKu.onclick = () => frame.close('ruku');
       const qingChu = document.createElement('button');
+      qingChu.type = 'button';
       qingChu.className = 'anNiuDanger';
       qingChu.textContent = tOr('ctx.deletePurge', '清除');
-      qingChu.onclick = () => { root.classList.add('yinCang'); resolve('qingchu'); };
+      qingChu.onclick = () => frame.close('qingchu');
       dongZuoJi.append(cancel, ruKu, qingChu);
-      root.classList.remove('yinCang');
       cancel.focus();
     });
   }
@@ -1148,75 +1405,83 @@
   /** 强制倒计时确认（危险操作） */
   function uiConfirmCountdown(message, biaoTi, seconds = 5) {
     return new Promise((resolve) => {
-      const root = $('duiHuaKuangGen');
-      root.classList.remove('niuMaSheZhi');
+      let jiShiQi = null;
+      let frame = null;
+      frame = dhkOpenFrame({
+        name: 'uiConfirmCountdown',
+        cancelValue: false,
+        resolve,
+        onCleanup: () => { if (jiShiQi) { clearInterval(jiShiQi); jiShiQi = null; } },
+        waiBu: () => { if (frame) frame.close(false); },
+      });
       $('duiHuaKuangBiaoTi').textContent = biaoTi || displayName();
       $('duiHuaKuangTi').textContent = String(message ?? '');
       const dongZuoJi = $('duiHuaKuangDongZuoJi');
-      dongZuoJi.innerHTML = '';
       const cancel = document.createElement('button');
+      cancel.type = 'button';
       cancel.className = 'anNiuXiao';
       cancel.textContent = t('common.cancel');
-      root._waiBu = () => cancel.click();
-      cancel.onclick = () => { root._waiBu = null; root.classList.add('yinCang'); clearInterval(jiShiQi); resolve(false); };
+      cancel.onclick = () => frame.close(false);
       const ok = document.createElement('button');
+      ok.type = 'button';
       ok.className = 'anNiuDanger';
       ok.disabled = true;
-      let left = seconds;
-      const biaoQian = () => (t('urgency.confirmWait') || 'wait {s}s').replace('{s}', String(left));
+      let left = Math.max(0, Number(seconds) || 0);
+      const biaoQian = () => String(t('urgency.confirmWait') || 'wait {s}s').replace('{s}', String(left));
       ok.textContent = biaoQian();
-      const jiShiQi = setInterval(() => {
+      const daoQi = () => {
+        if (frame.closed) { if (jiShiQi) { clearInterval(jiShiQi); jiShiQi = null; } return; }
         left -= 1;
         if (left <= 0) {
-          clearInterval(jiShiQi);
+          if (jiShiQi) { clearInterval(jiShiQi); jiShiQi = null; }
           ok.disabled = false;
           ok.textContent = t('common.ok');
         } else {
           ok.textContent = biaoQian();
         }
-      }, 1000);
-      ok.onclick = () => { if (ok.disabled) return; root.classList.add('yinCang'); clearInterval(jiShiQi); resolve(true); };
+      };
+      if (left <= 0) { ok.disabled = false; ok.textContent = t('common.ok'); }
+      else jiShiQi = setInterval(daoQi, 1000);
+      ok.onclick = () => { if (ok.disabled || frame.closed) return; frame.close(true); };
       dongZuoJi.append(cancel, ok);
-      root.classList.remove('yinCang');
+      cancel.focus();
     });
   }
 
   function uiPrompt(message, defaultValue, biaoTi) {
     return new Promise((resolve) => {
-      const root = $('duiHuaKuangGen');
+      let frame = null;
+      frame = dhkOpenFrame({
+        name: 'uiPrompt',
+        cancelValue: null,
+        resolve,
+        waiBu: () => { if (frame) frame.close(null); },
+      });
       $('duiHuaKuangBiaoTi').textContent = biaoTi || displayName();
-      $('duiHuaKuangTi').innerHTML = '';
+      const tiEl = $('duiHuaKuangTi');
       const p = document.createElement('div');
       p.textContent = String(message ?? '');
       const input = document.createElement('input');
       input.style.cssText = 'width:100%;margin-top:10px;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--input-bg);color:var(--ink);font:inherit';
       input.value = defaultValue ?? '';
-      $('duiHuaKuangTi').append(p, input);
+      tiEl.append(p, input);
       const dongZuoJi = $('duiHuaKuangDongZuoJi');
-      dongZuoJi.innerHTML = '';
       const cancel = document.createElement('button');
+      cancel.type = 'button';
       cancel.className = 'anNiuXiao';
       cancel.textContent = t('common.cancel');
-      root._waiBu = () => cancel.click();
-      cancel.onclick = () => {
-        root._waiBu = null;
-        root.classList.add('yinCang');
-        resolve(null);
-      };
+      cancel.onclick = () => frame.close(null);
       const ok = document.createElement('button');
+      ok.type = 'button';
       ok.className = 'anNiuZhuYao';
       ok.textContent = t('common.ok');
-      ok.onclick = () => {
-        root.classList.add('yinCang');
-        resolve(input.value);
-      };
+      ok.onclick = () => frame.close(input.value);
       dongZuoJi.append(cancel, ok);
-      root.classList.remove('yinCang');
       input.focus();
       input.select();
       input.onkeydown = (e) => {
-        if (e.key === 'Enter') ok.click();
-        if (e.key === 'Escape') cancel.click();
+        if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); ok.click(); }
+        if (e.key === 'Escape') { e.preventDefault(); cancel.click(); }
       };
     });
   }
@@ -1324,21 +1589,23 @@
   }
   function pickAvatar(LieBiao, currentPreset, labelOf) {
     return new Promise((resolve) => {
-      const root = $('duiHuaKuangGen');
-      root.classList.remove('niuMaSheZhi');
-      /* R337 项15：头像页**不显示右上角叉**——从项目/群聊设置进来时 root 还带着 qunSheZhi/youGuanCha，
-         且叉元素可能已存在；这里一并清掉，改由底部「选择本地图片 / 确定 / 取消」三个按钮收口。 */
-      root.classList.remove('qunSheZhi', 'youGuanCha');
-      try { root.querySelector('.niuMaSheZhiClose')?.remove(); } catch { /* noop */ }
+      let frame = null;
+      /* noFooter 只让本帧隐藏共享 footer；关帧时由弹窗栈恢复底层帧的 footer 显隐或复位为可见，绝不漏给后续弹窗 */
+      frame = dhkOpenFrame({
+        name: 'pickAvatar',
+        noFooter: true,
+        cancelValue: null,
+        resolve,
+        waiBu: () => { if (frame) frame.close(null); },
+      });
       $('duiHuaKuangBiaoTi').textContent = t('touXiang.pickTitle');
       const duiHuaTi = $('duiHuaKuangTi');
-      duiHuaTi.innerHTML = '';
       const wangGe = document.createElement('div');
       wangGe.className = 'touXiangGrid';
       /** 用户要求（头像选择要「确定」）：点选只高亮，点「确定」才应用 */
       let xuanZhong = Number(currentPreset) || 0;
       const biaoJi = () => {
-        wangGe.querySelectorAll('.touXiangChoice').forEach((n, i) => {
+        Array.prototype.forEach.call(wangGe.querySelectorAll('.touXiangChoice'), (n, i) => {
           n.classList.toggle('qiYong', i + 1 === xuanZhong);
         });
         if (queDing) queDing.disabled = !xuanZhong;
@@ -1356,42 +1623,31 @@
         wangGe.appendChild(b);
       });
       duiHuaTi.appendChild(wangGe);
-      const dongZuoJi = $('duiHuaKuangDongZuoJi');
-      dongZuoJi.innerHTML = '';
       const queDing = document.createElement('button');
+      queDing.type = 'button';
       queDing.className = 'anNiuXiao';
       queDing.textContent = tOr('common.ok', '确定');
       queDing.title = tOr('touXiang.confirmHint', '先点选一个预设头像再确定');
       queDing.onclick = () => {
-        if (!xuanZhong) return;
-        root.classList.add('yinCang');
-        resolve({ type: 'preset', preset: xuanZhong });
+        if (!xuanZhong || frame.closed) return;
+        frame.close({ type: 'preset', preset: xuanZhong });
       };
       const localBtn = document.createElement('button');
+      localBtn.type = 'button';
       localBtn.className = 'anNiuXiao';
       localBtn.textContent = t('touXiang.local');
-      localBtn.onclick = () => {
-        root.classList.add('yinCang');
-        resolve({ type: 'local' });
-      };
+      localBtn.onclick = () => frame.close({ type: 'local' });
       const cancel = document.createElement('button');
+      cancel.type = 'button';
       cancel.className = 'anNiuXiao';
       cancel.textContent = t('common.cancel');
-      root._waiBu = () => cancel.click();
-      cancel.onclick = () => {
-        root._waiBu = null;
-        root.classList.add('yinCang');
-        resolve(null);
-      };
-      /* R376：底部三按钮改放弹窗 body 内（保证可见，不受 footer 显隐/裁剪影响）；footer 清空隐藏 */
+      cancel.onclick = () => frame.close(null);
+      /* R376：底部三按钮放弹窗 body 内；共享 footer 由 frame 的 noFooter 管理 */
       const dongZuoRow = document.createElement('div');
       dongZuoRow.style.cssText = 'display:flex;gap:8px;justify-content:flex-end;margin-top:12px;flex-wrap:wrap';
       dongZuoRow.append(localBtn, queDing, cancel);
       duiHuaTi.appendChild(dongZuoRow);
-      dongZuoJi.innerHTML = '';
-      dongZuoJi.style.display = 'none';
       biaoJi();
-      root.classList.remove('yinCang');
     });
   }
 
@@ -5327,7 +5583,7 @@ async function langDuWenBen(text, btnEl) {
   /** 自动滚动（默认关）：由三点菜单勾选；持久化到 settings */
   let autoScrollChat = false;
   /** R319：三点菜单的勾选项全部按会话独立；旧全局设置只作为未单独设置时的默认。 */
-  const huiHuaMenuDefaults = { autoScroll: false, autoRead: false, a2uiReplyEnabled: false, jianJieShuChu: false };
+  const huiHuaMenuDefaults = { autoScroll: false, autoRead: false, a2uiReplyEnabled: false };
   function huiHuaMenuPref(sid0, key) {
     const g = (state.sessionMenuPrefs && state.sessionMenuPrefs[String(sid0 || '')]) || {};
     return g[key] !== undefined ? !!g[key] : !!huiHuaMenuDefaults[key];
@@ -5337,11 +5593,10 @@ async function langDuWenBen(text, btnEl) {
     autoScrollChat = huiHuaMenuPref(sid, 'autoScroll');
     state.autoRead = huiHuaMenuPref(sid, 'autoRead');
     state.a2uiReplyEnabled = huiHuaMenuPref(sid, 'a2uiReplyEnabled');
-    state.jianJieShuChu = huiHuaMenuPref(sid, 'jianJieShuChu');
     try { window.__syncAuto?.(); } catch { /* noop */ }
     try { window.__syncDu?.(); } catch { /* noop */ }
     try { window.__syncJia?.(); } catch { /* noop */ }
-    try { window.__syncJian?.(); } catch { /* noop */ }
+    try { window.__syncZiRan?.(); } catch { /* noop */ }
   }
   async function sheZhiHuiHuaMenuPref(key, val) {
     const sid = String(state.selectedChat?.id || '');
@@ -5358,7 +5613,6 @@ async function langDuWenBen(text, btnEl) {
       huiHuaMenuDefaults.autoScroll = !!cfg.autoScrollChat;
       huiHuaMenuDefaults.autoRead = !!cfg.autoRead;
       huiHuaMenuDefaults.a2uiReplyEnabled = !!cfg.a2uiReplyEnabled;
-      huiHuaMenuDefaults.jianJieShuChu = !!cfg.jianJieShuChu;
       state.sessionMenuPrefs = (cfg.sessionMenuPrefs && typeof cfg.sessionMenuPrefs === 'object') ? cfg.sessionMenuPrefs : {};
       syncHuiHuaMenuPrefs(state.selectedChat && state.selectedChat.id);
     } catch { /* 读不到就用默认 */ }
@@ -6557,6 +6811,19 @@ async function langDuWenBen(text, btnEl) {
    * 现在：收尾后同一轮的迟到分片一律丢弃；下一轮开始时（`yunXingZhuangTaiKai`）清掉标记。
    */
   const _liuShiShouWei = new Set();
+  /**
+   * R333：**这一发请求已收口**（区别于上面的「整轮已收尾」）。
+   * 真事故（慢模型 qwen4 多请求轮）：以前只要正式回复落地/收到 end 就打整轮收尾标记，
+   * 于是下一次续派被误判成「新任务」⇒ 整轮思考分段与中间回复被清空；
+   * 同时正在流式的正文被直接 delete ⇒ 用户看到回复「出现又消失、又出现又消失」。
+   * 现在：本轮还在跑时只打请求级标记（丢这一发的迟到分片），下一次 kai:true 清掉它继续画。
+   */
+  const _liuShiQingQiuShou = new Set();
+  /** 流式气泡是否已收走（整轮收尾 或 这一发请求收口）——读侧统一用这个，不许再新建气泡 */
+  function liuShiYiShou(sid) {
+    const k = String(sid || '');
+    return _liuShiShouWei.has(k) || _liuShiQingQiuShou.has(k);
+  }
   /** 每个会话最近一次收到流式增量的时刻（判断"它此刻还在吐字"，见 onJiHuaHuiFu 的警告音门禁） */
   const _liuShiZuiHou = {};
   /** T10（R127）：译文缓存（mkey → { wen, shouQi }）——重绘后译文块仍保留 */
@@ -6602,6 +6869,14 @@ async function langDuWenBen(text, btnEl) {
           : tOr('chat.routeChainUnused', '配了 ' + lu.lianChang + ' 个，本轮未按链选')));
     } else {
       hang.push(tOr('chat.routeChainNone', '调用链：未配置'));
+    }
+    /* R333：本地模型因显存不足被跳过 ⇒ 把实测数字写清楚（用户要知道「为什么没用本地模型」） */
+    const xc = Array.isArray(lu.xianCun) ? lu.xianCun.filter((x) => x && x.mo) : [];
+    if (xc.length) {
+      const mib = (v) => (Number(v) > 0 ? Math.round(Number(v) / 1048576) + ' MiB' : tOr('resource.unknown', '未知'));
+      hang.push(tOr('chat.routeVram', '显存不足已跳过') + '：' + xc.map((x) => String(x.mo)
+        + '（' + tOr('chat.routeVramFree', '空闲') + ' ' + mib(x.free)
+        + '，' + tOr('chat.routeVramNeed', '需') + ' ' + mib(x.need) + '）').join('；'));
     }
     if (lu.why) hang.push(tOr('chat.routeWhy', '选中依据') + '：' + String(lu.why));
     return hang.join('\n');
@@ -6856,8 +7131,8 @@ async function langDuWenBen(text, btnEl) {
     const heZi = $('xiaoXiJi');
     if (!heZi) return;
     if (state.selectedChat && String(state.selectedChat.id) !== String(sid)) return;
-    // 这一轮的流已收尾 ⇒ 不许再新建流式气泡（真机：尾部多出一条「看过了。」）
-    if (_liuShiShouWei.has(String(sid))) return;
+    // 这一轮的流已收尾（或这一发请求已收口）⇒ 不许再新建流式气泡（真机：尾部多出一条「看过了。」）
+    if (liuShiYiShou(sid)) return;
     // 节流 + 尾随：密到 100ms 内的增量先攒着，最后一次一定画出来（**每个会话各攒各的**）
     const kLiu = String(sid);
     const now = Date.now();
@@ -7164,7 +7439,7 @@ async function langDuWenBen(text, btnEl) {
   const jinXingShangCi = Object.create(null);
   function jinXingLuoPan(sid, neiRong) {
     if (!sid) return;
-    if (_liuShiShouWei.has(String(sid))) return; // R173 项4：收尾后迟到分片不得再落半成品
+    if (liuShiYiShou(sid)) return; // R173 项4：收尾后迟到分片不得再落半成品
     const now = Date.now();
     if (jinXingShangCi[sid] && now - jinXingShangCi[sid] < 2000) return;
     jinXingShangCi[sid] = now;
@@ -7218,6 +7493,34 @@ async function langDuWenBen(text, btnEl) {
     }
     const next = inTurn.find((n) => tsOf(n) >= tsA);
     return next || lastFinal;
+  }
+  /**
+   * 马头防重合定位同步（只移动已有马头节点，不重建、不新增，保证恒一个马头、监听器与增强状态不丢）：
+   *  · 最终回复上方有过程块（.guoChengLie：思考/中间回复/操作）⇒ 马头放最终回复左侧空白处（.zuiZhongHang 内）；
+   *  · 最终回复上方无过程块（前面紧挨牛马头像）⇒ 马头移到左栏头像正下方（.xiaoXiZuoLan 内 .zuoXiaRow，流内居中）。
+   */
+  function tongBuMaTouGuiWei(n) {
+    if (!n || !n.classList || !n.classList.contains('xiaoXi') || (n.dataset && n.dataset.role === 'wo')) return;
+    const zuo = n.querySelector(':scope > .xiaoXiZuoLan');
+    const wrap = n.querySelector(':scope > .bubbleWrap');
+    if (!zuo || !wrap) return;
+    const mt = zuo.querySelector(':scope .banMaTou') || wrap.querySelector(':scope > .zuiZhongHang .banMaTou');
+    if (!mt) return;
+    const lie = wrap.querySelector(':scope > .guoChengLie');
+    const hasGuo = !!(lie && (lie.children.length > 0 || String(lie.textContent || '').trim()));
+    let zRow = zuo.querySelector(':scope > .zuoXiaRow');
+    if (hasGuo) {
+      const zHang = wrap.querySelector(':scope > .zuiZhongHang');
+      if (zHang && mt.parentElement !== zHang) zHang.insertBefore(mt, zHang.firstChild);
+      if (zRow && !zRow.children.length) zRow.remove();
+    } else {
+      if (!zRow) {
+        zRow = document.createElement('div');
+        zRow.className = 'zuoXiaRow';
+        zuo.appendChild(zRow);
+      }
+      if (mt.parentElement !== zRow) zRow.appendChild(mt);
+    }
   }
   function guiNaXingDong(heZi, zaiPao) {
     if (!heZi) return;
@@ -7345,13 +7648,13 @@ async function langDuWenBen(text, btnEl) {
         ts: isLiu ? Date.now() : Number((mCtx && mCtx.ts) || 0),
       });
       const old = wrap.querySelector('.guoChengLie');
-      if (!html) { if (old) old.remove(); continue; }
+      if (!html) { if (old) old.remove(); try { tongBuMaTouGuiWei(n); } catch { /* noop */ } continue; }
       /* 展开态只由用户显式操作键恢复；不保存 DOM 默认态，否则上一轮折叠会把当前「进行中」拍回去。 */
       if (old) old.outerHTML = html;
       else wrap.insertAdjacentHTML('afterbegin', html);
       // 摘要：运行中的流式段写「执行中…」，其余写「思考与执行（n）」
       const lie = wrap.querySelector('.guoChengLie');
-      if (!lie) continue;
+      if (!lie) { try { tongBuMaTouGuiWei(n); } catch { /* noop */ } continue; }
       for (const seg of lie.querySelectorAll(':scope > .guoChengDuanZu > details.guoChengDuan')) {
         const nAct = seg.querySelectorAll(':scope > .xingDongZu').length;
         const yao = seg.querySelector('summary');
@@ -7365,6 +7668,7 @@ async function langDuWenBen(text, btnEl) {
           n: String(nAct),
         }));
       }
+      try { tongBuMaTouGuiWei(n); } catch { /* noop */ }
     }
     try { yingYongGuoChengZhuangTai(heZi); } catch { /* noop */ }
     /* R222 项3：进行中「思考与执行」默认展开（修「有时没展开」）；最终回复生成后默认折叠。
@@ -8294,86 +8598,8 @@ async function langDuWenBen(text, btnEl) {
 
   /** 每个会话的滚动位置（切换界面再回来不丢） */
   const chatScrollPos = new Map();
-  /* R294-2/R295 工程级简洁视图：长回复显示抽取式压缩视图，原文完整保留可展开（创造性零损失）。
-     R295：启用总闸＝用户三点菜单「简洁输出」勾选（默认关）；勾选后①抽取式默认（零模型成本），
-     ②结构化简洁对支持结构化模型可选（concise-structured 守卫启用时异步升级，失败回落①）；
-     分句器参数由 harness 自我改进裁决（__jianJiePeiZhi）；守卫 concise-view 裁决可自动停用/恢复。压缩器在 jian-jie-ya-suo.js（单一 owner）。 */
-  let __jianJieKai = true;
-  let __jianJieJieGouKai = false;
-  let __jianJiePeiZhi = null;
-  let __jianJieChaShi = 0;
-  function shuaJianJieKai() {
-    const now = Date.now();
-    if (now - __jianJieChaShi < 30000) return;
-    __jianJieChaShi = now;
-    try {
-      window.warmy.harnessShouWei?.().then((r) => {
-        const lie = (r && r.guards) || [];
-        const g = lie.find((x) => x.id === 'concise-view');
-        __jianJieKai = !g || g.enabled !== false;
-        const jg = lie.find((x) => x.id === 'concise-structured');
-        __jianJieJieGouKai = !!(jg && jg.enabled);
-        __jianJiePeiZhi = (r && r.fenJuQi) || null;
-      }).catch(() => { /* 拿不到按启用 */ });
-    } catch { /* noop */ }
-  }
-  /* ② 结构化简洁异步升级：成功则把简洁视图换成「标题＋要点」，失败保留①抽取式（宿主记台账） */
-  function jianJieJieGouShengJi(jian, yuan, sid) {
-    try {
-      window.warmy.jianJieJieGou?.({ text: yuan, sessionId: sid }).then((r) => {
-        if (!r || !r.ok || !jian.isConnected) return;
-        const biao = String(r.title || '').trim();
-        const dian = Array.isArray(r.points) ? r.points.map((x) => String(x || '').trim()).filter(Boolean) : [];
-        if (!biao && !dian.length) return;
-        jian.innerHTML = '';
-        if (biao) { const bt = document.createElement('div'); bt.className = 'jianJieBiaoTi'; bt.textContent = biao; jian.appendChild(bt); }
-        if (dian.length) { const ul = document.createElement('ul'); ul.className = 'jianJieYaoDian'; dian.forEach((d) => { const li = document.createElement('li'); li.textContent = d; ul.appendChild(li); }); jian.appendChild(ul); }
-      }).catch(() => { /* 结构化失败保留抽取式 */ });
-    } catch { /* noop */ }
-  }
-  function yingYongJianJieShiTu(heZi) {
-    if (!heZi || !window.WarmyJianJie) return;
-    shuaJianJieKai();
-    /* R295：用户「简洁输出」勾选总闸（默认关）＋守卫裁决，两者都开才生效 */
-    if (!state.jianJieShuChu || !__jianJieKai) return;
-    const sid = String(state.selectedChat && state.selectedChat.id || '');
-    heZi.querySelectorAll('.xiaoXi.them .bubble').forEach((pao) => {
-      if (pao.dataset.jianJieYiChu === '1') return;
-      if (pao.querySelector('pre, code, img, table')) return;
-      const yuan = pao.textContent || '';
-      if (yuan.trim().length <= 300) return;
-      const ya = window.WarmyJianJie.jianJieYaSuo(yuan, 0, __jianJiePeiZhi);
-      if (!ya || ya.length >= yuan.length * 0.85) return;
-      pao.dataset.jianJieYiChu = '1';
-      const yuanHtml = pao.innerHTML;
-      const jian = document.createElement('div');
-      jian.className = 'jianJieShiTu';
-      jian.textContent = ya;
-      const an = document.createElement('button');
-      an.type = 'button';
-      an.className = 'anNiuXiao jianJieZhanKai';
-      an.textContent = tOr('chat.expandOriginal', '展开原文');
-      let zhan = false;
-      an.onclick = () => {
-        zhan = !zhan;
-        if (zhan) {
-          pao.innerHTML = yuanHtml;
-          pao.appendChild(an);
-          an.textContent = tOr('chat.collapseOriginal', '收起简洁视图');
-        } else {
-          pao.innerHTML = '';
-          pao.appendChild(jian);
-          pao.appendChild(an);
-          an.textContent = tOr('chat.expandOriginal', '展开原文');
-        }
-      };
-      pao.innerHTML = '';
-      pao.appendChild(jian);
-      pao.appendChild(an);
-      /* ② 结构化可选：守卫启用时异步升级（不阻塞渲染，失败回落①） */
-      if (__jianJieJieGouKai) jianJieJieGouShengJi(jian, yuan, sid);
-    });
-  }
+  /* R333：机械「简洁输出」（R294-2/R295 抽取式压缩视图）已整体退役——三点菜单改为「更加自然」(renyu)。
+     回复一律原文显示，不再做任何机械压缩/结构化改写；压缩器、相关守卫与 IPC 一并移除。 */
 
   function renderChat(opts) {
     try {
@@ -8839,6 +9065,7 @@ async function langDuWenBen(text, btnEl) {
             + '</div></div>';
         })()
         + '</div>';
+      try { tongBuMaTouGuiWei(div); } catch { /* noop */ }
       // 悬停复制：一次委托绑定（复制 + 朗读）
       if (heZi.dataset.copyBound !== '1') {
         heZi.dataset.copyBound = '1';
@@ -9067,8 +9294,6 @@ async function langDuWenBen(text, btnEl) {
       jinHuaShuRuFenLan();
     } catch { /* 进化块画不出来不影响聊天 */ }
     chatRendered.set(sidNow, { n: xiaoXi.length, lastTs: zuiTs });
-    /* R294-2：长回复简洁视图（原文可展开）——在滚动定位前处理，高度变化一并计入 */
-    try { yingYongJianJieShiTu(heZi); } catch { /* 简洁视图画不出不影响原文 */ }
     /**
      * 用户点执行过程/中间回复的 summary ⇒ 记住"这一次是他手动开/关的"，整块重绘后恢复。
      * 用 capture 在默认动作之前按"即将变成的状态"记账，避免和系统自动展开打架。
@@ -9212,7 +9437,7 @@ async function langDuWenBen(text, btnEl) {
      *    回复完成后钉「最终回复」顶部（限制2）。
      */
     const zuiXiaoXiObj = xiaoXi[xiaoXi.length - 1] || null;
-    const wanCheng = youXinNeiRong && _liuShiShouWei.has(sid)
+    const wanCheng = youXinNeiRong && liuShiYiShou(sid)
       && !!zuiXiaoXiObj && zuiXiaoXiObj.role === 'them' && !zuiXiaoXiObj.system;
     /** 'complete' 档暂停到期 = 本次回复完成；'newReply' 档全程都要停，只有新回复才解除（在 tuisongXiaoxi/流式首帧处） */
     let zanTingZhong = !!st.pause;
@@ -9646,11 +9871,11 @@ async function langDuWenBen(text, btnEl) {
      * 主进程已拦过一次，但群聊/续派/本地回显等入口各有各的路径 ⇒ 这里再拦一道兜底，
      * 任何入口进来的纯标点都不进窗口、不写日志。
      */
-    if (role === 'them' && !(opts && opts.system)) shouHuiHuaLiu(String(chatId || ''));
+    if (role === 'them' && !(opts && opts.system)) shouHuiHuaLiuBenLun(String(chatId || ''), text);
     if (role !== 'wo' && !(opts && opts.system) && text && !youShiZhiWenBen(text)) {
       try { window.__biaoDianLanJie = (window.__biaoDianLanJie || 0) + 1; } catch { /* noop */ }
       // **收掉流式气泡**（真事故：纯标点回复被拦下后，流式里的「？」残留在界面上）
-      try { shouHuiHuaLiu(String(chatId || '')); } catch { /* noop */ }
+      try { shouHuiHuaLiuBenLun(String(chatId || ''), text); } catch { /* noop */ }
       return;
     }
     const xiangSi = kanZuiJin(yuanYou, role, text, 600000);
@@ -9688,8 +9913,8 @@ async function langDuWenBen(text, btnEl) {
       }
       // 正式回复到了 ⇒ 收掉流式"正在进行"的气泡（里面的思考块随之折叠）
       if (role === 'them' && !(opts && opts.system)) {
-        // 正式回复已落地 ⇒ 这一轮的流结束了：迟到的分片不许再新建气泡（真机：尾部多出「看过了。」）
-        try { shouHuiHuaLiu(String(chatId || '')); } catch { /* noop */ }
+        // 正式回复已落地 ⇒ 这一发请求的流结束了：迟到的分片不许再新建气泡（真机：尾部多出「看过了。」）
+        try { shouHuiHuaLiuBenLun(String(chatId || ''), text); } catch { /* noop */ }
       }
       /**
        * **未读角标**（微信式）：对方/牛马的新回复 +1。
@@ -9718,11 +9943,15 @@ async function langDuWenBen(text, btnEl) {
     if (!(opts && opts.noLog)) {
       try { void window.warmy.chatLogAppend?.({ sessionId: chatId, id: (opts && opts.id) || undefined, role, content: text, system: !!(opts && opts.system), stopped: !!(opts && opts.stopped), moXing: (opts && opts.moXing) || '', moXingJiangJi: (opts && opts.moXingJiangJi) || undefined, artifacts: Array.isArray(opts && opts.artifacts) ? opts.artifacts : undefined, promptTokens: (opts && opts.usage && opts.usage.promptTokens) || undefined, completionTokens: (opts && opts.usage && opts.usage.completionTokens) || undefined, cachedTokens: (opts && opts.usage && opts.usage.cacheHitTokens) || undefined, cacheReported: (opts && opts.usage) ? opts.usage.cacheReported : undefined, reasoningDuan: (role === 'them' && typeof yuanYou !== 'undefined' && yuanYou.length) ? (yuanYou[yuanYou.length - 1] && yuanYou[yuanYou.length - 1].reasoningDuan) || [] : undefined }); } catch { /* noop */ }
     }
-    /** 落地后这一段流就结束了：清掉临时思考段（下一条消息重新攒；停止现场已经取走副本） */
-    if (role === 'them' && !(opts && opts.system)) { try { siKaoQing(chatId); } catch { /* noop */ } }
+    /** 落地后这一段流就结束了：清掉临时思考段（下一条消息重新攒；停止现场已经取走副本）。
+     *  R333：**本轮还在跑**（多执行者/续派）时不许清——后面还要接着攒，清掉＝思考过程整段消失。 */
+    if (role === 'them' && !(opts && opts.system) && !state.sessionRuns?.[String(chatId || '')]?.running) { try { siKaoQing(chatId); } catch { /* noop */ } }
     /** 正式回复落了账 ⇒ 这一轮的半成品作废（主进程也同步删），不留重复的一份 */
     if (role === 'them' && chatId) {
-      _liuShiShouWei.add(String(chatId)); // R173 项4：正式回复后迟到分片一律丢
+      /* R333：本轮还在跑 ⇒ 只是「这一发请求收尾」，不是整轮收尾（否则下一次续派被误判成新任务，
+         把整轮思考/中间回复全清掉，用户看到回复出现又消失）。 */
+      if (state.sessionRuns?.[String(chatId)]?.running) _liuShiQingQiuShou.add(String(chatId));
+      else _liuShiShouWei.add(String(chatId)); // R173 项4：正式回复后迟到分片一律丢
       /** R324③：正式回复落地 = 本轮滚动目标确定（勾选贴底 / 未勾选钉这条回复顶部）。
        *  原来意图要等下一次 renderChat 才更新，中间的 keepScroll 重画/异步布局会按
        *  流式首帧的 {anchor,ts:0} 或旧 bottom 重放 ⇒ 视口落底或漂移。 */
@@ -9740,18 +9969,23 @@ async function langDuWenBen(text, btnEl) {
           }
         }
       } catch { /* noop */ }
-      try {
-        const qing = window.warmy.huiFuJinXing?.({ sessionId: String(chatId), clear: true });
-        if (qing && qing.catch) qing.catch(() => { /* noop */ });
-      } catch { /* noop */ }
+      /* R333：本轮还在跑时不许删半成品/中断现场——后面续派还要用，删了＝恢复现场丢 */
+      if (!state.sessionRuns?.[String(chatId)]?.running) {
+        try {
+          const qing = window.warmy.huiFuJinXing?.({ sessionId: String(chatId), clear: true });
+          if (qing && qing.catch) qing.catch(() => { /* noop */ });
+        } catch { /* noop */ }
+      }
       /** R324③：正常单聊轮末不走 endOfRound（只有队列/群聊路径走）——
        *  正式回复落地后按会话意图补四拍钉（rAF/140/450/1000ms），等归组折叠、
        *  内联互动面异步定高之后再校准一次，避免视口落底后无人补钉。 */
       try { if (!(opts && (opts.system || opts.stopped))) lunMoGunDongShouWei(chatId); } catch { /* noop */ }
       try {
-        if (state.jinXing) delete state.jinXing[String(chatId)];
-        if (state.jinXingWenGuo) state.jinXingWenGuo.delete(String(chatId));
-        if (state.planInterrupted) state.planInterrupted.delete(String(chatId));
+        if (!state.sessionRuns?.[String(chatId)]?.running) {
+          if (state.jinXing) delete state.jinXing[String(chatId)];
+          if (state.jinXingWenGuo) state.jinXingWenGuo.delete(String(chatId));
+          if (state.planInterrupted) state.planInterrupted.delete(String(chatId));
+        }
       } catch { /* noop */ }
     }
     /**
@@ -9774,16 +10008,17 @@ async function langDuWenBen(text, btnEl) {
   }
 
   /**
-   * R147 项9：插话三档的**唯一文案来源**（输入框图标菜单、待执行队列标签、升档按钮共用）。
-   * 旧队列标签是 `P4?极缓 : P3?较缓 : chat.p2`，P1/P2 全落到「急缓适中」——
-   * 这就是「有一档落空」的真因：加急项在队列里显示成适中，插入项也不显示「插入」。
-   * 语义：P1 加急=立刻停下换新内容（旧轮晚到返回丢弃）；P2 插入=本轮内部续派边界注入；
-   *       P3 排队=整次回复全部结束后再发；P4 极缓=历史遗留档，排到队尾。
+   * 插入方式固定三档（产品定稿，不存在第四档）：
+   *   P1 加急＝立刻停下当前轮换新内容（旧轮晚到返回丢弃）；
+   *   P2 插入＝本轮内部续派边界注入；
+   *   P3 排队＝整次回复全部结束后再发。
+   * 历史遗留的 P4「极缓」已从菜单/映射/升档梯全部移除；旧队列里的 P4 项归一为 P3。
+   * 注意：nan-yi-du / model-pick 里的「五级急缓」是任务难度内部刻度，与插入方式三档不是一回事，不得混用。
    */
-  const CHA_RU_BIAO_QIAN = { P1: 'chat.p1', P2: 'chat.insert', P3: 'board.queue', P4: 'urgency.verySlowLabel' };
-  const CHA_RU_SHENG = { P4: 'P3', P3: 'P2', P2: 'P1' };
+  const CHA_RU_BIAO_QIAN = { P1: 'chat.p1', P2: 'chat.insert', P3: 'board.queue' };
+  const CHA_RU_SHENG = { P3: 'P2', P2: 'P1' };
   function chaHuaBiaoQian(u) { return tOr(CHA_RU_BIAO_QIAN[String(u || 'P2')] || 'chat.insert', '插入'); }
-  /** 把队列里的 P2 项同步给主进程信箱（幂等整表替换）；P3/P4 不进信箱，仍由整轮结束后冲刷 */
+  /** 把队列里的 P2 项同步给主进程信箱（幂等整表替换）；P3 不进信箱（旧 P4 已归一为 P3），仍由整轮结束后冲刷 */
   function chaHuaTongBu(chatId) {
     try {
       if (!window.warmy?.chaHuaTongBu) return;
@@ -9834,7 +10069,7 @@ async function langDuWenBen(text, btnEl) {
         state.queues[k] = shuZu.map((x, i) => ({
           id: String(x?.id || '') || ('q' + Date.now() + '-' + i),
           text: String(x?.text || ''),
-          u: CHA_RU_BIAO_QIAN[String(x?.u || '')] ? String(x.u) : 'P2',
+          u: String(x?.u || '') === 'P4' ? 'P3' : (CHA_RU_BIAO_QIAN[String(x?.u || '')] ? String(x.u) : 'P2'),
           ts: Number(x?.ts || 0) || Date.now(),
           fuJian: Array.isArray(x?.fuJian) ? x.fuJian : [],
           status: 'queued',
@@ -11801,8 +12036,12 @@ async function langDuWenBen(text, btnEl) {
   }
   /** 自定义卡片弹窗：需求 5000 字上限，固定高度+滚动，取消/保存 */
   function showCustomCardDialog(edit) {
-    const root = $('duiHuaKuangGen');
-    if (!root) return;
+    let frame = null;
+    frame = dhkOpenFrame({
+      name: 'customCard',
+      cancelValue: null,
+      waiBu: () => { if (frame) frame.close(null); },
+    });
     $('duiHuaKuangBiaoTi').textContent = t('panel.customCard') || '自定义卡片';
     const duiHuaTi = $('duiHuaKuangTi');
     duiHuaTi.innerHTML = `
@@ -11813,15 +12052,17 @@ async function langDuWenBen(text, btnEl) {
     $('customReq').value = edit ? (edit.req || '') : '';
     if (edit) $('customRes').textContent = edit.res || '—';
     const dongZuoJi = $('duiHuaKuangDongZuoJi');
-    dongZuoJi.innerHTML = '';
     const cancel = document.createElement('button');
+    cancel.type = 'button';
     cancel.className = 'anNiuXiao';
     cancel.textContent = t('common.cancel') || '取消';
-    cancel.onclick = () => root.classList.add('yinCang');
+    cancel.onclick = () => frame.close(null);
     const save = document.createElement('button');
+    save.type = 'button';
     save.className = 'anNiuZhuYao';
     save.textContent = t('common.save') || '保存';
     save.onclick = async () => {
+      if (frame.closed) return;
       const req = ($('customReq')?.value || '').slice(0, 5000);
       const k = state.selectedChat && state.selectedChat.kind === 'single' ? 'single' : 'internal';
       state.customCards = state.customCards || [];
@@ -11841,11 +12082,10 @@ async function langDuWenBen(text, btnEl) {
         state.customCards.push({ kind: k, req, res });
       }
       try { window.warmy.settingsSave?.({ customCards: state.customCards }); } catch { /* noop */ }
-      root.classList.add('yinCang');
+      frame.close(true);
       refreshPanelVisibility();
     };
     dongZuoJi.append(cancel, save);
-    root.classList.remove('yinCang');
   }
   /* ── R514：会话门禁 / 独立复验卡片 ── */
   function menJinSid() { return String((state.selectedChat && state.selectedChat.id) || ''); }
@@ -13163,27 +13403,46 @@ window.__keYiLiaoTian = keYiLiaoTian;
       });
     }
     syncJia();
-    /* R295：简洁输出（勾选，默认关）——勾选后长回复显示抽取式简洁视图（原文完整保留可展开）；
-       ① 纯工程零模型成本默认，② 结构化对支持模型可选；分句器参数与守卫由 harness 自我改进裁决。 */
-    const miJian = $('caiDanTuBiaoJianJie');
-    const markJian = $('caiDanTuBiaoJianJieMark');
-    const syncJian = () => {
-      if (markJian) markJian.style.visibility = state.jianJieShuChu ? 'visible' : 'hidden';
-      if (miJian) {
-        miJian.setAttribute('aria-checked', state.jianJieShuChu ? 'true' : 'false');
-        miJian.title = tOr('chat.conciseOutputTip', '长回复默认显示简洁视图（原文完整保留，一键展开）；纯工程压缩零模型成本，支持结构化的模型可选结构化简洁。');
+    /* R333：「更加自然」（renyu）——替代已删除的机械「简洁输出」。
+       勾选＝给人看的文字先按 renyu 规则检查并整改；不勾＝原文直出、不做任何整理。
+       **全局**开关（不分会话），事实源＝settings.renyuEnabled（默认开），与主进程 renYuBridge 同一开关。 */
+    const miZiRan = $('caiDanTuBiaoZiRan');
+    const markZiRan = $('caiDanTuBiaoZiRanMark');
+    let ziRanOn = true;
+    const syncZiRan = () => {
+      if (markZiRan) markZiRan.style.visibility = ziRanOn ? 'visible' : 'hidden';
+      if (miZiRan) {
+        miZiRan.setAttribute('aria-checked', ziRanOn ? 'true' : 'false');
+        miZiRan.title = tOr('chat.moreNaturalTip', '更加自然：勾选后，给人看的回复先按 renyu 规则检查并整改（去机械腔、补齐必要说明），默认勾选；不勾选则原文直出，不做整理。');
       }
     };
-    if (miJian && !miJian.dataset.bound) {
-      miJian.dataset.bound = '1';
-      miJian.addEventListener('click', async () => {
-        await sheZhiHuiHuaMenuPref('jianJieShuChu', !state.jianJieShuChu);
-        /* 切换后重画聊天：开＝应用简洁视图，关＝恢复原文（原文一直在数据模型里） */
-        try { renderChat({ keepScroll: true }); } catch { /* noop */ }
+    if (miZiRan && !miZiRan.dataset.bound) {
+      miZiRan.dataset.bound = '1';
+      miZiRan.addEventListener('click', async () => {
+        const next = !ziRanOn;
+        ziRanOn = next;
+        syncZiRan();
+        try {
+          const r = await window.warmy.renyuQiYongSheZhi?.({ enabled: next });
+          if (r && r.ok === false) throw new Error(String(r.error || 'save-failed'));
+        } catch {
+          /* 保存失败就回滚勾选态，不许界面与主进程各说一套 */
+          ziRanOn = !next;
+          syncZiRan();
+          showToast(tOr('chat.moreNaturalSaveFail', '「更加自然」开关保存失败，请重试'));
+        }
       });
+      /* 启动读回真实设置（读不到按默认勾选） */
+      void (async () => {
+        try {
+          const s = await window.warmy.settingsGet();
+          ziRanOn = (((s && s.settings) || {}).renyuEnabled) !== false;
+        } catch { /* 读不到按默认开 */ }
+        syncZiRan();
+      })();
     }
-    syncJian();
-    window.__syncJian = syncJian;
+    syncZiRan();
+    window.__syncZiRan = syncZiRan;
     /* R298 开发模式：每会话独立开关，默认不勾；切换不中断在飞任务；分身继承所属会话。
        主进程按 sid 合并持久化（专用 IPC，不整 map 覆盖）；多窗口广播同步。 */
     const miKai = $('caiDanTuBiaoKaiFa');
@@ -13642,6 +13901,7 @@ window.__keYiLiaoTian = keYiLiaoTian;
     const hid = document.createElement('textarea');
     hid.id = 'atShuRu';
     hid.className = 'atShuRu';
+    hid.setAttribute('aria-label', tOr('chat.imeTargetTip', '输入法候选目标（隐藏）：搜索串只进这里，不在聊天框显示'));
     hid.setAttribute('autocomplete', 'off');
     hid.setAttribute('spellcheck', 'false');
     document.body.appendChild(hid);
@@ -13908,7 +14168,256 @@ window.__keYiLiaoTian = keYiLiaoTian;
   }
   // 门禁用：卡片音效的唯一入口（广播与轮询都走它）
   window.__xiangKaPianYin = xiangKaPianYin;
+    /* ══════════ R336：审批卡 / 选项卡**统一外观**（渲染层单一 owner） ══════════
+   * 产品口径（主人定稿）：
+   *  · 审批卡：只有固定三项 —— 允许一次 / 本会话总是允许 / 拒绝（不出现「推荐」与「其他」）。
+   *  · 选项卡：模型选项（至少一项带「推荐」）+ 永远有「其他」。
+   *  · 两者外观完全一致：同 class（.aiqKa）、同标题行、同问号气泡、同按钮行、同「选了会怎样」行。
+   * 三处来源全部走 tongYiKaPianHtml：#aiqHost（决策/授权卡）、#piZhunHost（权限审批）、#r307CardHost（续跑票据）。
+   */
+  const KA_YUN_XU_ID = new Set(['yes', 'allow', 'once', 'session', 'approve', 'ok', 'grant']);
+  const KA_JU_JUE_ID = new Set(['no', 'deny', 'reject', 'refuse']);
+  const KA_YUN_XU_BIAO = /^(?:同意|允许|批准|仅本次允许|本次允许|本会话允许|allow|yes|approve|ok|grant)$/i;
+  const KA_JU_JUE_BIAO = /^(?:拒绝|不允许|不执行|否|deny|no|reject|refuse|decline)$/i;
+  function kaXuanXiangLei(o) {
+    const id = String((o && o.id) || '').trim().toLowerCase();
+    const b = String((o && (o.biaoQian || o.label)) || '').trim();
+    if (KA_JU_JUE_ID.has(id) || KA_JU_JUE_BIAO.test(b)) return 'deny';
+    if (KA_YUN_XU_ID.has(id) || KA_YUN_XU_BIAO.test(b)) return 'allow';
+    return 'other';
+  }
+  /** 与主进程 shiPiZhunKa 同一套规则（防御性复核：主进程改了口径也不会把选择题画成审批卡）。 */
+  function shiPiZhunKa(options) {
+    const lei = (options || []).filter((o) => o && String(o.biaoQian || o.label || '').trim()).map(kaXuanXiangLei);
+    return lei.length >= 2 && lei.every((x) => x !== 'other') && lei.includes('allow') && lei.includes('deny');
+  }
+  const KA_WAN_HAO = '<svg class="ico hollowIco" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.2a2.6 2.6 0 1 1 3.6 2.4c-.8.36-1.1.9-1.1 1.8v.4"/><path d="M12 17.2h.01"/></svg>';
+  /** 审批卡固定三项（顺序固定：允许一次 → 本会话总是允许 → 拒绝）。 */
+  function piZhunAnNiu({ yunXuId, juJueId, standingId, keStanding, standingTip }) {
+    return [
+      { act: 'once', optId: yunXuId || '', label: tOr('aiq.allowOnce', '允许一次'), tip: tOr('aiq.allowOnceTip', '只放行这一次；下次同类操作还会再问你。'), primary: true },
+      { act: 'standing', optId: standingId || '', label: tOr('aiq.allowStanding', '本会话总是允许'), tip: keStanding ? (standingTip || tOr('aiq.allowStandingTip', '本会话内对同一操作不再询问；关闭会话后失效。')) : tOr('aiq.standingUnsupportedTip', '这张卡不支持「本会话总是允许」（一次性授权或逐次审批），只能选允许一次或拒绝。'), disabled: !keStanding },
+      { act: 'deny', optId: juJueId || '', label: tOr('aiq.deny', '拒绝'), tip: tOr('aiq.denyTip', '不执行这次操作。') },
+    ];
+  }
+  /**
+   * 统一卡片 HTML。m:
+   *  family: 'aiq' | 'pizhun' | 'r307'（只影响 data-* 标记，不影响外观）
+   *  kind:   'approval' | 'option' | 'status'
+   */
+  function tongYiKaPianHtml(m) {
+    const opts = (m.options || []).map((o) => {
+      const cls = 'anNiuXiao' + (o.primary ? ' anNiuZhuYao' : '') + (o.tuiJian ? ' aiqTuiJianNiu' : '');
+      const tip = o.tip ? ` title="${escapeHtml(String(o.tip))}"` : '';
+      const dis = o.disabled ? ' disabled aria-disabled="true"' : '';
+      const optAttr = o.optId != null && o.optId !== '' ? ` data-opt="${escapeHtml(String(o.optId))}"` : '';
+      const aiqAttr = '';
+      const tui = o.tuiJian ? '<span class="aiqTuiJian">' + escapeHtml(tOr('aiq.recommended', '推荐')) + '</span>' : '';
+      return `<button type="button" class="${cls}" data-ka-act="${escapeHtml(String(o.act || ''))}"${optAttr}${aiqAttr}${tip}${dis}>${escapeHtml(String(o.label || ''))}${tui}</button>`;
+    }).join(' ');
+    const jiShu = (Number(m.total) > 1 && m.index != null) ? '<span class="aiqJiShu">' + (Number(m.index) + 1) + '/' + Number(m.total) + '</span>' : '';
+    const bangZhu = m.help
+      ? '<button type="button" class="ddWen" aria-label="?" title="' + escapeHtml(tOr('aiq.helpLabel', '这张卡是干什么的')) + '">' + KA_WAN_HAO + '<span class="ddDesc">' + escapeHtml(String(m.help)) + '</span></button>'
+      : '';
+    const tiHtml = m.ti ? (() => {
+      const tiText = String(m.ti || '');
+      const cmdMatch = tiText.match(/命令全文[:：]\s*\n?([\s\S]*?)(?=\n风险[:：]|$)/);
+      if (cmdMatch) {
+        const cmd = cmdMatch[1].trim();
+        const before = tiText.slice(0, cmdMatch.index).trim();
+        const after = tiText.slice(cmdMatch.index + cmdMatch[0].length).trim();
+        return `<div class="jingYin">${escapeHtml(before)}</div>`
+          + `<details class="aiqCmdFold"><summary>${escapeHtml(tOr('aiq.showCmd', '展开命令全文'))}</summary><pre class="aiqCmdText">${escapeHtml(cmd)}</pre></details>`
+          + (after ? `<div class="jingYin">${escapeHtml(after)}</div>` : '');
+      }
+      return `<div class="jingYin">${escapeHtml(tiText)}</div>`;
+    })() : '';
+    const custom = m.custom
+      ? `<div class="aiqCustom yinCang"><input class="aiqShuRu" placeholder="${escapeHtml(String(m.custom.placeholder || ''))}" title="${escapeHtml(String(m.custom.tip || tOr('aiq.customTip', '自己填写说明。')))}"/>`
+        + `<button type="button" class="anNiuZhuYao" data-ka-submit="1" title="${escapeHtml(tOr('aiq.submitTip', '提交你填写的说明。'))}">${escapeHtml(String(m.custom.submit || tOr('aiq.submit', '提交决定')))}</button></div>`
+      : '';
+    const attrs = Object.entries(m.attrs || {}).map(([k, v]) => ` data-${escapeHtml(String(k))}="${escapeHtml(String(v))}"`).join('');
+    return `<div class="aiqKa" data-ka-family="${escapeHtml(String(m.family || ''))}" data-ka-kind="${escapeHtml(String(m.kind || ''))}" data-qid="${escapeHtml(String(m.id || ''))}"${attrs}>`
+      + `<div class="aiqBiaoTi">${jiShu}${escapeHtml(String(m.title || ''))}${bangZhu}</div>`
+      + tiHtml
+      + (m.extraHtml || '')
+      + (m.statusText ? `<div class="jingYin">${escapeHtml(String(m.statusText))}</div>` : '')
+      + (opts ? `<div class="aiqOpts">${opts}</div>` : '')
+      + (m.houGuo ? `<div class="jingYin aiqJuJue">${escapeHtml(tOr('aiq.whatHappens', '选了会怎样：'))} ${escapeHtml(String(m.houGuo))}</div>` : '')
+      + custom
+      + '</div>';
+  }
+  /** 续跑票据的可编辑字段（折叠在卡片里，批准时按最终值执行）。 */
+  function r307ZiDuanHtml(q) {
+    const props = (q.response_schema && q.response_schema.properties) || {};
+    const names = Object.keys(props);
+    if (!names.length) return '';
+    const tip = tOr('r307.fieldTip', '可以改；不改就按原值执行。');
+    const rows = names.map((name) => {
+      const spec = props[name] || {};
+      const v = q.initial ? q.initial[name] : undefined;
+      const biao = escapeHtml(String(spec.title || name));
+      if (Array.isArray(spec.enum)) {
+        const fan = { append: tOr('r307.modeAppend', '追加'), replace: tOr('r307.modeReplace', '覆盖') };
+        return `<label class="r307Field">${biao}<select data-r307-field="${escapeHtml(name)}" title="${escapeHtml(tip)}">`
+          + spec.enum.map((x) => `<option value="${escapeHtml(String(x))}"${String(x) === String(v) ? ' selected' : ''}>${escapeHtml(String(fan[x] || x))}</option>`).join('')
+          + '</select></label>';
+      }
+      if (spec.type === 'array' || spec.multiline) {
+        const wen = Array.isArray(v) ? v.join(String.fromCharCode(10)) : String(v == null ? '' : v);
+        return `<label class="r307Field">${biao}<textarea data-r307-field="${escapeHtml(name)}" rows="${spec.type === 'array' ? 4 : 5}" title="${escapeHtml(tip)}">${escapeHtml(wen)}</textarea></label>`;
+      }
+      return `<label class="r307Field">${biao}<input type="text" data-r307-field="${escapeHtml(name)}" value="${escapeHtml(String(v == null ? '' : v))}" title="${escapeHtml(tip)}"/></label>`;
+    }).join('');
+    return `<details class="aiqCmdFold r307Fold"><summary>${escapeHtml(tOr('r307.editFold', '展开可编辑内容（批准时按这里的最终值执行）'))}</summary>${rows}`
+      + `<details class="r307Diff" hidden><summary>${escapeHtml(tOr('r307.showDiff', '查看修改前后'))}</summary><pre class="aiqCmdText" data-r307-diff></pre></details></details>`;
+  }
+  function r307DuZiDuan(ka, q) {
+    const props = (q.response_schema && q.response_schema.properties) || {};
+    const out = {};
+    ka.querySelectorAll('[data-r307-field]').forEach((el) => {
+      const name = String(el.getAttribute('data-r307-field') || '');
+      if (!name) return;
+      const spec = props[name] || {};
+      const v = el.value;
+      out[name] = spec.type === 'array' ? String(v).split(/\r?\n/).filter((s) => s.trim()) : v;
+    });
+    const ini = q.initial || {};
+    for (const k of Object.keys(ini)) if (!(k in out)) out[k] = ini[k];
+    return out;
+  }
+  function r307GengXinDiff(ka, q) {
+    const props = (q.response_schema && q.response_schema.properties) || {};
+    const ini = q.initial || {};
+    const nl = String.fromCharCode(10);
+    const changed = [];
+    ka.querySelectorAll('[data-r307-field]').forEach((el) => {
+      const name = String(el.getAttribute('data-r307-field') || '');
+      const spec = props[name] || {};
+      const yuan = Array.isArray(ini[name]) ? ini[name].join(nl) : String(ini[name] == null ? '' : ini[name]);
+      const xian = String(el.value == null ? '' : el.value);
+      if (xian !== yuan) changed.push(String(spec.title || name) + '：' + nl + '原值：' + yuan + nl + '最终值：' + xian);
+    });
+    const box = ka.querySelector('[data-r307-diff]');
+    const wrap = ka.querySelector('.r307Diff');
+    if (box) box.textContent = changed.join(nl + nl);
+    if (wrap) wrap.hidden = !changed.length;
+  }
+  function r307KaTiShi(ka, wen) {
+    let el = ka.querySelector('[data-ka-msg]');
+    if (!el) {
+      el = document.createElement('div');
+      el.setAttribute('data-ka-msg', '1');
+      el.setAttribute('role', 'status');
+      el.className = 'jingYin';
+      ka.appendChild(el);
+    }
+    el.textContent = String(wen || '');
+  }
+  /** R307 续跑票据 → 统一卡片模型（审批 / 选项 / 状态三类）。 */
+  function r307KaPianHtml(q, index, total) {
+    const kind = String(q.kind || '');
+    const helpPiZhun = tOr('aiq.helpApproval', '审批卡：只有三项 —— 允许一次（只放行这一次）、本会话总是允许（本会话内对同一对象不再询问）、拒绝（不执行）。');
+    const helpXuanXiang = tOr('aiq.helpOption', '选项卡：带「推荐」的是首选；也可以选「其他」自己写说明（只补充任务上下文，不能授予操作权限）。');
+    if (q.status !== 'pending') {
+      return tongYiKaPianHtml({
+        family: 'r307', kind: 'status', id: q.id, title: q.title, ti: q.detail, index, total, help: helpPiZhun,
+        statusText: q.status === 'uncertain' ? tOr('r307.statusUncertain', '执行状态待核实。没有自动重做。') : tOr('r307.statusApproved', '已批准，等待当时的任务继续。'),
+        options: q.canResume ? [{ act: 'resume', label: tOr('r307.resume', '继续暂停的任务'), tip: tOr('r307.resumeTip', '按这张卡已确认的内容继续当时的任务。'), primary: true }] : [],
+        attrs: { 'r307-kind': kind },
+      });
+    }
+    if (kind === 'clarify') {
+      const lie = (Array.isArray(q.options) ? q.options : []).map((x) => String(x || '')).filter((x) => x.trim());
+      const tui = Number.isInteger(q.tuiJianIndex) && q.tuiJianIndex >= 0 && q.tuiJianIndex < lie.length ? q.tuiJianIndex : 0;
+      const options = lie.length
+        ? lie.map((x, i) => ({ act: 'opt:' + i, label: x, tip: tOr('aiq.optionTip', '选这一项。'), tuiJian: i === tui }))
+        : [{ act: 'opt:0', label: tOr('r307.confirmOther', '确认按此补充说明执行'), tip: tOr('r307.confirmOtherTip', '按卡片里写的补充说明继续；只补充任务上下文，不授予操作权限。'), tuiJian: true }];
+      options.push({ act: 'custom', label: tOr('aiq.custom', '其他'), tip: tOr('aiq.customTip', '自己填写说明：只补充任务上下文，不能授予操作权限。') });
+      return tongYiKaPianHtml({
+        family: 'r307', kind: 'option', id: q.id, title: q.title, ti: q.detail, index, total, help: helpXuanXiang,
+        options,
+        custom: { placeholder: tOr('aiq.customPlaceholder', '请填写会影响结果的明确要求（这不是操作授权）'), tip: tOr('aiq.customTip', '自己填写说明：只补充任务上下文，不能授予操作权限。'), submit: tOr('aiq.submit', '提交决定') },
+        attrs: { 'r307-kind': kind },
+      });
+    }
+    if (kind === 'undo') {
+      /* 旧存档遗留（现在不再新建）：按选项卡渲染两项；回执结构里没有可填字段，所以不带「其他」。 */
+      return tongYiKaPianHtml({
+        family: 'r307', kind: 'option', id: q.id, title: q.title, ti: q.detail, index, total, help: helpXuanXiang,
+        options: [
+          { act: 'opt:0', label: tOr('r307.undoYes', '一键回滚'), tip: tOr('r307.undoYesTip', '把这一处改回批准前的样子。') },
+          { act: 'opt:1', label: tOr('r307.undoNo', '保留'), tip: tOr('r307.undoNoTip', '保留现在的内容，不回滚。'), tuiJian: true },
+        ],
+        attrs: { 'r307-kind': kind },
+      });
+    }
+    if (kind === 'action') {
+      return tongYiKaPianHtml({
+        family: 'r307', kind: 'status', id: q.id, title: q.title, ti: q.detail, index, total, help: helpPiZhun,
+        statusText: tOr('r307.statusUncertain', '执行状态待核实。没有自动重做。'),
+        options: [], attrs: { 'r307-kind': kind },
+      });
+    }
+    /* 审批类：write_file（审批工作区写入）/ plan（执行前批准计划）/ duty-threshold（值班休眠阈值变更） */
+    return tongYiKaPianHtml({
+      family: 'r307', kind: 'approval', id: q.id, title: q.title, ti: q.detail, index, total, help: helpPiZhun,
+      extraHtml: r307ZiDuanHtml(q),
+      options: piZhunAnNiu({ keStanding: true, standingTip: tOr('r307.standingTip', '本会话内对同一类审批（写入 / 计划 / 值班阈值）不再询问；会话删除或应用重启后失效。') }),
+      attrs: { 'r307-kind': kind },
+    });
+  }
+  function r307BangDing(ka, q, done) {
+    const base = { id: q.id, revision: q.revision, nonce: q.nonce, schemaVersion: q.schemaVersion };
+    const send = async (payload) => {
+      try {
+        const r = await window.warmy.resumeCardAnswer({ ...base, ...payload });
+        if (!r?.ok) { r307KaTiShi(ka, String(r?.error || tOr('aiq.notEffective', '该选择未生效'))); return; }
+        if (r.refresh && q.sid) { try { void loadSessionMessages(q.sid); } catch { /* noop */ } }
+        ka.remove(); done?.();
+      } catch { r307KaTiShi(ka, tOr('aiq.submitFailed', '提交失败，未执行。')); }
+    };
+    ka.onclick = (e) => {
+      const b = e.target.closest && e.target.closest('[data-ka-act],[data-ka-submit]');
+      if (!b || b.disabled) return;
+      const act = b.getAttribute('data-ka-act') || (b.hasAttribute('data-ka-submit') ? 'submit' : '');
+      if (act === 'custom') {
+        ka.querySelector('.aiqCustom')?.classList.remove('yinCang');
+        try { ka.querySelector('.aiqShuRu')?.focus(); } catch { /* noop */ }
+        return;
+      }
+      if (act === 'submit') {
+        const zhi = String(ka.querySelector('.aiqShuRu')?.value || '');
+        if (!zhi.trim()) { r307KaTiShi(ka, tOr('aiq.needText', '请先填写内容再提交。')); return; }
+        void send({ accept: true, response: { detail: zhi } });
+        return;
+      }
+      if (act === 'resume') { void send({ resume: true }); return; }
+      if (act.startsWith('opt:')) {
+        const i = Number(act.slice(4));
+        if (String(q.kind || '') === 'undo') { void send({ accept: i === 0, response: {} }); return; }
+        const lie = Array.isArray(q.options) ? q.options : [];
+        const text = lie.length ? String(lie[i] == null ? '' : lie[i]) : String((q.initial && q.initial.detail) || '');
+        void send({ accept: true, response: { detail: text } });
+        return;
+      }
+      if (act === 'deny') { void send({ accept: false }); return; }
+      /* 审批：允许一次 / 本会话总是允许（后者额外记本会话常驻授权） */
+      void send({ accept: true, response: r307DuZiDuan(ka, q), ...(act === 'standing' ? { standing: true } : {}) });
+    };
+    ka.oninput = () => { r307GengXinDiff(ka, q); };
+  }
+  /** R336：续跑票据统一走 tongYiKaPianHtml（审批卡固定三项 / 选项卡推荐 + 其他）。 */
   function r307HuaKa(q, done) {
+    const bao = document.createElement('div');
+    bao.innerHTML = r307KaPianHtml(q, 0, 1);
+    const ka = bao.firstElementChild;
+    if (!ka) return bao;
+    r307BangDing(ka, q, done);
+    return ka;
+  }
+  /** R336：旧内联构造器已退役（保留原文供追溯；任何调用点都不再使用它）。 */
+  function r307HuaKaLegacyRetired(q, done) {
     const form = document.createElement('form');
     form.className = 'r307Card';
     const title = document.createElement('strong'); title.textContent = q.title;
@@ -14007,7 +14516,7 @@ window.__keYiLiaoTian = keYiLiaoTian;
     if (rec) { clearInterval(rec.timer); ziDongGuangJi.delete(k); }
     ziDongYiQuXiao.add(k);
     try {
-      document.querySelectorAll('#aiqHost [data-aiq="' + CSS.escape(k) + '"]').forEach((b) => b.classList.remove('aiqZiDongGuang'));
+      document.querySelectorAll('#aiqHost [data-qid="' + CSS.escape(k) + '"] [data-opt]').forEach((b) => b.classList.remove('aiqZiDongGuang'));
     } catch { /* noop */ }
   }
   function qiZiDongGuang(pending, host) {
@@ -14020,7 +14529,7 @@ window.__keYiLiaoTian = keYiLiaoTian;
       if (q.oneTime || (q.kind || 'choice') !== 'choice' || ziDongYiQuXiao.has(k) || ziDongGuangJi.has(k)) continue;
       const tui = (q.options || []).find((o) => o && o.tuiJian);
       if (!tui) continue;
-      const btn = host.querySelector('[data-aiq="' + CSS.escape(k) + '"][data-opt="' + CSS.escape(String(tui.id)) + '"]');
+      const btn = host.querySelector('[data-qid="' + CSS.escape(k) + '"] [data-opt="' + CSS.escape(String(tui.id)) + '"]');
       if (!btn) continue;
       const deadline = Date.now() + 23000;
       btn.classList.add('aiqZiDongGuang');
@@ -14042,6 +14551,108 @@ window.__keYiLiaoTian = keYiLiaoTian;
       }, 100);
       ziDongGuangJi.set(k, { timer, deadline });
     }
+  }
+  /** R336：#aiqHost 的卡片统一由 tongYiKaPianHtml 构造（审批卡固定三项 / 选项卡推荐 + 其他）。 */
+  function aiqKaPianHtml(q, items, zongShu) {
+    const qi = items.findIndex((x) => String(x.id) === String(q.id));
+    const opts = (q.options || []).map((o) => ({ id: String(o.id), biaoQian: String(o.biaoQian || ''), description: o.description, tuiJian: !!o.tuiJian }));
+    const mimicVoiceCard = String(q.sessionId || q.groupId || '') === 'mimic-pet';
+    const piZhun = shiPiZhunKa(opts);
+    let options;
+    let custom = null;
+    let help;
+    if (piZhun) {
+      const yunXu = opts.find((o) => kaXuanXiangLei(o) === 'allow');
+      const juJue = opts.find((o) => kaXuanXiangLei(o) === 'deny');
+      const sessionOpt = opts.find((o) => String(o.id).toLowerCase() === 'session' || /^本会话允许$/.test(String(o.biaoQian).trim()));
+      /* R337：任何授权卡都要能用「本会话总是允许」——主进程保证审批卡一定带 standingOptionId */
+      const keChangZhu = !!q.standingOptionId;
+      options = piZhunAnNiu({
+        yunXuId: yunXu ? yunXu.id : '', juJueId: juJue ? juJue.id : '', standingId: sessionOpt ? sessionOpt.id : '',
+        keStanding: keChangZhu || !!sessionOpt,
+        standingTip: keChangZhu
+          ? tOr('aiq.allowStandingTip', '本会话内对同一操作不再询问；关闭会话后失效。')
+          : tOr('aiq.allowStandingSessionOptTip', '本次会话内允许这类操作（由工具侧记录，不写进授权清单）。'),
+      });
+      help = tOr('aiq.helpApproval', '审批卡：只有三项 —— 允许一次（只放行这一次）、本会话总是允许（本会话内对同一操作不再询问）、拒绝（不执行）。');
+    } else {
+      options = opts.map((o, oi) => ({
+        act: 'opt:' + o.id, optId: o.id,
+        label: mimicVoiceCard ? (oi < 26 ? String.fromCharCode(65 + oi) + '/' : '') + (oi + 1) + ': ' + o.biaoQian : o.biaoQian,
+        tip: o.description ? String(o.description) : tOr('aiq.optionTip', '选这一项。'),
+        tuiJian: !!o.tuiJian,
+      }));
+      options.push({ act: 'custom', label: tOr('aiq.custom', '其他'), tip: tOr('aiq.customTip', '自己填写说明：只补充任务上下文，不能授予操作权限。') });
+      custom = {
+        placeholder: tOr('aiq.customPlaceholder', '请填写会影响结果的明确要求（这不是操作授权）'),
+        tip: tOr('aiq.customTip', '自己填写说明：只补充任务上下文，不能授予操作权限。'),
+        submit: tOr('aiq.submit', '提交决定'),
+      };
+      help = tOr('aiq.helpOption', '选项卡：带「推荐」的是首选；也可以选「其他」自己写说明（只补充任务上下文，不能授予操作权限）。');
+    }
+    const houGuo = opts.filter((o) => o && o.description).map((o) => String(o.biaoQian) + ' = ' + String(o.description)).join(' ｜ ');
+    return tongYiKaPianHtml({
+      family: 'aiq', kind: piZhun ? 'approval' : 'option', id: q.id,
+      title: String(q.biaoTi || q.title || ''), ti: String(q.ti || ''),
+      index: qi, total: zongShu, help, options, custom, houGuo,
+      attrs: { qtitle: String(q.biaoTi || q.title || ''), qtip: String(q.ti || '') },
+    });
+  }
+  function aiqZuoDaHou(id, qunId) {
+    try { state.aiQuestions = (state.aiQuestions || []).map((q) => q.id === id ? { ...q, status: 'answered', answered: true } : q); } catch { /* noop */ }
+    try {
+      const q0 = (state.aiQuestions || []).find((q) => q && q.id === id);
+      const sid0 = String((q0 && (q0.sessionId || q0.groupId)) || qunId || '');
+      if (sid0 && state.aiqBenLun && state.aiqBenLun.get && state.aiqBenLun.get(sid0)) {
+        const haiYou = (state.aiQuestions || []).some((q) => q && q.status === 'pending' && !q.answered && (q.sessionId === sid0 || q.groupId === sid0));
+        if (!haiYou) state.aiqBenLun.delete(sid0);
+      }
+    } catch { /* noop */ }
+    renderAiQuestions();
+    try { renderList(); } catch { /* noop */ }
+    try { gengXinDiYiLieYuanDian(); } catch { /* noop */ }
+  }
+  /** R336：统一事件委托（一张卡只作答一次；重复点击/数字键重复触发都忽略）。 */
+  function aiqBangDing(host, qunId) {
+    host.onclick = async (e) => {
+      const b = e.target.closest && e.target.closest('[data-ka-act],[data-ka-submit]');
+      if (!b || b.disabled) return;
+      const ka = b.closest('.aiqKa');
+      if (!ka || ka.dataset.kaBusy === '1') return;
+      const id = ka.getAttribute('data-qid') || '';
+      const act = b.getAttribute('data-ka-act') || (b.hasAttribute('data-ka-submit') ? 'submit' : '');
+      const qCur = (state.aiQuestions || []).find((x) => String(x.id) === String(id));
+      const noncePart = qCur?.oneTime ? { nonce: qCur.nonce } : {};
+      if (act === 'custom') {
+        ka.querySelector('.aiqCustom')?.classList.remove('yinCang');
+        try { ka.querySelector('.aiqShuRu')?.focus(); } catch { /* noop */ }
+        return;
+      }
+      ka.dataset.kaBusy = '1';
+      try { tingZiDongGuang(id); } catch { /* noop */ }
+      let r2 = null;
+      try {
+        if (act === 'submit') {
+          const zhi = String(ka.querySelector('.aiqShuRu')?.value || '');
+          if (!zhi.trim()) { ka.dataset.kaBusy = ''; r307KaTiShi(ka, tOr('aiq.needText', '请先填写内容再提交。')); return; }
+          r2 = await window.warmy.aiQuestionAnswer?.({ id, optionId: '__custom__', customText: zhi, ...noncePart });
+        } else if (act === 'standing') {
+          const optId = b.getAttribute('data-opt') || '';
+          r2 = (qCur && qCur.standingOptionId)
+            ? await window.warmy.aiQuestionAnswer?.({ id, scope: 'session' })
+            : await window.warmy.aiQuestionAnswer?.({ id, optionId: optId, ...noncePart });
+        } else {
+          const optId = act.startsWith('opt:') ? act.slice(4) : (b.getAttribute('data-opt') || '');
+          r2 = await window.warmy.aiQuestionAnswer?.({ id, optionId: optId, ...noncePart });
+        }
+      } catch { r2 = { ok: false, error: tOr('aiq.submitFailed', '提交失败，未执行。') }; }
+      if (!r2 || r2.ok === false) {
+        ka.dataset.kaBusy = '';
+        try { r307KaTiShi(ka, String((r2 && r2.error) || tOr('aiq.notEffective', '该选择未生效'))); } catch { /* noop */ }
+        return;
+      }
+      aiqZuoDaHou(id, qunId);
+    };
   }
   function renderAiQuestions() {
     const host = $('aiqHost');
@@ -14109,7 +14720,9 @@ window.__keYiLiaoTian = keYiLiaoTian;
          * 只有 1 张时藏掉徽章；多张时每张都标。
          */
         const zongShu = items.length;
-        host.innerHTML = pending.map((q) => {
+        host.innerHTML = pending.map((q) => aiqKaPianHtml(q, items, zongShu)).join('');
+        /* R336：旧内联构造器退役（保留原文供追溯，不再调用）。 */
+        const __retiredAiqInline = (q) => {
           const qi = items.findIndex((x) => String(x.id) === String(q.id));
           /* R149 项9：选项固定顺序 = 允许一次、允许(长期)、拒绝、其他 */
           const mimicVoiceCard = String(q.sessionId || q.groupId || '') === 'mimic-pet';
@@ -14180,8 +14793,10 @@ window.__keYiLiaoTian = keYiLiaoTian;
             <div class="aiqCustom yinCang"><input class="aiqShuRu" placeholder="${escapeHtml(t('aiq.custom')||'')}"/>
               <button class="anNiuZhuYao" data-aiq-submit="${escapeHtml(q.id)}">${escapeHtml(t('aiq.submit')||'OK')}</button></div>
           </div>`;
-        }).join('');
+        };
         // 音效已在上面 `xiangKaPianYin` 里处理（与绘制解耦），这里不再重复播
+        aiqBangDing(host, qunId);
+        /* R336：旧逐按钮绑定退役（新卡片不再带 [data-aiq]/[data-aiq-submit]，这里找不到元素＝空转）。 */
         host.querySelectorAll('[data-aiq]').forEach((b) => {
           b.onclick = async () => {
             const id = b.getAttribute('data-aiq');
@@ -14890,9 +15505,91 @@ window.__keYiLiaoTian = keYiLiaoTian;
     if (d && d.generation != null && Number(d.generation) !== run.generation) return false;
     return !!d && Number(d.ts) >= run.since;
   }
+  /**
+   * R333：慢模型「回复出现又消失」根因修复①——**同一用户轮内，这一发请求已产出的正文不许凭空抹掉**。
+   * 以前续派/收口直接 `delete streamBuf[sid]`：模型已经吐出来、用户正在看的正文既没落地成消息、
+   * 也没进中间回复，于是整段消失；下一发请求再吐字又出现 ⇒ 看起来像「后台在整理输出」。
+   * 现在先把实质正文转成**中间回复**留在时间线上（与工具开始那一刻同一套机制），再清这一发请求的缓冲。
+   */
+  function baoLiuBenLunZhengWen(sid) {
+    const b = state.streamBuf && state.streamBuf[sid];
+    const zj = String((b && b.content) || '').trim();
+    if (!zj || !youShiZhiWenBen(zj)) return false;
+    state.streamInterim = state.streamInterim || Object.create(null);
+    const lie = state.streamInterim[sid] || (state.streamInterim[sid] = []);
+    const last = lie[lie.length - 1];
+    if (last && String(last.text || '') === zj) return false;   // 同一段不重复入线
+    lie.push({ ts: Number((b && b.contentAt) || Date.now()), text: zj });
+    if (lie.length > 80) lie.shift();
+    if (b) { b.content = ''; b.contentAt = 0; }
+    _liuShiDaiHua.delete(sid);
+    /* 朗读回复：与工具开始那一刻同口径（只读内容，不读思考/执行） */
+    try {
+      if (autoReadOf(sid)) void (async () => { try { await langDuWenBen(zj); } catch { /* noop */ } })();
+    } catch { /* noop */ }
+    return true;
+  }
+  /**
+   * R333：根因修复②——**请求边界收口**（不是整轮收尾）。
+   * 只清这一发请求的流式正文（已转中间回复），保留整轮思考分段/中间回复/中断现场；
+   * 不打整轮收尾标记（否则后续分片全被丢），也不通知主进程删半成品。
+   */
+  function shouBenCiQingQiu(sid) {
+    if (!sid) return;
+    baoLiuBenLunZhengWen(sid);
+    if (state.streamBuf) delete state.streamBuf[sid];
+    delete _liuShiZuiHou[sid];
+    delete jinXingShangCi[sid];
+    _liuShiDaiBump(sid);
+    _liuShiDaiHua.delete(sid);
+    if (String(state.selectedChat?.id || '') !== sid) { _liuShiQingQiuShou.add(sid); return; }
+    const youNei = ((state.streamInterim && state.streamInterim[sid]) || []).length || siKaoQuDuan(sid).length;
+    if (youNei) {
+      /* 立刻重画：正文转成中间回复后仍留在时间线上，用户看不到「消失」 */
+      try { xuanRanLiuShiKuai(sid, { reasoning: '', content: '', contentAt: 0 }); } catch { /* noop */ }
+    } else {
+      /* 本来就没产出 ⇒ 撤掉空流式行（不留一个只有头像的空气泡） */
+      try { const n = $('xiaoXiJi')?.querySelector('[data-streaming="1"]'); if (n) n.remove(); } catch { /* noop */ }
+    }
+    _liuShiQingQiuShou.add(sid);
+  }
+  /**
+   * R333：根因修复③——正式回复落地时收走流式气泡，但**本轮还在跑**时：
+   *   · 流式里攒着与这条落地回复**不同**的正文（别的执行者/整理改写前的原文）⇒ 留成中间回复，不许抹掉；
+   *   · 只打请求级收尾标记，整轮思考分段/中断现场保留（下一次续派还是同一轮）。
+   */
+  function shouHuiHuaLiuBenLun(sid, luoDiWen) {
+    const k = String(sid || '');
+    if (!k) return;
+    const run = state.sessionRuns && state.sessionRuns[k];
+    if (!run || !run.running) { shouHuiHuaLiu(k); return; }
+    const b = state.streamBuf && state.streamBuf[k];
+    const zj = String((b && b.content) || '').trim();
+    const gui = (s) => String(s || '').replace(/\s+/g, ' ').trim();
+    const buTong = !!zj && youShiZhiWenBen(zj) && gui(zj) !== gui(luoDiWen) && !gui(luoDiWen).includes(gui(zj));
+    const ts = Number((b && b.contentAt) || Date.now());
+    if (state.streamBuf) delete state.streamBuf[k];
+    /* R333：只剔掉与这条落地回复**同文**的中间回复（避免重复显示）；
+       其余卡片（先前请求/别的执行者攒下的正文）一律保留——整表删掉就是「回复出现又消失」的根因。 */
+    const jiu = (state.streamInterim && state.streamInterim[k]) || [];
+    const bao = jiu.filter((x) => x && gui(x.text) !== gui(luoDiWen) && !gui(luoDiWen).includes(gui(x.text)));
+    if (buTong && !bao.some((x) => gui(x.text) === gui(zj))) bao.push({ ts, text: zj });
+    if (bao.length) {
+      state.streamInterim = state.streamInterim || Object.create(null);
+      state.streamInterim[k] = bao.slice(-80);
+    } else if (state.streamInterim) delete state.streamInterim[k];
+    delete _liuShiZuiHou[k];
+    delete jinXingShangCi[k];
+    _liuShiQingQiuShou.add(k);
+    if (String(state.selectedChat?.id || '') !== k) return;
+    _liuShiDaiBump(k);
+    _liuShiDaiHua.delete(k);
+    try { shouLiuShiKuai(); } catch { /* noop */ }
+  }
   function shouHuiHuaLiu(sid) {
     if (!sid) return;
     _liuShiShouWei.add(sid);
+    _liuShiQingQiuShou.delete(sid);
     if (state.streamBuf) delete state.streamBuf[sid];
     if (state.streamInterim) delete state.streamInterim[sid];
     if (state.liuShiLuYou) delete state.liuShiLuYou[sid];
@@ -14946,11 +15643,10 @@ window.__keYiLiaoTian = keYiLiaoTian;
          * 项10 复修：`wanJia`（独立窗后开、半路补上这一轮）**什么都不许清** ——
          * 流式气泡里已经攒的内容就是用户正在看的回复现场。
          */
-        if (state.streamBuf) delete state.streamBuf[sid];
+        /* R333：已产出正文先转中间回复再清缓冲（慢模型多请求轮不再「出现又消失」） */
         _liuShiShouWei.delete(sid);
-        _liuShiDaiBump(sid);
-        _liuShiDaiHua.delete(sid);
-        delete jinXingShangCi[sid];
+        shouBenCiQingQiu(sid);
+        _liuShiQingQiuShou.delete(sid);
       }
       const now = Number(opts.ts) || Date.now();
       run = state.sessionRuns[sid] = {
@@ -16181,16 +16877,20 @@ async function deliver(chatId, text, u, fuJian) {
     // 发送前先摘下附件（随后清空输入区），随本轮一直传到 deliver
     const fuJianJi = (state.attachments || []).map((a) => ({ name: a.name || a.ming || '', path: a.path || '', dataUrl: a.dataUrl || '', bytes: Number(a.bytes) || 0 }));
 
-    // P2/P3/P4：进「待执行队列」；R305③ 待发送恒一条、多条合并；R305④ 项目直发不排队。
-    if ((u === 'P2' || u === 'P3' || u === 'P4') && state.selectedChat?.kind !== 'internal') {
+    // P2/P3：进「待执行队列」；R305③ 待发送恒一条、**同档才合并**；R305④ 项目直发不排队。
+    if ((u === 'P2' || u === 'P3') && state.selectedChat?.kind !== 'internal') {
       const dui = queueOf(id);
       if (dui.length) {
-        const yi = dui[0];
-        yi.text = String(yi.text || '') + '\n' + Quan;
-        yi.fuJian = [...(yi.fuJian || []), ...fuJianJi];
-        const jiXu = ['P0', 'P1', 'P2', 'P3', 'P4'];
-        if (jiXu.indexOf(u) < jiXu.indexOf(String(yi.u || 'P2'))) yi.u = u;
-        yi.editing = false;
+        /* 同档合并：只有插入方式相同才并成一条；不同档各自独立成条（产品定稿）。
+           比对的是**队尾那一条**（最后排进来的），不是队首——否则不同档也会把正文并进第一条。 */
+        const yi = dui[dui.length - 1];
+        if (String(yi.u || 'P2') !== u) {
+          dui.push({ id: 'q' + Date.now(), text: Quan, u, editing: false, ts: Date.now(), fuJian: fuJianJi });
+        } else {
+          yi.text = String(yi.text || '') + '\n' + Quan;
+          yi.fuJian = [...(yi.fuJian || []), ...fuJianJi];
+          yi.editing = false;
+        }
       } else {
         dui.push({ id: 'q' + Date.now(), text: Quan, u, editing: false, ts: Date.now(), fuJian: fuJianJi });
       }
@@ -17119,19 +17819,22 @@ async function renderDashboard(host) {
   let instanceDetailInDialog = false;
 
   function closeNiuMaSettings() {
+    if (dhkActive && dhkActive.name === 'niuMaSettings') { dhkCloseFrame(dhkActive, undefined); return; }
+    for (let i = dhkStack.length - 1; i >= 0; i--) {
+      if (dhkStack[i].name === 'niuMaSettings') { dhkCloseFrame(dhkStack[i], undefined); return; }
+    }
+    /* 兜底：不在栈内（外部直接操作过 DOM）按原语义清理 */
     instanceDetailTarget = null;
     instanceDetailInDialog = false;
     const root = $('duiHuaKuangGen');
     if (!root) return;
-    root.classList.remove('niuMaSheZhi');
-    root.classList.add('yinCang');
-    /* R276：关掉时移除右上叉，避免残留到其它通用弹窗（确认/头像等）上 */
-    try { root.querySelector('.niuMaSheZhiClose')?.remove(); } catch { /* noop */ }
-    const xb = root.querySelector('.niuMaSheZhiClose'); if (xb) xb.remove();
+    if (root.classList.contains('niuMaSheZhi')) root.classList.remove('niuMaSheZhi');
+    if (!root.classList.contains('yinCang')) root.classList.add('yinCang');
+    dhkRemoveCloseX(root);
     const ti = $('duiHuaKuangTi');
     const dong = $('duiHuaKuangDongZuoJi');
-    if (ti) ti.innerHTML = '';
-    if (dong) dong.innerHTML = '';
+    if (ti) dhkDetachAll(ti);
+    if (dong) { dhkDetachAll(dong); if (dong.style) dong.style.display = ''; }
   }
 
   /** 右键牛马会话 → 设置：在弹窗里复用牛马管理局详情（第 98 轮） */
@@ -17145,21 +17848,28 @@ async function renderDashboard(host) {
     const root = $('duiHuaKuangGen');
     if (!root) return;
     state.selectedInstance = inst;
-    root.classList.add('niuMaSheZhi');
-    root._waiBu = null; /* R220：牛马设置不是确认框，点遮罩不触发任何按钮 */
-    $('duiHuaKuangBiaoTi').textContent = t('ctx.settings') + ' · ' + (mingOf(inst) || inst.id);
     const ti = $('duiHuaKuangTi');
-    ti.innerHTML = '';
     const host = document.createElement('div');
     host.className = 'niuMaSheZhiNei';
+    const frame = dhkOpenFrame({
+      name: 'niuMaSettings',
+      rootClass: 'niuMaSheZhi',
+      noFooter: true,
+      onRestore: () => {
+        instanceDetailTarget = host;
+        instanceDetailInDialog = true;
+      },
+      onCleanup: () => {
+        if (instanceDetailTarget === host) instanceDetailTarget = null;
+        instanceDetailInDialog = false;
+      },
+    });
+    $('duiHuaKuangBiaoTi').textContent = t('ctx.settings') + ' · ' + (mingOf(inst) || inst.id);
     ti.appendChild(host);
-    const dong = $('duiHuaKuangDongZuoJi');
-    dong.innerHTML = '';
-    /* R267 项1／R276：不再放 停止/确定；右上角关闭叉（复用或新建并重绑 onclick，防共享容器残留旧闭包） */
+    /* R267 项1／R276：不再放 停止/确定；右上角关闭叉（只关本帧；栈恢复时由栈管理器保留回调） */
     instanceDetailInDialog = true;
     const ka = root.querySelector('.duiHuaKuangKa');
-    if (ka) duiHuaKuangCha(ka, closeNiuMaSettings);
-    root.classList.remove('yinCang');
+    if (ka) duiHuaKuangCha(ka, () => frame.close(undefined));
     instanceDetailTarget = host;
     renderInstanceDetail(host);
   }
@@ -17895,11 +18605,17 @@ async function renderDashboard(host) {
             // 用确认框逐项选（无下拉 prompt 控件时最稳妥）；产品要求「下拉选择框」——用 select 浮层
             const pick = await (async () => {
               return new Promise((resolve) => {
-                const root = $('duiHuaKuangGen');
+                let frame = null;
+                frame = dhkOpenFrame({
+                  name: 'personaTplMove',
+                  cancelValue: null,
+                  resolve,
+                  waiBu: () => { if (frame) frame.close(null); },
+                });
                 $('duiHuaKuangBiaoTi').textContent = tOr('persona.tplMove', '移动到分类');
-                $('duiHuaKuangTi').textContent = tOr('persona.tplMoveTo', '选择目标分类：') + ' ' + tpl.name;
+                const ti = $('duiHuaKuangTi');
+                ti.textContent = tOr('persona.tplMoveTo', '选择目标分类：') + ' ' + tpl.name;
                 const dongZuoJi = $('duiHuaKuangDongZuoJi');
-                dongZuoJi.innerHTML = '';
                 const sel = document.createElement('select');
                 sel.style.cssText = 'width:100%;padding:8px;margin:8px 0;border:1px solid var(--line,#ddd);border-radius:6px';
                 cats.forEach((c) => {
@@ -17912,27 +18628,29 @@ async function renderDashboard(host) {
                 custom.value = '__custom__';
                 custom.textContent = tOr('persona.saveAsCustom', '自定义…');
                 sel.appendChild(custom);
-                const ti = $('duiHuaKuangTi');
-                if (ti && ti.parentNode) ti.parentNode.insertBefore(sel, ti.nextSibling);
+                /* 放进弹窗正文内部（不再插成 ti 的兄弟节点）：随本帧暂存/恢复/清理，Esc 关闭也绝不残留进下一个弹窗 */
+                ti.appendChild(sel);
                 const cancel = document.createElement('button');
+                cancel.type = 'button';
                 cancel.className = 'anNiuXiao';
                 cancel.textContent = t('common.cancel');
-                cancel.onclick = () => { root.classList.add('yinCang'); sel.remove(); resolve(null); };
+                cancel.onclick = () => frame.close(null);
                 const ok = document.createElement('button');
+                ok.type = 'button';
                 ok.className = 'anNiuZhuYao';
                 ok.textContent = t('common.ok');
                 ok.onclick = async () => {
+                  if (frame.closed) return;
                   let v = sel.value;
                   if (v === '__custom__') {
                     const nm = await uiPrompt(tOr('persona.saveAsCustomName', '新分类名称'), '', tOr('persona.saveAs', '另存为'));
-                    v = nm || null;
+                    /* 取消自定义命名 ⇒ 回到已恢复的分类弹窗继续选，而不是把外层也一并关掉 */
+                    if (!nm || frame.closed) return;
+                    v = nm;
                   }
-                  root.classList.add('yinCang');
-                  sel.remove();
-                  resolve(v || null);
+                  frame.close(v || null);
                 };
                 dongZuoJi.append(cancel, ok);
-                root.classList.remove('yinCang');
                 sel.focus();
               });
             })();
@@ -18028,11 +18746,17 @@ async function renderDashboard(host) {
           if (!cats.length) { uiAlert(tOr('persona.tplNoCat', '暂无分类，请先在插入模版里新增分类')); return; }
           // 分类下拉
           const cat = await (async () => new Promise((resolve) => {
-            const root = $('duiHuaKuangGen');
+            let frame = null;
+            frame = dhkOpenFrame({
+              name: 'personaSaveAsCat',
+              cancelValue: null,
+              resolve,
+              waiBu: () => { if (frame) frame.close(null); },
+            });
             $('duiHuaKuangBiaoTi').textContent = tOr('persona.saveAs', '另存为');
-            $('duiHuaKuangTi').textContent = tOr('persona.saveAsPickCat', '选择分类：');
+            const ti = $('duiHuaKuangTi');
+            ti.textContent = tOr('persona.saveAsPickCat', '选择分类：');
             const dongZuoJi = $('duiHuaKuangDongZuoJi');
-            dongZuoJi.innerHTML = '';
             const sel = document.createElement('select');
             sel.style.cssText = 'width:100%;padding:8px;margin:8px 0;border:1px solid var(--line,#ddd);border-radius:6px';
             cats.forEach((c) => { const o = document.createElement('option'); o.value = c; o.textContent = c; sel.appendChild(o); });
@@ -18041,25 +18765,25 @@ async function renderDashboard(host) {
             customOpt.value = '__custom__';
             customOpt.textContent = tOr('persona.saveAsCustom', '自定义…');
             sel.appendChild(customOpt);
-            const ti = $('duiHuaKuangTi');
-            if (ti && ti.parentNode) ti.parentNode.insertBefore(sel, ti.nextSibling);
+            ti.appendChild(sel);
             const cancel = document.createElement('button');
+            cancel.type = 'button';
             cancel.className = 'anNiuXiao'; cancel.textContent = t('common.cancel');
-            cancel.onclick = () => { root.classList.add('yinCang'); sel.remove(); resolve(null); };
+            cancel.onclick = () => frame.close(null);
             const ok = document.createElement('button');
+            ok.type = 'button';
             ok.className = 'anNiuZhuYao'; ok.textContent = t('common.ok');
             ok.onclick = async () => {
+              if (frame.closed) return;
               let v = sel.value;
               if (v === '__custom__') {
                 const nm = await uiPrompt(tOr('persona.saveAsCustomName', '新分类名称'), '', tOr('persona.saveAs', '另存为'));
-                v = nm || null;
+                if (!nm || frame.closed) return;
+                v = nm;
               }
-              root.classList.add('yinCang');
-              sel.remove();
-              resolve(v || null);
+              frame.close(v || null);
             };
             dongZuoJi.append(cancel, ok);
-            root.classList.remove('yinCang');
             sel.focus();
           }))();
           if (!cat) return;
@@ -19022,7 +19746,12 @@ async function renderDashboard(host) {
         }
       });
       $('anNiuWoCredSwitch')?.addEventListener('click', () => {
-        const root = $('duiHuaKuangGen');
+        let frame = null;
+        frame = dhkOpenFrame({
+          name: 'woCredSwitch',
+          cancelValue: null,
+          waiBu: () => { if (frame) frame.close(null); },
+        });
         $('duiHuaKuangBiaoTi').textContent = t('wo.switchIdentity');
         $('duiHuaKuangTi').innerHTML =
           '<div class="jingYin" style="margin-bottom:8px">' + escapeHtml(t('wo.switchHint')) + '</div>' +
@@ -19032,15 +19761,17 @@ async function renderDashboard(host) {
           '<input id="woBeiFenPass" type="password"/></div>' +
           '<div class="jingYin" id="woSwitchXiaoXi" style="margin-top:6px"></div>';
         const dongZuoJi = $('duiHuaKuangDongZuoJi');
-        dongZuoJi.innerHTML = '';
         const cancel = document.createElement('button');
+        cancel.type = 'button';
         cancel.className = 'anNiuXiao';
         cancel.textContent = t('common.cancel') || 'Cancel';
-        cancel.onclick = () => root.classList.add('yinCang');
+        cancel.onclick = () => frame.close(null);
         const QueDingAnNiu = document.createElement('button');
+        QueDingAnNiu.type = 'button';
         QueDingAnNiu.className = 'anNiuZhuYao';
         QueDingAnNiu.textContent = t('common.ok') || 'OK';
         QueDingAnNiu.onclick = async () => {
+          if (frame.closed) return;
           const backupJson = $('woBeiFenjson')?.value || '';
           const passphrase = $('woBeiFenPass')?.value || '';
           const r = await window.warmy.identityBackupImport?.({ backupJson, passphrase }).catch(() => null);
@@ -19054,13 +19785,13 @@ async function renderDashboard(host) {
             const info = await window.warmy.credentialInfo?.().catch(() => null);
             const yuanSu = $('woidVal');
             if (yuanSu && info?.ok && info.credential) { yuanSu.textContent = info.formatted || info.credential; yuanSu.dataset.raw = info.credential; }
-            setTimeout(() => root.classList.add('yinCang'), 600);
+            /* 帧绑定延迟关闭：只会关本帧，绝不会误关 600ms 内弹出的其它窗口 */
+            setTimeout(() => frame.close(null), 600);
           } else if (xiaoXi) {
             xiaoXi.textContent = String(r?.error || 'fail');
           }
         };
         dongZuoJi.append(cancel, QueDingAnNiu);
-        root.classList.remove('yinCang');
       });
       // click ming -> edit
       const nameDisp = $('pMingDisplay');
@@ -19473,7 +20204,7 @@ async function renderDashboard(host) {
           <div class="jinDu" id="benDiYuYinJinDuGui" hidden><div id="benDiYuYinJinDuLie" style="display:flex;flex-direction:column;gap:6px"></div></div>
           <div class="jingYin" id="benDiYuYinZiJian"></div>
           <div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap;align-items:center">
-            <button class="anNiuXiao" id="anNiuBenDiYuYinCaoZuo" type="button"></button>
+            <button class="anNiuXiao" id="anNiuBenDiYuYinCaoZuo" type="button" title="${escapeHtml(tOr('localSpeech.installTip', '安装/启用本机语音模型与运行环境（不联网、不烧 token）'))}"></button>
             <button class="anNiuXiao" id="anNiuBenDiYuYinShanChu" type="button" title="${escapeHtml(tOr('localSpeech.uninstallTip', '删除本机语音模型与运行环境（并标记下次更新不再安装）'))}">${escapeHtml(tOr('localSpeech.uninstall', '删除'))}</button>
             <button class="anNiuXiao" id="anNiuBenDiYuYinZiJian" type="button" title="${escapeHtml(tOr('localSpeech.testTip', '自检：用本机语音合成一句话，再交给本机识别转回文字，跑通一圈才算真能用（不联网、不烧 token）'))}">${escapeHtml(tOr('localSpeech.test', '自检'))}</button>
             <!-- 第 37 轮：**话筒自检** —— 录 3 秒、把音频统计与"听到什么"一起摊开，用于定位"识别明显是错的" -->
@@ -20155,7 +20886,7 @@ async function renderDashboard(host) {
               <label style="display:block;margin-bottom:6px"><input type="checkbox" id="guiDangAll"/> ${escapeHtml(t('instances.allAvailable'))}</label>
               <h4 id="guiDangKeYongHead" class="keZheDieBiaoTi" data-open="0">${escapeHtml(tOr('model.available', '可用模型'))}</h4>
               <div id="guiDangManual" class="yinCang">
-                <div class="modelLiangLie"><select id="guiDangProv" size="6"></select><div class="lieFenGeTiao"></div><select id="guiDangMoXingPick" size="8"></select></div>
+                <div class="modelLiangLie"><select id="guiDangProv" size="6" title="${escapeHtml(tOr('model.pickProviderTip', '选供应商：左边选家，右边选该家的模型'))}"></select><div class="lieFenGeTiao"></div><select id="guiDangMoXingPick" size="8" title="${escapeHtml(tOr('model.pickModelTip', '选模型：选中后点「添加模型」加进这只牛马的调用链'))}"></select></div>
                 <div style="margin-top:6px;display:flex;gap:6px"><button class="anNiuXiao" id="guiDangAdd">${escapeHtml(t('instances.addModel'))}</button><button class="anNiuXiao" id="guiDangDel">${escapeHtml(t('settings.removeModel'))}</button></div>
               </div>
               <details id="guiDangChainZhe" class="keZheDieBiaoTi"><summary>${escapeHtml(tOr('model.chain', '调用链'))}</summary><div id="guiDangChain" style="margin-top:6px"></div></details>
@@ -28130,14 +28861,25 @@ async function renderDashboard(host) {
     root.id = 'zhongJiTlsHeDuiKuang';
     root.className = 'zjtls-zhezhao yinCang';
     root.innerHTML = '<div class="zjtls-ka" role="dialog" aria-modal="true">'
+      + '<div class="zjtls-shenNei">'
       + '<h3 class="zjtls-ti" id="zjtlsTi"></h3>'
       + '<div class="zjtls-hang jingYin" id="zjtlsHost"></div>'
       + '<div class="zjtls-tiShi" id="zjtlsTiShi"></div>'
       + '<div class="zjtls-zhiWenQu" id="zjtlsZhiWenQu"></div>'
+      + '</div>'
       + '<div class="zjtls-dongZuoJi" id="zjtlsDongZuoJi"></div>'
       + '</div>';
     document.body.appendChild(root);
     root.addEventListener('click', (ev) => { if (ev.target === root) zhongJiTlsGuanKuang(); });
+    /* Esc 关闭（只处理本弹窗可见且更高层共享弹窗未打开的情况，防与共享弹窗 Esc 抢同一击键） */
+    document.addEventListener('keydown', (ev) => {
+      if (ev.key !== 'Escape' || root.classList.contains('yinCang')) return;
+      const dhk = $('duiHuaKuangGen');
+      if (dhk && !dhk.classList.contains('yinCang')) return;
+      ev.preventDefault();
+      try { if (typeof ev.stopImmediatePropagation === 'function') ev.stopImmediatePropagation(); else ev.stopPropagation(); } catch { /* noop */ }
+      zhongJiTlsGuanKuang();
+    }, true);
     return root;
   }
   function zhongJiTlsFuZhi(fp) {
@@ -28210,6 +28952,7 @@ async function renderDashboard(host) {
       tiShi.textContent = t('relayTls.netError') + (r && r.error ? ' (' + r.error + ')' : ''); tiShi.className = 'zjtls-tiShi zjtls-jingGao';
       anNiu(t('relayTls.close'), 'anNiuXiao', () => zhongJiTlsGuanKuang());
     }
+    try { if (typeof biHeQiYuDanCeng === 'function') biHeQiYuDanCeng(); } catch { /* noop */ }
     root.classList.remove('yinCang');
   }
   async function zhongJiTlsHeDui(pid) {
@@ -29075,21 +29818,27 @@ async function renderDashboard(host) {
   /** 加入动作前把「对方将看到的名片」摆在用户面前；空值显示未填写占位 */
   function shareCardConfirm(ka, titleKey) {
     return new Promise((resolve) => {
-      const root = $('duiHuaKuangGen');
+      let frame = null;
+      frame = dhkOpenFrame({
+        name: 'shareCardConfirm',
+        cancelValue: false,
+        resolve,
+        waiBu: () => { if (frame) frame.close(false); },
+      });
       $('duiHuaKuangBiaoTi').textContent = t(titleKey || 'ka.biaoTi');
       $('duiHuaKuangTi').innerHTML = '<div class="jingYin">' + escapeHtml(t('ka.peerWillSee')) + '</div>' + myCardHtml(ka);
       const dongZuoJi = $('duiHuaKuangDongZuoJi');
-      dongZuoJi.innerHTML = '';
       const cancel = document.createElement('button');
+      cancel.type = 'button';
       cancel.className = 'anNiuXiao';
       cancel.textContent = t('common.cancel');
-      cancel.onclick = () => { root.classList.add('yinCang'); resolve(false); };
+      cancel.onclick = () => frame.close(false);
       const ok = document.createElement('button');
+      ok.type = 'button';
       ok.className = 'anNiuZhuYao';
       ok.textContent = t('common.ok');
-      ok.onclick = () => { root.classList.add('yinCang'); resolve(true); };
+      ok.onclick = () => frame.close(true);
       dongZuoJi.append(cancel, ok);
-      root.classList.remove('yinCang');
     });
   }
 
@@ -31571,14 +32320,12 @@ async function renderDashboard(host) {
       const b = e.target.closest('button[data-s]');
       if (!b) return;
       const mode = b.dataset.s;
+      /* 先收起授权下拉再弹二次确认：确认框打开期间不让菜单残留，取消/确认都直接落到本分支结果 */
+      if (!caiDan.classList.contains('yinCang')) caiDan.classList.add('yinCang');
       if (mode === 'full') {
         const ok = await uiConfirmCountdown(t('sec.confirmBody'), t('sec.confirmTitle'), 5);
-        if (!ok) {
-          caiDan.classList.add('yinCang');
-          return;
-        }
+        if (!ok) return;
       }
-      caiDan.classList.add('yinCang');
       /**
        * R251：顶部授权选项（常规/严格/完全授权）是**针对每个会话**的，不是全局。
        * 只写本会话档位 sessionSecurity[id] 并持久化 + 下发主进程（带 sessionId）；
@@ -32196,6 +32943,14 @@ async function renderDashboard(host) {
     const createLabel = isProject ? t('list.createProject') : t('list.createGroupChat');
     const ka = await myCard();
     try { await probeContainers(false); } catch { /* 探测失败也开弹窗（只有本机可选） */ }
+    let frame = null;
+    const guanBi = () => { if (frame) frame.close(undefined); };
+    frame = dhkOpenFrame({
+      name: 'joinCreate',
+      rootClass: 'youGuanCha',
+      noFooter: true,
+      waiBu: guanBi,
+    });
     title.textContent = isProject ? t('nav.internalGroup') : t('nav.externalGroup');
     const createForm = isProject
       ? '<div class="jingYin" style="margin:0 0 8px">' + escapeHtml(t('container.devEnv.required')) + '</div>' +
@@ -32246,20 +33001,10 @@ async function renderDashboard(host) {
       if (r && r.ok && r.name && nameInput0 && nameInput0.value === fallback) nameInput0.value = r.name;
     }).catch(() => {});
     /* R292-5：底部「关闭」按钮去掉，改右上角关闭叉（与牛马设置弹窗同一助手）。
-       遮罩/Esc＝关闭（与原关闭按钮同语义）。叉只在 youGuanCha 类下显示，不会漏到其它通用弹窗。 */
-    const guanBi = () => {
-      root.classList.add('yinCang');
-      root.classList.remove('youGuanCha');
-      root._waiBu = null;
-      try { root.querySelector('.niuMaSheZhiClose')?.remove(); } catch { /* noop */ }
-    };
-    root.classList.remove('niuMaSheZhi');
-    root.classList.add('youGuanCha');
+       遮罩/Esc＝关闭（走 guanBi 关本帧，绝不误关嵌套弹窗）；叉只在 youGuanCha 类下显示，由弹窗栈随帧清理/恢复。 */
     const kaCha = root.querySelector('.duiHuaKuangKa');
     if (kaCha) duiHuaKuangCha(kaCha, guanBi);
-    root._waiBu = guanBi;
     if (isProject) bangRongQiQueSheng(body.querySelector('[data-erheyi-panel="create"]'), guanBi);
-    acts.innerHTML = '';
 
     // 左列：加入
     const joinMsg = $('jiaRuqrXiaoXi');
@@ -32392,7 +33137,6 @@ async function renderDashboard(host) {
         }
       };
     }
-    root.classList.remove('yinCang');
     jieZheZhao();
   }
 
@@ -32534,9 +33278,15 @@ async function renderDashboard(host) {
     return new Promise((resolve) => {
       const root = $('duiHuaKuangGen');
       if (!root) { jieZheZhao(); resolve(null); return; }
+      let frame = null;
+      frame = dhkOpenFrame({
+        name: 'openCreateInstance',
+        cancelValue: null,
+        resolve,
+        waiBu: () => { if (frame) frame.close(null); },
+      });
       $('duiHuaKuangBiaoTi').textContent = tOr('instances.createTitle', '创建牛马');
       const ti = $('duiHuaKuangTi');
-      ti.innerHTML = '';
       const wrap = document.createElement('div');
       wrap.innerHTML =
         '<label class="jingYin" for="nmMing">' + escapeHtml(t('instances.name')) + '</label>' +
@@ -32568,15 +33318,14 @@ async function renderDashboard(host) {
       if (envSel) envSel.onchange = duQu;
       duQu();
       const dongZuoJi = $('duiHuaKuangDongZuoJi');
-      dongZuoJi.innerHTML = '';
-      const finish = (v) => { root.classList.add('yinCang'); resolve(v); };
-      /* R277：创建弹窗恢复底部 取消+确定（主人澄清：右上叉只用于设置弹窗）；开时清掉可能残留的× */
-      try { root.querySelector('.niuMaSheZhiClose')?.remove(); } catch { /* noop */ }
+      const finish = (v) => frame.close(v);
       const cancel = document.createElement('button');
+      cancel.type = 'button';
       cancel.className = 'anNiuXiao';
       cancel.textContent = t('common.cancel');
       cancel.onclick = () => finish(null);
       const ok = document.createElement('button');
+      ok.type = 'button';
       ok.className = 'anNiuZhuYao';
       ok.textContent = t('common.ok');
       const sync = () => {
@@ -32590,19 +33339,19 @@ async function renderDashboard(host) {
         }
       };
       ok.onclick = () => {
+        if (frame.closed) return;
         const ming = String(inp.value || '').trim();
         if (!ming || mingYiZhanYong(ming)) return;
         finish({ ming, devEnv, runtimeId, workspaceDir: String(gongZuoQuInp.value || '').trim() });
       };
       inp.addEventListener('input', sync);
       inp.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter') { e.preventDefault(); ok.click(); }
+        if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); ok.click(); }
         if (e.key === 'Escape') { e.preventDefault(); cancel.click(); }
       });
       dongZuoJi.append(cancel, ok);
       sync();
       bangRongQiQueSheng(wrap, () => finish(null));
-      root.classList.remove('yinCang');
       jieZheZhao();
       inp.focus();
       inp.select();
@@ -33848,60 +34597,63 @@ async function renderDashboard(host) {
 
   // ── 右键菜单 ──
   // ── 3 权限审批：与决策卡同一通知区视觉整合 ──
+  /**
+   * R336：权限审批卡（#piZhunHost）统一走 tongYiKaPianHtml —— 与选项卡同一外观，
+   * 且只有固定三项：允许一次 / 本会话总是允许（scope:'session'，进程内有效）/ 拒绝。
+   * 旧版「本项目允许 / 全局允许」已删除：主进程口径是「没有跨会话永久授权」。
+   */
   function showApprovalDialog(payload) {
     return new Promise((resolve) => {
-      const wanCheng = async (allowed, scope) => {
+      let frame = null;
+      const wanCheng = (allowed, scope) => {
         const host = $('piZhunHost');
         if (host) host.innerHTML = '';
-        $('duiHuaKuangGen')?.classList.add('yinCang');
-        resolve({ allowed, scope });
+        frame.close({ allowed, scope });
       };
-      // 通知区内联卡片（与 aiqKa 同构）
+      frame = dhkOpenFrame({
+        name: 'approval',
+        cancelValue: { allowed: false, scope: 'deny' },
+        resolve,
+        waiBu: () => { if (frame) wanCheng(false, 'deny'); },
+      });
+      const biaoTi = (t('approval.biaoTi') || '权限审批') + (payload && payload.action ? ' · ' + payload.action : '');
+      const options = piZhunAnNiu({ keStanding: true, standingTip: tOr('approval.standingTip', '本次运行期间对同一操作不再询问；关闭应用后失效（不会跨会话永久授权）。') });
       const host = $('piZhunHost');
       if (host) {
-        host.innerHTML = `<div class="piZhunKa" data-approval="1">
-          <div class="aiqBiaoTi">${escapeHtml(t('approval.biaoTi') || '')} · ${escapeHtml(payload.action || '')}</div>
-          <div class="jingYin">${escapeHtml(t('approval.tiShi') || '')}</div>
-          <div class="aiqOpts">
-            <button class="anNiuXiao" data-ap="deny">${escapeHtml(t('approval.deny'))}</button>
-            <button class="anNiuZhuYao" data-ap="once">${escapeHtml(t('approval.once'))}</button>
-            <button class="anNiuXiao" data-ap="project">${escapeHtml(t('approval.project'))}</button>
-            <button class="anNiuXiao" data-ap="global">${escapeHtml(t('approval.global'))}</button>
-          </div>
-        </div>`;
-        host.querySelectorAll('[data-ap]').forEach((b) => {
-          b.onclick = () => {
-            const k = b.getAttribute('data-ap');
-            if (k === 'once') void wanCheng(true, 'once');
-            else if (k === 'project') void wanCheng(true, 'project');
-            else if (k === 'global') void wanCheng(true, 'global');
-            else void wanCheng(false, 'deny');
-          };
+        host.innerHTML = tongYiKaPianHtml({
+          family: 'pizhun', kind: 'approval', id: String((payload && payload.id) || ''),
+          title: biaoTi, ti: t('approval.tiShi') || '',
+          help: tOr('aiq.helpApproval', '审批卡：只有三项 —— 允许一次（只放行这一次）、本会话总是允许（本会话内对同一操作不再询问）、拒绝（不执行）。'),
+          options,
         });
+        host.onclick = (e) => {
+          const b = e.target.closest && e.target.closest('[data-ka-act]');
+          if (!b || b.disabled || !frame || frame.closed) return;
+          const act = b.getAttribute('data-ka-act');
+          if (act === 'once') wanCheng(true, 'once');
+          else if (act === 'standing') wanCheng(true, 'session');
+          else wanCheng(false, 'deny');
+        };
       }
-      // 兼容：仍用 modal 作为兜底（通知区不在当前视图时）
-      const root = $('duiHuaKuangGen');
+      /* 兼容：通知区不在当前视图时仍用 modal 兜底（同一套三项，带悬停说明） */
       $('duiHuaKuangBiaoTi').textContent = t('approval.biaoTi');
       $('duiHuaKuangTi').innerHTML =
-        '<div style="margin-bottom:8px">' + escapeHtml(payload.action || '') + '</div>' +
+        '<div style="margin-bottom:8px">' + escapeHtml((payload && payload.action) || '') + '</div>' +
         '<div class="jingYin">' + escapeHtml(t('approval.tiShi')) + '</div>';
       const dongZuoJi = $('duiHuaKuangDongZuoJi');
-      dongZuoJi.innerHTML = '';
-      const zao = (biaoQian, cls, fn) => {
+      const zao = (biaoQian, cls, allowed, scope, tip) => {
         const b = document.createElement('button');
+        b.type = 'button';
         b.className = cls;
         b.textContent = biaoQian;
-        b.onclick = async () => {
-          root.classList.add('yinCang');
-          await fn();
-        };
+        if (tip) b.title = tip;
+        b.onclick = () => { if (!frame.closed) wanCheng(allowed, scope); };
         dongZuoJi.appendChild(b);
       };
-      zao(t('approval.deny'), 'anNiuXiao', () => wanCheng(false, 'deny'));
-      zao(t('approval.once'), 'anNiuZhuYao', () => wanCheng(true, 'once'));
-      zao(t('approval.project'), 'anNiuXiao', () => wanCheng(true, 'project'));
-      zao(t('approval.global'), 'anNiuXiao', () => wanCheng(true, 'global'));
-      root.classList.remove('yinCang');
+      const o = options[0], s = options[1], d = options[2];
+      zao(o.label, 'anNiuZhuYao', true, 'once', o.tip);
+      zao(s.label, 'anNiuXiao', true, 'session', s.tip);
+      zao(d.label, 'anNiuXiao', false, 'deny', d.tip);
     });
   }
   window.warmy.onApprovalRequest?.(async (d) => {
@@ -34345,16 +35097,16 @@ async function renderDashboard(host) {
   function kaiXinXiKuang(biaoTi, neiRong, dongZuo, onInline, opts) {
     return new Promise((resolve) => {
       opts = opts || {};
-      /** 复用时先把上一个关掉（头像选择器取消 → 重开设置弹窗的场景） */
-      if (dangQianXinXiKuang) { try { dangQianXinXiKuang.guan(null); } catch { /* noop */ } }
+      /* 仅在旧信息窗仍处前台可见时先关旧开新（若旧信息窗已被暂存到底层栈，则由栈自然叠放/恢复，不再误关） */
+      if (dangQianXinXiKuang && dangQianXinXiKuang.frame && dangQianXinXiKuang.frame === dhkActive) {
+        try { dangQianXinXiKuang.guan(null); } catch { /* noop */ }
+      }
       const root = $('duiHuaKuangGen');
-      if (opts.className) root.classList.add(String(opts.className));
-      $('duiHuaKuangBiaoTi').textContent = biaoTi;
       const ti = $('duiHuaKuangTi');
-      ti.innerHTML = neiRong;
-      /* R230 项3：信息窗/加入窗里生成的二维码统一挂双击复制图片 */
-      ti.querySelectorAll('.jrQr, #lianXiMyqr, #jiaRuqr').forEach((q) => bindQrDblCopy(q));
-      const inline = (e) => {
+      let frame = null;
+      let dang = null;
+      let tiBound = false;
+      function inline(e) {
         const b = e.target && e.target.closest && e.target.closest('[data-inline]');
         if (!b || !onInline) return;
         /* 第 101 轮：复制链接/二维码是**双击**触发；单击（click）先于 dblclick 到达，
@@ -34362,27 +35114,61 @@ async function renderDashboard(host) {
         if (b.hasAttribute('data-jr-copy') || b.hasAttribute('data-jr-copy-signed')) return;
         e.preventDefault();
         Promise.resolve(onInline(b, e)).catch(() => {});
-      };
+      }
       /** 双击也走同一套 inline 分发（第 101 轮：二维码/链接双击复制） */
-      const inlineDbl = (e) => {
+      function inlineDbl(e) {
         const b = e.target && e.target.closest && e.target.closest('[data-inline]');
         if (!b || !onInline) return;
         e.preventDefault();
         Promise.resolve(onInline(b, e)).catch(() => {});
-      };
-      ti.addEventListener('click', inline);
-      ti.addEventListener('dblclick', inlineDbl);
-      const zuo = $('duiHuaKuangDongZuoJi');
-      zuo.innerHTML = '';
-      zuo.style.display = '';
-      const guan = (v) => { ti.removeEventListener('click', inline); ti.removeEventListener('dblclick', inlineDbl); root.classList.add('yinCang'); if (opts.className) root.classList.remove(String(opts.className)); zuo.style.display = ''; if (dangQianXinXiKuang === dang) dangQianXinXiKuang = null; resolve(v); };
-      const dang = { guan };
+      }
+      function bindTi() {
+        if (tiBound) return;
+        ti.addEventListener('click', inline);
+        ti.addEventListener('dblclick', inlineDbl);
+        tiBound = true;
+      }
+      function unbindTi() {
+        if (!tiBound) return;
+        ti.removeEventListener('click', inline);
+        ti.removeEventListener('dblclick', inlineDbl);
+        tiBound = false;
+      }
+      function guan(v) { frame.close(v); }
+      frame = dhkOpenFrame({
+        name: 'infoCard',
+        rootClass: opts.className ? String(opts.className) : '',
+        noFooter: !!opts.noFooter,
+        cancelValue: null,
+        resolve,
+        waiBu: () => { if (frame) guan(null); },
+        /* ti 是共享节点：暂存本帧时必须把挂在本帧上的 ti 委托监听摘掉，恢复时再挂回，避免串点到上层弹窗 */
+        onSuspend: () => {
+          unbindTi();
+          if (dangQianXinXiKuang === dang) dangQianXinXiKuang = null;
+        },
+        onRestore: () => {
+          bindTi();
+          dangQianXinXiKuang = dang;
+        },
+        onCleanup: () => {
+          unbindTi();
+          if (dangQianXinXiKuang === dang) dangQianXinXiKuang = null;
+        },
+      });
+      dang = { guan, frame };
       dangQianXinXiKuang = dang;
-      /* R325⑨⑩：设置类弹窗不要底部「关闭」；右上角叉负责关闭 */
+      $('duiHuaKuangBiaoTi').textContent = biaoTi;
+      ti.innerHTML = neiRong;
+      /* R230 项3：信息窗/加入窗里生成的二维码统一挂双击复制图片 */
+      ti.querySelectorAll('.jrQr, #lianXiMyqr, #jiaRuqr').forEach((q) => bindQrDblCopy(q));
+      bindTi();
+      const zuo = $('duiHuaKuangDongZuoJi');
       if (opts.noFooter) {
         zuo.style.display = 'none';
       } else {
         const close = document.createElement('button');
+        close.type = 'button';
         close.className = 'anNiuXiao';
         close.textContent = tOr('common.close', '关闭');
         close.onclick = () => guan(null);
@@ -34390,17 +35176,17 @@ async function renderDashboard(host) {
       }
       for (const x of dongZuo || []) {
         const b = document.createElement('button');
+        b.type = 'button';
         b.className = x.weixian ? 'anNiuXiao' : 'anNiuZhuYao';
         b.textContent = x.ming;
         b.onclick = () => guan(x.value);
         zuo.appendChild(b);
       }
-      /* R325⑨⑩：右上角关闭叉（QunSheZhi 类控制显隐） */
+      /* R325⑨⑩：右上角关闭叉（QunSheZhi 类控制显隐；回调随帧保存/恢复） */
       if (opts.cha) {
         const ka = root.querySelector('.duiHuaKuangKa');
         if (ka) duiHuaKuangCha(ka, () => guan(null));
       }
-      root.classList.remove('yinCang');
     });
   }
   const xinXiHang = (k, v) => '<div class="shiLiHang" style="margin:4px 0"><span class="jingYin" style="min-width:96px">' + escapeHtml(k) + '</span><span>' + escapeHtml(String(v == null || v === '' ? '—' : v)) + '</span></div>';
@@ -34520,12 +35306,8 @@ async function renderDashboard(host) {
       if (b.hasAttribute('data-jr-avatar')) {
         const LieBiao = g.type === 'internal' ? PROJECT_AVATARS : GROUP_AVATARS;
         const r = await pickAvatar(LieBiao, Number(g.avatarPreset) || 0, (i) => biaoQianTouXiang(g.type === 'internal' ? 'project' : 'group', i));
-        if (!r) {
-          /** 取消换头像：选择器复用弹窗把内容换掉了 ⇒ 关掉当前弹窗、重开设置弹窗 */
-          if (dangQianXinXiKuang) { try { dangQianXinXiKuang.guan(null); } catch { /* noop */ } }
-          void kanQunKuang(g);
-          return;
-        }
+        /* 弹窗栈在 pickAvatar 关闭时已原样恢复群/项目设置弹窗（含 ti 委托监听与已输入内容），无需关掉重开 */
+        if (!r) return;
         if (r.type === 'local') {
           pendingAvatarTarget = { kind: 'group', g };
           $('touXiangWenJian')?.click();
@@ -34533,7 +35315,8 @@ async function renderDashboard(host) {
         }
         g.avatarDataUrl = LieBiao[Number(r.preset) - 1] || '';
         g.avatarPreset = Number(r.preset);
-        const im = b.closest && b.closest('div') && b.closest('div').querySelector('img[data-jr-avatar]');
+        try { if (b && 'src' in b) b.src = g.avatarDataUrl || groupAvatarSrc(g); } catch { /* noop */ }
+        const im = ($('duiHuaKuangTi') && $('duiHuaKuangTi').querySelector('img[data-jr-avatar]')) || (b.closest && b.closest('div') && b.closest('div').querySelector('img[data-jr-avatar]'));
         if (im) im.src = g.avatarDataUrl || groupAvatarSrc(g);
         renderList();
         try { renderChat({ keepScroll: true }); } catch { /* noop */ } /* R269 项13 */
@@ -35211,7 +35994,13 @@ async function renderDashboard(host) {
 
   function showJoinRequestModal(Qiu) {
     return new Promise((resolve) => {
-      const root = $('duiHuaKuangGen');
+      let frame = null;
+      frame = dhkOpenFrame({
+        name: 'joinRequest',
+        cancelValue: 'reject',
+        resolve,
+        waiBu: () => { if (frame) frame.close('reject'); },
+      });
       $('duiHuaKuangBiaoTi').textContent = t('join.requestBadge');
       $('duiHuaKuangTi').innerHTML =
         '<div>' + escapeHtml(t('join.requester')) + ': ' + escapeHtml(Qiu.name) + '</div>' +
@@ -35220,18 +36009,17 @@ async function renderDashboard(host) {
         '<div>' + escapeHtml(t('join.applyTime')) + ': ' + escapeHtml(TZ.loc(Qiu.ts)) + '</div>' +
         '<div>' + escapeHtml(t('join.expireTime')) + ': ' + escapeHtml(TZ.loc(Qiu.expireAt)) + '</div>';
       const dongZuoJi = $('duiHuaKuangDongZuoJi');
-      dongZuoJi.innerHTML = '';
-      const zao = (biaoQian, cls, fn) => {
+      const zao = (biaoQian, cls, val) => {
         const b = document.createElement('button');
+        b.type = 'button';
         b.className = cls;
         b.textContent = biaoQian;
-        b.onclick = async () => { root.classList.add('yinCang'); await fn(); };
+        b.onclick = () => { if (!frame.closed) frame.close(val); };
         dongZuoJi.appendChild(b);
       };
-      zao(t('join.reject'), 'anNiuXiao', () => resolve('reject'));
-      zao(t('join.blacklist'), 'anNiuDanger', () => resolve('block'));
-      zao(t('join.agree'), 'anNiuZhuYao', () => resolve('agree'));
-      root.classList.remove('yinCang');
+      zao(t('join.reject'), 'anNiuXiao', 'reject');
+      zao(t('join.blacklist'), 'anNiuDanger', 'block');
+      zao(t('join.agree'), 'anNiuZhuYao', 'agree');
     });
   }
 
@@ -37228,18 +38016,22 @@ async function renderDashboard(host) {
       const map = (s && s.settings && (isInstance ? s.settings.containerInstanceRuntime : s.settings.containerProjectRuntime)) || {};
       cur = String(map[sessionId] || '');
     } catch { /* 读不到就按未选定 */ }
-    const root = $('duiHuaKuangGen');
+    let frame = null;
+    let resolveSwitch = null;
+    const p = new Promise((res) => { resolveSwitch = res; });
+    frame = dhkOpenFrame({
+      name: 'switchContainer',
+      cancelValue: null,
+      resolve: (v) => { if (resolveSwitch) resolveSwitch(v); },
+      waiBu: () => { if (frame) frame.close(null); },
+    });
     $('duiHuaKuangBiaoTi').textContent = t(isInstance ? 'instances.containerPickTitle' : 'container.project.switchTitle');
     const duiHuaTi = $('duiHuaKuangTi');
-    duiHuaTi.innerHTML = '';
     const touBu = document.createElement('div');
     touBu.className = 'ctgDim';
     touBu.textContent = t(isInstance ? 'instances.containerPickBody' : 'container.project.switchBody');
     duiHuaTi.appendChild(touBu);
-    let done = false;
-    const wanCheng = (v) => { if (done) return; done = true; root.classList.add('yinCang'); resolveSwitch(v); };
-    let resolveSwitch = null;
-    const p = new Promise((res) => { resolveSwitch = res; });
+    const wanCheng = (v) => frame.close(v);
     if (!usable.length) {
       const wu = document.createElement('div');
       wu.className = 'ctgErr';
@@ -37259,19 +38051,19 @@ async function renderDashboard(host) {
       duiHuaTi.appendChild(b);
     });
     const dongZuoJi = $('duiHuaKuangDongZuoJi');
-    dongZuoJi.innerHTML = '';
     const gengDuo = document.createElement('button');
+    gengDuo.type = 'button';
     gengDuo.className = 'anNiuXiao';
     gengDuo.id = 'switchGengDuo';
     gengDuo.textContent = t('container.project.switchMore');
     gengDuo.onclick = () => { wanCheng('__more__'); };
     const cancel = document.createElement('button');
+    cancel.type = 'button';
     cancel.className = 'anNiuXiao';
     cancel.id = 'switchCancel';
     cancel.textContent = t('common.cancel');
     cancel.onclick = () => wanCheng(null);
     dongZuoJi.append(gengDuo, cancel);
-    root.classList.remove('yinCang');
     if (gengDuo) gengDuo.focus();
     const picked = await p;
     if (picked === '__more__') { await gotoContainerCard(); return null; }
@@ -37387,15 +38179,20 @@ async function renderDashboard(host) {
   /** 多选项弹窗（走项目既有 #duiHuaKuangGen；标题/正文/按钮文案全走 i18n） */
   function uiChoice(titleText, bodyText, choices) {
     return new Promise((resolve) => {
-      const root = $('duiHuaKuangGen');
+      let frame = null;
+      frame = dhkOpenFrame({
+        name: 'uiChoice',
+        cancelValue: null,
+        resolve,
+        waiBu: () => { if (frame) frame.close(null); },
+      });
       $('duiHuaKuangBiaoTi').textContent = titleText || displayName();
       $('duiHuaKuangTi').textContent = String(bodyText ?? '');
       const dongZuoJi = $('duiHuaKuangDongZuoJi');
-      dongZuoJi.innerHTML = '';
-      let done = false;
-      const wanCheng = (v) => { if (done) return; done = true; root.classList.add('yinCang'); resolve(v); };
+      const wanCheng = (v) => frame.close(v);
       (choices || []).forEach((c) => {
         const b = document.createElement('button');
+        b.type = 'button';
         b.className = c.primary ? 'anNiuZhuYao' : 'anNiuXiao';
         b.textContent = c.biaoQian;
         b.setAttribute('data-choice', c.key);
@@ -37403,7 +38200,6 @@ async function renderDashboard(host) {
         b.onclick = () => wanCheng(c.key);
         dongZuoJi.appendChild(b);
       });
-      root.classList.remove('yinCang');
       const first = dongZuoJi.querySelector('button');
       if (first) first.focus();
     });
@@ -37512,6 +38308,19 @@ async function renderDashboard(host) {
     bindModelMgr(entries);
   }
 
+  /** 调用链悬停气泡用的完整全名：统一成「供应商，模型名」（兼容链里已是「供应商 · 模型名」或裸模型 id 两种存法） */
+  function quanMingChainLabel(model) {
+    const s = String(model || '').trim();
+    if (!s) return s;
+    if (s.includes(' · ')) {
+      const i = s.indexOf(' · ');
+      const prov0 = s.slice(0, i).trim(), mod0 = s.slice(i + 3).trim();
+      return (prov0 || '未知供应商') + '，' + mod0;
+    }
+    const p = (state.providers || []).find((x) => (x.models || []).some((mm) => String((mm && mm.id) || mm || '') === s));
+    const prov = p ? String(p.biaoQian || p.name || p.id || '').trim() : '';
+    return (prov || '未知供应商') + '，' + s;
+  }
   /** 某模型属于哪个供应商 */
   function providerLabelOf(model) {
     const p = (state.providers || []).find((x) => (x.models || []).includes(model));
@@ -37588,7 +38397,7 @@ async function renderDashboard(host) {
       </summary>
       <div class="mgrTi">
         ${editable ? `<div class="mgrAddRow" style="display:flex;gap:6px;align-items:center;margin-bottom:8px">
-          <select data-mgaddsel="${suoYin}" style="flex:1;min-width:0">${catalog.map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('')}</select>
+          <select data-mgaddsel="${suoYin}" style="flex:1;min-width:0" title="${escapeHtml(tOr('model.mgrAddPickTip', '选一个模型，再点右边「添加」把它加进这一栏'))}">${catalog.map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('')}</select>
           <button type="button" class="anNiuXiao" data-mgadd="${suoYin}">${escapeHtml(tOr('board.addBtn', '添加'))}</button>
         </div>` : ''}
         <label class="mgrLb" style="display:flex;align-items:center;gap:6px;cursor:pointer">
@@ -37619,9 +38428,8 @@ async function renderDashboard(host) {
                 const wuGongJu = nl.tools === false;
                 const svg = '<svg class="moXingJingGao" viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M8 1L15 14H1L8 1Z" fill="none" stroke="#e6a23c" stroke-width="1.5" stroke-linejoin="round"/><line x1="8" y1="6" x2="8" y2="9" stroke="#e6a23c" stroke-width="1.5" stroke-linecap="round"/><circle cx="8" cy="11.5" r="0.8" fill="#e6a23c"/></svg>';
                 const jg = wuGongJu ? ' <span class="moXingJingGaoWrap" title="' + escapeHtml(tOr('model.noToolsWarn', '该模型无法调用工具执行任务，只能纯聊天')) + '">' + svg + '</span>' : '';
-                /* R272 项3：稳定悬停气泡（纯 CSS）显示完整名称＋能力标签 */
-                const tipTags = (window.__nengLiBiaoQian ? window.__nengLiBiaoQian(nl) : []).join(' · ');
-                const tip = m + (tipTags ? ' · ' + tipTags : '');
+                /* R272 项3 基础为纯 CSS 悬停气泡；本次按要求只显示完整全名（供应商，模型名） */
+                const tip = quanMingChainLabel(m);
                 /** 拖拽排序（R218：可上下拖动后不再需要 ↑↓ 箭头） */
                 return `<li data-chain="${suoYin}" data-k="${k}"${editable ? ' draggable="true"' : ''}>
                 <span class="mgrChainMing" data-tip="${escapeHtml(tip)}">${escapeHtml(m)}${tags}${jg}</span>
@@ -37830,7 +38638,13 @@ async function renderDashboard(host) {
   /** 添加模型：选供应商 → 拉取 → 勾选；入口含「编辑供应商」跳设置-模型 */
   function pickModelsToAdd(inst) {
     return new Promise((resolve) => {
-      const root = $('duiHuaKuangGen');
+      let frame = null;
+      frame = dhkOpenFrame({
+        name: 'pickModelsToAdd',
+        cancelValue: null,
+        resolve,
+        waiBu: () => { if (frame) frame.close(null); },
+      });
       $('duiHuaKuangBiaoTi').textContent = t('model.addTitle');
       const duiHuaTi = $('duiHuaKuangTi');
       const gongYingShangJi = state.providers || [];
@@ -37877,9 +38691,8 @@ async function renderDashboard(host) {
             '将关闭本弹窗并跳转到「设置 → 模型」编辑供应商。添加模型的选择会丢失，确定继续？',
           t('model.editProviderConfirm') || t('model.editProvider')
         );
-        if (!keZhiXing) return; // 取消：停留在添加模型弹窗
-        root.classList.add('yinCang');
-        resolve(null);
+        if (!keZhiXing || frame.closed) return; // 取消：弹窗栈已原样恢复添加模型弹窗（含已勾选项）
+        frame.close(null);
         try {
           setNav('settings');
           const DaoHangAnNiu = document.querySelector('#peiZhiDaoHang button[data-sec="model"]');
@@ -37902,25 +38715,26 @@ async function renderDashboard(host) {
       const editBtn = $('mpEditProv');
       if (editBtn) editBtn.onclick = () => { void goEditProviders(); };
       const dongZuoJi = $('duiHuaKuangDongZuoJi');
-      dongZuoJi.innerHTML = '';
       const cancel = document.createElement('button');
+      cancel.type = 'button';
       cancel.className = 'anNiuXiao';
       cancel.textContent = t('common.cancel');
-      cancel.onclick = () => { root.classList.add('yinCang'); resolve(null); };
+      cancel.onclick = () => frame.close(null);
       const editProv = document.createElement('button');
+      editProv.type = 'button';
       editProv.className = 'anNiuXiao';
       editProv.textContent = editProvLabel;
       editProv.onclick = () => { void goEditProviders(); };
       const okAdd = document.createElement('button');
+      okAdd.type = 'button';
       okAdd.className = 'anNiuZhuYao';
       okAdd.textContent = t('model.addSelected');
       okAdd.onclick = () => {
+        if (frame.closed) return;
         const picked = Array.from(listBox.querySelectorAll('input[type=checkbox]:checked')).map((i) => i.value);
-        root.classList.add('yinCang');
-        resolve(picked);
+        frame.close(picked);
       };
       dongZuoJi.append(editProv, cancel, okAdd);
-      root.classList.remove('yinCang');
     });
   }
 
@@ -38277,6 +39091,13 @@ async function renderDashboard(host) {
   function showDataExportDialog() {
     return new Promise((resolve) => {
       const root = $('duiHuaKuangGen');
+      let frame = null;
+      frame = dhkOpenFrame({
+        name: 'dataExport',
+        cancelValue: null,
+        resolve,
+        waiBu: () => { if (frame) frame.close(null); },
+      });
       const conv = daoChuHuiHuaLieBiao();
       $('duiHuaKuangBiaoTi').textContent = tOr('export.dataTitle', '导出数据');
       $('duiHuaKuangTi').innerHTML =
@@ -38299,22 +39120,24 @@ async function renderDashboard(host) {
       };
       if (enc) { enc.onchange = syncHint; syncHint(); }
       const dong = $('duiHuaKuangDongZuoJi');
-      dong.innerHTML = '';
-      const finish = (v) => { root.classList.add('yinCang'); resolve(v); };
+      const finish = (v) => frame.close(v);
       const cancel = document.createElement('button');
+      cancel.type = 'button';
       cancel.className = 'anNiuXiao';
       cancel.textContent = t('common.cancel');
       cancel.onclick = () => finish(null);
       const ok = document.createElement('button');
+      ok.type = 'button';
       ok.className = 'anNiuZhuYao';
       ok.textContent = tOr('export.exportData', '导出');
       ok.onclick = () => {
+        if (frame.closed) return;
         const f = shouDaoChuFanWei(root);
-        if (!f.include.length) { uiAlert(tOr('export.scopeEmpty', '至少勾选一类数据。')); return; }
+        /* 嵌套 uiAlert 由弹窗栈暂存本弹窗并在提示关闭后原样恢复（勾选状态不丢、Promise 不悬挂） */
+        if (!f.include.length) { void uiAlert(tOr('export.scopeEmpty', '至少勾选一类数据。')); return; }
         finish({ encrypt: !!enc?.checked, include: f.include, scope: f.scope });
       };
       dong.append(cancel, ok);
-      root.classList.remove('yinCang');
     });
   }
   window.__showDataExportDialog = showDataExportDialog;
@@ -38370,6 +39193,12 @@ async function renderDashboard(host) {
     const chatSel = new Set(Array.isArray(cfg.scope?.chatIds) ? cfg.scope.chatIds : []);
     const kbSel = new Set(Array.isArray(cfg.scope?.kbLayers) ? cfg.scope.kbLayers : []);
     const locList = Array.isArray(cfg.locations) ? cfg.locations.slice(0, 10) : [];
+    let frame = null;
+    frame = dhkOpenFrame({
+      name: 'dingShiDaoChu',
+      cancelValue: null,
+      waiBu: () => { if (frame) frame.close(null); },
+    });
     $('duiHuaKuangBiaoTi').textContent = tOr('export.scheduleTitle', '定时导出');
     $('duiHuaKuangTi').innerHTML =
       '<div class="jingYin" style="margin-bottom:10px">' +
@@ -38517,35 +39346,39 @@ async function renderDashboard(host) {
       return r.config || next.config;
     };
     bangDingDaoChuShu(root);
-    $('duiHuaKuangDongZuoJi').innerHTML = '';
+    const dongZuoJi = $('duiHuaKuangDongZuoJi');
     const cancel = document.createElement('button');
+    cancel.type = 'button';
     cancel.className = 'anNiuXiao';
     cancel.textContent = t('common.cancel');
-    cancel.onclick = () => root.classList.add('yinCang');
+    cancel.onclick = () => frame.close(null);
     const runNow = document.createElement('button');
+    runNow.type = 'button';
     runNow.className = 'anNiuXiao';
     runNow.textContent = tOr('export.runNow', '立即导出一次');
     runNow.onclick = async () => {
+      if (frame.closed) return;
       const saved = await save();
-      if (!saved) return;
+      if (!saved || frame.closed) return;
       const r = await window.warmy.dingShiDaoChuRunNow?.().catch(() => null);
       const res = r && r.result ? r.result : null;
-      $('dscStatus').textContent = res
+      if ($('dscStatus')) $('dscStatus').textContent = res
         ? `${tOr('export.runResult', '执行结果')}：${res.status}${res.paths && res.paths.length ? '\n' + res.paths.join('\n') : ''}`
         : String((r && r.error) || t('common.error'));
       showToast(res && res.ok ? tOr('export.done', '已导出') : String((r && r.error) || t('common.error')));
     };
     const ok = document.createElement('button');
+    ok.type = 'button';
     ok.className = 'anNiuZhuYao';
     ok.textContent = t('common.save');
     ok.onclick = async () => {
+      if (frame.closed) return;
       const saved = await save();
-      if (!saved) return;
-      root.classList.add('yinCang');
+      if (!saved || frame.closed) return;
+      frame.close(true);
       showToast(tOr('export.scheduleSaved', '定时导出已保存'));
     };
-    $('duiHuaKuangDongZuoJi').append(cancel, runNow, ok);
-    root.classList.remove('yinCang');
+    dongZuoJi.append(cancel, runNow, ok);
   }
   window.__showDingShiDaoChuDialog = showDingShiDaoChuDialog;
 
@@ -38553,6 +39386,13 @@ async function renderDashboard(host) {
   function showVaultImportScopeDialog(packageCategories) {
     return new Promise((resolve) => {
       const root = $('duiHuaKuangGen');
+      let frame = null;
+      frame = dhkOpenFrame({
+        name: 'vaultImportScope',
+        cancelValue: null,
+        resolve,
+        waiBu: () => { if (frame) frame.close(null); },
+      });
       const only = Array.isArray(packageCategories) && packageCategories.length
         ? new Set(packageCategories.map(String))
         : null;
@@ -38568,22 +39408,23 @@ async function renderDashboard(host) {
         '<div class="jingYin" style="margin-top:8px">' + escapeHtml(tOr('vault.importScopeTimeHint', '导入包如果是“选择性导出”的，包内已经按具体对话/知识库/时间范围筛选过；完整包会导入全部内容。')) + '</div>';
       bangDingDaoChuShu(root);
       const dong = $('duiHuaKuangDongZuoJi');
-      dong.innerHTML = '';
-      const finish = (v) => { root.classList.add('yinCang'); resolve(v); };
+      const finish = (v) => frame.close(v);
       const cancel = document.createElement('button');
+      cancel.type = 'button';
       cancel.className = 'anNiuXiao';
       cancel.textContent = t('common.cancel');
       cancel.onclick = () => finish(null);
       const ok = document.createElement('button');
+      ok.type = 'button';
       ok.className = 'anNiuZhuYao';
       ok.textContent = tOr('vault.importScopeOk', '按所选类别导入');
       ok.onclick = () => {
+        if (frame.closed) return;
         const sel = cats.filter((c) => root.querySelector('[data-scope-cat-box="' + c + '"] [data-scope-cat]')?.checked);
-        if (!sel.length) { uiAlert(tOr('export.scopeEmpty', '至少勾选一类数据。')); return; }
+        if (!sel.length) { void uiAlert(tOr('export.scopeEmpty', '至少勾选一类数据。')); return; }
         finish(sel);
       };
       dong.append(cancel, ok);
-      root.classList.remove('yinCang');
     });
   }
   window.__showVaultImportScopeDialog = showVaultImportScopeDialog;
@@ -38598,6 +39439,12 @@ async function renderDashboard(host) {
      */
     const shiXiangMu = state.selectedChat && (state.selectedChat.kind === 'internal' || state.selectedChat.kind === 'extgroup');
     const biaoTi = shiXiangMu ? tOr('nm.exportProject', '导出项目') : tOr('nm.exportChat', '导出聊天');
+    let frame = null;
+    frame = dhkOpenFrame({
+      name: 'exportChatProject',
+      cancelValue: null,
+      waiBu: () => { if (frame) frame.close(null); },
+    });
     $('duiHuaKuangBiaoTi').textContent = biaoTi;
     $('duiHuaKuangTi').innerHTML =
       '<div style="margin-bottom:8px">' + escapeHtml(
@@ -38607,30 +39454,32 @@ async function renderDashboard(host) {
       ) + '</div>' +
       '<div class="jingYin">' + escapeHtml(t('export.include')) + '</div>';
     const dongZuoJi = $('duiHuaKuangDongZuoJi');
-    dongZuoJi.innerHTML = '';
     const cancel = document.createElement('button');
+    cancel.type = 'button';
     cancel.className = 'anNiuXiao';
     cancel.textContent = t('common.cancel');
-    cancel.onclick = () => { root.classList.add('yinCang'); };
+    cancel.onclick = () => frame.close(null);
     const ok = document.createElement('button');
+    ok.type = 'button';
     ok.className = 'anNiuZhuYao';
     ok.textContent = biaoTi;
     ok.onclick = async () => {
-      if (!state.selectedChat) { root.classList.add('yinCang'); return; }
-      root.classList.add('yinCang');
+      if (frame.closed) return;
+      if (!state.selectedChat) { frame.close(null); return; }
+      const sid = state.selectedChat.id;
+      frame.close(true);
       const r = await window.warmy.xiangMuDaoChu?.({
-        sessionId: state.selectedChat.id,
+        sessionId: sid,
         kind: shiXiangMu ? 'project' : 'chat',
       });
       if (r?.ok && r.path) {
         try { await window.warmy.xianShiWenJianJia?.({ path: r.path }); } catch { /* noop */ }
         showToast(tOr('export.done', '已导出') + '：' + r.path);
       } else {
-        uiAlert(String((r && r.error) || t('common.error')));
+        void uiAlert(String((r && r.error) || t('common.error')));
       }
     };
     dongZuoJi.append(cancel, ok);
-    root.classList.remove('yinCang');
   }
 
   // ── 顶层交互绑定（必须全局执行一次） ──
@@ -40753,40 +41602,51 @@ try {
       else { try { void window.warmy.systemMessageAdd?.({ kind: 'system', title: tOr('common.error', '出错了'), body: msg }); } catch { /* noop */ } }
       return;
     }
-    /* 程序/系统错误⇒弹窗；取消按钮改「复制」 */
-    const root = $('duiHuaKuangGen');
+    /* 程序/系统错误⇒弹窗；取消按钮改「复制」。走弹窗栈：后台轮询弹错误框不再冲掉用户正在填写的弹窗，且同名错误框不重复叠。 */
+    if (dhkActive && dhkActive.name === 'lastError') return;
+    let frame = null;
+    frame = dhkOpenFrame({
+      name: 'lastError',
+      cancelValue: true,
+      waiBu: () => { if (frame) frame.close(true); },
+    });
     $('duiHuaKuangBiaoTi').textContent = tOr('common.error', '出错了');
     $('duiHuaKuangTi').innerHTML = '<div class="jingYin" style="white-space:pre-wrap;word-break:break-word;max-height:40vh;overflow:auto">' + escapeHtml(msg) + '</div>';
-    const dongZuoJi = $('duiHuaKuangDongZuoJi'); dongZuoJi.innerHTML = '';
-    const fuZhi = document.createElement('button'); fuZhi.className = 'anNiuZhuYao'; fuZhi.textContent = tOr('common.copy', '复制');
+    const dongZuoJi = $('duiHuaKuangDongZuoJi');
+    const fuZhi = document.createElement('button'); fuZhi.type = 'button'; fuZhi.className = 'anNiuZhuYao'; fuZhi.textContent = tOr('common.copy', '复制');
     fuZhi.onclick = () => { try { navigator.clipboard?.writeText(msg); } catch { /* noop */ } fuZhi.textContent = tOr('chat.copied', '已复制'); };
-    const guan = document.createElement('button'); guan.className = 'anNiuXiao'; guan.textContent = tOr('common.close', '关闭');
-    guan.onclick = () => root.classList.add('yinCang');
+    const guan = document.createElement('button'); guan.type = 'button'; guan.className = 'anNiuXiao'; guan.textContent = tOr('common.close', '关闭');
+    guan.onclick = () => frame.close(true);
     dongZuoJi.appendChild(fuZhi); dongZuoJi.appendChild(guan);
-    root.classList.remove('yinCang');
   }
   
 
   // R. 启动引导：让用户「选」语言，而不是手输 yuYan 字符串
   function pickOnboardingLocale() {
     return new Promise((resolve) => {
-      const root = $('duiHuaKuangGen');
       const qiShiYuYan = state.yuYan || 'zh-CN';
+      let frame = null;
+      frame = dhkOpenFrame({
+        name: 'onboardingLocale',
+        cancelValue: qiShiYuYan,
+        resolve,
+        waiBu: null, /* R220：语言页点遮罩/Esc 不触发「开始使用」也不关闭 */
+      });
       $('duiHuaKuangBiaoTi').textContent = tOr('setup.biaoTi', tOr('settings.language', '欢迎使用'));
       $('duiHuaKuangTi').innerHTML =
         '<div class="jingYin" style="margin-bottom:8px">' + escapeHtml(tOr('setup.pickLanguage', '请选择界面语言（可稍后在设置中修改）')) + '</div>' +
         '<div class="field"><label>' + escapeHtml(tOr('setup.yuYan', '语言')) + '</label>' +
         '<select id="chuShiSheZhiYuYan">' + localeOptionsHtml(qiShiYuYan) + '</select></div>';
       const dongZuoJi = $('duiHuaKuangDongZuoJi');
-      dongZuoJi.innerHTML = '';
       const QueDingAnNiu = document.createElement('button');
+      QueDingAnNiu.type = 'button';
       QueDingAnNiu.className = 'anNiuZhuYao';
       QueDingAnNiu.textContent = tOr('setup.start', '开始使用');
       const sel = () => $('chuShiSheZhiYuYan');
       QueDingAnNiu.onclick = () => {
+        if (frame.closed) return;
         const v = sel() ? sel().value : 'zh-CN';
-        root.classList.add('yinCang');
-        resolve(v);
+        frame.close(v);
       };
       // live preview when user changes language in the picker
       if (sel()) {
@@ -40795,6 +41655,7 @@ try {
           // 即时预览也要上锁：引导确认前的这段等待里，5s 轮询会把设置文件里的旧语言拉回来
           baoHuYuYan(60000, v);
           try { await loadI18n(resolveLocalePack(v)); } catch { /* noop */ }
+          if (frame.closed) return;
           $('duiHuaKuangBiaoTi').textContent = tOr('setup.biaoTi', '欢迎使用');
           const tiShi = $('duiHuaKuangTi').querySelector('.jingYin');
           if (tiShi) tiShi.textContent = tOr('setup.pickLanguage', '请选择界面语言（可稍后在设置中修改）');
@@ -40804,44 +41665,54 @@ try {
         };
       }
       dongZuoJi.append(QueDingAnNiu);
-      root._waiBu = null; /* R220：语言页点遮罩不触发「开始使用」 */
-      root.classList.remove('yinCang');
     });
   }
 
   function showPrivacyPolicyModal(opts) {
     return new Promise((resolve) => {
-      const root = $('duiHuaKuangGen');
+      let jiShiQi = null;
+      let closing = false;
+      let frame = null;
+      frame = dhkOpenFrame({
+        name: 'privacyPolicy',
+        cancelValue: false,
+        resolve,
+        onCleanup: () => { if (jiShiQi) { clearInterval(jiShiQi); jiShiQi = null; } },
+        waiBu: null, /* R220：同意框点遮罩/Esc 不触发任何按钮 */
+      });
       $('duiHuaKuangBiaoTi').textContent = t('privacy.biaoTi');
-      $('duiHuaKuangTi').innerHTML =
-        '<div class="yinSiShiTu" id="yinSiDuiHuaKuangTi" style="max-height:300px">' + privacyHtml(t('privacy.ti')) + '</div>' +
+      const ti = $('duiHuaKuangTi');
+      ti.innerHTML =
+        '<div class="yinSiShiTu" id="yinSiDuiHuaKuangTi" style="max-height:300px;overflow:auto">' + privacyHtml(t('privacy.ti')) + '</div>' +
         '<div class="jingYin" id="yinSiTiShi" style="margin-top:8px">' + escapeHtml(t('privacy.scrollHint')) + ' · ' + escapeHtml(t('privacy.waitHint')) + '</div>';
       const dongZuoJi = $('duiHuaKuangDongZuoJi');
-      dongZuoJi.innerHTML = '';
       const no = document.createElement('button');
+      no.type = 'button';
       no.className = 'anNiuXiao';
       no.textContent = (opts && opts.backOnDisagree === true) ? tOr('privacy.disagreeBack', '不同意') : t('privacy.disagree');
       no.onclick = async () => {
-        clearInterval(jiShiQi);
-        root.classList.add('yinCang');
+        if (closing || frame.closed) return;
+        closing = true;
+        if (jiShiQi) { clearInterval(jiShiQi); jiShiQi = null; }
+        frame.close(opts && opts.backOnDisagree === true ? 'back' : false);
         if (opts && opts.backOnDisagree === true) {
           // 首启：不同意条款 = 回到语言选择重选，不退出、不落盘
-          resolve('back');
-        } else {
-          await window.warmy.privacyConsentSet?.(false).catch(() => {});
-          await window.warmy.appQuit?.('privacy-disagree').catch(() => {});
-          resolve(false);
+          return;
         }
+        await window.warmy.privacyConsentSet?.(false).catch(() => {});
+        await window.warmy.appQuit?.('privacy-disagree').catch(() => {});
       };
       const yes = document.createElement('button');
+      yes.type = 'button';
       yes.className = 'anNiuZhuYao';
       yes.textContent = t('privacy.agree');
       yes.disabled = true;
       let scrolledEnd = false;
       let openedAt = Date.now();
-      const heZi = () => $('yinSiDuiHuaKuangTi');
+      /* 直接持有本帧视图节点引用（不全局按 id 查）：即使被嵌套弹窗暂存也不会误读别的隐私框 */
+      const yuanSu = ti.querySelector('#yinSiDuiHuaKuangTi') || ti.firstElementChild || null;
       const tongBu = () => {
-        const yuanSu = heZi();
+        if (closing || frame.closed) return;
         if (yuanSu) {
           const atEnd = yuanSu.scrollTop + yuanSu.clientHeight >= yuanSu.scrollHeight - 4;
           if (atEnd) scrolledEnd = true;
@@ -40850,17 +41721,17 @@ try {
         yes.disabled = !(scrolledEnd && longEnough);
         yes.style.opacity = yes.disabled ? '0.5' : '1';
       };
-      heZi()?.addEventListener('scroll', tongBu);
-      const jiShiQi = setInterval(tongBu, 200);
+      if (yuanSu) yuanSu.addEventListener('scroll', tongBu);
+      jiShiQi = setInterval(tongBu, 200);
       yes.onclick = async () => {
-        clearInterval(jiShiQi);
-        root.classList.add('yinCang');
+        if (closing || frame.closed || yes.disabled) return;
+        closing = true;
+        if (jiShiQi) { clearInterval(jiShiQi); jiShiQi = null; }
+        yes.disabled = true; no.disabled = true;
         await window.warmy.privacyConsentSet?.(true).catch(() => {});
-        resolve(true);
+        frame.close(true);
       };
       dongZuoJi.append(no, yes);
-      root._waiBu = null; /* R220：同意框点遮罩不触发任何按钮 */
-      root.classList.remove('yinCang');
       openedAt = Date.now();
       tongBu();
     });
@@ -41138,18 +42009,8 @@ try {
    * **引导卡本身绝不自动最小化** —— 只有用户点卡片右上角的「—」才收起。
    */
   function sgQingDangLuChuangKou() {
-    try { closeNiuMaSettings(); } catch { /* noop */ }
-    try {
-      const root = $('duiHuaKuangGen');
-      if (root) {
-        root.classList.remove('niuMaSheZhi');
-        root.classList.add('yinCang');
-        const ti = $('duiHuaKuangTi');
-        const dong = $('duiHuaKuangDongZuoJi');
-        if (ti) ti.innerHTML = '';
-        if (dong) dong.innerHTML = '';
-      }
-    } catch { /* 弹窗清理失败不挡去聊天 */ }
+    /* 统一走弹窗栈清空：栈内所有未结 Promise 按各自取消值收尾，footer/类/叉全部复位 */
+    try { dhkUnwindAll(); } catch { /* noop */ }
     /** 设置页也是一个“整页窗口”：切回单聊就等于把它收掉 */
     try { if (state.nav === 'settings') setNav('singleAi'); } catch { /* noop */ }
   }
@@ -42568,9 +43429,16 @@ try {
       /* R324①：先上遮罩（等我的名片/我的链接两路 IPC 返回前给反馈） */
       const jieZheZhao = chuangJianZheZhao(tOr('common.creating', '创建中…'));
       await rangYiZheng();
-      $('duiHuaKuangBiaoTi').textContent = t('contact.add');
       const ka = await myCard();
       const benji = await ownLinkColumnHtml();
+      let frame = null;
+      const closeSelf = () => { if (frame && !frame.closed) frame.close(null); };
+      frame = dhkOpenFrame({
+        name: 'contactAdd',
+        cancelValue: null,
+        waiBu: closeSelf,
+      });
+      $('duiHuaKuangBiaoTi').textContent = t('contact.add');
       $('duiHuaKuangTi').innerHTML =
         '<div class="tianJiaLianXiGrid">' +
         '<div class="tianJiaLianXiLan" id="lianXiOwnMianBan">' +
@@ -42603,12 +43471,13 @@ try {
         }
       }
       const cActs = $('duiHuaKuangDongZuoJi');
-      cActs.innerHTML = '';
       const cCancel = document.createElement('button');
+      cCancel.type = 'button';
       cCancel.className = 'anNiuXiao';
       cCancel.textContent = t('common.cancel');
-      cCancel.onclick = () => { root.classList.add('yinCang'); };
+      cCancel.onclick = closeSelf;
       const cOk = document.createElement('button');
+      cOk.type = 'button';
       cOk.className = 'anNiuZhuYao';
       cOk.textContent = t('common.ok');
       /**
@@ -42630,29 +43499,29 @@ try {
         return r;
       };
       cOk.onclick = async () => {
+        if (frame.closed) return;
         const ming = String((($('tianJiaLianXiMing') || {}).value) || '').trim();
         const link = String((($('jiaRuLinkShuRu') || {}).value) || '').trim();
         if (ming) {
-          // 「加对方」：原 addContactFlow 的流程（名片确认 → 落联系人）
+          /* 「加对方」：名片确认弹窗经弹窗栈叠在本弹窗之上，取消则回到本弹窗不丢已填内容 */
           const yiTianJia = await createContactWithCard(ming);
-          if (yiTianJia) root.classList.add('yinCang');
+          if (yiTianJia) closeSelf();
           return;
         }
         if (!link) {
-          $('jiaRuqrXiaoXi').textContent = t('contact.needInput');
+          if ($('jiaRuqrXiaoXi')) $('jiaRuqrXiaoXi').textContent = t('contact.needInput');
           return;
         }
         await submitContactJoin(link);
-        setTimeout(() => root.classList.add('yinCang'), 800);
+        setTimeout(closeSelf, 800);
       };
       cActs.append(cCancel, cOk);
       // 扫别人的二维码：选图 / 拖入 / 粘贴 → 本机解码 → 走上面**同一个** submitContactJoin
       bindQrScan('contact-qr', async (link) => {
         const r = await submitContactJoin(link);
         // 扫出来的链接加入成功才自动收窗；失败就留在弹窗里（让用户看到那句如实话术、可重试）
-        if (r?.ok) setTimeout(() => root.classList.add('yinCang'), 800);
+        if (r?.ok) setTimeout(closeSelf, 800);
       }, $('jiaRuLinkShuRu'));
-      root.classList.remove('yinCang');
       jieZheZhao();
       return;
     }
@@ -43235,10 +44104,12 @@ try {
           /* R245 报障12：开跑广播仍按「拒收旧轮事件」守卫过滤（避免旧轮重开计时器）。 */
           if (!huiHuaShiJianYouXiao(sid, d)) return;
           // 续派可开新流，但任务起点不重置；重复 kai 不重新建计时器。
-          if (!run?.running || _liuShiShouWei.has(sid)) {
+          if (!run?.running || liuShiYiShou(sid)) {
             /**
              * 第 97 轮项 4：会话空闲/上一轮已收尾 ⇒ 这是**新任务**（要清空整轮分段）；
              * 正在跑 ⇒ 这是内部续派（保留本轮已攒的思考与中间回复）。
+             * R333：判「新任务」只看**整轮**收尾标记——请求级收口（正式回复落地/end）不算整轮结束，
+             * 否则多执行者/续派轮里每次回复落地都会把整轮过程清掉。
              */
             const xinRenWu = !run?.running || _liuShiShouWei.has(sid);
             yunXingZhuangTaiKai(sid, { xinRenWu, xinLun: true, ts: d.ts });
@@ -43268,9 +44139,20 @@ try {
         const sid = String((d && d.sessionId) || '');
         if (!sid) return;
         if (!huiHuaShiJianYouXiao(sid, d)) return;
-        if (d.end) { shouHuiHuaLiu(sid); return; }
+        /**
+         * R333：根因修复④——`end` 有两种含义，必须分开：
+         *   · 整轮真结束（running=false，主进程 kai:false 已到）⇒ 彻底收走流式现场；
+         *   · 本轮还在跑时的 end（值班批次收口/请求边界，主进程在正式回复落账**前**就广播）
+         *     ⇒ 只做「这一发请求收口」：已产出正文转中间回复保留，不打整轮收尾标记，
+         *       否则用户正在看的回复会先消失、等正式回复落账才又出现（慢模型尤其明显）。
+         */
+        if (d.end) {
+          if (state.sessionRuns?.[sid]?.running) shouBenCiQingQiu(sid);
+          else shouHuiHuaLiu(sid);
+          return;
+        }
         // **本轮已收尾 ⇒ 迟到的分片直接丢**（否则会新建一条只有尾巴的气泡、而且再没人收走）
-        if (_liuShiShouWei.has(sid)) return;
+        if (liuShiYiShou(sid)) return;
         // 有产出只刷新对应会话，后台 A 不修改前台 B 的时间。
         if (d.reasoning || d.content) chuoYunXingZuiXin(sid);
         /**
@@ -43475,15 +44357,29 @@ try {
              独立窗以前只在打开时读一次，主界面改名后它永远显示旧名。 */
           if (!keys.length || keys.includes('instances')) {
             const cun = Array.isArray(s.instances) ? s.instances : [];
+            const byId = new Map(cun.map((x) => [String((x && x.id) || ''), x]));
             if (cun.length && Array.isArray(state.instances) && state.instances.length) {
-              const byId = new Map(cun.map((x) => [String((x && x.id) || ''), x]));
               state.instances = state.instances.map((it) => {
                 const xin = byId.get(String((it && it.id) || ''));
                 if (!xin) return it;
                 return { ...it, ...xin, status: it.status }; /* 定义跟盘上；运行态留本窗口 */
               });
-              try { renderList(); } catch { /* noop */ }
-              if (state.selectedChat) { try { renderChat({ keepScroll: true }); } catch { /* noop */ } }
+            }
+            /**
+             * R335：**另一窗口新建的牛马也要出现在本窗口**。
+             * 旧实现只 map 已有项 ⇒ 主界面/独立窗永远看不到别处新建的牛马（真机实测：IPC 建了 3 只，列表仍是空态）。
+             * 现在按主进程的运行事实补齐缺的项（运行态以主进程为准）。
+             */
+            try {
+              const lie = await window.warmy.listInstances();
+              if (Array.isArray(lie)) {
+                const you = new Set((state.instances || []).map((it) => String((it && it.id) || '')));
+                const xin = lie.filter((it) => it && !you.has(String(it.id)));
+                if (xin.length) state.instances = [...(state.instances || []), ...xin];
+              }
+            } catch { /* 拉不到不影响已有项同步 */ }
+            try { renderList(); } catch { /* noop */ }
+            if (state.selectedChat) { try { renderChat({ keepScroll: true }); } catch { /* noop */ } }
               /* 独立窗标题/聊天头跟随改名（任务栏名 = document.title 自动同步） */
               if (state.chatWindow && state.subWindowPinnedId) {
                 const inst = state.instances.find((x) => String((x && x.id) || '') === String(state.subWindowPinnedId));
@@ -43499,7 +44395,6 @@ try {
                   }
                 }
               }
-            }
           }
           try { renderPage(); } catch { /* 不在设置页时忽略 */ }
         } catch { /* noop */ }
@@ -43614,7 +44509,6 @@ try {
         /** R319：A2UI/简洁输出按会话独立；旧全局字段只更新未单独设置时的默认，不覆盖本会话选择。 */
         state.sessionMenuPrefs = (s.settings.sessionMenuPrefs && typeof s.settings.sessionMenuPrefs === 'object') ? s.settings.sessionMenuPrefs : {};
         huiHuaMenuDefaults.a2uiReplyEnabled = s.settings.a2uiReplyEnabled === true;
-        huiHuaMenuDefaults.jianJieShuChu = s.settings.jianJieShuChu === true;
         syncHuiHuaMenuPrefs(state.selectedChat && state.selectedChat.id);
         state.emailOnRequest = !!s.settings.emailOnRequest;
                 /* R338：邮件通知总开关（顶部图标与设置勾选项共用同一个值） */

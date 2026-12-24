@@ -50,7 +50,8 @@ export interface ShiliChuli {
 
 export interface QuanxianJuece {
   action: string;
-  scope: 'once' | 'project' | 'global';
+  /** R336：新增 'session' —— 本会话总是允许（进程内有效，不落盘、不跨会话）。 */
+  scope: 'once' | 'session' | 'project' | 'global';
   allowed: boolean;
 }
 
@@ -204,7 +205,7 @@ export class WenJianAnQuanCang implements AnQuanCang {
 export type PizhunChuliqi = (Qiu: {
   action: string;
   mode: AnquanMoshi;
-  suggested: 'once' | 'project' | 'global' | 'deny';
+  suggested: 'once' | 'session' | 'project' | 'global' | 'deny';
 }) => Promise<QuanxianJuece>;
 
 /**
@@ -214,6 +215,8 @@ export type PizhunChuliqi = (Qiu: {
 export class AnquanGuanliqi {
   private mode: AnquanMoshi = 'normal';
   private allowlist = new Map<string, XukemingdanTiaomu>();
+  /** R336：本会话「总是允许」（按动作精确键；进程内有效，绝不落盘、绝不跨会话）。 */
+  private sessionAllow = new Set<string>();
   private audit: Array<{ ts: number; action: string; decision: string; mode: AnquanMoshi }> = [];
 
   constructor(
@@ -265,13 +268,18 @@ export class AnquanGuanliqi {
       }
     }
 
+    // R336：本会话「总是允许」命中 ⇒ 不再弹卡（只对同一动作生效）
+    if (this.sessionAllow.has(action)) return this.record(action, { action, scope: 'session', allowed: true });
+
     const suggested = this.mode === 'strict' ? 'once' : 'once';
     // fail-closed：没有审批 UI 时，normal/strict 都不放行
     if (!this.onApprove) {
       return this.record(action, { action, scope: 'once', allowed: false });
     }
     const d = await this.onApprove({ action, mode: this.mode, suggested });
-    if (d.allowed && d.scope !== 'once' && this.mode === 'normal') {
+    if (d.allowed && d.scope === 'session') {
+      this.sessionAllow.add(action);
+    } else if (d.allowed && d.scope !== 'once' && this.mode === 'normal') {
       this.allowlist.set(this.key(d.scope, d.scope === 'project' ? opts.projectKey || action : action), {
         key: d.scope === 'project' ? opts.projectKey || action : action,
         scope: d.scope === 'global' ? 'global' : 'project',
@@ -293,16 +301,21 @@ export class AnquanGuanliqi {
     if (this.mode === 'full') {
       return this.record(`write:${jueDuiLu}`, { action: `write:${jueDuiLu}`, scope: 'once', allowed: true });
     }
+    const act = `write-outside:${jueDuiLu}`;
+    // R336：本会话已对同一路径选过「总是允许」⇒ 不再弹卡
+    if (this.sessionAllow.has(act)) return this.record(`write:${jueDuiLu}`, { action: `write:${jueDuiLu}`, scope: 'session', allowed: true });
     if (this.mode === 'strict') {
       if (!this.onApprove) return this.record(`write:${jueDuiLu}`, { action: `write:${jueDuiLu}`, scope: 'once', allowed: false });
-      const d = await this.onApprove({ action: `write-outside:${jueDuiLu}`, mode: this.mode, suggested: 'once' });
+      const d = await this.onApprove({ action: act, mode: this.mode, suggested: 'once' });
+      if (d.allowed && d.scope === 'session') this.sessionAllow.add(act);
       return this.record(`write:${jueDuiLu}`, d);
     }
     // normal：需授权
     if (!this.onApprove) {
       return this.record(`write:${jueDuiLu}`, { action: `write:${jueDuiLu}`, scope: 'once', allowed: false });
     }
-    const d = await this.onApprove({ action: `write-outside:${jueDuiLu}`, mode: this.mode, suggested: 'once' });
+    const d = await this.onApprove({ action: act, mode: this.mode, suggested: 'once' });
+    if (d.allowed && d.scope === 'session') this.sessionAllow.add(act);
     return this.record(`write:${jueDuiLu}`, d);
   }
 

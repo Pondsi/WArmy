@@ -52,7 +52,7 @@ export interface IsolationOptions {
   /** R209 z1：异步 fork（VM 隧道需 async spawn）；优先于 forkFn。 */
   forkFnAsync?: (sessionId: string, o: { cwd: string; env: Record<string, string> }) => Promise<ForkedChild>;
   /** 工具授权执行器（宿主裁决；子进程不可跳过） */
-  onTool?: (tool: string, args: any, sessionId: string) => Promise<any>;
+  onTool?: (tool: string, args: any, sessionId: string, signal?: AbortSignal) => Promise<any>;
   onEvent?: (e: { type: string; sessionId?: string; pid?: number; detail?: string }) => void;
   /** R208 y2：可选高级 VM 执行后端（opt-in；不给=进程级隔离，默认不可关闭）。 */
   vmExec?: (cmd: string, opts?: { timeoutMs?: number }) => Promise<{ ok: boolean; stdout: string; stderr: string }>;
@@ -122,6 +122,8 @@ export class ConversationHost extends EventEmitter {
   private readonly runTimeoutMs: number;
   private readonly forkFn: ForkFn;
   private sweeper: ReturnType<typeof setInterval> | null = null;
+  /** 每个会话在途 tool-request（如 llm-call）的独立取消器，确保 abort 能直接掐断宿主侧真实模型 HTTP 流 */
+  private readonly inFlightTools = new Map<string, Map<string, AbortController>>();
   private taskSeq = 0;
   private closed = false;
 
@@ -193,6 +195,7 @@ export class ConversationHost extends EventEmitter {
 
     child.on('message', (m: any) => this.onMessage(rec, m, resolveReady));
     child.on('exit', (code: any, signal: any) => {
+      this.abortInFlight(sessionId);
       rec.status = 'dead';
       for (const p of rec.pending.values()) { clearTimeout(p.timer); p.reject(new Error('child-exited:' + String(code) + '/' + String(signal))); }
       rec.pending.clear();
@@ -217,16 +220,29 @@ export class ConversationHost extends EventEmitter {
       if (p) { rec.pending.delete(String(m.taskId)); clearTimeout(p.timer); if (rec.pending.size === 0) rec.status = 'ready'; if (m.ok) p.resolve(m.value); else p.reject(new Error(String(m.error || 'task-failed'))); }
       return;
     }
+    if (m.type === 'cancel-tool') {
+      const map = this.inFlightTools.get(rec.sessionId);
+      const c = map?.get(String(m.id));
+      if (c) { try { c.abort(); } catch { /* noop */ } map!.delete(String(m.id)); }
+      return;
+    }
     if (m.type === 'tool-request') {
       // 授权收口：子进程的工具请求一律由宿主裁决执行
       const id = String(m.id);
+      const ctrl = new AbortController();
+      let map = this.inFlightTools.get(rec.sessionId);
+      if (!map) { map = new Map(); this.inFlightTools.set(rec.sessionId, map); }
+      map.set(id, ctrl);
       void (async () => {
         try {
           if (!this.opts.onTool) throw new Error('no-tool-gateway');
-          const value = await this.opts.onTool(String(m.tool), m.args, rec.sessionId);
-          try { rec.child.send({ type: 'tool-result', id, ok: true, value }); } catch { /* noop */ }
+          const value = await this.opts.onTool(String(m.tool), m.args, rec.sessionId, ctrl.signal);
+          if (!ctrl.signal.aborted) { try { rec.child.send({ type: 'tool-result', id, ok: true, value }); } catch { /* noop */ } }
         } catch (e) {
-          try { rec.child.send({ type: 'tool-result', id, ok: false, error: String((e as Error)?.message || e) }); } catch { /* noop */ }
+          if (!ctrl.signal.aborted) { try { rec.child.send({ type: 'tool-result', id, ok: false, error: String((e as Error)?.message || e) }); } catch { /* noop */ } }
+        } finally {
+          map.delete(id);
+          if (map.size === 0) this.inFlightTools.delete(rec.sessionId);
         }
       })();
       return;
@@ -251,8 +267,17 @@ export class ConversationHost extends EventEmitter {
     });
   }
 
-  /** 掐断某会话在途回合（停止按钮/看门狗）：子进程 abort 控制器 ⇒ 引擎与在途模型请求一起停。 */
+  private abortInFlight(sessionId: string): void {
+    const m = this.inFlightTools.get(sessionId);
+    if (!m) return;
+    for (const c of m.values()) { try { c.abort(); } catch { /* noop */ } }
+    m.clear();
+    this.inFlightTools.delete(sessionId);
+  }
+
+  /** 掐断某会话在途回合（停止按钮/看门狗）：子进程 abort 控制器 ⇒ 引擎与在途模型请求一起停；同时直掐宿主侧在途请求。 */
   abort(sessionId: string): void {
+    this.abortInFlight(sessionId);
     const rec = this.children.get(sessionId);
     if (!rec) return;
     try { rec.child.send({ type: 'abort' }); } catch { /* noop */ }
@@ -266,6 +291,7 @@ export class ConversationHost extends EventEmitter {
 
   /** 回收一个会话子进程：协作 shutdown → SIGTERM → taskkill /T /F 兜底。 */
   async stop(sessionId: string, reason = 'manual', timeoutMs = 5000): Promise<void> {
+    this.abortInFlight(sessionId);
     const rec = this.children.get(sessionId);
     if (!rec) return;
     this.children.delete(sessionId);

@@ -3417,9 +3417,15 @@
     quitMask?.addEventListener('click', (ev) => {
       if (ev.target === quitMask) { ev.preventDefault(); closeQuitConfirm(); }
     });
-    quitMask?.addEventListener('keydown', (ev) => {
-      if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); closeQuitConfirm(); }
-    });
+    /* Esc 关退出二次确认：改挂 document 捕获（原挂 quitMask，点到卡片空白处焦点离开按钮后 Esc 就失效）；
+       stopImmediatePropagation 防同一击键再穿透触发 app.js 主弹窗/登录页 Esc。 */
+    document.addEventListener('keydown', (ev) => {
+      if (ev.key !== 'Escape' || !quitMask || !quitMask.classList.contains('on')) return;
+      if (root.classList.contains('warmyAuthHidden')) return;
+      ev.preventDefault();
+      try { if (typeof ev.stopImmediatePropagation === 'function') ev.stopImmediatePropagation(); else ev.stopPropagation(); } catch { /* noop */ }
+      closeQuitConfirm();
+    }, true);
     root.addEventListener('click', onClick);
     root.addEventListener('input', onInput);
     root.addEventListener('change', onChange);
@@ -4722,22 +4728,32 @@
         <input id="warmyChangePin2" class="warmyAuthInput" type="password" maxlength="20" autocomplete="new-password" placeholder="${escapeHtml(t('pin2'))}"/>
         <div class="warmyAuthError" id="warmyChangePinError" style="display:none"></div>
         <div class="warmyAuthActions">
-          <button class="warmyAuthBtn" data-modal="cancel">${escapeHtml(t('cancel'))}</button>
-          <button class="warmyAuthBtn warmyAuthBtnPrimary" data-modal="ok">${escapeHtml(pinLabel)}</button>
+          <button type="button" class="warmyAuthBtn" data-modal="cancel">${escapeHtml(t('cancel'))}</button>
+          <button type="button" class="warmyAuthBtn warmyAuthBtnPrimary" data-modal="ok">${escapeHtml(pinLabel)}</button>
         </div>
       </div>`;
-    const close = (ok) => { modal.remove(); try { document.removeEventListener('keydown', onEsc, true); } catch { /* noop */ } resolve(!!ok); };
-    /* R220：点遮罩外部/Esc = 取消 —— 弹窗绝不允许把界面锁死（解锁按钮被遮住点不到） */
-    const onEsc = (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(false); } };
+    let pinClosed = false;
+    const close = (ok) => { if (pinClosed) return; pinClosed = true; modal.remove(); try { document.removeEventListener('keydown', onEsc, true); } catch { /* noop */ } resolve(!!ok); };
+    /* R220：点遮罩外部/Esc = 取消 —— 弹窗绝不允许把界面锁死（解锁按钮被遮住点不到）；
+       多弹窗叠放时只关最上层一个，并 stopImmediatePropagation 阻断同击键连关下层/主窗口弹窗 */
+    const onEsc = (e) => {
+      if (e.key !== 'Escape' || pinClosed) return;
+      const ms = document.querySelectorAll('.warmyAuthModal');
+      if (ms.length && ms[ms.length - 1] !== modal) return;
+      e.preventDefault();
+      try { if (typeof e.stopImmediatePropagation === 'function') e.stopImmediatePropagation(); else e.stopPropagation(); } catch { /* noop */ }
+      close(false);
+    };
     document.addEventListener('keydown', onEsc, true);
     modal.addEventListener('click', async (ev) => {
       if (ev.target === modal) { close(false); return; }
       const b = ev.target && ev.target.closest ? ev.target.closest('[data-modal]') : null;
       if (!b) return;
       if (b.getAttribute('data-modal') === 'cancel') { close(false); return; }
-      const p1 = $('warmyChangePin1');
-      const p2 = $('warmyChangePin2');
-      const errEl = $('warmyChangePinError');
+      /* 只在本弹窗内查输入框：叠放时全局 $('warmyChangePin1') 会读到下层第一个同名 id */
+      const p1 = modal.querySelector('#warmyChangePin1');
+      const p2 = modal.querySelector('#warmyChangePin2');
+      const errEl = modal.querySelector('#warmyChangePinError');
       const pin = p1 ? p1.value : '';
       const confirmPin = p2 ? p2.value : '';
       const fail = (msg) => {
@@ -4758,7 +4774,7 @@
       location.reload();
     });
     document.body.appendChild(modal);
-    setTimeout(() => { try { $('warmyChangePin1')?.focus(); } catch { /* noop */ } }, 30);
+    setTimeout(() => { try { modal.querySelector('#warmyChangePin1')?.focus(); } catch { /* noop */ } }, 30);
     });
   }
 
@@ -4773,17 +4789,27 @@
           ${title ? `<div class="warmyAuthTitle">${escapeHtml(title)}</div>` : ''}
           <div class="warmyAuthModalBody">${escapeHtml(body)}</div>
           <div class="warmyAuthActions">
-            <button class="warmyAuthBtn" data-modal="cancel">${escapeHtml(cancelText || t('cancel'))}</button>
-            <button class="warmyAuthBtn ${danger ? 'warmyAuthBtnDanger' : 'warmyAuthBtnPrimary'}" data-modal="ok">${escapeHtml(okText)}</button>
+            <button type="button" class="warmyAuthBtn" data-modal="cancel">${escapeHtml(cancelText || t('cancel'))}</button>
+            <button type="button" class="warmyAuthBtn ${danger ? 'warmyAuthBtnDanger' : 'warmyAuthBtnPrimary'}" data-modal="ok">${escapeHtml(okText)}</button>
           </div>
         </div>`;
+      let askClosed = false;
       const close = (answer) => {
+        if (askClosed) return;
+        askClosed = true;
         modal.remove();
         try { document.removeEventListener('keydown', onEsc, true); } catch { /* noop */ }
         resolve(answer);
       };
-      /* R220：点遮罩外部/Esc = 取消 —— 弹窗绝不允许把界面锁死（解锁按钮被遮住点不到） */
-      const onEsc = (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(false); } };
+      /* R220：点遮罩外部/Esc = 取消；叠放确认框只关最上层一个，不穿透关闭下层确认框或主窗口弹窗 */
+      const onEsc = (e) => {
+        if (e.key !== 'Escape' || askClosed) return;
+        const ms = document.querySelectorAll('.warmyAuthModal');
+        if (ms.length && ms[ms.length - 1] !== modal) return;
+        e.preventDefault();
+        try { if (typeof e.stopImmediatePropagation === 'function') e.stopImmediatePropagation(); else e.stopPropagation(); } catch { /* noop */ }
+        close(false);
+      };
       document.addEventListener('keydown', onEsc, true);
       modal.addEventListener('click', (ev) => {
         if (ev.target === modal) { close(false); return; }

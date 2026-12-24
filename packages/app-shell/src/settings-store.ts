@@ -322,13 +322,14 @@ export interface YingYongPeizhi {
   nmFileRemoved?: boolean;
   /** R300：原生 A2UI 互动回复（默认关）；普通正文不变，稳定后附加互动层。 */
   a2uiReplyEnabled?: boolean;
-  /** R319：三点菜单勾选项按会话独立（sid → 各开关）；旧全局字段仅作默认。 */
-  sessionMenuPrefs?: Record<string, { autoScroll?: boolean; autoRead?: boolean; a2uiReplyEnabled?: boolean; jianJieShuChu?: boolean }>;
+  /** R319：三点菜单勾选项按会话独立（sid → 各开关）；旧全局字段仅作默认。
+   *  R333：机械「简洁输出」（jianJieShuChu）已删除；「更加自然」是全局开关，见 renyuEnabled。 */
+  sessionMenuPrefs?: Record<string, { autoScroll?: boolean; autoRead?: boolean; a2uiReplyEnabled?: boolean }>;
   /**
-   * **简洁输出**（R295，默认关）：勾选后长回复显示抽取式简洁视图（原文完整保留可展开）。
-   * ① 纯工程压缩零模型成本默认；② 结构化简洁对支持结构化模型可选；分句器参数与守卫由 harness 自我改进裁决。
+   * **更加自然**（renyu，默认开）：勾选后给人看的文字先按 renyu 规则检查并整改；
+   * 不勾则原文直出。取代已退役的机械「简洁输出」（R295 jianJieShuChu，字段已删）。
    */
-  jianJieShuChu?: boolean;
+  renyuEnabled?: boolean;
   /**
    * 会话上下文注入总预算（百分比，相对所选模型的上下文窗口）。
    * 10..90，默认 60（留余地）。群聊不暴露该设置，由后台自动收敛。

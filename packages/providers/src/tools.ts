@@ -468,6 +468,7 @@ export async function liaoTianDaiGongJu(
            * 整轮直接死掉、用户只看到"任务没完成"）。压不动就如实把错误交回去（不静默截断用户的活）。
            */
           const cuo = String((e && (e as Error).message) || e);
+          if (o.signal?.aborted) throw e;
           if (!yaSuo || !/exceeds the available context|context length|maximum context|too many tokens|token/i.test(cuo)) throw e;
           emit({ kind: 'retry', round: lunShu, detail: 'compress-after-context-overflow' });
           return await provider.chat({ ...Qiu, xiaoXiJi: zhuangFaSong(true), tools, toolChoice }, o.signal);
@@ -492,6 +493,7 @@ export async function liaoTianDaiGongJu(
 
   try {
     for (;;) {
+      if (o.signal?.aborted) throw (o.signal.reason instanceof Error ? o.signal.reason : new Error('aborted'));
       // 工具轮 / 总预算 / 调用次数已用尽：**下一次**就用 tool_choice:'none' 逼出文本答案（不再多发一次 auto）。
       // 这样"最多 maxRounds 轮工具 + 1 次强制收敛"是精确的请求数上界。
       const daoLunShangXian = lunShu >= zuiDaLunShuDongTai;
@@ -622,7 +624,7 @@ export async function liaoTianDaiGongJu(
           let buChong = 0;
           let leiJi = qingLiLuanMa(neiRongWenBen(xiaoXi?.content) || '');
           let dangQian = xiangYing;
-          while (String(dangQian.choices[0]?.finishReason || '') === 'length' && buChong < 2 && /[\p{L}\p{N}]/u.test(leiJi)) {
+          while (!o.signal?.aborted && String(dangQian.choices[0]?.finishReason || '') === 'length' && buChong < 2 && /[\p{L}\p{N}]/u.test(leiJi)) {
             buChong++;
             xiaoXiJi.push({ role: 'assistant', content: leiJi });
             xiaoXiJi.push({ role: 'user', content: '上一条回复因单次输出上限被截断。请从截断处接着写完剩余内容：不要重复已写部分，不要重新开头，不要解释截断。' });
@@ -723,7 +725,8 @@ export async function liaoTianDaiGongJu(
   } catch (e) {
     // 首次带 tools 就报错：多半是该模型/中转不吃 tools（HTTP 400 之类）。
     // 优雅降级 = 重试一次不带 tools 的普通对话，而不是把整轮对话打成 error。
-    if (qingQiuJi <= 1) {
+    // 注意：用户主动停止（signal.aborted）绝不能触发降级重发非流式对话。
+    if (qingQiuJi <= 1 && !o.signal?.aborted) {
       const yuanYin = String((e as Error)?.message || e).slice(0, 160);
       emit({ kind: 'degraded', round: 0, detail: `tools-failed: ${yuanYin}` });
       try {

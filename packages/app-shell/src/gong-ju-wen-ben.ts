@@ -41,8 +41,12 @@ export function jieXiWenBenGongJu(text: string, extra?: Record<string, string>):
   /* 未闭合残段（流式被掐/模型截断）：从第一个开标签到结尾整段去掉，绝不原文上屏。 */
   const canDuan = clean.indexOf(KAI);
   if (canDuan >= 0) { had = true; clean = clean.slice(0, canDuan); }
-  const fnDuan = clean.indexOf('<' + 'function=');
+  /* 裸 `<function`（没等号）/ 落单的闭合标签同样是 markup 痕迹：一并截掉并记 had，
+     否则它们会绕过消毒原样上屏（真机：模型只吐了半截或只剩闭合标签）。 */
+  const fnDuan = clean.indexOf('<' + 'function');
   if (fnDuan >= 0) { had = true; clean = clean.slice(0, fnDuan); }
+  const biDuan = clean.indexOf(BI);
+  if (biDuan >= 0) { had = true; clean = clean.slice(0, biDuan); }
   return { calls, clean: clean.trim(), had };
 }
 
@@ -65,11 +69,36 @@ export function wenBenYuanShi(text: string): Array<{ name: string; params: strin
 }
 
 /** 显示边界消毒：有 markup 但解析不出可执行调用时，用诚实提示替代原文（不冒充已执行）。 */
+export const GONG_JU_WEN_BEN_BEI_LAN = '（模型返回了工具调用格式文本，宿主已拦截：未执行任何操作。请重试或更换模型。）';
+
+/** 文本里有没有工具调用 markup 的任何痕迹（含未闭合残段）。 */
+export function hanYouGongJuBiaoJi(text: string): boolean {
+  const s = String(text || '');
+  return s.indexOf('<' + 'tool_call') >= 0 || s.indexOf('<' + '/tool_call') >= 0 || s.indexOf('<' + 'function') >= 0;
+}
+
+/**
+ * R334：这一轮是不是**「模型把工具调用吐成文本、宿主拦下、一个可执行调用都没解析出来」**。
+ * 判据：① 正文已经是拦截提示；或 ② 有 markup 痕迹但 `jieXiWenBenGongJu` 一个调用都解析不出。
+ * 用途：这种情况**必须收尾**（不许自动续派）——模型已经证明它这一轮无法发起工具调用，
+ * 再派只会一遍遍重试、本地模型一直跑、界面小字一直亮（真机：qwen4 吐文本 tool_call）。
+ */
+export function shiGongJuWenBenBeiLan(text: string): boolean {
+  const s = String(text || '');
+  if (!s) return false;
+  if (s.indexOf(GONG_JU_WEN_BEN_BEI_LAN) >= 0) return true;
+  if (!hanYouGongJuBiaoJi(s)) return false;
+  const jx = jieXiWenBenGongJu(s);
+  return jx.had && jx.calls.length === 0;
+}
+
 export function qingChuGongJuWenBen(text: string): string {
   const s = String(text || '');
-  if (s.indexOf(KAI) < 0 && s.indexOf('<' + 'function=') < 0) return s;
-  const { clean, had } = jieXiWenBenGongJu(s);
-  if (!had) return s;
-  if (clean) return clean;
-  return '（模型返回了工具调用格式文本，宿主已拦截：未执行任何操作。请重试或更换模型。）';
+  if (!hanYouGongJuBiaoJi(s)) return s;
+  const { clean, had, calls } = jieXiWenBenGongJu(s);
+  /* 可解析的调用主进程已转结构化执行；这里只管「解析不出」的拦下情形 */
+  if (!had || calls.length) return s;
+  /* R334：即使还剩干净正文，也**必须**把「工具没被执行」如实告诉用户并留下可判定标记——
+     以前有正文时静默截掉 markup，用户以为做完了，宿主还会拿「零工具调用」去续派 ⇒ 无限重试。 */
+  return clean ? clean + '\n\n' + GONG_JU_WEN_BEN_BEI_LAN : GONG_JU_WEN_BEN_BEI_LAN;
 }

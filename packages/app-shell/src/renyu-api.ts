@@ -172,20 +172,44 @@ export function baoZhuangRenyu(yuan: MoxingGongYing, o: {
         await Promise.race([p, new Promise((r) => setTimeout(r, 15_000))]);
       }
       if (err) throw err;
-      // 合并 text / reasoning（保留最后一块的结构与工具调用信息）
+      /**
+       * R335：**合并 text / reasoning / 工具调用三者，一个都不能丢**。
+       * 真机实测根因：旧实现只拿「最后一个分片」的 delta 当输出，而最后一片是 `done` 空片
+       * （只有 finishReason:'stop'、content:''）⇒ **工具调用与思考全被吃掉**：
+       * 模型明明吐了 write_file，宿主却报 0 工具调用、只会「嘴上说做了」；界面思考也恒为 0 段。
+       * renyu 默认开启 ⇒ 所有供应商的工具调用都失效。现在按 id 归并工具调用、拼接 reasoning。
+       */
       let fullText = '';
+      let fullReasoning = '';
       let last: LiaoTianPian | undefined;
-      let hasTc = false;
+      let lastFr: string | null = null;
+      const tcMap = new Map<string, { id: string; type: string; function: { name: string; arguments: string } }>();
       for (const pc of pieces) {
         const ch = pc.choices?.[0];
-        const d = ch?.delta as unknown as { content?: unknown; reasoning?: unknown } | undefined;
-        if (d && typeof d.content === 'string') fullText += d.content;
-        if (d && (d.reasoning || ch?.finishReason || (d as Record<string, unknown>)?.gongJuDiaoYongJi || (d as Record<string, unknown>)?.tool_calls)) last = pc;
-        if (hasTc === false && last) {
-          const dd = last.choices?.[0]?.delta as unknown as Record<string, unknown> | undefined;
-          if (dd && ((Array.isArray(dd.gongJuDiaoYongJi) && dd.gongJuDiaoYongJi.length) || (Array.isArray(dd.tool_calls) && dd.tool_calls.length))) hasTc = true;
+        const d = ch?.delta as unknown as Record<string, unknown> | undefined;
+        if (!d) continue;
+        if (typeof d.content === 'string') fullText += d.content;
+        if (typeof d.reasoning === 'string') fullReasoning += d.reasoning;
+        if (ch?.finishReason) lastFr = String(ch.finishReason);
+        last = pc;
+        const g = (d.gongJuDiaoYongJi || d.tool_calls) as Array<{ id?: string; type?: string; function?: { name?: string; arguments?: unknown } }> | undefined;
+        if (Array.isArray(g)) {
+          for (const c of g) {
+            if (!c) continue;
+            const id = String(c.id || `tc-${tcMap.size}`);
+            const arg = typeof c.function?.arguments === 'string' ? c.function.arguments : JSON.stringify(c.function?.arguments || {});
+            const yi = tcMap.get(id);
+            if (yi) {
+              /* 同一 id 拆多帧（OpenAI 逐段发 arguments）：名字取第一个非空、参数拼接 */
+              yi.function.arguments += arg;
+              if (!yi.function.name && c.function?.name) yi.function.name = String(c.function.name);
+            } else {
+              tcMap.set(id, { id, type: 'function', function: { name: String(c.function?.name || ''), arguments: arg } });
+            }
+          }
         }
       }
+      const hasTc = tcMap.size > 0;
       let finalText = fullText;
       if (!hasTc && fullText.trim() && !sig?.aborted) {
         try {
@@ -193,12 +217,15 @@ export function baoZhuangRenyu(yuan: MoxingGongYing, o: {
           if (out) finalText = out.text;
         } catch { /* 超时透传 */ }
       }
-      const baseDelta: Record<string, unknown> = last ? { ...((last.choices?.[0]?.delta || {}) as Record<string, unknown>) } : { role: 'assistant' };
-      delete (baseDelta as Record<string, unknown>).reasoning_content;
-      baseDelta.content = finalText;
+      const baseDelta: Record<string, unknown> = { role: 'assistant' };
+      if (finalText) baseDelta.content = finalText;
+      if (fullReasoning) baseDelta.reasoning = fullReasoning;
+      if (hasTc) baseDelta.gongJuDiaoYongJi = [...tcMap.values()];
       const outPiece = {
-        ...(last || { id: 'renyu-out', model: String(Qiu.model || o.model || '') }),
-        choices: [{ index: 0, delta: baseDelta, finishReason: last?.choices?.[0]?.finishReason || 'stop' }],
+        id: last?.id || 'renyu-out',
+        model: last?.model || String(Qiu.model || o.model || ''),
+        choices: [{ index: 0, delta: baseDelta, finishReason: hasTc ? 'tool_calls' : (lastFr || 'stop') }],
+        ...((last as unknown as { usage?: unknown })?.usage ? { usage: (last as unknown as { usage: unknown }).usage } : {}),
       } as unknown as LiaoTianPian;
       yield outPiece;
     },

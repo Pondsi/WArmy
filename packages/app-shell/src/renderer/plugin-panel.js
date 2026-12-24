@@ -69,8 +69,10 @@
   .cjmb-src{display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid var(--line,#e3e6ec);border-radius:9px;margin-bottom:7px;font-size:12.5px}
   .cjmb-src .u{flex:1;word-break:break-all;opacity:.8}
   .cjmb-confirm{position:fixed;inset:0;z-index:100001;background:rgba(8,10,14,.6);display:flex;align-items:center;justify-content:center;padding:24px}
-  .cjmb-confirm-box{width:min(460px,94vw);background:var(--card,#fff);color:var(--ink,#1a1d24);border:1px solid var(--line,#e3e6ec);border-radius:15px;padding:20px;box-shadow:0 20px 60px rgba(0,0,0,.4)}
-  .cjmb-confirm-box h3{margin:0 0 10px;font-size:15px}
+  .cjmb-confirm-box{width:min(460px,94vw);max-height:calc(100vh - 48px);display:flex;flex-direction:column;overflow:hidden;background:var(--card,#fff);color:var(--ink,#1a1d24);border:1px solid var(--line,#e3e6ec);border-radius:15px;padding:20px;box-shadow:0 20px 60px rgba(0,0,0,.4);box-sizing:border-box}
+  .cjmb-confirm-box h3{margin:0 0 10px;font-size:15px;flex:0 0 auto}
+  .cjmb-confirm-body{min-height:0;flex:1 1 auto;overflow-y:auto}
+  .cjmb-confirm-acts{flex:0 0 auto;display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:14px}
   .cjmb-src-detail{font-size:12px;background:color-mix(in srgb,var(--accent,#3b6ef5) 7%,transparent);border:1px solid var(--line,#e3e6ec);border-radius:9px;padding:10px;margin:10px 0;word-break:break-all;line-height:1.6}
   .cjmb-toast{position:fixed;left:50%;bottom:34px;transform:translateX(-50%);z-index:100002;padding:11px 20px;border-radius:11px;font-size:13px;font-weight:600;color:#fff;background:#1a7f4b;box-shadow:0 10px 30px rgba(0,0,0,.3);opacity:0;transition:.25s;pointer-events:none}
   .cjmb-toast.show{opacity:1;bottom:44px}
@@ -99,17 +101,55 @@
     if (s.type === 'npm') return `npm 包：${esc(v.version)}<br>注册表：${esc(s.registry || '默认 npm registry')}`;
     return `Git 仓库：${esc(s.url)}<br>提交：${esc(s.commit)}${s.path ? '<br>目录：' + esc(s.path) : ''}`;
   }
-  function confirmBox(title, html, onOk, okLabel) {
+  /**
+   * 通用确认框（返回本弹窗元素 w，挂 w._cjClose 供内部按钮安全关闭并摘监听）：
+   *  · 卡片 max-height + 正文区滚动 + 底部按钮栏恒不收缩：版本多/文案长时取消与确认按钮永不推出视口；
+   *  · onOk(w) 直接收本弹窗节点（调用方不再用 ':last-of-type' 全局猜节点）；onOk 返回 false 或抛错时保留弹窗与输入可重试；
+   *  · Esc 只关最上层 .cjmb-confirm（stopImmediatePropagation 阻断连关底层插件面板/主窗口弹窗），busy 时防误关打断写入。
+   */
+  function confirmBox(title, html, onOk, okLabel, opts) {
+    opts = opts || {};
     const w = document.createElement('div'); w.className = 'cjmb-confirm';
-    w.innerHTML = `<div class="cjmb-confirm-box"><h3>${esc(title)}</h3><div>${html}</div>
-      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px">
-      <button class="cjmb-btn" data-no>${esc(T('common.cancel', '取消'))}</button>
-      <button class="cjmb-btn pri" data-ok>${esc(okLabel || T('common.confirm', '确认'))}</button></div></div>`;
+    w.innerHTML = `<div class="cjmb-confirm-box" role="dialog" aria-modal="true"><h3>${esc(title)}</h3><div class="cjmb-confirm-body">${html}</div>
+      <div class="cjmb-confirm-acts">
+      ${opts.hideCancel ? '' : `<button type="button" class="cjmb-btn" data-no>${esc(T('common.cancel', '取消'))}</button>`}
+      <button type="button" class="cjmb-btn pri" data-ok>${esc(okLabel || T('common.confirm', '确认'))}</button></div></div>`;
     document.body.appendChild(w);
-    const close = () => w.remove();
-    w.querySelector('[data-no]').onclick = close;
-    w.addEventListener('click', (e) => { if (e.target === w) close(); });
-    w.querySelector('[data-ok]').onclick = async () => { const b = w.querySelector('[data-ok]'); b.disabled = true; b.innerHTML = '<span class="cjmb-spin"></span>' + esc(T('common.working', '处理中…')); try { await onOk(); } finally { close(); } };
+    let busy = false;
+    const close = (force) => {
+      if (busy && !force) return;
+      try { document.removeEventListener('keydown', onKey, true); } catch { /* noop */ }
+      w.remove();
+    };
+    const onKey = (e) => {
+      if (e.key !== 'Escape') return;
+      const all = document.querySelectorAll('.cjmb-confirm');
+      if (all.length && all[all.length - 1] !== w) return;
+      e.preventDefault();
+      try { if (typeof e.stopImmediatePropagation === 'function') e.stopImmediatePropagation(); else e.stopPropagation(); } catch { /* noop */ }
+      close(false);
+    };
+    document.addEventListener('keydown', onKey, true);
+    w._cjClose = () => close(true);
+    const noBtn = w.querySelector('[data-no]');
+    if (noBtn) noBtn.onclick = () => close(false);
+    w.addEventListener('click', (e) => { if (e.target === w) close(false); });
+    const okBtn = w.querySelector('[data-ok]');
+    okBtn.onclick = async () => {
+      if (busy) return;
+      busy = true; okBtn.disabled = true;
+      const prevHtml = okBtn.innerHTML;
+      okBtn.innerHTML = '<span class="cjmb-spin"></span>' + esc(T('common.working', '处理中…'));
+      let pass = false;
+      try { pass = (await onOk(w)) !== false; } catch { pass = false; }
+      if (!pass && w.parentElement) {
+        busy = false; okBtn.disabled = false; okBtn.innerHTML = prevHtml;
+        return;
+      }
+      close(true);
+    };
+    setTimeout(() => { try { (w.querySelector('[data-srcurl]') || okBtn).focus(); } catch { /* noop */ } }, 0);
+    return w;
   }
 
   // ── 已安装 ──
@@ -263,13 +303,12 @@
       <span class="cjmb-ver">v${esc(v.version)}</span>
       <span class="u">${esc(new Date(v.publishTimestamp * 1000).toLocaleDateString())} · ${v.compatible ? esc(T('plugin.compat', '兼容')) : esc(T('plugin.incompat', '不兼容'))}</span>
       <button class="cjmb-btn" data-act="installver" data-name="${esc(c.name)}" data-ver="${esc(v.version)}"${v.compatible ? '' : ' disabled'}>${esc(T('plugin.install', '安装'))}</button></div>`).join('');
-    confirmBox(c.title || c.name, `${c.description ? `<div class="cjmb-desc">${esc(c.description)}</div>` : ''}
+    const w = confirmBox(c.title || c.name, `${c.description ? `<div class="cjmb-desc">${esc(c.description)}</div>` : ''}
       ${c.homepage ? `<div class="cjmb-meta"><a href="${esc(c.homepage)}" target="_blank" rel="noreferrer">${esc(T('plugin.homepage', '主页'))}</a></div>` : ''}
       ${c.browseOnly ? `<div style="margin-top:8px"><button class="cjmb-btn" data-act="copymcp">${esc(T('plugin.copyMcpCfg', '复制 MCP 桥接配置'))}</button><div class="cjmb-meta">${esc(T('plugin.mcpHow', '粘贴到 mcp-servers.json 的 servers 里，勾选启用后经监管网关使用。'))}</div></div>` : ''}
-      <div style="margin-top:10px;font-weight:600;font-size:13px">${esc(T('plugin.versions', '版本'))}</div>${rows}`, async () => {}, T('common.close', '关闭'));
-    // 详情框里的逐版本安装
-    const w = document.querySelector('.cjmb-confirm:last-of-type');
-    if (w) w.querySelectorAll('[data-act="installver"]').forEach((b) => { b.onclick = () => { w.remove(); doInstall(c.name, b.getAttribute('data-ver')); }; });
+      <div style="margin-top:10px;font-weight:600;font-size:13px">${esc(T('plugin.versions', '版本'))}</div>${rows}`, async () => {}, T('common.close', '关闭'), { hideCancel: true });
+    // 详情框里的逐版本安装（直接拿 confirmBox 返回的 w，不用 ':last-of-type' 猜 DOM；关闭走 _cjClose 摘除 Esc 监听）
+    if (w) w.querySelectorAll('[data-act="installver"]').forEach((b) => { b.onclick = () => { w._cjClose(); doInstall(c.name, b.getAttribute('data-ver')); }; });
     if (w) w.querySelectorAll('[data-act="copymcp"]').forEach((b) => {
       b.onclick = async () => {
         const v0 = (c.versions || [])[0] || {};
@@ -286,27 +325,25 @@
       <div class="cjmb-meta">${esc(T('plugin.installWarn', '索引是第三方内容；确认来源可信后再安装。安装含兼容性与注册表检查。'))}</div>`,
       async () => {
         const r = await warmy.chaJianShiChangAnZhuang({ name, version, url: activeUrl });
-        if (r && r.ok) { toast(T('plugin.installedOk', '已安装') + ' ' + name + '@' + version); await loadInstalled(); if (tab === 'installed') renderInstalled(); else browse(); }
-        else toast((r && r.error) || 'install-failed', 'err');
+        if (r && r.ok) { toast(T('plugin.installedOk', '已安装') + ' ' + name + '@' + version); await loadInstalled(); if (tab === 'installed') renderInstalled(); else browse(); return true; }
+        toast((r && r.error) || 'install-failed', 'err'); return false;
       }, T('plugin.install', '安装'));
   }
   function addSource() {
     confirmBox(T('plugin.addSource', '添加索引源'), `<div class="cjmb-field"><label>${esc(T('plugin.indexUrl', '索引文件 URL（http/https）'))}</label><input type="text" data-srcurl placeholder="https://example.com/dsh/index.json" style="width:100%;padding:8px 10px;border:1px solid var(--line,#d7dbe3);border-radius:8px;box-sizing:border-box"></div>
       <div class="cjmb-meta">${esc(T('plugin.srcWarn', 'URL 须 http/https，不含用户名密码或 # 片段。经不受控网络的索引建议用 https。'))}</div>`,
-      async () => {
-        const w = document.querySelector('.cjmb-confirm:last-of-type');
-        const url = w.querySelector('[data-srcurl]').value.trim();
+      async (box) => {
+        const url = String(box.querySelector('[data-srcurl]').value || '').trim();
         const r = await warmy.chaJianSuoYinYuan({ action: 'add', url });
-        if (r && r.ok) { await loadSources(); activeUrl = url; toast(T('plugin.srcAdded', '索引源已添加')); if (tab === 'market') { renderMarketShell(); browse(); } }
-        else toast((r && r.error) || 'add-failed', 'err');
+        if (r && r.ok) { await loadSources(); activeUrl = url; toast(T('plugin.srcAdded', '索引源已添加')); if (tab === 'market') { renderMarketShell(); browse(); } return true; }
+        toast((r && r.error) || 'add-failed', 'err'); return false;
       }, T('common.add', '添加'));
   }
   function manageSources() {
-    const rows = sources.length ? sources.map((s) => `<div class="cjmb-src"><span class="u" title="${esc(s.url)}">${esc(s.ming || s.url)}<br><span class="cjmb-meta">${esc(s.url)}</span></span><button class="cjmb-btn danger" data-del="${esc(s.url)}">${esc(T('common.remove', '删除'))}</button></div>`).join('') : `<div class="cjmb-empty">${esc(T('plugin.noSource', '无索引源'))}</div>`;
-    confirmBox(T('plugin.manageSources', '管理索引源'), rows + `<div style="margin-top:8px"><button class="cjmb-btn" data-act="resetsrc">${esc(T('plugin.resetSources', '恢复内置源'))}</button></div>`, async () => {}, T('common.close', '关闭'));
-    const w = document.querySelector('.cjmb-confirm:last-of-type');
-    if (w) w.querySelectorAll('[data-del]').forEach((b) => { b.onclick = async () => { await warmy.chaJianSuoYinYuan({ action: 'remove', url: b.getAttribute('data-del') }); await loadSources(); if (activeUrl === b.getAttribute('data-del')) activeUrl = sources[0] ? sources[0].url : ''; w.remove(); manageSources(); }; });
-    if (w) w.querySelectorAll('[data-act="resetsrc"]').forEach((b) => { b.onclick = async () => { await warmy.chaJianSuoYinYuan({ action: 'reset' }); await loadSources(); if (!activeUrl && sources.length) activeUrl = sources[0].url; w.remove(); manageSources(); if (tab === 'market') { renderMarketShell(); browse(); } }; });
+    const rows = sources.length ? sources.map((s) => `<div class="cjmb-src"><span class="u" title="${esc(s.url)}">${esc(s.ming || s.url)}<br><span class="cjmb-meta">${esc(s.url)}</span></span><button type="button" class="cjmb-btn danger" data-del="${esc(s.url)}">${esc(T('common.remove', '删除'))}</button></div>`).join('') : `<div class="cjmb-empty">${esc(T('plugin.noSource', '无索引源'))}</div>`;
+    const w = confirmBox(T('plugin.manageSources', '管理索引源'), rows + `<div style="margin-top:8px"><button type="button" class="cjmb-btn" data-act="resetsrc">${esc(T('plugin.resetSources', '恢复内置源'))}</button></div>`, async () => {}, T('common.close', '关闭'), { hideCancel: true });
+    if (w) w.querySelectorAll('[data-del]').forEach((b) => { b.onclick = async () => { await warmy.chaJianSuoYinYuan({ action: 'remove', url: b.getAttribute('data-del') }); await loadSources(); if (activeUrl === b.getAttribute('data-del')) activeUrl = sources[0] ? sources[0].url : ''; w._cjClose(); manageSources(); }; });
+    if (w) w.querySelectorAll('[data-act="resetsrc"]').forEach((b) => { b.onclick = async () => { await warmy.chaJianSuoYinYuan({ action: 'reset' }); await loadSources(); if (!activeUrl && sources.length) activeUrl = sources[0].url; w._cjClose(); manageSources(); if (tab === 'market') { renderMarketShell(); browse(); } }; });
   }
 
   // ── 模态骨架 ──
@@ -339,8 +376,8 @@
     else if (act === 'closecfg') { const box = bodyEl.querySelector(`[data-form="${i}"]`); if (box) box.innerHTML = ''; }
     else if (act === 'savecfg') await saveCfg(i);
     else if (act === 'checkupdate') { const p = installed[i]; el.disabled = true; const r = await warmy.chaJianGengXinJianCe({ plugin: p.name }); el.disabled = false; if (r && r.ok) { p.hasUpdate = r.hasUpdate; p.recommended = r.recommended; renderInstalled(); toast(r.hasUpdate ? (T('plugin.updateFound', '发现新版本') + ' ' + r.recommended) : T('plugin.upToDate', '已是最新')); } else toast((r && r.error) || 'check-failed', 'err'); }
-    else if (act === 'update') { const p = installed[i]; confirmBox(T('plugin.update', '更新') + ' ' + p.name, `<div class="cjmb-meta">${esc(T('plugin.updateTo', '更新到'))} ${esc(p.recommended || '')}</div>`, async () => { const r = await warmy.chaJianGengXin({ plugin: p.name }); if (r && r.ok) { toast(T('plugin.updated', '已更新') + ' ' + r.version); await loadInstalled(); renderInstalled(); } else toast((r && r.error) || 'update-failed', 'err'); }, T('plugin.update', '更新')); }
-    else if (act === 'uninstall') { const p = installed[i]; confirmBox(T('plugin.uninstall', '卸载') + ' ' + p.name, `<div class="cjmb-meta">${esc(T('plugin.uninstallWarn', '卸载会停用并移除该插件的运行时注册（工具/事件/服务）。'))}</div>`, async () => { const r = await warmy.chaJianQiYong({ plugin: p.name, enabled: false }); if (r && r.ok) { toast(T('plugin.uninstalled', '已卸载')); await loadInstalled(); renderInstalled(); } else toast((r && r.error) || 'uninstall-failed', 'err'); }, T('plugin.uninstall', '卸载')); }
+    else if (act === 'update') { const p = installed[i]; confirmBox(T('plugin.update', '更新') + ' ' + p.name, `<div class="cjmb-meta">${esc(T('plugin.updateTo', '更新到'))} ${esc(p.recommended || '')}</div>`, async () => { const r = await warmy.chaJianGengXin({ plugin: p.name }); if (r && r.ok) { toast(T('plugin.updated', '已更新') + ' ' + r.version); await loadInstalled(); renderInstalled(); return true; } toast((r && r.error) || 'update-failed', 'err'); return false; }, T('plugin.update', '更新')); }
+    else if (act === 'uninstall') { const p = installed[i]; confirmBox(T('plugin.uninstall', '卸载') + ' ' + p.name, `<div class="cjmb-meta">${esc(T('plugin.uninstallWarn', '卸载会停用并移除该插件的运行时注册（工具/事件/服务）。'))}</div>`, async () => { const r = await warmy.chaJianQiYong({ plugin: p.name, enabled: false }); if (r && r.ok) { toast(T('plugin.uninstalled', '已卸载')); await loadInstalled(); renderInstalled(); return true; } toast((r && r.error) || 'uninstall-failed', 'err'); return false; }, T('plugin.uninstall', '卸载')); }
     else if (act === 'addsrc') addSource();
     else if (act === 'mgrsrc') manageSources();
     else if (act === 'browse') browse();
@@ -358,7 +395,7 @@
   }
   window.warmyPluginPanel = { open, close };
   // Escape 关闭：只注册一次（不随每次 open 累积监听器）
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && overlay) close(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !e.defaultPrevented && overlay && !document.querySelector('.cjmb-confirm')) close(); });
   // 委托监听设置页的「插件市场与管理」按钮（设置页会重渲染，委托最稳）
   document.addEventListener('click', (e) => {
     const b = e.target && e.target.closest ? e.target.closest('#anNiuChaJianShiChang') : null;

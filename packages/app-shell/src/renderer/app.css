@@ -784,6 +784,14 @@ body.liaoTianChuangKou .liaoTianBuJu {
 .anNiuTingZhiTuBiao .ico { width: 32px; height: 32px; }
 .anNiuTingZhiTuBiao { padding: 3px 4px; }
 .anNiuDanger { background: var(--danger); color: #fff; border: none; border-radius: var(--radius-sm); padding: 8px 12px; cursor: pointer; }
+/* 主按钮/危险按钮禁用态：倒计时确认（完全授权、加急升档）在倒计时未结束前一眼看出未激活，不再像可点但没反应 */
+.anNiuDanger:disabled, .anNiuDanger[disabled],
+.anNiuZhuYao:disabled, .anNiuZhuYao[disabled] {
+  opacity: .5;
+  cursor: not-allowed;
+}
+.anNiuDanger:disabled:hover, .anNiuDanger[disabled]:hover,
+.anNiuZhuYao:disabled:hover, .anNiuZhuYao[disabled]:hover { filter: none; }
 /* 输入框：仿微信 —— 整块白底圆角框，文本框无边框，工具条在框内。
    产品要求：输入区更大；按钮紧贴输入区；两者之间**不出现**分隔线（焦点与否都一样）。 */
 .shuRuQuZhu {
@@ -1629,6 +1637,13 @@ table.chaJianJi th, table.chaJianJi td { text-align: start; padding: 8px; border
 .niuMaSheZhiClose:hover { background: var(--hover); color: var(--ink); }
 .niuMaSheZhiClose svg { width: 14px; height: 14px; }
 .duiHuaKuangDongZuoJi button { min-width: 72px; }
+/* 共享弹窗结构兜底（#id 特异性高于后加载 renderer.css 的普通类规则）：
+   卡片恒为纵向 flex、标题与底部按钮栏恒不收缩、正文 min-height:0 内部滚动、按钮多时换行不横向溢出。
+   注意此处绝不写 footer 的 display，显隐只由弹窗帧的 noFooter / 恢复逻辑控制，避免 !important 盖住内联 none。 */
+#duiHuaKuangGen .duiHuaKuangKa { display: flex; flex-direction: column; }
+#duiHuaKuangGen .duiHuaKuangBiaoTi { flex: 0 0 auto; }
+#duiHuaKuangGen .duiHuaKuangTi { min-height: 0; }
+#duiHuaKuangGen .duiHuaKuangDongZuoJi { flex: 0 0 auto; flex-wrap: wrap; align-items: center; }
 /* ── 导出/导入数据范围：大类 + 默认折叠的子分类 ── */
 .daoChuShu { display: flex; flex-direction: column; gap: 6px; margin: 6px 0 10px; }
 .daoChuCat {
@@ -2124,6 +2139,9 @@ table.chaJianJi th, table.chaJianJi td { text-align: start; padding: 8px; border
   pointer-events: none;
 }
 .mgrChain .mgrChainMing { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 悬停时放开 overflow，否则画在元素下方（top:100%）的 ::after 气泡会被 li>span 的 overflow:hidden 裁剪掉 */
+.mgrChain li > .mgrChainMing:hover { overflow: visible; z-index: 60; }
+.mgrChain .mgrChainMing:hover::after { z-index: 80; max-width: min(360px, 80vw); }
 .mgrTianJiaHang { display: flex; gap: 6px; margin-top: 6px; }
 .moXingXuanZeLieBiao {
   max-height: 240px; overflow: auto; border: 1px solid var(--line);
@@ -3633,12 +3651,14 @@ body.liaoTianChuangKou #appTi {
 .jianYiToast.out { opacity: 0; }
 #r307CardHost[hidden] { display: none; }
 #r307CardHost { max-height: 38vh; overflow: auto; }
-.r307Card { margin: 6px 12px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 6px; }
-.r307Detail, .r307Card pre { white-space: pre-wrap; overflow-wrap: anywhere; }
-.r307Card pre { max-height: 12em; overflow: auto; }
-.r307CardActions { display: flex; flex-wrap: wrap; gap: 6px; margin-block-start: 6px; }
-.r307Field { display: block; margin-block: 4px; }
-.r307Field textarea, .r307Field input:not([type=checkbox]), .r307Field select { display: block; width: 100%; }
+/* R336：审批卡 / 选项卡统一外观 —— 三处来源（#aiqHost / #piZhunHost / #r307CardHost）都渲染成 .aiqKa；
+   旧类名保留为同款别名（历史标记不走样）。 */
+.piZhunKa, .r307Card { border: 1px solid var(--line); border-radius: 10px; padding: 10px; margin-bottom: 8px; background: var(--panel, var(--card)); }
+.r307Field { display: block; margin-block: 6px; font-size: var(--fs-xs, 12px); color: var(--muted); }
+.r307Field textarea, .r307Field input:not([type=checkbox]), .r307Field select { display: block; width: 100%; margin-top: 2px; color: var(--ink); }
+.r307Fold > summary { cursor: pointer; }
+.r307Diff[hidden] { display: none; }
+.r307Diff pre { max-height: 12em; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
 .liaoTianSouSuo { display: inline-flex; align-items: center; position: relative; min-width: 0; }
 .liaoTianSouSuo [hidden] { display: none !important; }
 #liaoTianSouSuoNei { min-width: 0; }
@@ -4113,13 +4133,8 @@ html { font-weight: var(--fw-ui, 400); }
 .qXiangQing { display: flex; flex-direction: column; gap: 4px; margin-top: 4px; width: 100%; }
 .qWenBenQuan { white-space: pre-wrap; word-break: break-word; width: 100%; }
 .qMoXing { display: inline-flex; gap: 2px; align-items: center; }
-/* R294-2：长回复简洁视图（原文可展开，创造性零损失） */
-.jianJieShiTu { white-space: pre-wrap; word-break: break-word; }
-.jianJieZhanKai { margin-top: 6px; }
-/* R295 ② 结构化简洁视图（标题＋要点） */
-.jianJieBiaoTi { font-weight: 600; margin-bottom: 4px; }
-.jianJieYaoDian { margin: 0; padding-left: 18px; }
-.jianJieYaoDian li { margin: 2px 0; word-break: break-word; }
+/* R333：机械「简洁输出」视图样式已退役删除（.jianJieShiTu/.jianJieZhanKai/.jianJieBiaoTi/.jianJieYaoDian）。
+   回复一律原文显示；「更加自然」(renyu) 只改文字内容，不需额外视图样式。 */
 
 /* 说话模型专属参数（语速/语音） */
 .moXingZhuanShu { display: inline-flex; align-items: center; gap: 8px; margin: 0 8px; font-size: var(--fs-xs); color: var(--muted); }
@@ -4881,7 +4896,7 @@ html { font-weight: var(--fw-ui, 400); }
   font-family: ui-monospace, Consolas, monospace; font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .dshMkKong { grid-column: 1 / -1; padding: 28px 0; text-align: center; color: var(--mk-ink3); font-size: 13px; }
-.dshMkFoot { display: flex; align-items: center; gap: 10px; padding: 10px 18px 14px; border-top: 1px solid var(--mk-line); }
+.dshMkFoot { flex: 0 0 auto; display: flex; align-items: center; gap: 10px; padding: 10px 18px 14px; border-top: 1px solid var(--mk-line); flex-wrap: wrap; }
 .dshMkZhu2 { flex: 1; min-width: 0; color: var(--mk-ink3); font-size: 11.5px; }
 
 /* ── 行动过程（第 28 轮 项 3）：中间回复不隐藏、不改写，只整体折叠 ───── */
@@ -5025,8 +5040,9 @@ html { font-weight: var(--fw-ui, 400); }
 .banMaTouJing { position: static; flex: 0 0 18px; margin: 4px 6px 0 0; }
 .xiaoXiEvolveIcoZuo { display: inline-flex; align-items: center; color: var(--accent, #a87654); margin: 5px 4px 0 0; flex: 0 0 auto; }
 .xiaoXiZuoLan { position: relative; width: 32px; flex: 0 0 32px; }
-.zuoXiaRow { position: absolute; top: 34px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 2px; height: 16px; pointer-events: none; }
-.zuoXiaRow .banMaTou { position: static; width: 16px; height: 16px; }
+/* .zuoXiaRow 放在左栏头像下方普通流内：不占绝对定位，短气泡时行高随内容撑开，马头既不叠头像也不压下一行 */
+.zuoXiaRow { position: static; width: 32px; margin-top: 4px; transform: none; display: flex; align-items: center; justify-content: center; height: 18px; pointer-events: none; }
+.zuoXiaRow .banMaTou { position: static; width: 18px; height: 18px; margin: 0; flex: 0 0 18px; }
 .zuoXiaRow .xiaoXiEvolveIco { margin-left: 0; pointer-events: auto; }
 .zuoXiaRow .xiaoXiEvolveIco svg { width: 14px; height: 14px; }
 .banMaTou {
@@ -5700,9 +5716,12 @@ html { font-weight: var(--fw-ui, 400); }
 .wangLuoTlsBadge { flex: 0 0 auto; padding: 1px 7px; border-radius: 999px; font-size: 10px; font-weight: 600; background: var(--hover, #ececec); color: var(--muted, #888); }
 .wangLuoTlsBadge[data-tls="pinned"] { background: color-mix(in srgb, var(--accent, #A87654) 16%, transparent); color: var(--accent, #A87654); }
 .wangLuoTlsBadge[data-tls="changed"] { background: color-mix(in srgb, #c0392b 14%, transparent); color: #c0392b; }
-.zjtls-zhezhao { position: fixed; inset: 0; z-index: 9600; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.35); }
+/* 中继 TLS 核对弹窗：z-index 提到 999999（高于设置页/普通卡片，不压新开的 1000000 共享弹窗）；
+   正文区滚动、底部按钮栏钉在下方恒可见（指纹多/窗口矮时「信任/拒绝」不会被推出视口）。 */
+.zjtls-zhezhao { position: fixed; inset: 0; z-index: 999999; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.35); }
 .zjtls-zhezhao.yinCang { display: none; }
-.zjtls-ka { width: min(520px, calc(100vw - 48px)); max-height: calc(100vh - 80px); overflow-y: auto; background: var(--card, #fff); color: var(--ink, #191919); border-radius: 12px; padding: 18px 20px; box-shadow: 0 16px 48px rgba(0,0,0,.28); display: flex; flex-direction: column; gap: 10px; }
+.zjtls-ka { width: min(520px, calc(100vw - 48px)); max-height: calc(100vh - 48px); overflow: hidden; background: var(--card, #fff); color: var(--ink, #191919); border-radius: 12px; padding: 18px 20px; box-shadow: 0 16px 48px rgba(0,0,0,.28); display: flex; flex-direction: column; gap: 10px; box-sizing: border-box; }
+.zjtls-shenNei { min-height: 0; flex: 1 1 auto; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
 .zjtls-ti { margin: 0; font-size: 15px; font-weight: 650; }
 .zjtls-hang { font-size: 12px; word-break: break-all; }
 .zjtls-tiShi { font-size: 12px; line-height: 1.6; color: var(--muted, #888); }
@@ -5713,10 +5732,10 @@ html { font-weight: var(--fw-ui, 400); }
 .zjtls-zhiWenBiao { font-size: 11px; }
 .zjtls-zhiWenMa { font-family: var(--font-mono, Consolas, monospace); font-size: 12px; line-height: 1.7; word-break: break-all; background: var(--bg2, #f5f5f5); border: 1px solid var(--line, #e5e5e5); border-radius: 8px; padding: 8px 10px; user-select: all; }
 .zjtls-fuZhi { align-self: flex-start; }
-.zjtls-dongZuoJi { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; margin-top: 4px; }
-.zjtls-ka::-webkit-scrollbar { width: 8px; }
-.zjtls-ka::-webkit-scrollbar-thumb { background: var(--scroll, #c1c1c1); border-radius: 8px; border: 2px solid var(--card, #fff); }
-.zjtls-ka::-webkit-scrollbar-track { background: transparent; }
+.zjtls-dongZuoJi { flex: 0 0 auto; display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; margin-top: 4px; }
+.zjtls-shenNei::-webkit-scrollbar, .zjtls-ka::-webkit-scrollbar { width: 8px; }
+.zjtls-shenNei::-webkit-scrollbar-thumb, .zjtls-ka::-webkit-scrollbar-thumb { background: var(--scroll, #c1c1c1); border-radius: 8px; border: 2px solid var(--card, #fff); }
+.zjtls-shenNei::-webkit-scrollbar-track, .zjtls-ka::-webkit-scrollbar-track { background: transparent; }
 
 /* R218：远程设备 —— 请求提示卡 / SSH 历史列表 / 控制条 */
 .rcQingQiuKa {

@@ -13,16 +13,19 @@
  *
  * R295 扩展：
  *  · 防复读/ACI/软门禁(poka)/接班(handoff)/冒烟(smoke) **每个**守卫都进总结裁决（注册表全覆盖）；
- *  · 简洁输出：① 抽取式默认（零模型成本、原文不动）＋② 结构化简洁（支持结构化模型可选，concise-structured 守卫）；
- *    中文分句器参数（maxJu/短文阈值/话语标记/lead-bias/内容词密度权/长度惩罚）纳入自我改进，模型裁决可调；
  *  · 自动停用后重新启用：总结 enable 裁决 ⇒ enabled=true 且净收益重置≥0（清 autoDisabled 标记，避免历史负值立即再停）。
+ * R333：机械「简洁输出」（concise-view / concise-structured / concise-splitter 与中文分句器自改进）**整体退役**：
+ *  三点菜单改为「更加自然」(renyu)，回复一律原文显示。已退役守卫从注册表移除，并在读回时过滤掉
+ *  旧持久化里的同名项（防自我改进把已删除的功能又 enable 回来）；分句器接口保留为 no-op，不断调用方。
  * 构造无副作用；持久化/系统消息/审计窄注入。
  */
 
-export type ShouWeiDongZuo = 'syntax-check' | 'fullwidth-scan' | 'read-back' | 'concise-view' | 'concise-structured' | 'soft-gate' | 'handoff-read' | 'smoke-gate';
+export type ShouWeiDongZuo = 'syntax-check' | 'fullwidth-scan' | 'read-back' | 'soft-gate' | 'handoff-read' | 'smoke-gate';
 /** 安全白名单：只读/建议性/视图变换动作，不触碰授权/审批/写盘边界。
  *  soft-gate/handoff-read/smoke-gate 属安全门禁类，replace 到它们＝越界（须用户授权）。 */
-export const AN_QUAN_BAI: ShouWeiDongZuo[] = ['syntax-check', 'fullwidth-scan', 'read-back', 'concise-view', 'concise-structured'];
+export const AN_QUAN_BAI: ShouWeiDongZuo[] = ['syntax-check', 'fullwidth-scan', 'read-back'];
+/** R333：已退役守卫 id（机械简洁输出）——读回旧持久化时一律丢弃，裁决/手动启停也找不到它们 */
+export const TUI_XIU_SHOU_WEI: ReadonlySet<string> = new Set(['concise-view', 'concise-structured', 'concise-splitter']);
 
 export interface ShouWei {
   id: string;
@@ -40,7 +43,7 @@ export interface ShouWei {
 export interface HarnessShiJian { ts: number; sessionId: string; guardId: string; kind: 'fire' | 'save' | 'fail'; detail?: string; tokens?: number }
 export interface CaiJue { guardId: string; verdict: 'keep' | 'disable' | 'enable' | 'replace' | 'disable-all'; reason?: string; replacement?: { action?: string; ext?: string } }
 
-/** 中文分句器/抽取式压缩参数（自我改进可调；渲染层 jian-jie-ya-suo.js 消费） */
+/** 中文分句器/抽取式压缩参数（R333 已退役：仅保留类型与旧持久化兼容，不再参与任何渲染/裁决） */
 export interface FenJuQiPeiZhi {
   /** 最多保留句数 */
   maxJu: number;
@@ -73,11 +76,7 @@ const MO_REN_SHOU_WEI: ShouWei[] = [
   { id: 'aci-syntax', ming: '写/改后语法检查', family: 'aci', trigger: { tool: 'write_file|edit_file', ext: '.js/.ts/.json/.mjs/.cjs' }, action: 'syntax-check', enabled: true, source: 'builtin', stats: { fires: 0, saves: 0, fails: 0 }, netTokens: 0 },
   { id: 'aci-fullwidth', ming: '代码区全角标点提示', family: 'aci', trigger: { tool: 'write_file|edit_file', ext: '.js/.ts/.json/.mjs/.cjs' }, action: 'fullwidth-scan', enabled: true, source: 'builtin', stats: { fires: 0, saves: 0, fails: 0 }, netTokens: 0 },
   { id: 'guard-readback', ming: '写后存在/字节回读', family: 'guard', trigger: { tool: 'write_file' }, action: 'read-back', enabled: true, source: 'builtin', stats: { fires: 0, saves: 0, fails: 0 }, netTokens: 0 },
-  { id: 'concise-view', ming: '长回复简洁视图（抽取式默认，原文可展开）', family: 'aci', trigger: { tool: 'reply' }, action: 'concise-view', enabled: true, source: 'builtin', stats: { fires: 0, saves: 0, fails: 0 }, netTokens: 0 },
-  /* R295 ②：结构化简洁——支持结构化的模型可选；默认停用 ⇒ ① 抽取式零成本默认。自我改进可启用。 */
-  { id: 'concise-structured', ming: '结构化简洁（支持结构化模型可选）', family: 'aci', trigger: { tool: 'reply' }, action: 'concise-structured', enabled: false, source: 'builtin', stats: { fires: 0, saves: 0, fails: 0 }, netTokens: 0 },
-  /* R295：中文分句器参数自改进守卫（台账素材；参数本体在 fenJuQi） */
-  { id: 'concise-splitter', ming: '中文分句器参数自改进', family: 'aci', trigger: { tool: 'reply' }, action: 'concise-view', enabled: true, source: 'builtin', stats: { fires: 0, saves: 0, fails: 0 }, netTokens: 0 },
+  /* R333：concise-view / concise-structured / concise-splitter 三项已退役删除（机械「简洁输出」→「更加自然」/renyu） */
   /* R295：软门禁/接班/冒烟每个都进总结自我改进 */
   { id: 'poka-escape', ming: '软门禁越狱审批（相对路径＋理由）', family: 'poka', trigger: { tool: 'write_file|edit_file' }, action: 'soft-gate', enabled: true, source: 'builtin', stats: { fires: 0, saves: 0, fails: 0 }, netTokens: 0 },
   { id: 'handoff-read', ming: '接班先读交接/日志', family: 'handoff', trigger: { tool: 'rebirth' }, action: 'handoff-read', enabled: true, source: 'builtin', stats: { fires: 0, saves: 0, fails: 0 }, netTokens: 0 },
@@ -126,8 +125,9 @@ export function chuangJianHarnessZiJinHua(yiLai: HarnessZiJinHuaYiLai) {
     try {
       const j = yiLai.du();
       if (j && Array.isArray(j.guards) && j.guards.length) {
-        /* 内建守卫兜底：持久化里缺的内建项补回（版本升级新增守卫不丢） */
-        const you = new Map(j.guards.map((g) => [g.id, g]));
+        /* 内建守卫兜底：持久化里缺的内建项补回（版本升级新增守卫不丢）；
+           R333：已退役守卫（机械简洁输出）一律丢弃，不许从旧盘里复活。 */
+        const you = new Map(j.guards.filter((g) => g && !TUI_XIU_SHOU_WEI.has(String(g.id))).map((g) => [g.id, g]));
         for (const mo of MO_REN_SHOU_WEI) if (!you.has(mo.id)) you.set(mo.id, { ...mo, stats: { ...mo.stats } });
         guards = [...you.values()];
       }
@@ -173,14 +173,11 @@ export function chuangJianHarnessZiJinHua(yiLai: HarnessZiJinHuaYiLai) {
     const biao = guards.map((g) => `- ${g.id}｜${yiLai.moXingWenBen ? yiLai.moXingWenBen(g.id, g.ming) : g.ming}｜${g.enabled ? '启用' : (g.autoDisabled ? '自动停用' : '停用')}｜触发 ${g.stats.fires} 省 ${g.stats.saves} 败 ${g.stats.fails}｜净 ${g.netTokens}`).join('\n');
     const shi = ledger.filter((e) => e.ts > lastCaiJueTs).slice(-20).map((e) => `- ${new Date(e.ts).toISOString().slice(0, 16)} ${e.guardId} ${e.kind}${e.detail ? ' ' + e.detail.slice(0, 60) : ''}`).join('\n');
     const ziTing = guards.filter((g) => g.autoDisabled && !g.enabled).map((g) => g.id);
-    const fen = `maxJu=${fenJuQi.maxJu} 短文阈值=${fenJuQi.duanWen} 话语标记=[${fenJuQi.huaYuBiaoJi.join('/')}] leadBias=[${fenJuQi.leadBias.join(',')}] 密度权=${fenJuQi.miDuQuan} 长度惩罚分母=${fenJuQi.changFa}`;
     return '\n【Harness 守卫台账（自我改进素材）】\n' + biao + '\n近期新增执行（上次裁决后）：\n' + (shi || '（无新增）')
       + (ziTing.length ? '\n以下守卫因净收益持续为负被自动停用，若你判断失败原因已消除/收益转好，可裁决 enable 重新启用（宿主会把净收益重置≥0）：' + ziTing.join('、') : '')
-      + '\n【中文分句器当前参数】' + fen
-      + '\n请裁决这些守卫：是否正确、是否允许、是否更换、是否此处不用守卫更好（目标：不增加性能负担的前提下提高效率，净收益为正并持续扩大）；'
-      + '并可改进中文分句器参数（让简洁视图更准：句数/短文阈值/话语标记/lead-bias/内容词密度权/长度惩罚）。'
-      + '在整理结果**末尾**单独一行输出：【Harness裁决】{"judgments":[{"guardId":"…","verdict":"keep|disable|enable|replace|disable-all","reason":"…","replacement":{"action":"syntax-check|fullwidth-scan|read-back|concise-view|concise-structured","ext":"…"}}],"splitter":{"maxJu":3,"duanWen":120,"huaYuBiaoJi":["首先"],"leadBias":[2,1,0],"miDuQuan":2,"changFa":200}}'
-      + '（disable-all＝完全关闭全部守卫；动作只许安全白名单内，越界会被宿主拦下并转用户授权；splitter 可只给要改的字段，宿主收窄到安全范围。没有可改的就输出空 judgments、省略 splitter。）\n';
+      + '\n请裁决这些守卫：是否正确、是否允许、是否更换、是否此处不用守卫更好（目标：不增加性能负担的前提下提高效率，净收益为正并持续扩大）。'
+      + '在整理结果**末尾**单独一行输出：【Harness裁决】{"judgments":[{"guardId":"…","verdict":"keep|disable|enable|replace|disable-all","reason":"…","replacement":{"action":"syntax-check|fullwidth-scan|read-back","ext":"…"}}]}'
+      + '（disable-all＝完全关闭全部守卫；动作只许安全白名单内，越界会被宿主拦下并转用户授权。没有可改的就输出空 judgments。）\n';
   }
 
   /** 从总结回复里解析裁决块（确定性解析，不靠猜） */
@@ -201,29 +198,14 @@ export function chuangJianHarnessZiJinHua(yiLai: HarnessZiJinHuaYiLai) {
     } catch { return []; }
   }
 
-  /** 从裁决块解析分句器参数改进（顶层 splitter 字段；缺省/null ⇒ 不改） */
-  function jieXiFenJuQi(txt: string): Partial<FenJuQiPeiZhi> | null {
-    const m = /【Harness裁决】\s*(\{[\s\S]*?\})\s*(?:\n|$)/.exec(String(txt || ''));
-    if (!m || !m[1]) return null;
-    try {
-      const j = JSON.parse(m[1]) as { splitter?: unknown };
-      if (!j.splitter || typeof j.splitter !== 'object') return null;
-      return j.splitter as Partial<FenJuQiPeiZhi>;
-    } catch { return null; }
+  /** R333 已退役：分句器参数改进不再解析（机械简洁视图已删除，保留接口不断归档会话/主进程调用点） */
+  function jieXiFenJuQi(_txt: string): Partial<FenJuQiPeiZhi> | null {
+    return null;
   }
 
-  /** 应用分句器参数改进（白名单内视图变换 ⇒ 直接生效；宿主收窄越界值） */
-  function yingYongFenJuQi(p: Partial<FenJuQiPeiZhi> | null): boolean {
-    duHui();
-    if (!p) return false;
-    const xin = guiFanFenJuQi(p, fenJuQi);
-    if (JSON.stringify(xin) === JSON.stringify(fenJuQi)) return false;
-    fenJuQi = xin;
-    const g = zhao('concise-splitter');
-    if (g) { g.stats.saves += 1; g.netTokens += Math.max(0, shengCi); }
-    try { yiLai.auditLog('harness.splitter-tuned', { fenJuQi }); } catch { /* noop */ }
-    luoPan();
-    return true;
+  /** R333 已退役：分句器参数不再生效（恒 false＝未改动） */
+  function yingYongFenJuQi(_p: Partial<FenJuQiPeiZhi> | null): boolean {
+    return false;
   }
 
   /** 应用裁决：白名单内直接生效；越界⇒不生效＋系统消息求授权（同类合并一条） */

@@ -17,7 +17,7 @@ import * as readline from 'node:readline';
 
 type Handler = (payload: any, ctx: RunnerCtx) => any | Promise<any>;
 interface RunnerCtx { sessionId: string; workspace: string; requestTool: (tool: string, args: any, timeoutMs?: number) => Promise<any>; log: (msg: string) => void; }
-interface PendingTool { resolve: (v: any) => void; reject: (e: Error) => void; timer: ReturnType<typeof setTimeout>; }
+interface PendingTool { resolve: (v: any) => void; reject: (e: Error) => void; timer: ReturnType<typeof setTimeout>; cleanup?: () => void; }
 
 /** R209 z1：VM-backed IPC 走 stdio JSON-line（guest 内 Node 无 process.send）。 */
 const BIAO_ZHUN = process.env.WARMY_VM_STDIO === '1';
@@ -38,9 +38,29 @@ let toolSeq = 0;
 function requestTool(tool: string, args: any, timeoutMs = 60000): Promise<any> {
   return new Promise((resolve, reject) => {
     const id = 't' + (++toolSeq);
-    const timer = setTimeout(() => { pendingTools.delete(id); reject(new Error('tool-timeout')); }, timeoutMs);
+    const turnSignal = dangQianKongZhi?.signal;
+    const cleanup = () => { try { turnSignal?.removeEventListener('abort', onAbort); } catch { /* noop */ } };
+    const onAbort = () => {
+      const w = pendingTools.get(id);
+      if (!w) return;
+      pendingTools.delete(id);
+      clearTimeout(w.timer);
+      try { w.reject(new Error('aborted')); } catch { /* noop */ }
+      // 同时通知宿主掐断这个 llm-call 的真实在途 HTTP 请求，防止宿主侧模型继续推理
+      try { send({ type: 'cancel-tool', id }); } catch { /* noop */ }
+    };
+    const timer = setTimeout(() => { pendingTools.delete(id); cleanup(); reject(new Error('tool-timeout')); }, timeoutMs);
     timer.unref?.();
-    pendingTools.set(id, { resolve, reject, timer });
+    pendingTools.set(id, {
+      resolve: (v: any) => { cleanup(); resolve(v); },
+      reject: (e: Error) => { cleanup(); reject(e); },
+      timer,
+      cleanup,
+    });
+    if (turnSignal) {
+      if (turnSignal.aborted) { onAbort(); return; }
+      turnSignal.addEventListener('abort', onAbort, { once: true });
+    }
     send({ type: 'tool-request', id, tool, args });
   });
 }
@@ -211,7 +231,7 @@ heartbeat.unref?.();
 /* ── 三条退出通道，缺一不可（不留孤儿） ── */
 function zouBa(code = 0): void {
   clearInterval(heartbeat);
-  for (const w of pendingTools.values()) clearTimeout(w.timer);
+  for (const w of pendingTools.values()) { clearTimeout(w.timer); try { w.cleanup?.(); } catch { /* noop */ } }
   pendingTools.clear();
   try { process.exit(code); } catch { /* noop */ }
 }
