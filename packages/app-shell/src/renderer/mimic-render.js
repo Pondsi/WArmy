@@ -17,7 +17,111 @@
 (function () {
   'use strict';
 
-  const W = 240, H = 260;
+  /* R346：画布尺寸随窗口（与主界面窗口同逻辑）动态读取，不再写死 240×260 */
+  let W = 240, H = 260;
+  function duQuChiCun() {
+    const el = document.getElementById('stage');
+    W = (el && el.clientWidth) || window.innerWidth || 240;
+    H = (el && el.clientHeight) || window.innerHeight || 260;
+  }
+  /** R346：按当前画布宽高把模型_fit 到约 92% 高/宽（取较紧者），跨分辨率自适应 */
+  function fitCamera() {
+    if (!renderer || !camera) return;
+    duQuChiCun();
+    renderer.setSize(W, H, false);
+    camera.aspect = W / H;
+    const THREE = window.THREE;
+    const muBiao = gltfRoot || boneRoot;
+    let mh = 2.2, mw = 1.4;
+    if (muBiao && THREE) {
+      const b = new THREE.Box3().setFromObject(muBiao);
+      const s = new THREE.Vector3(); b.getSize(s);
+      if (s.y > 0.01) mh = s.y;
+      if (s.x > 0.01) mw = s.x;
+    }
+    const vFov = camera.fov * Math.PI / 180;
+    /* R347：模型占窗口高度约一半（46%），并锚定到窗口左下角（默认位置左下角） */
+    const FILL = 0.46, MARGIN = 0.04;
+    const d = Math.max((mh / 2) / Math.tan(vFov / 2) / FILL, 1.2);
+    const vh = 2 * d * Math.tan(vFov / 2);
+    const vw = vh * camera.aspect;
+    if (muBiao) { try { muBiao.position.x = -(vw / 2 - mw / 2 - vw * MARGIN); } catch { /* noop */ } }
+    const lookY = mh * 0.5 + (vh / 2 - mh / 2 - vh * MARGIN);
+    camera.position.set(0, lookY, d);
+    camera.lookAt(0, lookY, 0);
+    camera.updateProjectionMatrix();
+    tongBuBenTiKuang();
+  }
+  /** R346：把模型投影包围盒同步到 #pet（拖动/悬停/命中矩形），保证穿透区=模型外 */
+  let lastPetKuang = '';
+  let petKuangTick = 0;
+  function tongBuBenTiKuang() {
+    const THREE = window.THREE;
+    const muBiao = gltfRoot || boneRoot;
+    const pet = document.getElementById('pet');
+    if (!THREE || !muBiao || !pet || !camera) return;
+    const b = new THREE.Box3().setFromObject(muBiao);
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    const v = new THREE.Vector3();
+    for (let i = 0; i < 8; i++) {
+      v.set(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z);
+      v.project(camera);
+      const px = (v.x * 0.5 + 0.5) * W, py = (-v.y * 0.5 + 0.5) * H;
+      minX = Math.min(minX, px); maxX = Math.max(maxX, px);
+      minY = Math.min(minY, py); maxY = Math.max(maxY, py);
+    }
+    const k = [Math.round(minX), Math.round(minY), Math.round(maxX - minX), Math.round(maxY - minY)].join(',');
+    if (k === lastPetKuang) return;
+    lastPetKuang = k;
+    pet.style.left = Math.round(minX) + 'px';
+    pet.style.top = Math.round(minY) + 'px';
+    pet.style.width = Math.max(40, Math.round(maxX - minX)) + 'px';
+    pet.style.height = Math.max(40, Math.round(maxY - minY)) + 'px';
+    pet.style.bottom = 'auto';
+    pet.style.transform = 'none';
+    try { window.__shangBaoBenTi && window.__shangBaoBenTi(); } catch { /* noop */ }
+  }
+  window.addEventListener('resize', () => { try { fitCamera(); } catch { /* noop */ } }, { passive: true });
+
+  /* ══ R346：二次物理（弹簧骨）——头发/裙/袖/耳/胸 随父骨运动惯性摆动，verlet 弹簧-阻尼 ══ */
+  let springs = [];
+  function initSprings() {
+    springs = [];
+    if (!gltfRoot || !window.THREE) return;
+    const THREE = window.THREE;
+    gltfRoot.traverse((o) => {
+      if (o.isBone && /^spr_/.test(o.name)) {
+        springs.push({ b: o, rest: o.quaternion.clone(), ax: 0, az: 0, vx: 0, vz: 0, pp: new THREE.Vector3(), pv: new THREE.Vector3(), init: false });
+      }
+    });
+  }
+  function updateSprings(dt) {
+    const THREE = window.THREE;
+    if (!THREE || !springs.length) return;
+    const d = Math.min(0.05, Math.max(0.001, dt || 0.016));
+    const wp = new THREE.Vector3(), vel = new THREE.Vector3(), acc = new THREE.Vector3();
+    const e = new THREE.Euler(), q = new THREE.Quaternion();
+    for (const s of springs) {
+      const p = s.b.parent;
+      if (!p) continue;
+      p.getWorldPosition(wp);
+      if (!s.init) { s.pp.copy(wp); s.init = true; continue; }
+      vel.copy(wp).sub(s.pp).divideScalar(d);
+      acc.copy(vel).sub(s.pv).divideScalar(d);
+      s.pv.copy(vel); s.pp.copy(wp);
+      /* 惯性驱动 + 轻微重力下垂，限幅防炸 */
+      const driveX = THREE.MathUtils.clamp(-acc.z * 0.015 + 0.02, -0.6, 0.6);
+      const driveZ = THREE.MathUtils.clamp(acc.x * 0.015, -0.6, 0.6);
+      const k = 42, damp = 6.5;
+      s.vx += (-k * s.ax - damp * s.vx + driveX * k) * d;
+      s.vz += (-k * s.az - damp * s.vz + driveZ * k) * d;
+      s.ax = THREE.MathUtils.clamp(s.ax + s.vx * d, -0.35, 0.35);
+      s.az = THREE.MathUtils.clamp(s.az + s.vz * d, -0.35, 0.35);
+      e.set(s.ax, 0, s.az);
+      q.setFromEuler(e);
+      s.b.quaternion.copy(s.rest).multiply(q);
+    }
+  }
 
   /* ── 2D：程序化 SVG 角色（手捏参数化） ─────────────────────────────── */
   const ER_XING = ['yuan', 'xiao', 'qiao', 'hei', 'xing'];
@@ -73,10 +177,12 @@
     if (!sanD) {
       sanD = document.createElement('canvas');
       sanD.id = 'tiSanD';
+      /* R346：画布铺满整个形象窗（与主窗同尺寸逻辑），#pet 只作模型命中/拖动矩形 */
       sanD.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none';
-      document.getElementById('pet').appendChild(sanD);
+      (document.getElementById('stage') || document.getElementById('pet')).appendChild(sanD);
       renderer = new THREE.WebGLRenderer({ canvas: sanD, alpha: true, antialias: true });
       renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+      duQuChiCun();
       renderer.setSize(W, H, false);
       scene = new THREE.Scene();
       camera = new THREE.PerspectiveCamera(42, W / H, 0.1, 100);
@@ -538,6 +644,7 @@
       gltfFrameAt = t;
       try {
         gltfMixer.update(dt);
+        try { updateSprings(dt); } catch { /* noop */ }
         if (vrmModel) {
           vrmModel.expressionManager?.setValue('aa', kouXingOn ? Math.abs(Math.sin(t / 110)) * 0.65 : 0);
           vrmModel.expressionManager?.setValue('blink', Math.sin(t / 950) > 0.995 ? 1 : 0);
@@ -546,6 +653,8 @@
       } catch { /* 保持当前可渲染帧 */ }
       /* R222 项9 真缺陷：原来更新完 mixer 直接 return，从不 renderer.render ⇒ GLB 3D 模型完全看不到 */
       if (renderer && scene && camera) { try { renderer.render(scene, camera); } catch { /* noop */ } }
+      /* R346：动作会改变投影包围盒 ⇒ 周期性同步 #pet 命中矩形（节流 30 帧） */
+      if ((++petKuangTick % 30) === 0) { try { tongBuBenTiKuang(); } catch { /* noop */ } }
       return;
     }
     if (!BONE.root) return;
@@ -678,6 +787,8 @@
           gltfClips = {};
           for (const c of (gltf.animations || [])) gltfClips[c.name] = c;
           yingYongGltfDongZuo('huXi');
+          try { fitCamera(); } catch { /* noop */ }
+          try { initSprings(); } catch { /* noop */ }
           if (window.__shangBaoBenTi) { try { window.__shangBaoBenTi(); } catch { /* noop */ } }
         } catch (e) { cuo(e); }
       }, undefined, cuo);
@@ -914,6 +1025,8 @@
     const pet = document.getElementById('pet');
     const img = tupianEl || document.getElementById('tupian');
     const san = document.getElementById('tiSanD');
+    /* R346：回 2D 时恢复 #pet 默认小尺寸（3D 时由模型投影包围盒接管） */
+    if (xingTai !== '3d' && pet) { pet.style.cssText = ''; lastPetKuang = ''; try { window.__shangBaoBenTi && window.__shangBaoBenTi(); } catch { /* noop */ } }
     const glbSrc = String((a && (a.glbSrc || (/\.(glb|gltf|vrm)(?:[?#]|$)/i.test(String(a.imgSrc || '')) ? a.imgSrc : ''))) || '');
     if (xingTai === '3d') {
       /* R339：3D 下 2D 图层一律不可见（防御式再收一遍，不依赖上面各条清理路径） */
@@ -938,6 +1051,7 @@
         const sanXin = document.getElementById('tiSanD');
         if (sanXin) sanXin.style.display = 'block';
         jiLuJiZhun();
+        try { fitCamera(); } catch { /* noop */ }
         kaiShi3D();
         kaiShiAutoDongZuo();
       } else {

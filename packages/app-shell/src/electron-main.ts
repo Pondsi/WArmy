@@ -14421,12 +14421,30 @@ chuliIpc('warmy:mimicStart', async (_e, p0?: { character?: string }) => {
     }
     const disp = screen.getPrimaryDisplay();
     const wa = disp.workArea;
-    const W = 240, H = 420; /* R504：加高容纳气泡，太高不截断 */
+    /** R346：3D 形象窗尺寸/缩放逻辑与主界面窗口一致——默认 1280×800 按工作区夹紧、可缩放、
+     *  最小尺寸夹紧、记忆位置/尺寸、跨屏/分辨率变化时重新夹紧并让渲染层重_fit。 */
+    const saved = (() => {
+      try {
+        const s = settingsStore?.load() as { mimicBounds?: { x?: number; y?: number; width?: number; height?: number } } | undefined;
+        const b = s?.mimicBounds;
+        if (b && Number.isFinite(b.width) && Number.isFinite(b.height)) return b;
+      } catch { /* 读不到用默认 */ }
+      return null;
+    })();
+    const W = Math.max(640, Math.min(Number(saved?.width) || 1280, wa.width));
+    const H = Math.max(480, Math.min(Number(saved?.height) || 800, wa.height));
+    let mx: number | undefined, my: number | undefined;
+    if (saved && Number.isFinite(saved.x as number) && Number.isFinite(saved.y as number)) {
+      const q = screen.getDisplayMatching({ x: Number(saved.x), y: Number(saved.y), width: W, height: H }).workArea;
+      const keJian = Number(saved.x) < q.x + q.width - 40 && Number(saved.y) < q.y + q.height - 40 && Number(saved.x) + 80 > q.x && Number(saved.y) + 40 > q.y;
+      if (keJian) { mx = Math.round(Number(saved.x)); my = Math.round(Number(saved.y)); }
+    }
+    /* R347：默认位置回到屏幕左下角（用户定稿）；有记忆位置则优先用记忆的 */
+    if (mx === undefined || my === undefined) { mx = Math.round(wa.x + 20); my = Math.round(Math.max(wa.y, wa.y + wa.height - H - 20)); }
     mimicWin = new BrowserWindow({
-      width: W, height: H,
-      /* R502：首次/隐藏后重化形 均屏幕左下角 */
-      x: Math.round(wa.x + 20), y: Math.round(wa.y + wa.height - H - 20),
-      frame: false, transparent: true, resizable: false, movable: true,
+      width: W, height: H, x: mx, y: my,
+      minWidth: Math.min(960, wa.width), minHeight: Math.min(600, wa.height),
+      frame: false, transparent: true, resizable: true, movable: true,
       alwaysOnTop: true, skipTaskbar: true, focusable: false, hasShadow: false,
       webPreferences: {
         preload: path.join(__dirname, 'mimic-preload.cjs'),
@@ -14434,6 +14452,22 @@ chuliIpc('warmy:mimicStart', async (_e, p0?: { character?: string }) => {
         backgroundThrottling: false,
       },
     });
+    /* R346：记忆位置/尺寸；缩放/移动/换屏时夹紧到当前工作区，避免比屏幕大或跑出屏幕 */
+    const jiMimicBounds = () => { try { if (mimicWin && !mimicWin.isDestroyed()) settingsStore?.save({ mimicBounds: mimicWin.getBounds() } as never); } catch { /* noop */ } };
+    const jiaMimicDaoXianShi = () => {
+      try {
+        if (!mimicWin || mimicWin.isDestroyed()) return;
+        const b = mimicWin.getBounds();
+        const q = screen.getDisplayMatching(b).workArea;
+        const w = Math.min(b.width, q.width), h = Math.min(b.height, q.height);
+        const x = Math.max(q.x, Math.min(b.x, q.x + q.width - w));
+        const y = Math.max(q.y, Math.min(b.y, q.y + q.height - h));
+        if (w !== b.width || h !== b.height || x !== b.x || y !== b.y) mimicWin.setBounds({ x, y, width: w, height: h });
+      } catch { /* noop */ }
+    };
+    mimicWin.on('resize', () => { jiaMimicDaoXianShi(); jiMimicBounds(); try { mimicWin?.webContents.send('warmy:mimicRefit'); } catch { /* noop */ } });
+    mimicWin.on('move', () => { jiMimicBounds(); });
+    try { screen.on('display-metrics-changed', () => { jiaMimicDaoXianShi(); try { mimicWin?.webContents.send('warmy:mimicRefit'); } catch { /* noop */ } }); } catch { /* noop */ }
     mimicWin.setAlwaysOnTop(true, 'screen-saver');
     // 初始整窗穿透（**不带 forward**）；命中测试由主进程轮询接管，见 mimicStartHoverPoll
     try { mimicWin.setIgnoreMouseEvents(true); } catch { /* noop */ }

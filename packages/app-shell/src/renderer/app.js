@@ -841,7 +841,6 @@
       { id: 'dashscope', biaoQian: t('settings.provider.dashscope') || 'DashScope', protocol: 'openai-compatible', baseURL: 'https://dashscope.aliyuncs.com/compatible-mode/v1' },
       { id: 'siliconflow', biaoQian: t('settings.provider.siliconflow') || 'SiliconFlow', protocol: 'openai-compatible', baseURL: 'https://api.siliconflow.cn/v1' },
       { id: 'openrouter', biaoQian: t('settings.provider.openrouter') || 'OpenRouter', protocol: 'openai-compatible', baseURL: 'https://openrouter.ai/api/v1' },
-      { id: 'anthropic', biaoQian: t('settings.provider.anthropic') || 'Anthropic', protocol: 'anthropic', baseURL: 'https://api.anthropic.com' },
       { id: 'gemini', biaoQian: t('settings.provider.gemini') || 'Gemini', protocol: 'openai-compatible', baseURL: 'https://generativelanguage.googleapis.com/v1beta' },
       { id: 'ollama', biaoQian: 'Ollama', protocol: 'ollama', baseURL: 'http://127.0.0.1:11434' },
       { id: 'groq', biaoQian: t('settings.provider.groq') || 'Groq', protocol: 'openai-compatible', baseURL: 'https://api.groq.com/openai/v1' },
@@ -13100,7 +13099,6 @@ window.__keYiLiaoTian = keYiLiaoTian;
     'qwen3.8-27b': 32768,
     'gpt-4o': 128000,
     'gpt-4o-mini': 128000,
-    'claude-3-5-sonnet': 200000,
   };
   /**
    * **模型名里的上下文提示**（真事故：`orcarouter/Qwen3.8-27B-Uncensored:q4_K_M-128K`
@@ -26165,7 +26163,6 @@ async function renderDashboard(host) {
         { id: 'dashscope', biaoQian: t('settings.provider.dashscope'), protocol: 'openai-compatible', baseURL: 'https://dashscope.aliyuncs.com/compatible-mode/v1' },
         { id: 'siliconflow', biaoQian: t('settings.provider.siliconflow'), protocol: 'openai-compatible', baseURL: 'https://api.siliconflow.cn/v1' },
         { id: 'openrouter', biaoQian: t('settings.provider.openrouter'), protocol: 'openai-compatible', baseURL: 'https://openrouter.ai/api/v1' },
-        { id: 'anthropic', biaoQian: t('settings.provider.anthropic'), protocol: 'anthropic', baseURL: 'https://api.anthropic.com' },
         { id: 'gemini', biaoQian: t('settings.provider.gemini'), protocol: 'openai-compatible', baseURL: 'https://generativelanguage.googleapis.com/v1beta' },
         { id: 'ollama', biaoQian: 'Ollama', protocol: 'ollama', baseURL: 'http://127.0.0.1:11434' },
         { id: 'groq', biaoQian: t('settings.provider.groq'), protocol: 'openai-compatible', baseURL: 'https://api.groq.com/openai/v1' },
