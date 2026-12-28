@@ -591,6 +591,8 @@
   /* ══ R220：GLB（glTF 2.0）现成模型 —— RobotExpressive 等开源模型直接用，动画剪辑驱动 ══ */
   let gltfRoot = null, gltfMixer = null, gltfClips = {};
   let vrmModel = null, gltfLoadDai = 0, gltfFrameAt = 0, gltfError = '';
+  /** R338：当前正在播的 clip（探针/验收用）：id=动作 id，clip=实际播的 clip 名，que=映射的 clip 缺失而回退 */
+  let gltfDangQian = { id: '', clip: '', xunHuan: true, que: false };
   function qingLiGltf() {
     gltfMixer?.stopAllAction();
     if (gltfRoot) {
@@ -599,15 +601,22 @@
       window.VRMUtils?.deepDispose(gltfRoot);
     }
     gltfRoot = null; gltfMixer = null; gltfClips = {}; vrmModel = null; gltfFrameAt = 0;
+    gltfDangQian = { id: '', clip: '', xunHuan: true, que: false };
   }
   const GLTF_DONG_ZUO = {
-    huXi: 'Idle', zhaYan: 'Idle', siKao: 'Idle', shuiJiao: 'Sitting', keShui: 'Sitting', paXia: 'Sitting',
-    zhaoShou: 'Wave', huiShou: 'Wave', huanYing: 'Wave', kaiXin: 'ThumbsUp', guZhang: 'ThumbsUp',
-    zhuanQuan: 'Dance', tiaoWu: 'Dance', bengTiao: 'Jump', daGun: 'Jump', qiLi: 'Jump',
-    dianTou: 'Wave', yaoTou: 'Wave', waiTou: 'Wave', yaoWei: 'Dance', duZui: 'Wave',
-    haiXiu: 'Idle', shengQi: 'Punch', weiQu: 'Idle', jingYa: 'Jump', shenLan: 'Jump',
-    daHaQian: 'Sitting', yiHuo: 'Wave', shenZhua: 'Wave',
+    huXi: 'Idle', zhaYan: 'Idle', siKao: 'Idle', haiXiu: 'Idle', weiQu: 'Idle',
+    /* R343：拟人模型不再套用 2D 四足动物的动作（摇尾/吃草/顶图标/被提起/打滚一律不映射） */
+    zhaoshou: 'Wave', huiShou: 'Wave', huanYing: 'Wave', dianTou: 'Wave', yaoTou: 'Wave', waiTou: 'Wave', duZui: 'Wave', yiHuo: 'Wave', shenZhua: 'Wave',
+    kaiXin: 'ThumbsUp', guZhang: 'ThumbsUp',
+    zhuanQuan: 'Dance', tiaoWu: 'Dance',
+    bengTiao: 'Jump', qiLi: 'Jump', jingYa: 'Jump', shenLan: 'Jump',
+    shengQi: 'Punch',
+    zouLu: 'Walking', benPao: 'Running', zhuanShen: 'Turn', tuiShou: 'Push', tiJiao: 'Kick',
   };
+  /** R338：这些 clip 是「持续态」，必须循环；其余时长 > 1.5s 的播一次并停在最后一帧。 */
+  const GLTF_XUN_HUAN = new Set(['Idle', 'Walking', 'Running', 'Held']);
+  /** R342：这些 clip 是「保持态」—— 播完停在末帧后不能被自动 idle 调度拉回 Idle（睡觉/打瞌睡/趴下/打哈欠）。 */
+  const GLTF_CHI_XU = new Set(['Sitting']);
   function yingYongGltfDongZuo(id) {
     if (!gltfMixer || !gltfRoot) return false;
     const ming = GLTF_DONG_ZUO[id] || 'Idle';
@@ -616,13 +625,19 @@
       const expression = { kaiXin: 'happy', shengQi: 'angry', weiQu: 'sad', jingYa: 'surprised', zhaYan: 'blink' }[id];
       if (!vrmModel?.expressionManager || !expression || !vrmModel.expressionManager.getExpression(expression)) return false;
       vrmModel.expressionManager.resetValues(); vrmModel.expressionManager.setValue(expression, 1);
+      gltfDangQian = { id: String(id || ''), clip: '', xunHuan: false, que: true };
       return true;
     }
     try {
+      /* R338：循环语义按**实际播的 clip** 判定——映射的 clip 缺失而回退 Idle 时必须保持循环，
+         否则会把 Idle 播一次就冻住（原来用 ming 判定 ⇒ 回退时 Idle 被当成一次性动作）。 */
+      const shiJi = clip === gltfClips.Idle ? 'Idle' : ming;
+      const xunHuan = GLTF_XUN_HUAN.has(shiJi) || !(clip.duration > 1.5);
       gltfMixer.stopAllAction();
       const act = gltfMixer.clipAction(clip);
-      if (ming !== 'Idle' && clip.duration > 1.5) { act.setLoop(2201 /* LoopRepeat */, 1); act.clampWhenFinished = true; }
+      if (!xunHuan) { act.setLoop(2201 /* LoopRepeat */, 1); act.clampWhenFinished = true; }
       act.reset().fadeIn(0.12).play();
+      gltfDangQian = { id: String(id || ''), clip: shiJi, xunHuan, que: shiJi !== ming };
       return true;
     } catch { return false; }
   }
@@ -886,6 +901,9 @@
     ++gltfLoadDai;
     qingLiGltf();
     qingLiInochi();
+    /* R339：切外观必须先把 2D 精灵/像素马**彻底退役**——原来只有 2D 分支调 tingZhiSheet，
+       于是「先用 2D 精灵再选 3D」时 niumaCv 画布和它的循环都还活着 ⇒ 2D 形象压在 3D 上不消失。 */
+    try { tingZhiSheet(); } catch { /* noop */ }
     /* 从 Inochi2D 切回图片/3D 时要把被隐藏的图层恢复 */
     for (const id of ['tupian', 'cengHou', 'cengBian']) {
       const el = document.getElementById(id);
@@ -898,9 +916,16 @@
     const san = document.getElementById('tiSanD');
     const glbSrc = String((a && (a.glbSrc || (/\.(glb|gltf|vrm)(?:[?#]|$)/i.test(String(a.imgSrc || '')) ? a.imgSrc : ''))) || '');
     if (xingTai === '3d') {
+      /* R339：3D 下 2D 图层一律不可见（防御式再收一遍，不依赖上面各条清理路径） */
+      const yinCang2D = () => {
+        for (const id of ['tupian', 'niumaCv', 'tiInochi']) { const el = document.getElementById(id); if (el) el.style.display = 'none'; }
+        for (const id of ['cengHou', 'cengBian']) { const el = document.getElementById(id); if (el) el.style.opacity = '0'; }
+      };
       /* R220：.glb 现成模型走 GLTFLoader（动画剪辑）；否则程序化骨骼 */
-      if (glbSrc && init3DGlTF(glbSrc)) {
+      /* R343：3D 未指定模型时默认加载随包 GLB；加载失败会自动回退程序化骨骼 */
+      if (init3DGlTF(glbSrc || './mimic/characters/warmy-3d.glb')) {
         img.style.display = 'none';
+        yinCang2D();
         const sanXin = document.getElementById('tiSanD');
         if (sanXin) sanXin.style.display = 'block';
         kaiShi3D();
@@ -909,6 +934,7 @@
       }
       if (init3D(a || {})) {
         img.style.display = 'none';
+        yinCang2D();
         const sanXin = document.getElementById('tiSanD');
         if (sanXin) sanXin.style.display = 'block';
         jiLuJiZhun();
@@ -977,7 +1003,9 @@
       try {
         const dang = dongZuoZhengZai;
         const beiDaDuan = !!(dang && dang.zhiLing === 'trigger');
-        if (!beiDaDuan) {
+        /* R342：3D 保持态（如 Sitting）不被自动 idle 覆盖 —— 否则坐下去 3–7 秒就被拉回站立 */
+        const chiXu = !!(gltfMixer && gltfDangQian.clip && GLTF_CHI_XU.has(gltfDangQian.clip));
+        if (!beiDaDuan && !chiXu) {
           boFang('zhaYan');
           setTimeout(() => {
             if (!dongZuoZhengZai || dongZuoZhengZai === DONG_ZUO.zhaYan) boFang('huXi');
@@ -1206,7 +1234,8 @@
       rc.setFromCamera({ x: nx, y: ny }, camera);
       const hits = rc.intersectObject(mu, true);
       for (const h of hits) {
-        if (gltfRoot) return String((h.object && h.object.name) || '模型');
+        /* R343：three.js 有时会在对象名里带空白（如「鼻 子」）⇒ 去掉空白再交给触摸映射 */
+        if (gltfRoot) return String((h.object && h.object.name) || '模型').replace(/\s+/g, '');
         const w = buWeiOf(h.object);
         if (w) return w;
       }
@@ -1214,7 +1243,7 @@
     } catch { return ''; }
   };
   /* R220：GLB 状态暴露（探针/调试用） */
-  window.__mimicGltfZhuangTai = () => ({ loaded: !!gltfRoot, vrm: !!vrmModel, error: gltfError, mixer: !!gltfMixer, clips: Object.keys(gltfClips), dongZuo: dongZuoZhengZai ? String(dongZuoZhengZai.ming || '') : '' });
+  window.__mimicGltfZhuangTai = () => ({ loaded: !!gltfRoot, vrm: !!vrmModel, error: gltfError, mixer: !!gltfMixer, clips: Object.keys(gltfClips), dongZuo: dongZuoZhengZai ? String(dongZuoZhengZai.ming || '') : '', clip: gltfDangQian.clip, xunHuan: gltfDangQian.xunHuan, que: gltfDangQian.que, id: gltfDangQian.id });
   jiChuDongZuo();
   zhuCeWaiBuDongZuo();
   /* R223 项7：禁用表起手拉一次 + 10s 轮询（主窗口切换启用/禁用后及时生效） */

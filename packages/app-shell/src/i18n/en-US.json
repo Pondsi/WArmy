@@ -2782,7 +2782,7 @@
   "webgpu.test": "Test WebGPU",
   "webgpu.unsupported": "unavailable",
   "webgpu.unsupportedHint": "No WebGPU adapter is available right now; enabling and restarting may still not work.",
-  "win.closeConfirm": "Quit?",
+  "win.closeConfirm": "Close and quit the app, or just minimize it to the tray?",
   "wo.backupJson": "Backup JSON",
   "wo.belief": "Rules",
   "wo.beliefFile": "File",
@@ -3701,5 +3701,8 @@
   "r307.undoYesTip": "Restore this spot to how it was before approval.",
   "r307.undoNo": "Keep",
   "r307.undoNoTip": "Keep the current content; do not roll back.",
-  "r307.standingTip": "Stop asking for this kind of approval (writes / plans / duty threshold) in this session; it expires when the session is deleted or the app restarts."
+  "r307.standingTip": "Stop asking for this kind of approval (writes / plans / duty threshold) in this session; it expires when the session is deleted or the app restarts.",
+  "win.closeQuit": "Close and quit",
+  "win.closeTray": "Minimize to tray",
+  "mimic.glbNoSculpt": "This 3D model comes with its own skeleton and animations, so these settings do not apply."
 }

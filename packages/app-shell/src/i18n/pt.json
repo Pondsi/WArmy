@@ -2782,7 +2782,7 @@
   "webgpu.test": "Testar WebGPU",
   "webgpu.unsupported": "indisponível",
   "webgpu.unsupportedHint": "No momento não há adaptador WebGPU; ativar e reiniciar pode não funcionar.",
-  "win.closeConfirm": "Sair?",
+  "win.closeConfirm": "Fechar e sair do aplicativo, ou apenas minimizá-lo para a bandeja?",
   "wo.backupJson": "JSON de backup",
   "wo.belief": "Regras",
   "wo.beliefFile": "Ficheiro",
@@ -3701,5 +3701,8 @@
   "r307.undoYesTip": "Devolver este ponto ao estado anterior à aprovação.",
   "r307.undoNo": "Manter",
   "r307.undoNoTip": "Manter o conteúdo atual; não reverter.",
-  "r307.standingTip": "Nesta sessão, o mesmo tipo de aprovação (escrita / plano / limiar de plantão) não pergunta de novo; expira ao apagar a sessão ou reiniciar o app."
+  "r307.standingTip": "Nesta sessão, o mesmo tipo de aprovação (escrita / plano / limiar de plantão) não pergunta de novo; expira ao apagar a sessão ou reiniciar o app.",
+  "win.closeQuit": "Fechar e sair",
+  "win.closeTray": "Minimizar para a bandeja",
+  "mimic.glbNoSculpt": "Este modelo 3D já inclui esqueleto e animações, portanto estes ajustes não se aplicam."
 }

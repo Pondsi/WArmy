@@ -2782,7 +2782,7 @@
   "webgpu.test": "Testi WebGPU",
   "webgpu.unsupported": "nedisponebla",
   "webgpu.unsupportedHint": "Nun ne haveblas WebGPU-adaptilo; ŝalto eble ne funkcios.",
-  "win.closeConfirm": "Ĉu eliri?",
+  "win.closeConfirm": "Ĉu fermi kaj eliri el la aplikaĵo, aŭ nur malgrandigi ĝin al la pleto?",
   "wo.backupJson": "JSON de la identeca sekurkopio",
   "wo.belief": "Reguloj",
   "wo.beliefFile": "File",
@@ -3701,5 +3701,8 @@
   "r307.undoYesTip": "Reprenu ĉi tiun lokon al la stato antaŭ aprobo.",
   "r307.undoNo": "Konservi",
   "r307.undoNoTip": "Konservu la nunan enhavon; ne reprenu.",
-  "r307.standingTip": "En ĉi tiu seanco la sama speco de aprobo (skribo / plano / dejora sojlo) ne plu demandiĝas; ĝi eksvalidiĝas kiam la seanco estas forigita aŭ la aplikaĵo rekomenciĝas."
+  "r307.standingTip": "En ĉi tiu seanco la sama speco de aprobo (skribo / plano / dejora sojlo) ne plu demandiĝas; ĝi eksvalidiĝas kiam la seanco estas forigita aŭ la aplikaĵo rekomenciĝas.",
+  "win.closeQuit": "Fermi kaj eliri",
+  "win.closeTray": "Malgrandigi al la pleto",
+  "mimic.glbNoSculpt": "Ĉi tiu 3D-modelo jam enhavas skeletonon kaj animaciojn, do ĉi tiuj agordoj ne aplikiĝas."
 }

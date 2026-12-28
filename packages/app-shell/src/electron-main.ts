@@ -2,7 +2,7 @@
  * Electron 主进程 — 零原生模块
  * 注意：Windows 中文路径下 fork 子进程可能乱码，memory ipc 先拷到 userData（ASCII）
  */
-import { app, BrowserWindow, ipcMain, Menu, dialog, nativeTheme, Tray, nativeImage, globalShortcut, screen, desktopCapturer, shell, clipboard, ClipboardItem, safeStorage, session, net } from 'electron';
+import { app, BrowserWindow, ipcMain, Menu, dialog, nativeTheme, Tray, nativeImage, globalShortcut, screen, desktopCapturer, shell, clipboard, ClipboardItem, safeStorage, session, net, powerMonitor } from 'electron';
 import path from 'node:path';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -1327,10 +1327,11 @@ function shuJuVault(): DataVault {
  * 写一次性令牌并重启（让所有仓库/记忆子进程从解包后的文件重新初始化）。
  * 首次注册（没有 vault.bin）不重启，直接把当前工作副本标记为已解锁。
  */
-async function shuJuVaultAfterLogin(s: AuthService): Promise<{ ok: boolean; restart?: boolean; error?: string }> {
+async function shuJuVaultAfterLogin(s: AuthService, opts?: { freshAccount?: boolean }): Promise<{ ok: boolean; restart?: boolean; error?: string }> {
   const dv = shuJuVault();
   const key = s.sessionMasterKeyCopy();
   if (!key) return { ok: false, error: 'vault-locked' };
+  vaultHoldIndex();
   try {
     const hadVault = dv.hasVault();
     // 解包会替换 memory/、instances/、workspace/ 等文件，先停下会写这些目录的子进程。
@@ -1351,7 +1352,17 @@ async function shuJuVaultAfterLogin(s: AuthService): Promise<{ ok: boolean; rest
     }
     if (kroot) kroot.fill(0);
     const r = await dv.unseal();
-    if (!r.ok) { dv.lock(); encFs.setKey(null); dataEncKeyHex = null; memoryDbKeyHex = null; return { ok: false, error: r.error || 'unseal-failed' }; }
+    if (!r.ok) {
+      /** R345：重新注册（新账号）读不开旧账号仓库 ⇒ 归档旧 vault + 清旧明文，从空白开始。
+       *  旧数据没有旧助记词本就不可恢复；登录/恢复路径不做此重置（错口令仍应报错）。 */
+      if (opts?.freshAccount && hadVault) {
+        const rr = dv.resetForFreshAccount();
+        qidong(`data-vault: fresh account reset archived=${rr.archived} cleared=${rr.cleared} fail=${rr.fail.length} (unseal error=${r.error || ''})`);
+        void chongQiJiYiCangDaiYaoShi();
+        return { ok: true, restart: false };
+      }
+      dv.lock(); encFs.setKey(null); dataEncKeyHex = null; memoryDbKeyHex = null; return { ok: false, error: r.error || 'unseal-failed' };
+    }
     dv.markUnsealed();
     shuaXinZhuJinChengYuYanFromSettings();
     // 实例入口的旧密文先同步迁回，避免登录后立即派生 Node 时抢在延迟迁移前读到密文。
@@ -1369,6 +1380,7 @@ async function shuJuVaultAfterLogin(s: AuthService): Promise<{ ok: boolean; rest
     return { ok: true, restart: false };
   } finally {
     key.fill(0);
+    vaultReleaseIndex();
   }
 }
 function chongQiYingYong(yanchi = 180): void {
@@ -11550,9 +11562,10 @@ async function yindao() {
   qidong('startup diwen configured');
   // 第 98 轮：首启空闲时对免 key 的链内成员自动测一次（通过留链内；失败移回待测区）
   setTimeout(() => { void souSuoShouCiZiDongCeShi(); }, 12000);
-  // 后台全盘索引：默认开；构造后会按低占空比在后台增量建立，不阻塞启动
-  try { void naQuanPanSuoYin(); } catch { /* 索引失败不影响启动 */ }
-  qidong('startup disk index started');
+  // R345：全盘索引不再"启动即跑"——等启动沉淀 + 系统空闲后才开始；用户活跃/对话时自动让路，
+  // 且按主线程忙闲自适应降速，vault 封存/解包前完全停手释放句柄。
+  try { scheduleIdleDiskIndex(); } catch { /* 索引失败不影响启动 */ }
+  qidong('startup disk index scheduled (idle-gated)');
   secureKeys = new AnQuanMiyaoCang(userData);
   void shuaXinTuoMinQi();
   void (async () => {
@@ -13807,12 +13820,15 @@ app.on('before-quit', (e) => {
       try { await p1?.teardown.shutdownAll(); } catch { /* noop */ }
       const waiBu = waiBuBianJi?.finishAll();
       if (waiBu?.failed?.length) qidong(`external-edit quit failed: ${waiBu.failed.map((x) => `${x.id}:${x.error}`).join('; ').slice(0, 300)}`);
+      vaultHoldIndex();
       try {
         const r = await dv!.seal();
         if (!r.ok) qidong(`data-vault quit seal failed: ${r.error || ''}`);
         else qidong(`data-vault quit sealed files=${r.files || 0} bytes=${r.bytes || 0}`);
       } catch (err) {
         qidong(`data-vault quit seal threw: ${String(err)}`);
+      } finally {
+        vaultReleaseIndex();
       }
       vaultSealedForQuit = true;
       vaultSealInFlight = false;
@@ -38757,7 +38773,7 @@ chuliIpc('warmy:authRegisterBegin', async (_e, payload?: { force?: boolean }) =>
 chuliIpc('warmy:authRegisterCommit', async (_e, payload: { mnemonicConfirmed?: boolean; pinyin?: boolean; autoLogin?: boolean; pin?: string; confirmPin?: string } = {}) => {
   const r = await yuAuthAsync((s) => s.registerCommit(payload));
   if (!r || !r.ok || !authService) return r;
-  const v = await shuJuVaultAfterLogin(authService);
+  const v = await shuJuVaultAfterLogin(authService, { freshAccount: true });
   if (!v.ok) {
     yuAuth((s) => s.lock());
     return { ok: false, error: `vault-unseal-failed：${v.error || ''}` };
@@ -38819,7 +38835,9 @@ chuliIpc('warmy:authChangePin', async (_e, payload: { pin?: string; confirmPin?:
       // 不假报"全部回写成功"：失败副本保留，用户可关掉占用文件的程序后重试
       return { ok: false, error: `external-edit-failed：${waiBu.failed.map((x) => `${x.id}:${x.error}`).join('; ').slice(0, 300)}` };
     }
+    vaultHoldIndex();
     const sealed = await dataVault.seal();
+    vaultReleaseIndex();
     if (!sealed.ok) return { ok: false, error: `vault-seal-failed：${sealed.error || ''}` };
     dataVault?.lock();
     /** 改 PIN 后必须重新登录：清掉一次性会话令牌，否则重启后会自动 resume 成已登录 */
@@ -38914,7 +38932,9 @@ async function zhiXingTuiChuDengLu(opts?: { local?: boolean }): Promise<{ ok: bo
   }
   const dv = shuJuVault();
   if (dv.isUnlocked()) {
+    vaultHoldIndex();
     const sealed = await dv.seal();
+    vaultReleaseIndex();
     if (!sealed.ok) return { ok: false, error: `vault-seal-failed：${sealed.error || ''}` };
   }
   dv.lock();
@@ -43766,6 +43786,32 @@ function naQuanPanSuoYin(): QuanPanSuoYin | null {
     return null;
   }
 }
+
+/** R345：空闲闸门——启动沉淀 45s 且系统空闲 ≥20s 才开始建索引；之后每 15s 复查一次 */
+let diskIndexIdleTimer: NodeJS.Timeout | null = null;
+let diskIndexBootAt = 0;
+function scheduleIdleDiskIndex(): void {
+  if (diskIndexIdleTimer) return;
+  if (!diskIndexBootAt) diskIndexBootAt = Date.now();
+  const check = () => {
+    diskIndexIdleTimer = null;
+    let idleSec = 999;
+    try { idleSec = powerMonitor.getSystemIdleTime(); } catch { /* 读不到就当作空闲 */ }
+    const settled = Date.now() - diskIndexBootAt > 45_000;
+    if (settled && idleSec >= 20) {
+      const ix = naQuanPanSuoYin();
+      if (ix) { ix.start(); qidong('disk index started (idle ' + idleSec + 's)'); }
+      return;
+    }
+    diskIndexIdleTimer = setTimeout(check, 15_000);
+  };
+  diskIndexIdleTimer = setTimeout(check, 15_000);
+}
+/** R345：vault 解包/封存前停掉索引并释放 SQLite 句柄；完成后恢复 */
+function vaultHoldIndex(): void { try { quanPanSuoYin?.holdForVault(); } catch { /* noop */ } }
+function vaultReleaseIndex(): void { try { quanPanSuoYin?.releaseVaultHold(); } catch { /* noop */ } }
+/** R345：渲染层上报用户活跃（指针/键盘/发消息），索引据此让路 */
+chuliIpc('warmy:userActivity', () => { try { quanPanSuoYin?.noteActivity(); } catch { /* noop */ } return { ok: true }; });
 
 /** 按需扫描结果的短缓存：支持“往下拉加载更多”，不重复扫整盘 */
 const quanPanHuanCun = new Map<string, { items: SousuoMingzhong[]; truncated: boolean; files: number; ms: number; at: number }>();

@@ -2782,7 +2782,7 @@
   "webgpu.test": "测试 WebGPU",
   "webgpu.unsupported": "不可用",
   "webgpu.unsupportedHint": "本机当前拿不到 WebGPU 适配器，勾选后重启仍可能不可用。",
-  "win.closeConfirm": "确认退出？",
+  "win.closeConfirm": "要关闭并退出应用，还是只最小化到托盘？",
   "wo.backupJson": "身份备份 JSON",
   "wo.belief": "教条",
   "wo.beliefFile": "文件",
@@ -3701,5 +3701,8 @@
   "r307.undoYesTip": "把这一处改回批准前的样子。",
   "r307.undoNo": "保留",
   "r307.undoNoTip": "保留现在的内容，不回滚。",
-  "r307.standingTip": "本会话内对同一类审批（写入 / 计划 / 值班阈值）不再询问；会话删除或应用重启后失效。"
+  "r307.standingTip": "本会话内对同一类审批（写入 / 计划 / 值班阈值）不再询问；会话删除或应用重启后失效。",
+  "win.closeQuit": "关闭并退出",
+  "win.closeTray": "最小化到托盘",
+  "mimic.glbNoSculpt": "当前 3D 模型自带骨骼与动作，不需要调整这些参数。"
 }

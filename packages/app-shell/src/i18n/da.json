@@ -2782,7 +2782,7 @@
   "webgpu.test": "Test WebGPU",
   "webgpu.unsupported": "utilgængelig",
   "webgpu.unsupportedHint": "Der er ingen WebGPU-adapter tilgængelig lige nu; aktivering og genstart virker muligvis stadig ikke.",
-  "win.closeConfirm": "Afslut?",
+  "win.closeConfirm": "Luk og afslut appen, eller minimer den til bakken?",
   "wo.backupJson": "Backup-JSON",
   "wo.belief": "Regler",
   "wo.beliefFile": "Fil",
@@ -3701,5 +3701,8 @@
   "r307.undoYesTip": "Gendan dette sted til tilstanden før godkendelse.",
   "r307.undoNo": "Bevar",
   "r307.undoNoTip": "Bevar det nuværende indhold; rul ikke tilbage.",
-  "r307.standingTip": "I denne session spørges der ikke igen om samme type godkendelse (skrivning / plan / vagt-tærskel); udløber når sessionen slettes eller appen genstartes."
+  "r307.standingTip": "I denne session spørges der ikke igen om samme type godkendelse (skrivning / plan / vagt-tærskel); udløber når sessionen slettes eller appen genstartes.",
+  "win.closeQuit": "Luk og afslut",
+  "win.closeTray": "Minimer til bakken",
+  "mimic.glbNoSculpt": "Denne 3D-model har sit eget skelet og egne animationer, så disse indstillinger gælder ikke."
 }

@@ -2782,7 +2782,7 @@
   "webgpu.test": "Testuj WebGPU",
   "webgpu.unsupported": "niedostępne",
   "webgpu.unsupportedHint": "Żaden adapter WebGPU nie jest teraz dostępny; włączenie i ponowne uruchomienie może nadal nie działać.",
-  "win.closeConfirm": "Zakończyć?",
+  "win.closeConfirm": "Zamknąć i zakończyć aplikację, czy tylko zminimalizować ją do zasobnika?",
   "wo.backupJson": "Kopia zapasowa JSON",
   "wo.belief": "Zasady",
   "wo.beliefFile": "Plik",
@@ -3701,5 +3701,8 @@
   "r307.undoYesTip": "Przywróć to miejsce do stanu sprzed zatwierdzenia.",
   "r307.undoNo": "Zachowaj",
   "r307.undoNoTip": "Zachowaj bieżącą treść; nie wycofuj.",
-  "r307.standingTip": "W tej sesji ten sam rodzaj zatwierdzenia (zapis / plan / próg dyżuru) nie pyta ponownie; wygasa po usunięciu sesji lub restarcie aplikacji."
+  "r307.standingTip": "W tej sesji ten sam rodzaj zatwierdzenia (zapis / plan / próg dyżuru) nie pyta ponownie; wygasa po usunięciu sesji lub restarcie aplikacji.",
+  "win.closeQuit": "Zamknij i wyjdź",
+  "win.closeTray": "Minimalizuj do zasobnika",
+  "mimic.glbNoSculpt": "Ten model 3D ma już własny szkielet i animacje, więc te ustawienia nie mają zastosowania."
 }

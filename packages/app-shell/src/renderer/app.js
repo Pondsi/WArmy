@@ -1317,6 +1317,46 @@
     });
   }
 
+  /**
+   * R339：关闭三选一（主窗口点叉）。
+   *   关闭并退出 = 真正退出应用（走 appQuit → tuichuYingyong，与托盘「下班」同一条路）
+   *   最小化到托盘 = 只隐藏窗口，进程与后台服务继续跑（原行为保留）
+   *   取消 = 什么都不做
+   * 返回 'quit' | 'tray' | 'cancel'。
+   */
+  function uiCloseChoose3(message, biaoTi) {
+    return new Promise((resolve) => {
+      let frame = null;
+      frame = dhkOpenFrame({
+        name: 'uiCloseChoose3',
+        cancelValue: 'cancel',
+        resolve,
+        waiBu: () => { if (frame) frame.close('cancel'); },
+      });
+      $('duiHuaKuangBiaoTi').textContent = biaoTi || displayName();
+      $('duiHuaKuangTi').textContent = String(message ?? '');
+      const dongZuoJi = $('duiHuaKuangDongZuoJi');
+      const cancel = document.createElement('button');
+      cancel.type = 'button';
+      cancel.className = 'anNiuXiao';
+      cancel.textContent = t('common.cancel');
+      cancel.onclick = () => frame.close('cancel');
+      const tray = document.createElement('button');
+      tray.type = 'button';
+      tray.className = 'anNiuZhuYao';
+      tray.textContent = tOr('win.closeTray', '最小化到托盘');
+      tray.onclick = () => frame.close('tray');
+      const quit = document.createElement('button');
+      quit.type = 'button';
+      quit.className = 'anNiuDanger';
+      quit.textContent = tOr('win.closeQuit', '关闭并退出');
+      quit.onclick = () => frame.close('quit');
+      dongZuoJi.append(cancel, tray, quit);
+      /* R340：默认项 = 最小化到托盘（焦点落在它上面 ⇒ 直接回车就是隐藏，不会误退） */
+      tray.focus();
+    });
+  }
+
   /** R224 项10：跳转指定设置分区并高亮目标卡片（指引用户完成配置） */
   function tiaoZhuanSheZhiGaoLiang(sec, kaId) {
     try {
@@ -22289,6 +22329,8 @@ async function renderDashboard(host) {
           const NIUMA_YULAN = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 220" shape-rendering="crispEdges"><rect x="40" y="30" width="140" height="110" fill="#A0522D"/><rect x="40" y="10" width="20" height="20" fill="#A0522D"/><rect x="160" y="10" width="20" height="20" fill="#A0522D"/><rect x="50" y="20" width="10" height="10" fill="#8B5A2B"/><rect x="160" y="20" width="10" height="10" fill="#8B5A2B"/><rect x="70" y="20" width="80" height="20" fill="#3E2723"/><rect x="80" y="40" width="60" height="10" fill="#3E2723"/><rect x="60" y="70" width="20" height="20" fill="#ffffff"/><rect x="140" y="70" width="20" height="20" fill="#ffffff"/><rect x="70" y="80" width="10" height="10" fill="#2b2b2b"/><rect x="140" y="80" width="10" height="10" fill="#2b2b2b"/><rect x="80" y="100" width="60" height="40" fill="#C19A6B"/><rect x="90" y="110" width="10" height="10" fill="#8B5A2B"/><rect x="120" y="110" width="10" height="10" fill="#8B5A2B"/><rect x="100" y="125" width="20" height="10" fill="#8B5A2B"/><rect x="50" y="150" width="120" height="40" fill="#8B5A2B"/></svg>';
           const NIANG_YULAN = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 220"><ellipse cx="52" cy="140" rx="15" ry="36" fill="#5a3a22"/><ellipse cx="168" cy="140" rx="15" ry="36" fill="#5a3a22"/><circle cx="110" cy="100" r="62" fill="#5a3a22"/><path d="M62 48 L48 8 L88 34 Z" fill="#5a3a22"/><path d="M66 42 L58 20 L82 36 Z" fill="#f0b8a0"/><path d="M158 48 L172 8 L132 34 Z" fill="#5a3a22"/><path d="M154 42 L162 20 L138 36 Z" fill="#f0b8a0"/><circle cx="110" cy="110" r="46" fill="#f7d9b8"/><circle cx="80" cy="74" r="18" fill="#5a3a22"/><circle cx="110" cy="66" r="20" fill="#5a3a22"/><circle cx="140" cy="74" r="18" fill="#5a3a22"/><ellipse cx="92" cy="106" rx="7" ry="9" fill="#2b2b2b"/><ellipse cx="128" cy="106" rx="7" ry="9" fill="#2b2b2b"/><circle cx="90" cy="103" r="2.4" fill="#fff"/><circle cx="126" cy="103" r="2.4" fill="#fff"/><path d="M100 126 q10 8 20 0" stroke="#c07a6a" stroke-width="2.5" fill="none" stroke-linecap="round"/><circle cx="78" cy="120" r="6" fill="#f5b8a0" opacity=".6"/><circle cx="142" cy="120" r="6" fill="#f5b8a0" opacity=".6"/><path d="M70 170 q40 26 80 0 l-8 34 q-32 16 -64 0 Z" fill="#A0522D"/></svg>';
           const NEI_ZHI_3D = [
+            /* R343：新默认 3D 形象 —— 随包 GLB（Blender 重建版：脸不减面、袖子/裙子/尾巴分件） */
+            { id: 'nz-warmy-3d', ming: '牛马娘', a: { xingTai: '3d', glbSrc: './mimic/characters/warmy-3d.glb' } },
             { id: 'nz-logo-3d', ming: '牛马logo', yuLanSvg: NIUMA_YULAN, a: { zhuSe: '#A0522D', fuSe: '#8B5A2B', touDa: 1.05, zhuang: 1.05, erDuo: true, weiBa: true, teZheng: 'niuMa', zongSe: '#3E2723', wenSe: '#C19A6B', tiSe: '#1A1A1A' } },
             { id: 'nz-niuMaNiang', ming: '牛马娘', yuLanSvg: NIANG_YULAN, a: { zhuSe: '#f7d9b8', fuSe: '#efe3d2', touDa: 1.1, zhuang: 0.95, erDuo: true, weiBa: true, teZheng: 'niuMaNiang', faSe: '#5a3a22', qunSe: '#A0522D' } },
             /* R232 扩充：原创零负担 3D 预设（程序化骨骼，无第三方许可） */
@@ -22371,7 +22413,10 @@ async function renderDashboard(host) {
               });
             }
             const sn = $('mimicShouNie');
-            if (sn) {
+            if (sn && xt === '3d' && wg.glbSrc) {
+              /* R341：GLB 自带骨骼与动作，参数滑杆对它无效 ⇒ 明确告知，不给无效控件 */
+              sn.innerHTML = '<div class="jingYin">' + escapeHtml(tOr('mimic.glbNoSculpt', '当前 3D 模型自带骨骼与动作，不需要调整这些参数。')) + '</div>';
+            } else if (sn) {
               const can = xt === '3d'
                 ? [['zhuSe', tOr('mimic.pzhuSe', '主色'), 'color'], ['fuSe', tOr('mimic.pfuSe', '副色'), 'color'], ['touDa', tOr('mimic.ptouDa', '头大小'), 'range', 0.8, 1.3, 0.05], ['zhuang', tOr('mimic.pzhuang', '胖瘦'), 'range', 0.8, 1.3, 0.05], ['erDuo', tOr('mimic.perDuo', '耳朵'), 'check'], ['weiBa', tOr('mimic.pweiBa', '尾巴'), 'check']]
                 : [['zhuSe', tOr('mimic.pzhuSe', '主色'), 'color'], ['fuSe', tOr('mimic.pfuSe', '副色'), 'color'], ['yanSe', tOr('mimic.pyanSe', '眼色'), 'color'], ['hongSe', tOr('mimic.phongSe', '腮红/嘴'), 'color'], ['yanXing', tOr('mimic.pyanXing', '眼型'), 'select', ['yuan', 'xiao', 'qiao', 'hei', 'xing']], ['zuiXing', tOr('mimic.pzuiXing', '嘴型'), 'select', ['xiao', 'wei', 'kai', 'qiao', 'ping']], ['erDuo', tOr('mimic.perDuo', '耳朵'), 'check'], ['weiBa', tOr('mimic.pweiBa', '尾巴'), 'check']];
@@ -32435,17 +32480,28 @@ async function renderDashboard(host) {
   $('anNiuwinMax')?.addEventListener('click', () => window.warmy.winMaximize());
   $('anNiuwinGuanBi')?.addEventListener('click', async () => {
     /**
-     * 关闭二次确认（设置里可关）：防误点把窗口关掉。
+     * R339：点叉 = **问清楚到底要哪一种**（原来只有「确定关闭窗口吗？」，确认后却只是隐藏到托盘，
+     * 弹窗说「关闭」实际没关 —— 真缺陷）。
+     *   关闭并退出 → appQuit（真正退出，后台服务/托盘一并收）
+     *   最小化到托盘 → winClose（主进程 close 被拦下只 hide，原行为保留）
+     *   取消 → 什么都不做
      * **独立会话窗（三点菜单 → 在新窗口打开）例外**：它本来就是“看完就关”的临时视图，
-     * 不再二次确认；nm 查看器有自己的未保存确认（另一套），不受这里影响。
+     * 不再二次确认，直接关窗；nm 查看器有自己的未保存确认（另一套），不受这里影响。
+     * R340：**默认项是「最小化到托盘」**（焦点与回车都落在它上面）；设置里关掉「关闭确认」时
+     * 点叉按默认项走 = 最小化到托盘（不退出）；想真退出仍可在这里选「关闭并退出」或用托盘「下班」。
      */
     if (!state.chatWindow && !document.body.classList.contains('liaoTianChuangKou')) {
+      let yaoQueRen = true;
       try {
         const r = await window.warmy.settingsGet?.();
-        if (r?.settings?.closeConfirm !== false) {
-          if (!(await uiConfirm(tOr('win.closeConfirm', '确定关闭窗口吗？（可在设置里关闭此确认）')))) return;
-        }
-      } catch { /* 读不到设置就直接关 */ }
+        yaoQueRen = r?.settings?.closeConfirm !== false;
+      } catch { /* 读不到设置就按要确认 */ }
+      if (yaoQueRen) {
+        const xuan = await uiCloseChoose3(tOr('win.closeConfirm', '要关闭并退出应用，还是只最小化到托盘？'));
+        if (xuan === 'quit') { await window.warmy.appQuit?.('window-close').catch(() => {}); return; }
+        if (xuan !== 'tray') return; /* 取消 */
+      }
+      /* R340：关掉了关闭确认 ⇒ 点叉按默认项走 = 最小化到托盘（不退出） */
     }
     window.warmy.winClose();
   });
@@ -43777,6 +43833,14 @@ try {
   // 托盘 + 热键
   window.warmy.trayInit?.().catch(() => {});
   window.warmy.registerHotkey?.('CommandOrControl+Shift+M').catch(() => {});
+  /* R345：用户活跃上报（节流 1.5s）——后台全盘索引在用户操作/对话时自动让路，保障界面流畅 */
+  (function bindUserActivity() {
+    let last = 0;
+    const ping = () => { const now = Date.now(); if (now - last < 1500) return; last = now; try { window.warmy.userActivity?.(); } catch { /* noop */ } };
+    window.addEventListener('pointerdown', ping, true);
+    window.addEventListener('keydown', ping, true);
+    window.addEventListener('wheel', ping, true);
+  })();
   // 从 URL 参数自动打开会话（多窗口）
   // 产品定稿：独立会话窗只保留 **聊天（第3列）+ 右侧事项（第4列）**；
   // 顶栏 #biaoTiLan **必须保留**（无边框窗口靠它拖动 + 窗控），任务栏图标由主进程 setIcon。

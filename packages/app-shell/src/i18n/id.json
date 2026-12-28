@@ -2782,7 +2782,7 @@
   "webgpu.test": "Uji WebGPU",
   "webgpu.unsupported": "tidak tersedia",
   "webgpu.unsupportedHint": "Tidak ada adapter WebGPU yang tersedia saat ini; mengaktifkan dan me-restart mungkin tetap tidak berhasil.",
-  "win.closeConfirm": "Keluar?",
+  "win.closeConfirm": "Tutup dan keluar dari aplikasi, atau hanya perkecil ke baki?",
   "wo.backupJson": "JSON cadangan",
   "wo.belief": "Aturan",
   "wo.beliefFile": "File",
@@ -3701,5 +3701,8 @@
   "r307.undoYesTip": "Kembalikan titik ini ke keadaan sebelum persetujuan.",
   "r307.undoNo": "Pertahankan",
   "r307.undoNoTip": "Pertahankan konten saat ini; jangan kembalikan.",
-  "r307.standingTip": "Di sesi ini jenis persetujuan yang sama (tulis / rencana / ambang jaga) tidak ditanyakan lagi; berakhir saat sesi dihapus atau aplikasi dimulai ulang."
+  "r307.standingTip": "Di sesi ini jenis persetujuan yang sama (tulis / rencana / ambang jaga) tidak ditanyakan lagi; berakhir saat sesi dihapus atau aplikasi dimulai ulang.",
+  "win.closeQuit": "Tutup dan keluar",
+  "win.closeTray": "Perkecil ke baki",
+  "mimic.glbNoSculpt": "Model 3D ini sudah memiliki kerangka dan animasi sendiri, jadi pengaturan ini tidak berlaku."
 }

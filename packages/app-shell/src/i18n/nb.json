@@ -2782,7 +2782,7 @@
   "webgpu.test": "Test WebGPU",
   "webgpu.unsupported": "utilgjengelig",
   "webgpu.unsupportedHint": "Ingen WebGPU-adapter er tilgjengelig akkurat nå; aktivering og omstart kan fortsatt ikke fungere.",
-  "win.closeConfirm": "Avslutte?",
+  "win.closeConfirm": "Lukk og avslutt appen, eller minimer den til skuffen?",
   "wo.backupJson": "Sikkerhetskopi-JSON",
   "wo.belief": "Regler",
   "wo.beliefFile": "Fil",
@@ -3701,5 +3701,8 @@
   "r307.undoYesTip": "Tilbakestill dette stedet til slik det var før godkjenning.",
   "r307.undoNo": "Behold",
   "r307.undoNoTip": "Behold nåværende innhold; ikke rull tilbake.",
-  "r307.standingTip": "I denne økten spørres det ikke igjen om samme type godkjenning (skriving / plan / vakt-terskel); utløper når økten slettes eller appen startes på nytt."
+  "r307.standingTip": "I denne økten spørres det ikke igjen om samme type godkjenning (skriving / plan / vakt-terskel); utløper når økten slettes eller appen startes på nytt.",
+  "win.closeQuit": "Lukk og avslutt",
+  "win.closeTray": "Minimer til skuffen",
+  "mimic.glbNoSculpt": "Denne 3D-modellen har eget skjelett og egne animasjoner, så disse innstillingene gjelder ikke."
 }

@@ -2782,7 +2782,7 @@
   "webgpu.test": "WebGPU 테스트",
   "webgpu.unsupported": "사용 불가",
   "webgpu.unsupportedHint": "현재 WebGPU 어댑터를 얻을 수 없습니다. 켜고 재시작해도 안 될 수 있습니다.",
-  "win.closeConfirm": "종료할까요?",
+  "win.closeConfirm": "앱을 닫고 종료할까요, 아니면 트레이로 최소화만 할까요?",
   "wo.backupJson": "백업 JSON",
   "wo.belief": "규칙",
   "wo.beliefFile": "파일",
@@ -3701,5 +3701,8 @@
   "r307.undoYesTip": "이 부분을 승인 전 상태로 되돌립니다.",
   "r307.undoNo": "유지",
   "r307.undoNoTip": "현재 내용을 유지하고 롤백하지 않습니다.",
-  "r307.standingTip": "이 세션에서는 같은 종류의 승인(쓰기/계획/당번 임계값)을 다시 묻지 않습니다. 세션 삭제 또는 앱 재시작 시 만료됩니다."
+  "r307.standingTip": "이 세션에서는 같은 종류의 승인(쓰기/계획/당번 임계값)을 다시 묻지 않습니다. 세션 삭제 또는 앱 재시작 시 만료됩니다.",
+  "win.closeQuit": "닫고 종료",
+  "win.closeTray": "트레이로 최소화",
+  "mimic.glbNoSculpt": "이 3D 모델은 자체 골격과 동작을 포함하므로 이 설정들은 필요하지 않습니다."
 }

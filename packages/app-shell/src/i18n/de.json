@@ -2782,7 +2782,7 @@
   "webgpu.test": "WebGPU testen",
   "webgpu.unsupported": "nicht verfügbar",
   "webgpu.unsupportedHint": "Derzeit ist kein WebGPU-Adapter verfügbar; Aktivieren und Neustart funktionieren möglicherweise trotzdem nicht.",
-  "win.closeConfirm": "Beenden?",
+  "win.closeConfirm": "Anwendung schließen und beenden oder nur in den Infobereich minimieren?",
   "wo.backupJson": "JSON sichern",
   "wo.belief": "Regeln",
   "wo.beliefFile": "Datei",
@@ -3701,5 +3701,8 @@
   "r307.undoYesTip": "Diese Stelle auf den Stand vor der Genehmigung zurücksetzen.",
   "r307.undoNo": "Behalten",
   "r307.undoNoTip": "Aktuellen Inhalt behalten; nicht zurückrollen.",
-  "r307.standingTip": "In dieser Sitzung wird dieselbe Art von Genehmigung (Schreiben / Plan / Dienst-Schwellenwert) nicht erneut gefragt; erlischt beim Löschen der Sitzung oder Neustart der App."
+  "r307.standingTip": "In dieser Sitzung wird dieselbe Art von Genehmigung (Schreiben / Plan / Dienst-Schwellenwert) nicht erneut gefragt; erlischt beim Löschen der Sitzung oder Neustart der App.",
+  "win.closeQuit": "Schließen und beenden",
+  "win.closeTray": "In den Infobereich minimieren",
+  "mimic.glbNoSculpt": "Dieses 3D-Modell bringt Skelett und Animationen bereits mit; diese Einstellungen gelten nicht."
 }

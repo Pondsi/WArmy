@@ -2782,7 +2782,7 @@
   "webgpu.test": "Tester WebGPU",
   "webgpu.unsupported": "indisponible",
   "webgpu.unsupportedHint": "Aucun adaptateur WebGPU disponible ; l'activation peut rester sans effet.",
-  "win.closeConfirm": "Quitter ?",
+  "win.closeConfirm": "Fermer et quitter l’application, ou seulement la réduire dans la zone de notification ?",
   "wo.backupJson": "JSON de sauvegarde",
   "wo.belief": "Règles",
   "wo.beliefFile": "Fichier",
@@ -3701,5 +3701,8 @@
   "r307.undoYesTip": "Remettre cet endroit dans son état d’avant l’approbation.",
   "r307.undoNo": "Conserver",
   "r307.undoNoTip": "Conserver le contenu actuel ; ne pas annuler.",
-  "r307.standingTip": "Dans cette session, le même type d’approbation (écriture / plan / seuil de garde) ne redemande pas ; expire si la session est supprimée ou l’application redémarrée."
+  "r307.standingTip": "Dans cette session, le même type d’approbation (écriture / plan / seuil de garde) ne redemande pas ; expire si la session est supprimée ou l’application redémarrée.",
+  "win.closeQuit": "Fermer et quitter",
+  "win.closeTray": "Réduire dans la zone de notification",
+  "mimic.glbNoSculpt": "Ce modèle 3D intègre déjà son squelette et ses animations ; ces réglages ne s’appliquent pas."
 }

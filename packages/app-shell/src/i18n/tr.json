@@ -2782,7 +2782,7 @@
   "webgpu.test": "WebGPU'yu dene",
   "webgpu.unsupported": "kullanılamıyor",
   "webgpu.unsupportedHint": "Şu anda kullanılabilir bir WebGPU adaptörü yok; etkinleştirip yeniden başlatmak yine de çalışmayabilir.",
-  "win.closeConfirm": "Çıkılsın mı?",
+  "win.closeConfirm": "Uygulama kapatılıp çıkılsın mı, yoksa yalnızca tepsiye mi küçültülsün?",
   "wo.backupJson": "Yedek JSON",
   "wo.belief": "Kurallar",
   "wo.beliefFile": "Dosya",
@@ -3701,5 +3701,8 @@
   "r307.undoYesTip": "Bu noktayı onaydan önceki hâline döndür.",
   "r307.undoNo": "Koru",
   "r307.undoNoTip": "Mevcut içeriği koru; geri alma.",
-  "r307.standingTip": "Bu oturumda aynı tür onay (yazma / plan / nöbet eşiği) tekrar sorulmaz; oturum silinince veya uygulama yeniden başlatılınca geçersiz olur."
+  "r307.standingTip": "Bu oturumda aynı tür onay (yazma / plan / nöbet eşiği) tekrar sorulmaz; oturum silinince veya uygulama yeniden başlatılınca geçersiz olur.",
+  "win.closeQuit": "Kapat ve çık",
+  "win.closeTray": "Tepsiye küçült",
+  "mimic.glbNoSculpt": "Bu 3D model kendi iskeleti ve animasyonlarıyla gelir, bu ayarlar geçerli değildir."
 }

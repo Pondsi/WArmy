@@ -2782,7 +2782,7 @@
   "webgpu.test": "Kiểm thử WebGPU",
   "webgpu.unsupported": "không khả dụng",
   "webgpu.unsupportedHint": "Hiện không có adapter WebGPU nào; bật lên và khởi động lại vẫn có thể không hoạt động.",
-  "win.closeConfirm": "Thoát?",
+  "win.closeConfirm": "Đóng và thoát ứng dụng, hay chỉ thu nhỏ xuống khay?",
   "wo.backupJson": "Sao lưu JSON",
   "wo.belief": "Quy tắc",
   "wo.beliefFile": "Tệp",
@@ -3701,5 +3701,8 @@
   "r307.undoYesTip": "Đưa chỗ này về trạng thái trước khi duyệt.",
   "r307.undoNo": "Giữ lại",
   "r307.undoNoTip": "Giữ nội dung hiện tại; không hoàn tác.",
-  "r307.standingTip": "Trong phiên này, cùng loại phê duyệt (ghi / kế hoạch / ngưỡng trực) sẽ không hỏi lại; hết hiệu lực khi xóa phiên hoặc khởi động lại ứng dụng."
+  "r307.standingTip": "Trong phiên này, cùng loại phê duyệt (ghi / kế hoạch / ngưỡng trực) sẽ không hỏi lại; hết hiệu lực khi xóa phiên hoặc khởi động lại ứng dụng.",
+  "win.closeQuit": "Đóng và thoát",
+  "win.closeTray": "Thu nhỏ xuống khay",
+  "mimic.glbNoSculpt": "Mô hình 3D này đã có sẵn khung xương và hoạt ảnh, nên các thiết lập này không áp dụng."
 }

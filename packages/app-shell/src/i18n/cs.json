@@ -2782,7 +2782,7 @@
   "webgpu.test": "Testovat WebGPU",
   "webgpu.unsupported": "není k dispozici",
   "webgpu.unsupportedHint": "Momentálně není k dispozici žádný adaptér WebGPU; povolení a restart nemusí stále fungovat.",
-  "win.closeConfirm": "Ukončit?",
+  "win.closeConfirm": "Zavřít a ukončit aplikaci, nebo ji jen minimalizovat do lišty?",
   "wo.backupJson": "Záložní JSON",
   "wo.belief": "Pravidla",
   "wo.beliefFile": "Soubor",
@@ -3701,5 +3701,8 @@
   "r307.undoYesTip": "Vrátit toto místo do stavu před schválením.",
   "r307.undoNo": "Ponechat",
   "r307.undoNoTip": "Ponechat současný obsah; nevracet zpět.",
-  "r307.standingTip": "V této relaci se na stejný druh schválení (zápis / plán / práh služby) neptá znovu; platnost končí smazáním relace nebo restartem aplikace."
+  "r307.standingTip": "V této relaci se na stejný druh schválení (zápis / plán / práh služby) neptá znovu; platnost končí smazáním relace nebo restartem aplikace.",
+  "win.closeQuit": "Zavřít a ukončit",
+  "win.closeTray": "Minimalizovat do lišty",
+  "mimic.glbNoSculpt": "Tento 3D model už má vlastní kostru a animace, takže tato nastavení neplatí."
 }

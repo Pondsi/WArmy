@@ -714,6 +714,8 @@ async function jieXiGuiDangLiu(stream: NodeJS.ReadableStream, destRoot: string):
     }
     try { fs.utimesSync(dest, new Date(), new Date(mtime)); } catch { /* noop */ }
     files += 1;
+    /* R345：每解出一个文件让出一次主线程，避免大仓库解包时界面长时间卡死 */
+    await new Promise((r) => setImmediate(r));
   }
   await q.assertEnd();
   return { files, bytes };
@@ -858,6 +860,17 @@ function shanChuWenJian(root: string, files: GuiDangTiao[]): string[] {
   return shiBai;
 }
 
+/** R345：可再生缓存/索引/影子快照——被占用删不掉时不应让登录/封存整体失败（它们可重建） */
+const KE_HUI_SHOU_QIAN = [
+  'search-index/', 'checkpoints/shadows/', 'GPUCache/', 'GrShaderCache/', 'ShaderCache/',
+  'Cache/', 'Code Cache/', 'DawnGraphiteCache/', 'DawnWebGPUCache/', 'GPUPersistentCache/',
+  'blob_storage/', 'diag/',
+];
+function isRegenerable(rel: string): boolean {
+  const r = String(rel || '').replace(/\\/g, '/');
+  return KE_HUI_SHOU_QIAN.some((p) => r.startsWith(p));
+}
+
 export class DataVault {
   private readonly userData: string;
   private readonly protector: VaultProtector;
@@ -983,9 +996,12 @@ export class DataVault {
     if (files.length > 0) {
       if (this.isCleanSealed()) {
         const shiBai = shanChuWenJian(this.userData, files);
-        if (shiBai.length) {
-          this.log('vault.unseal-cleanup-failed files=' + shiBai.length);
-          return { ok: false, error: 'unseal-cleanup-failed（登录前的默认文件删不掉，可能被占用）：' + shiBai.slice(0, 8).join(', ') };
+        const keHuiShou = shiBai.filter((r) => isRegenerable(r));
+        const yingShiBai = shiBai.filter((r) => !isRegenerable(r));
+        if (keHuiShou.length) this.log('vault.unseal-cleanup-skipped-regenerable files=' + keHuiShou.length + ' ' + keHuiShou.slice(0, 4).join(','));
+        if (yingShiBai.length) {
+          this.log('vault.unseal-cleanup-failed files=' + yingShiBai.length);
+          return { ok: false, error: 'unseal-cleanup-failed（登录前的默认文件删不掉，可能被占用）：' + yingShiBai.slice(0, 8).join(', ') };
         }
       } else {
         this.unsealed = true;
@@ -1003,7 +1019,7 @@ export class DataVault {
       try {
         fs.mkdirSync(tempRoot, { recursive: true });
         const r = await jieMiGuiDangLiu(this.vaultFile, tempRoot, () => keyRef);
-        this.huiFuMuLu(tempRoot, this.userData);
+        await this.huiFuMuLu(tempRoot, this.userData);
         this.unsealed = true;
         this.clearClean();
         this.lastStatus = r;
@@ -1036,7 +1052,8 @@ export class DataVault {
       const cleanOk = this.writeClean();
       this.lastStatus = { files: files.length, bytes };
       this.log(`vault.sealed files=${files.length} bytes=${bytes} deleteFail=${shiBai.length} clean=${cleanOk}`);
-      if (shiBai.length || !cleanOk) {
+      const yingShiBai = shiBai.filter((r) => !isRegenerable(r));
+      if (yingShiBai.length || !cleanOk) {
         return {
           ok: false,
           error: cleanOk ? 'seal-plaintext-remains（vault 已写出，但部分明文删不掉）' : 'seal-clean-marker-failed（vault 已写出，但封存标记写不进去）',
@@ -1045,11 +1062,33 @@ export class DataVault {
           skipped: [...skipped, ...shiBai],
         };
       }
-      return { ok: true, files: files.length, bytes, skipped };
+      return { ok: true, files: files.length, bytes, skipped: [...skipped, ...shiBai] };
     } catch (e) {
       try { fs.rmSync(tmpVault, { force: true }); } catch { /* noop */ }
       return { ok: false, error: String((e as Error)?.message || e) };
     }
+  }
+
+  /** R345：重新注册（新账号）读不开旧账号仓库时调用——归档 vault.bin/vault.clean、清旧明文
+   *  （可再生缓存被占用则跳过），并标记为"全新未封存"。旧数据无旧助记词本就不可恢复；
+   *  登录/恢复路径绝不调用它（错口令仍应报错，不能误删数据）。 */
+  resetForFreshAccount(): { archived: boolean; cleared: number; fail: string[] } {
+    let archived = false;
+    try {
+      if (fs.existsSync(this.vaultFile)) { fs.renameSync(this.vaultFile, this.vaultFile + '.replaced-' + Date.now()); archived = true; }
+      const cf = path.join(this.userData, 'vault.clean');
+      if (fs.existsSync(cf)) fs.rmSync(cf, { force: true });
+    } catch { /* 归档失败仍继续重置，避免卡死注册 */ }
+    let cleared = 0;
+    let fail: string[] = [];
+    try {
+      const { files } = lieWenJian(this.userData, false);
+      fail = shanChuWenJian(this.userData, files).filter((r) => !isRegenerable(r));
+      cleared = files.length;
+    } catch { /* noop */ }
+    this.markFreshUnsealed();
+    this.log('vault.fresh-reset archived=' + archived + ' cleared=' + cleared + ' fail=' + fail.length);
+    return { archived, cleared, fail };
   }
 
   /** 完整导出：包含 auth/identity/secure，便于换机恢复账号与凭据。 */
@@ -1306,12 +1345,12 @@ export class DataVault {
       const beforeSet = new Set(before.map((f) => f.rel));
       await jiaMiGuiDang(this.userData, before, backupFile, backupKey, MODE_MASTER, Buffer.alloc(16));
       try {
-        this.huiFuMuLu(st.dir, this.userData, include, opts.mode === 'merge');
+        await this.huiFuMuLu(st.dir, this.userData, include, opts.mode === 'merge');
       } catch (copyErr) {
         try {
           fs.mkdirSync(restoreRoot, { recursive: true });
           await jieMiGuiDangLiu(backupFile, restoreRoot, () => backupKey);
-          this.huiFuMuLu(restoreRoot, this.userData, null);
+          await this.huiFuMuLu(restoreRoot, this.userData, null);
           for (const f of lieWenJian(this.userData, true).files) {
             if (!beforeSet.has(f.rel)) { try { fs.rmSync(path.join(this.userData, f.rel), { force: true }); } catch { /* noop */ } }
           }
@@ -1435,12 +1474,12 @@ export class DataVault {
       const beforeSet = new Set(before.map((f) => f.rel));
       await jiaMiGuiDang(this.userData, before, backupFile, backupKey, MODE_MASTER, Buffer.alloc(16));
       try {
-        this.huiFuMuLu(decoded.root, this.userData, include, opts.mode === 'merge');
+        await this.huiFuMuLu(decoded.root, this.userData, include, opts.mode === 'merge');
       } catch (copyErr) {
         try {
           fs.mkdirSync(restoreRoot, { recursive: true });
           await jieMiGuiDangLiu(backupFile, restoreRoot, () => backupKey);
-          this.huiFuMuLu(restoreRoot, this.userData, null);
+          await this.huiFuMuLu(restoreRoot, this.userData, null);
           /** 清掉导入过程中新写、原本不存在的文件，避免留下混合现场。 */
           for (const f of lieWenJian(this.userData, true).files) {
             if (!beforeSet.has(f.rel)) { try { fs.rmSync(path.join(this.userData, f.rel), { force: true }); } catch { /* noop */ } }
@@ -1545,7 +1584,7 @@ export class DataVault {
 
   /** 把一个临时目录里的文件递归覆盖到目标根目录（保留相对路径）；`include` 按类别过滤导入；
    *  `zhiBuQueShi`（merge 模式）= 目标已存在的文件跳过，只补缺失 —— 本地配置优先，不回退、不覆盖。 */
-  private huiFuMuLu(src: string, dest: string, include?: string[] | null, zhiBuQueShi = false): void {
+  private async huiFuMuLu(src: string, dest: string, include?: string[] | null, zhiBuQueShi = false): Promise<void> {
     const inc = Array.isArray(include) && include.length ? new Set(include.map(String)) : null;
     const leiOf = (rel: string): string[] => {
       const out: string[] = [];
@@ -1559,7 +1598,8 @@ export class DataVault {
       const cats = leiOf(rel);
       return cats.some((c) => inc.has(c));
     };
-    const walk = (dir: string) => {
+    let copied = 0;
+    const walk = async (dir: string): Promise<void> => {
       let ents: fs.Dirent[] = [];
       try { ents = fs.readdirSync(dir, { withFileTypes: true }); } catch { return; }
       for (const ent of ents) {
@@ -1567,15 +1607,24 @@ export class DataVault {
         const p = path.join(dir, ent.name);
         const rel = path.relative(src, p).replace(/\\/g, '/');
         const t = path.join(dest, rel);
-        if (ent.isDirectory()) { fs.mkdirSync(t, { recursive: true }); walk(p); continue; }
+        if (ent.isDirectory()) { fs.mkdirSync(t, { recursive: true }); await walk(p); continue; }
         if (!ent.isFile()) continue;
         if (!fangXing(rel)) continue;
         if (zhiBuQueShi && fs.existsSync(t)) continue;
         fs.mkdirSync(path.dirname(t), { recursive: true });
-        fs.copyFileSync(p, t);
+        try {
+          fs.copyFileSync(p, t);
+        } catch (e) {
+          /* R345：可再生缓存被占用时跳过（不阻断恢复）；核心数据失败仍抛出 */
+          if (isRegenerable(rel)) { this.log('vault.restore-skip-locked ' + rel); continue; }
+          throw e;
+        }
+        copied += 1;
+        /* R345：每 40 个文件让出一次主线程，避免大仓库恢复时界面长时间卡死 */
+        if (copied % 40 === 0) await new Promise((r) => setImmediate(r));
       }
     };
-    walk(src);
+    await walk(src);
   }
 
   /** 一次性会话令牌：把主密钥用 OS 保护包起来，供“登录成功 → 重启 → 直接进入”使用。 */

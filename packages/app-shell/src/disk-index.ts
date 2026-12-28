@@ -90,6 +90,14 @@ export class QuanPanSuoYin {
   private lastCheckpoint = 0;
   private startVersion = 0;
   private rootProbe: AbortController | null = null;
+  /** R345：用户/对话活跃时暂停扫描，释放 CPU 与磁盘，保障界面流畅 */
+  private lastActivity = 0;
+  /** R345：vault 封存/解包期间必须完全停手并释放 SQLite 句柄（否则文件被占用导致登录失败） */
+  private vaultHold = false;
+  /** R345：自适应占空比——主线程忙时自动降速 */
+  private budgetMs = 25;
+  private intervalMs = 800;
+  private lastTickAt = 0;
   readonly dbPath: string;
 
   constructor(dbPath: string) {
@@ -184,15 +192,58 @@ export class QuanPanSuoYin {
     this.running = false;
     ++this.startVersion; this.rootProbe?.abort(); this.rootProbe = null;
     if (this.timer) { clearTimeout(this.timer); this.timer = null; }
+    this.closeDb();
+  }
+
+  /** R345：记录用户/对话活跃；活跃窗口内扫描自动让路 */
+  noteActivity(): void { this.lastActivity = Date.now(); }
+
+  /** R345：vault 操作前调用——停手并释放 SQLite 句柄，避免占用导致解包/封存失败 */
+  holdForVault(): void {
+    this.vaultHold = true;
+    this.stop();
+  }
+
+  /** R345：vault 操作完成后恢复（是否真的跑由 enabled/空闲闸门决定） */
+  releaseVaultHold(): void {
+    this.vaultHold = false;
+    if (this.enabled) this.start();
+  }
+
+  /** R345：释放 SQLite 句柄（暂停/停止/让路时调用，放开文件占用） */
+  private closeDb(): void {
+    if (this.db) { try { this.db.close(); } catch { /* noop */ } this.db = null; }
+  }
+
+  /** R345：当前是否应当让路（用户活跃 / vault 占用 / 被暂停） */
+  private shouldYield(): boolean {
+    if (this.vaultHold || !this.enabled) return true;
+    return Date.now() - this.lastActivity < 4000;
   }
 
   private tick(): void {
     if (!this.running || this.stopping) return;
     this.timer = setTimeout(() => {
       void (async () => {
+        /* R345：让路时不碰磁盘、不持有句柄；拉长间隔低频复查 */
+        if (this.shouldYield()) {
+          this.closeDb();
+          this.intervalMs = Math.min(5000, this.intervalMs + 400);
+          if (this.running) this.tick();
+          return;
+        }
+        /* R345：自适应占空比——上一次 tick 的实际间隔若明显大于设定值，说明主线程忙，降速 */
+        const now = Date.now();
+        if (this.lastTickAt) {
+          const drift = now - this.lastTickAt - this.intervalMs;
+          if (drift > 150) { this.budgetMs = Math.max(5, this.budgetMs - 5); this.intervalMs = Math.min(4000, this.intervalMs + 300); }
+          else if (drift < 40) { this.budgetMs = Math.min(25, this.budgetMs + 2); this.intervalMs = Math.max(800, this.intervalMs - 100); }
+        }
+        this.lastTickAt = now;
+        this.ensureDb();
         const t0 = Date.now();
         try {
-          while (this.running && Date.now() - t0 < 25) {
+          while (this.running && !this.shouldYield() && Date.now() - t0 < this.budgetMs) {
             const did = await this.step();
             if (!did) break;
           }
@@ -208,9 +259,11 @@ export class QuanPanSuoYin {
             this.db.exec('PRAGMA wal_checkpoint(PASSIVE)');
           }
         } catch { /* checkpoint 失败不影响索引 */ }
+        /* R345：本轮结束即释放句柄，下一轮再开 —— 不让索引长期占着文件 */
+        this.closeDb();
         if (this.running) this.tick();
       })();
-    }, 800);
+    }, this.intervalMs);
   }
 
   private async step(): Promise<boolean> {

@@ -2782,7 +2782,7 @@
   "webgpu.test": "WebGPU をテスト",
   "webgpu.unsupported": "利用不可",
   "webgpu.unsupportedHint": "現在 WebGPU アダプタを取得できません。有効化して再起動しても使えない可能性があります。",
-  "win.closeConfirm": "終了しますか？",
+  "win.closeConfirm": "アプリを閉じて終了しますか、それともトレイに最小化するだけですか？",
   "wo.backupJson": "バックアップJSON",
   "wo.belief": "規矩（ルール）",
   "wo.beliefFile": "ファイル",
@@ -3701,5 +3701,8 @@
   "r307.undoYesTip": "この箇所を承認前の状態に戻します。",
   "r307.undoNo": "保持",
   "r307.undoNoTip": "現在の内容をそのまま保持し、ロールバックしません。",
-  "r307.standingTip": "このセッションでは同じ種類の承認（書き込み／計画／值班しきい値）を確認しません。セッション削除やアプリ再起動で失効します。"
+  "r307.standingTip": "このセッションでは同じ種類の承認（書き込み／計画／值班しきい値）を確認しません。セッション削除やアプリ再起動で失効します。",
+  "win.closeQuit": "閉じて終了",
+  "win.closeTray": "トレイに最小化",
+  "mimic.glbNoSculpt": "この 3D モデルは骨格とアニメーションを内蔵しているため、これらの設定は不要です。"
 }

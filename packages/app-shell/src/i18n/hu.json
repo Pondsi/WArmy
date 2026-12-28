@@ -2782,7 +2782,7 @@
   "webgpu.test": "WebGPU tesztelése",
   "webgpu.unsupported": "nem érhető el",
   "webgpu.unsupportedHint": "Jelenleg nincs elérhető WebGPU-adapter; az engedélyezés és az újraindítás sem biztos, hogy működik.",
-  "win.closeConfirm": "Kilép?",
+  "win.closeConfirm": "Bezárja és kilép az alkalmazásból, vagy csak minimalizálja a tálcára?",
   "wo.backupJson": "Biztonsági mentés JSON",
   "wo.belief": "Szabályok",
   "wo.beliefFile": "Fájl",
@@ -3701,5 +3701,8 @@
   "r307.undoYesTip": "Állítsa vissza ezt a helyet a jóváhagyás előtti állapotra.",
   "r307.undoNo": "Megtartás",
   "r307.undoNoTip": "Tartsa meg a jelenlegi tartalmat; ne állítsa vissza.",
-  "r307.standingTip": "Ebben a munkamenetben ugyanaz a jóváhagyási típus (írás / terv / ügyeleti küszöb) nem kérdez újra; a munkamenet törlésekor vagy az alkalmazás újraindításakor lejár."
+  "r307.standingTip": "Ebben a munkamenetben ugyanaz a jóváhagyási típus (írás / terv / ügyeleti küszöb) nem kérdez újra; a munkamenet törlésekor vagy az alkalmazás újraindításakor lejár.",
+  "win.closeQuit": "Bezárás és kilépés",
+  "win.closeTray": "Minimalizálás a tálcára",
+  "mimic.glbNoSculpt": "Ez a 3D modell saját csontvázzal és animációkkal rendelkezik, ezek a beállítások nem érvényesek."
 }

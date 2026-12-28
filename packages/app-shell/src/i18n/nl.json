@@ -2782,7 +2782,7 @@
   "webgpu.test": "WebGPU testen",
   "webgpu.unsupported": "niet beschikbaar",
   "webgpu.unsupportedHint": "Er is momenteel geen WebGPU-adapter beschikbaar; inschakelen en herstarten werkt mogelijk nog steeds niet.",
-  "win.closeConfirm": "Afsluiten?",
+  "win.closeConfirm": "App sluiten en afsluiten, of alleen minimaliseren naar het systeemvak?",
   "wo.backupJson": "Back-up JSON",
   "wo.belief": "Regels",
   "wo.beliefFile": "Bestand",
@@ -3701,5 +3701,8 @@
   "r307.undoYesTip": "Zet deze plek terug naar de staat van vóór goedkeuring.",
   "r307.undoNo": "Behouden",
   "r307.undoNoTip": "Huidige inhoud behouden; niet terugdraaien.",
-  "r307.standingTip": "In deze sessie wordt hetzelfde soort goedkeuring (schrijven / plan / dienst-drempel) niet opnieuw gevraagd; vervalt bij verwijderen van de sessie of herstarten van de app."
+  "r307.standingTip": "In deze sessie wordt hetzelfde soort goedkeuring (schrijven / plan / dienst-drempel) niet opnieuw gevraagd; vervalt bij verwijderen van de sessie of herstarten van de app.",
+  "win.closeQuit": "Sluiten en afsluiten",
+  "win.closeTray": "Minimaliseren naar systeemvak",
+  "mimic.glbNoSculpt": "Dit 3D-model bevat al een skelet en animaties, dus deze instellingen zijn niet van toepassing."
 }

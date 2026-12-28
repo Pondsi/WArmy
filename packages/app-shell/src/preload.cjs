@@ -1106,6 +1106,8 @@ diagOpenFolder: () => ipcRenderer.invoke('warmy:zhenDuanWenJianJiaDaKai'), // R3
   setupComplete: (payload) => ipcRenderer.invoke('warmy:chuShiSheZhiWanCheng', payload),
   // 助记词账号 / PIN / 自动登录（渲染层只拿状态与一次性助记词）
   authState: () => ipcRenderer.invoke('warmy:authState'),
+  /** R345：上报用户活跃，后台全盘索引据此让路 */
+  userActivity: () => ipcRenderer.invoke('warmy:userActivity'),
   /** 助记词/PIN 等敏感屏打开时，请求系统级截屏保护（Windows/macOS；Linux 可能不支持） */
   authScreenProtect: (on) => ipcRenderer.invoke('warmy:authScreenProtect', !!on),
   authRegisterBegin: (payload) => ipcRenderer.invoke('warmy:authRegisterBegin', payload),
